@@ -231,6 +231,13 @@ async function zjmudExtras(page, ctx) {
     hitGo = await p2.evaluate(() => !!document.querySelector('#atlaspanel button[data-go]'));
   }
   check('zjmud: wiki 全景图 can walk you from a picked cell', hitGo);
+  const lg = await p2.evaluate(() => ({ dots: document.querySelectorAll('.legend i.mn,.legend i.mt,.legend i.ms').length,
+    layers: document.querySelectorAll('[data-layer]').length }));
+  check('zjmud: wiki 全景图 has layer buttons and a dot legend', lg.dots === 3 && lg.layers === 3, JSON.stringify(lg));
+  await p2.evaluate(() => { location.hash = '#/fam/华山派'; });
+  await until(p2, () => !!document.querySelector('main a.btn'), 5000);
+  const famBtn = await p2.evaluate(() => { const a = document.querySelector('main a.btn'); return a ? a.getAttribute('href') : ''; });
+  check('zjmud: wiki 门派 links to the compare matrix', famBtn === '#/fams', famBtn);
   check('zjmud: wiki tab has no page errors', !e2.length, e2);
   await p2.close();
   // 「去 名字」：按人物找房间，走到药铺

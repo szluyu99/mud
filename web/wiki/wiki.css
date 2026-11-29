@@ -159,3 +159,19 @@ table.find tr:active { background: #1a1a1a; }
 .legend i.lo { background: #1b3a2c; border: 1px solid rgba(120,210,160,.6); }
 .legend i.ln { background: #3b3324; border: 1px solid rgba(220,190,120,.6); }
 .legend i.li { background: #1d2836; border: 1px solid rgba(140,180,220,.6); }
+
+/* 全景图：图层按钮 + 搜索框 */
+.layers { display: inline-flex; gap: 4px; }
+button.lb { background: #1b2430; color: #8fa3b8; border: 1px solid #27313d; }
+button.lb.on { background: #24384c; color: #cfe6ff; border-color: #3f5b78; }
+#atlasq { width: 150px; background: #141a21; border: 1px solid #27313d; border-radius: 6px; color: #dbe6f2; font-size: 13px; padding: 4px 8px; }
+#atlasq:focus { outline: none; border-color: #3f5b78; }
+.cmp a.c { color: #eaf6ff; }
+.cmp a.c:hover { outline: 1px solid #6af; }
+@media (max-width: 700px) { #atlasq { width: 110px; } }
+
+.atlas .legend i.mn, .legend i.mn { background: #8fd3ff; border-radius: 50%; }
+.atlas .legend i.mt, .legend i.mt { background: #6ee7a8; border-radius: 50%; }
+.atlas .legend i.ms, .legend i.ms { background: #ffc46b; border-radius: 50%; }
+a.btn { display: inline-block; padding: 5px 10px; border: 1px solid #2f3d4d; border-radius: 6px; color: #cfe6ff; text-decoration: none; font-size: 13px; }
+a.btn:hover { background: #1d2a38; }
