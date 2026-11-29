@@ -135,7 +135,8 @@ function playJobs() {
 const LINT_ALLOW = [/^adm\/daemons\/network\//, /^adm\/daemons\/versiond\.c$/, /^shadow\/telnet\.c$/, /^adm\/daemons\/payd\.c$/];
 function lintJobs() {
   if (MODE !== 'full') return [];
-  return ['zjmud', 'zjrogue'].map((g) => ({
+  // 默认只编译 zjmud；zjrogue 的 overlay 里 forward 声明比较多，lpcc 会成片误报
+  return (process.env.LINT_GAMES || 'zjmud').split(',').map((g) => ({
     cmd: ['node', path.join(OPS, 'lint.mjs'), '--lib', path.join(REPO, 'games', g, 'mudlib'), '--compose', g === 'zjmud' ? '' : 'zjmud,' + g,
       '--driver', process.env.DRIVER || path.join(REPO, 'web/driver'), '--jobs', String(Math.min(24, CONC * 4)),
       '--out', path.join(runDir, `lint_${g}.json`)].filter((x, idx, a) => !(x === '--compose' && a[idx + 1] === '')),

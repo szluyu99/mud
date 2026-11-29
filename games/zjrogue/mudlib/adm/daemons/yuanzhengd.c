@@ -5,6 +5,10 @@
 #define MAX_LIFE 3
 #define MAX_TIER 5
 
+mapping state(object me);
+void save_run(object me);
+mapping style_mods();
+void add_smod(mapping s, string id);
 int ach_add(object me, string k);
 void fork_open(object me, mapping s);
 void fork_menu(object me);
