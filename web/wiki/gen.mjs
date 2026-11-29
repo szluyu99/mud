@@ -249,6 +249,9 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
       name: plain(it.name), unit: plain(it.unit), value: num(it.value), w: num(it.w), long: plain(it.long),
       book: book ? { s: book.name, min: num(book.min_skill), max: num(book.max_skill), exp: num(book.exp_required) } : null,
       wp: it.wp && typeof it.wp === 'object' ? it.wp : null, ap: it.ap && typeof it.ap === 'object' ? it.ap : null,
+      // dmg/arm = 武器伤害区间、防具防御区间（面板排名用）
+      dmg: it.wp && typeof it.wp === 'object' ? [num(it.wp.damage), num(it.wp.damage2)] : null,
+      arm: it.ap && typeof it.ap === 'object' ? num(it.ap.armor) : null,
       skt: typeof it.skt === 'string' ? it.skt : '', at: typeof it.at === 'string' ? it.at : '',
       food: num(it.food), water: it.water && typeof it.water === 'object' ? 1 : 0,
       sold: [], carried: [], found: itemAt[f] || [],
@@ -298,5 +301,14 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   // 谁会给你改身份（出家、入道、当乞丐…），拜师条件里「身份必须是 X」时用
   const cls = classGivers(mudlibDir, Object.keys(npcs));
 
-  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls };
+  // 每个 /d/<区域>/ 最近能飞的落脚点（全景图用它把各区域按「怎么过去」摆位）
+  const flyOf = {};
+  for (const [f, r] of Object.entries(roomOut)) {
+    const k = f.split('/')[2];
+    if (!k || flyOf[k]) continue;
+    if (r.go) flyOf[k] = r.go;
+  }
+  for (const [k, rg] of Object.entries(regions)) if (!flyOf[k]) flyOf[k] = null;
+
+  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf };
 }

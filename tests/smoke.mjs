@@ -205,6 +205,32 @@ async function zjmudExtras(page, ctx) {
   await p2.evaluate(() => { location.hash = '#/me'; });
   const meOk = await until(p2, () => /龙飞/.test(document.querySelector('main h2')?.textContent || '') && /条件都满足的师父/.test(document.querySelector('main').innerText) && /丐帮/.test(document.querySelector('main').innerText), 8000);
   check('zjmud: wiki 我的角色 shows the character and masters', meOk, await p2.evaluate(() => document.querySelector('main').innerText.slice(0, 80)));
+  // 三个新面板：寻物（反向索引）、门派树/对比、江湖全景图
+  await p2.evaluate(() => { location.hash = '#/find/weapon'; });
+  const fw = await until(p2, () => /武器：按伤害排（\d+ 件）/.test(document.querySelector('main')?.innerText || ''), 8000);
+  check('zjmud: wiki 寻物 lists weapons by damage', fw && /伤害 \d+/.test(await p2.evaluate(() => document.querySelector('main').innerText)), await p2.evaluate(() => document.querySelector('main').innerText.slice(0, 60)));
+  await p2.evaluate(() => { location.hash = '#/fams'; });
+  const famOk = await until(p2, () => document.querySelectorAll('.cmp .c').length > 100, 8000);
+  check('zjmud: wiki 门派 draws the compare matrix', famOk, await p2.evaluate(() => String(document.querySelectorAll('.cmp .c').length)));
+  await p2.evaluate(() => { location.hash = '#/atlas/city'; });
+  const atOk = await until(p2, () => {
+    const cv = document.querySelector('#atlascanvas canvas');
+    if (!cv) return false;
+    const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+    let lit = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 150) lit++;
+    return lit > 2000;
+  }, 8000);
+  check('zjmud: wiki 全景图 draws the city map', atOk, await p2.evaluate(() => String(document.querySelectorAll('.aroom').length) + ' rooms'));
+  // 全景图上点一块地，右侧要给出走法和「带我去」
+  const cbox = await p2.locator('#atlascanvas').boundingBox();
+  let hitGo = false;
+  for (let i = 0; i < 60 && !hitGo; i++) {
+    await p2.mouse.click(cbox.x + 24 + (i % 10) * 36, cbox.y + 24 + Math.floor(i / 10) * 40);
+    await p2.waitForTimeout(50);
+    hitGo = await p2.evaluate(() => !!document.querySelector('#atlaspanel button[data-go]'));
+  }
+  check('zjmud: wiki 全景图 can walk you from a picked cell', hitGo);
   check('zjmud: wiki tab has no page errors', !e2.length, e2);
   await p2.close();
   // 「去 名字」：按人物找房间，走到药铺

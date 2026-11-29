@@ -65,19 +65,26 @@
     '<b>' + esc(title) + '</b>' + (sub ? '<span class="s">' + esc(sub) + '</span>' : '') + '</a>';
   const section = (t, body) => (body ? '<h3>' + esc(t) + '</h3>' + body : '');
   const kv = (pairs) => '<div class="kv">' + pairs.filter((p) => p[1] !== '' && p[1] != null && p[1] !== 0).map((p) => '<div>' + esc(p[0]) + '</div><div>' + p[1] + '</div>').join('') + '</div>';
+  const GOBOX = new Map();
   function goBox(f) {
     const r = D.rooms[f];
     if (!r || !r.go) return '<div class="go muted">从飞行点走不到这里（可能要特殊方式进入）。</div>';
+    if (GOBOX.has(f)) return GOBOX.get(f);
+    const html = goBoxHtml(f, r);
+    GOBOX.set(f, html);
+    return html;
+  }
+  function goBoxHtml(f, r) {
     const cmds = ['fly ' + r.go.fly].concat(r.go.steps);
     const txt = r.go.steps.map((d) => DIRS[d] || d).join(' → ');
     return '<div class="go">先 <code>fly ' + esc(r.go.fly) + '</code>（' + esc(roomLabel((D.fly.find((p) => p.key === r.go.fly) || {}).room || '')) + '）' +
       (r.go.steps.length ? '，再走 ' + r.go.steps.length + ' 步：<br><code>' + esc(txt) + '</code>' : '，就在落脚点。') +
       '<br><button data-file="' + esc(f) + '" data-go="' + esc(cmds.join(';')) + '">带我去</button> <button data-copy="' + esc(cmds.join(';')) + '">复制指令</button></div>';
   }
-  function showWhere(fs) {
+  function showWhere(fs, title) {
     if (!fs.length) return '';
-    return fs.slice(0, 6).map((f) => '<div style="margin-bottom:8px">' + roomLink(f) + goBox(f) + '</div>').join('') +
-      (fs.length > 6 ? '<div class="muted">另有 ' + (fs.length - 6) + ' 处</div>' : '');
+    return section(title || '在哪', fs.slice(0, 6).map((f) => '<div class="wherebox">' + roomLink(f) + goBox(f) + '</div>').join('') +
+      (fs.length > 6 ? '<div class="muted">另有 ' + (fs.length - 6) + ' 处</div>' : ''));
   }
   const skillTable = (sk, map) => {
     const ks = Object.keys(sk).sort((a, b) => sk[b] - sk[a]);
@@ -379,9 +386,9 @@
       (i.book ? section('秘籍', kv([['武功', skLink(i.book.s)], ['等级', i.book.min + ' → ' + i.book.max], ['需要经验', i.book.exp ? i.book.exp.toLocaleString() : '']])) : '') +
       section('属性', (i.wp || i.ap) ? '<div class="tags">' + propList(i.wp) + propList(i.ap) + '</div>' : '') +
       (i.long ? '<h3>描述</h3><div class="long">' + esc(i.long) + '</div>' : '') +
-      section('谁在卖', i.sold.length ? '<table>' + i.sold.map((n) => '<tr><td>' + npcLink(n) + '</td><td class="n">' + (D.npcs[n] && D.npcs[n].at[0] ? roomLink(D.npcs[n].at[0]) : '') + '</td></tr>').join('') + '</table>' : '') +
+      section('谁在卖', i.sold.length ? '<table>' + i.sold.map((n) => '<tr><td>' + npcLink(n) + '</td><td class="n">' + (D.npcs[n] && D.npcs[n].at[0] ? roomLink(D.npcs[n].at[0]) + goBtn(D.npcs[n].at[0], '去') : '') + '</td></tr>').join('') + '</table>' : '') +
       section('谁身上有', i.carried.length ? '<div class="tags">' + i.carried.slice(0, 30).map((n) => npcLink(n).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
-      section('地上能捡到', showWhere(i.found)) +
+      showWhere(i.found, '地上能捡到') +
       (!i.sold.length && !i.carried.length && !i.found.length ? '<p class="muted">没找到固定的获得途径，可能是任务奖励或要特殊方式得到。</p>' : '');
   }
 
@@ -417,11 +424,425 @@
     const l = D.fams[k];
     if (!l) return notFound();
     const ns = l.map((f) => [f, D.npcs[f]]).sort((a, b) => a[1].fam.g - b[1].fam.g || b[1].exp - a[1].exp);
+    const teachList = ns.filter(([, n]) => n.teach && n.fam);
     const sks = {};
     for (const [, n] of ns) if (n.teach) for (const s of Object.keys(n.sk)) if (D.skills[s] && D.skills[s].enable.length) sks[s] = Math.max(sks[s] || 0, n.sk[s]);
     return '<h2>' + esc(k) + '</h2>' +
       section('门派武功（师父会的特殊武功）', Object.keys(sks).length ? '<div class="tags">' + Object.keys(sks).sort((a, b) => sks[b] - sks[a]).map((s) => skLink(s).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
-      section('人物（按辈分）', rows(ns.map(([f, n]) => row('#/npc/' + enc(f), n.name, '第 ' + n.fam.g + ' 代' + (n.teach ? ' · 收徒' : ''), n.at[0] ? roomLabel(n.at[0]) : n.fam.t))));
+      section('人物（按辈分）', rows(ns.map(([f, n]) => row('#/npc/' + enc(f), n.name, '第 ' + n.fam.g + ' 代' + (n.teach ? ' · 收徒' : ''), n.at[0] ? roomLabel(n.at[0]) : n.fam.t)))) +
+      section('入门', '<div class="muted">点师父那一行进去，能看到拜师条件、「差的条件怎么补」和「去拜师」。</div>' +
+        rows(teachList.map(([f, n]) => row('#/npc/' + enc(f), n.name, n.at[0] ? roomLabel(n.at[0]) : '', (n.sk ? '教 ' + Object.keys(n.sk).length + ' 门' : ''))))) +
+      '<p><a class="backlink" href="#/fams">← 回门派一览（含各门派横向对比）</a></p>';
+  }
+
+  // ---------- 一个房间的「带我去」小按钮 ----------
+  function goBtn(f, label) {
+    const r = D.rooms[f];
+    if (!r || !r.go) return '';
+    const cmds = ['fly ' + r.go.fly].concat(r.go.steps);
+    return '<button class="mini" data-file="' + esc(f) + '" data-go="' + esc(cmds.join(';')) + '">' + (label || '带我去') + '</button>';
+  }
+  const esc_a = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  // ---------- 寻物：反向索引（我要 X，去哪儿弄到） ----------
+  // 和搜索的区别：搜索是「名字里有没有这个词」，寻物是「按用途找东西、找能教你的人、找卖货的人」。
+  const VALUED = /要求|需要|需|至少|不足|需要经验|aren|经验/;
+  // 一本书的硬门槛：读它要的经验（min/max 是能读到的等级区间，不是门槛）
+  function bookReqs(it) {
+    const b = it.book;
+    if (!b) return [];
+    const out = [];
+    if (b.exp) out.push({ k: 'exp', v: b.exp, t: '要经验 ' + b.exp.toLocaleString() });
+    return out;
+  }
+  // 同一类书按「同一门武功、同一区间」合并成一组，避免 152 本书铺成几百行
+  function bookGroups(pool) {
+    const g = new Map();
+    for (const [k, it] of pool) {
+      if (!it.book) continue;
+      const key = it.book.s + '|' + it.book.min + '|' + it.book.max;
+      if (!g.has(key)) g.set(key, { sk: it.book.s, min: it.book.min, max: it.book.max, books: [], reqs: bookReqs(it) });
+      g.get(key).books.push(k);
+    }
+    return [...g.values()].sort((a, b) => skName(a.sk).localeCompare(skName(b.sk), 'zh') || a.min - b.min);
+  }
+  function teachersFor(sk, pool) {
+    const s = D.skills[sk];
+    if (!s) return [];
+    const ns = [];
+    for (const [f, lv] of s.teach) { const n = D.npcs[f]; if (!n || !n.at.length) continue; ns.push({ f, n, lv }); }
+    // 本门、条件少的排前面；等级高的排前面
+    ns.sort((a, b) => (a.n.lt === 1 ? 0 : 1) - (b.n.lt === 1 ? 0 : 1) || b.lv - a.lv);
+    return ns;
+  }
+  function itemStat(i) {
+    const bits = [];
+    if (i.dmg && (i.dmg[0] || i.dmg[1])) bits.push('伤害 ' + (i.dmg[1] ? i.dmg[0] + '–' + i.dmg[1] : i.dmg[0]));
+    if (i.arm) bits.push('防御 ' + i.arm);
+    if (i.book) bits.push(i.book.min + '→' + i.book.max + ' 级');
+    if (i.food) bits.push('管饱 ' + i.food);
+    if (i.water) bits.push('解渴 ' + i.water);
+    if (i.value) bits.push('值 ' + i.value);
+    return bits.join(' · ');
+  }
+  function findWho(e) {
+    return '<div class="who">' + npcLink(e.f) + ' <span class="muted">卖</span> ' + esc(e.n.sell && e.n.sell.length ? e.n.sell.length + ' 样' : '') +
+      '<br><span class="muted">' + (e.n.at[0] ? roomLabel(e.n.at[0]) : '不知在哪') + '</span></div>';
+  }
+  function supplier(f, kind, page) {
+    let pool = Object.entries(D.items);
+    let title = '', list = null, more = null;
+    if (kind === 'book') {
+      title = '秘籍：按武功排';
+      pool = pool.filter(([, i]) => i.book);
+      list = bookGroups(pool).map((g) => ({ href: kind && g.books.length ? null : null, g }));
+    } else if (kind === 'weapon') {
+      title = '武器：按伤害排';
+      // 伤害区间：普通打法看最大值，蓄力看第二档；区间越宽越有意思，宽的排前面
+      pool = pool.filter(([, i]) => i.dmg && (i.dmg[0] || i.dmg[1]));
+      pool.sort((a, b) => Math.max(b[1].dmg[0], b[1].dmg[1]) - Math.max(a[1].dmg[0], a[1].dmg[1]) || b[1].value - a[1].value);
+    } else if (kind === 'armor') {
+      title = '防具：按防御排';
+      pool = pool.filter(([, i]) => i.ap && i.arm);
+      pool.sort((a, b) => b[1].arm - a[1].arm || b[1].value - a[1].value);
+    } else if (kind === 'food') {
+      title = '吃喝：按管饱排';
+      pool = pool.filter(([, i]) => i.food || i.water);
+      pool.sort((a, b) => (b[1].food + b[1].water * 40) - (a[1].food + a[1].water * 40));
+    } else if (kind === 'seller') {
+      title = '卖货的人';
+      const es = Object.entries(D.npcs).filter(([, n]) => n.sell.length && n.at.length);
+      es.sort((a, b) => b[1].sell.length - a[1].sell.length);
+      list = es.map(([f, n]) => ({ npc: f, n }));
+    } else {
+      // 默认：按用途找
+      return supplyStart();
+    }
+    const top = '<div class="chips">' + [['', '按用途'], ['book', '秘籍'], ['weapon', '武器'], ['armor', '防具'], ['food', '吃喝'], ['seller', '商人']]
+      .map(([v, t]) => '<a class="' + (v === kind ? 'on' : '') + '" href="#/find' + (v ? '/' + v : '') + '">' + t + '</a>').join('') + '</div>';
+    const P = 40, end = Math.min(pool.length, (page + 1) * P);
+    let body = '';
+    if (list && list.some((x) => x.g)) {
+      const P2 = 24, end2 = Math.min(list.length, (page + 1) * P2);
+      const more = list.length > end2 ? '<a class="more" href="#/find/book?p=' + (page + 1) + '">再看 ' + Math.min(P2, list.length - end2) + ' 类…</a>' : '';
+      body = '<div class="booklist">' + list.slice(0, end2).map(({ g }) => {
+        const sell = new Map();
+        for (const b of g.books) for (const n of D.items[b].sold) sell.set(n, (sell.get(n) || 0) + 1);
+        const found = new Set(); for (const b of g.books) for (const r of D.items[b].found) found.add(r);
+        const carry = new Set(); for (const b of g.books) for (const n of D.items[b].carried) carry.add(n);
+        const tr = teachersFor(g.sk);
+        const acts = [];
+        for (const [n] of [...sell].slice(0, 2)) acts.push(['卖', n, D.npcs[n] && D.npcs[n].at[0]]);
+        for (const e of tr.slice(0, 2)) acts.push(['教', e.f, e.n.at[0]]);
+        return '<div class="bookrow"><div class="bh"><a href="#/skill/' + enc(g.sk) + '"><b>' + esc(skName(g.sk)) + '</b></a>' +
+          '<span class="r">' + g.min + '→' + g.max + ' 级 · 共 ' + g.books.length + ' 本</span></div>' +
+          (g.reqs.length ? '<div class="muted">要练到：' + g.reqs.map((r) => esc(r.t)).join(' · ') + '</div>' : '') +
+          '<div class="muted">《' + g.books.map((b) => esc(itemName(b))).slice(0, 3).join('》《') + '》' + (g.books.length > 3 ? ' 等' : '') + '</div>' +
+          '<div class="list">' +
+          acts.map(([what, who, at]) => '<div><span class="from">' + what + '</span><span class="n">' + npcLink(who) + ' <span class="from">' +
+            (at ? esc(roomLabel(at).split('·')[1] || roomLabel(at)) : '') + '</span></span><span class="acts">' + (at ? goBtn(at, '去') : '') + '</span></div>').join('') +
+          (found.size ? '<div><span class="from">地上</span><span class="n">' + [...found].slice(0, 2).map((f) => roomLink(f)).join('、') + '</span><span class="acts"></span></div>' : '') +
+          (carry.size ? '<div><span class="from">身上</span><span class="n muted">' + carry.size + ' 个人带着</span><span class="acts"></span></div>' : '') +
+          (!sell.size && !found.size && !carry.size && !tr.length ? '<div><span class="from">—</span><span class="n muted">没找到固定途径</span><span class="acts"></span></div>' : '') +
+          '</div></div>';
+      }).join('') + '</div>' + more;
+      return '<h2>寻物</h2>' + top + '<div class="muted">' + esc(title) + '（共 ' + list.length + ' 类）；点「去」直接带路。</div>' + body;
+    }
+    if (list && list[0] && list[0].npc) {
+      body = '<table class="find">' + list.slice(0, end).map((e) => '<tr><td>' + npcLink(e.npc) + '</td><td>' + (e.n.at[0] ? roomLink(e.n.at[0]) : '') + '</td><td class="n">' + e.n.sell.slice(0, 3).map(itemName).join('、') + ' 等 ' + e.n.sell.length + ' 样</td><td>' + (e.n.at[0] ? goBtn(e.n.at[0], '去') : '') + '</td></tr>').join('') + '</table>';
+    } else {
+      body = '<table class="find">' + pool.slice(0, end).map(([k, i]) => {
+        const where = i.sold.length ? D.npcs[i.sold[0]] : i.found.length ? D.rooms[i.found[0]] : null;
+        const at = i.sold.length && D.npcs[i.sold[0]] && D.npcs[i.sold[0]].at[0] ? D.npcs[i.sold[0]].at[0] : i.found[0] || '';
+        return '<tr><td>' + itemLink(k) + '</td><td class="n">' + esc(itemStat(i)) + '</td>' +
+          '<td>' + (i.sold.length ? npcLink(i.sold[0]) + ' 卖' : i.found.length ? roomLink(i.found[0]) + ' 地上' : '<span class="muted">—</span>') + '</td>' +
+          '<td>' + (at ? goBtn(at, '去') : '') + '</td></tr>';
+      }).join('') + '</table>' + (end < pool.length ? '<a class="more" href="#/find/' + enc(kind) + '?p=' + (page + 1) + '">更多…</a>' : '');
+    }
+    return '<h2>寻物</h2>' + top + '<div class="muted">' + esc(title) + '（' + pool.length + ' 件）</div>' + body;
+  }
+  // 寻物首页：按用途给入口（这门武功去哪学/哪买书，这档兵器哪里弄）
+  function supplyStart() {
+    const books = bookGroups(Object.entries(D.items)).length;
+    const sellers = Object.values(D.npcs).filter((n) => n.sell.length).length;
+    return '<h2>寻物</h2>' +
+      '<div class="cards2">' +
+      '<a class="c2" href="#/find/book"><b>秘籍 ' + books + ' 类</b><span>按武功和等级排，标出处和能带的师父</span></a>' +
+      '<a class="c2" href="#/find/weapon"><b>武器 ' + Object.values(D.items).filter((i) => i.dmg && (i.dmg[0] || i.dmg[1])).length + '</b><span>按伤害排，能打到哪一档一目了然</span></a>' +
+      '<a class="c2" href="#/find/armor"><b>防具 ' + Object.values(D.items).filter((i) => i.arm).length + '</b><span>按防御排</span></a>' +
+      '<a class="c2" href="#/find/food"><b>吃喝</b><span>哪里能买到管饱的</span></a>' +
+      '<a class="c2" href="#/find/seller"><b>商人 ' + sellers + '</b><span>谁卖什么，一点就带路</span></a>' +
+      '</div>' +
+      '<div class="muted">想按名字找东西，用上面的搜索框；想按「我要什么用」找，从这里进。同一个条目里都会给「带我去」。</div>' +
+      '<h3>热门秘籍（按江湖上师父最多的排）</h3>' +
+      bookGroups(Object.entries(D.items)).sort((a, b) => teachersFor(b.sk).length - teachersFor(a.sk).length).slice(0, 12).map((g) =>
+        '<a class="row" href="#/find/book"><b>' + esc(skName(g.sk)) + '</b><span class="s">' + g.min + '→' + g.max + ' 级 · ' +
+        teachersFor(g.sk).length + ' 位师父 · ' + g.books.length + ' 本</span></a>').join('');
+  }
+
+  // ---------- 门派：一览 + 怎么入门 + 比拼 ----------
+  function famStats(k) {
+    const l = D.fams[k] || [];
+    const ns = l.map((f) => D.npcs[f]).filter(Boolean);
+    const teach = l.filter((f) => D.npcs[f] && D.npcs[f].teach);
+    const sks = new Map();
+    for (const f of teach) { const n = D.npcs[f]; for (const [s, lv] of Object.entries(n.sk)) if (D.skills[s] && D.skills[s].enable.length) sks.set(s, Math.max(sks.get(s) || 0, lv)); }
+    const top = ns.slice().sort((a, b) => b.exp - a.exp)[0];
+    const gens = ns.map((n) => n.fam.g).filter((g) => g > 0).sort((a, b) => a - b);
+    return { k, n: ns.length, teach: teach.length, skills: sks, top, gen: gens, rooms: new Set(ns.flatMap((n) => n.at.map((f) => f.split('/').slice(0, 3).join('/')))) };
+  }
+  function famOverview() {
+    const all = Object.keys(D.fams).map(famStats).sort((a, b) => b.teach - a.teach || b.n - a.n);
+    const maxExp = Math.max(...all.map((f) => (f.top ? f.top.exp : 0)), 1);
+    return '<h2>门派</h2><div class="muted">按人数（含能收徒的师父数）排；点进去看入门路线和武功。</div>' +
+      '<div class="famgrid">' + all.map((f) => {
+        const pct = Math.round(((f.top ? f.top.exp : 0) / maxExp) * 100);
+        return '<a class="famcard" href="#/fam/' + enc(f.k) + '"><b>' + esc(f.k) + '</b>' +
+          '<span class="s">' + f.n + ' 人 · ' + f.teach + ' 位收徒 · ' + f.skills.size + ' 门武功</span>' +
+          '<span class="bar"><i style="width:' + Math.max(4, pct) + '%"></i></span>' +
+          '<span class="s">掌门 ' + (f.top ? esc(f.top.name) : '—') + (f.top ? ' · ' + f.top.exp.toLocaleString() : '') + '</span></a>';
+      }).join('') + '</div>' +
+      '<h3>门派对比（同名武功：哪个门派的师父教得最高）</h3>' + famCompare();
+  }
+  // 门派对比：同一门武功，哪个门派的师父教得最高（颜色深浅代替表格，手机上也能看）
+  function famCompare() {
+    const fs = Object.keys(D.fams).map(famStats).sort((a, b) => b.teach - a.teach || b.n - a.n);
+    const bySkill = new Map();
+    for (const f of fs) for (const [s, lv] of f.skills) {
+      if (!bySkill.has(s)) bySkill.set(s, new Map());
+      bySkill.get(s).set(f.k, lv);
+    }
+    const cols = [...bySkill].filter(([, m]) => m.size >= 3).sort((a, b) => b[1].size - a[1].size).slice(0, 14);
+    const top = Math.max(...cols.flatMap(([, m]) => [...m.values()]), 1);
+    const ncol = cols.length + 1;
+    return '<div class="cmp" style="grid-template-columns:repeat(' + ncol + ',minmax(38px,max-content))">' +
+      '<div class="h"></div>' + cols.map(([s]) => '<div class="h" title="' + esc_a(skName(s)) + '">' + esc(skName(s).slice(0, 4)) + '</div>').join('') +
+      fs.slice(0, 20).map((f) => '<div class="r"><a href="#/fam/' + enc(f.k) + '">' + esc(f.k) + '</a></div>' + cols.map(([s, m]) => {
+        const lv = m.get(f.k);
+        return '<div class="c' + (lv ? '' : ' na') + '" style="' + (lv ? 'background:rgba(106,170,255,' + (0.10 + 0.62 * (lv / top)).toFixed(2) + ')' : '') +
+          '" title="' + esc_a(f.k + ' · ' + skName(s) + '：' + (lv ? lv + ' 级' : '不教')) + '">' + (lv || '·') + '</div>';
+      }).join('')).join('') + '</div><div class="muted">颜色越亮表示该门派教这门武功教得越高；横排是至少三个门派都教的武功。</div>';
+  }
+
+  // ---------- 江湖全景图 ----------
+  // 布局由 web/wiki/atlas.mjs 离线算好（构建时写 <game>.atlas.json，几十 KB）：
+  // 每个区域一块「岛」，岛上每块地是一个房间，相邻的格子就是游戏里能直接走过去的两个房间。
+  let AT = null, AT_ERR = null;
+  function loadAtlas(done) {
+    if (AT) return done();
+    fetch(enc(game) + '.atlas.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((d) => { AT = d; done(); })
+      .catch((e) => { AT_ERR = e.message; done(); });
+  }
+  const TERN = { g: '草原', p: '平原', d: '沙漠', s: '雪地', v: '山谷', c: '城镇街区', i: '室内', o: '水域', x: '野外' };
+  const TWHY = {
+    c: '城里一间挨一间，绕着街排', i: '屋里的小间摆成方阵', g: '草原的路多是南北向，按一条条竖路排',
+    p: '平原的路多是东西向，横着排', d: '沙漠按沙丘一块一块摆', s: '雪地顺着山脊排', v: '山谷沿着山谷排', o: '水域顺着水系排', x: '按能走路的关系摆',
+  };
+  function atlasPage(q) {
+    const [reg, focus] = [q.split('?')[0], new URLSearchParams(q.split('?')[1] || '').get('r') || ''];
+    if (!AT) {
+      loadAtlas(() => { if (/^#\/atlas\b/.test(location.hash)) route(); });
+      return AT_ERR ? '<p class="muted">全景图没载入（' + esc(AT_ERR) + '）。</p>' : '<p class="muted">正在载入全景图…</p>';
+    }
+    if (!reg) return atlasIndex();
+    return atlasRegion(reg, focus);
+  }
+  function atlasIndex() {
+    const g = new Map();
+    for (const [k, a] of Object.entries(AT.regions)) {
+      const t = a.t || 'x';
+      if (!g.has(t)) g.set(t, []);
+      g.get(t).push([k, a]);
+    }
+    const order = ['c', 'g', 'p', 'd', 's', 'v', 'o', 'i', 'x'];
+    const ks = Object.keys(AT.regions);
+    const cells = ks.reduce((n, k) => n + AT.regions[k].r, 0);
+    const keep = ks.reduce((n, k) => n + AT.regions[k].k * AT.regions[k].r, 0) / cells;
+    return '<div class="atlashead"><h2>江湖全景图</h2>' +
+      '<p class="muted">' + ks.length + ' 块地方、' + cells + ' 个房间。每块地就是一个房间，挨着的两块地能直接走过去（' +
+      Math.round(keep) + '% 的出口画成了相邻格，剩下的用虚线补上）。点一块地看详情，也能从这儿带路过</p></div>' +
+      order.filter((t) => g.has(t)).map((t) => {
+        const es = g.get(t).sort((a, b) => b[1].r - a[1].r);
+        return '<h3>' + esc(TERN[t] || t) + ' <span class="muted">' + es.length + ' 处 · ' + esc(TWHY[t] || '') + '</span></h3>' +
+          '<div class="islgrid">' + es.map(([k, a]) => {
+            const mini = a.m.split(';').slice(0, 400).map((x) => { const [f, xy] = x.split('|'); const [x2, y2] = xy.split(',').map(Number); return [f, x2, y2]; });
+            return '<a class="isl" href="#/atlas/' + enc(k) + '"><b>' + esc(a.n) + '</b><span>' + a.r + ' 处</span>' +
+              '<svg class="islmini" viewBox="0 0 ' + a.w + ' ' + a.h + '" preserveAspectRatio="xMidYMid meet">' +
+              mini.map(([, x2, y2]) => '<rect x="' + x2 + '" y="' + y2 + '" width="1" height="1" />').join('') + '</svg></a>';
+          }).join('') + '</div>';
+      }).join('');
+  }
+  function atlasRegion(k, focus) {
+    const a = AT.regions[k];
+    if (!a) return notFound();
+    const fly = D.fly.find((p) => p.key === (a.f || '')) || {};
+    const cells = a.m.split(';').map((x) => { const [f, xy] = x.split('|'); const [cx, cy] = xy.split(',').map(Number); return { f, x: cx, y: cy }; });
+    const names = cells.map((c) => D.rooms[c.f] ? D.rooms[c.f].s : c.f.split('/').pop());
+    window.__atlas = { key: k, cells, names, a };
+    setTimeout(() => atlasDraw(), 0);
+    return '<div class="atlaswrap">' +
+      '<aside class="atlaslist">' +
+      '<div class="atlaslisthead"><select id="atlaskey">' + Object.keys(AT.regions).sort((x, y) => AT.regions[y].r - AT.regions[x].r)
+        .map((x) => '<option value="' + esc(x) + '"' + (x === k ? ' selected' : '') + '>' + esc(AT.regions[x].n) + '（' + AT.regions[x].r + '）</option>').join('') + '</select></div>' +
+      '<div class="atlasrooms">' + cells.map((c, i) => '<a href="#" data-atlasroom="' + esc(c.f) + '" class="aroom">' + esc(names[i]) + '</a>').join('') + '</div>' +
+      '</aside>' +
+      '<div class="atlasmain">' +
+      '<div class="atlasbar"><b>' + esc(a.n) + '</b><span class="muted">' + a.r + ' 处 · ' + esc(TERN[a.t] || '') + ' · 路画全了 ' + a.k + '%</span>' +
+      '<span class="legend"><i class="lo"></i>户外<i class="ln"></i>安全区<i class="li"></i>屋里</span>' +
+      (fly.room ? '<button class="mini" data-file="' + esc(fly.room) + '" data-go="fly ' + esc(a.f) + '">飞到' + esc(a.n) + '</button>' : '') +
+      '<span class="zbtns"><button class="mini" data-zoom="out">－</button><button class="mini" data-zoom="in">＋</button><button class="mini" data-zoom="fit">看全</button></span></div>' +
+      '<div class="atlascanvas" id="atlascanvas"><canvas></canvas><div class="atlashint">滚轮 / 双指缩放，按住拖动；点一块地看详情</div></div></div>' +
+      '<aside class="atlaspanel" id="atlaspanel"><div class="muted">点左边或图上的房间。</div></aside>' +
+      '</div>';
+  }
+
+  // ---------- 全景图的画布 ----------
+  const ACV = { cv: null, ctx: null, view: { s: 1, x: 0, y: 0 }, drag: null, sel: null, pinch: null };
+  function atlasDraw() {
+    const cv = document.querySelector('#atlascanvas canvas');
+    const wrap = document.querySelector('#atlascanvas');
+    if (!cv || !wrap || !window.__atlas) return;
+    const A = window.__atlas, cells = A.cells, n = cells.length;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const W = wrap.clientWidth, H = wrap.clientHeight;
+    if (!W || !H) return;
+    cv.width = W * dpr; cv.height = H * dpr;
+    cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    const c = cv.getContext('2d');
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (!ACV.cv) {   // 第一次：铺满
+      const pad = 24;
+      const s = Math.min((W - pad * 2) / Math.max(1, A.a.w), (H - pad * 2) / Math.max(1, A.a.h));
+      ACV.view = { s, x: (W - A.a.w * s) / 2, y: (H - A.a.h * s) / 2 };
+    }
+    ACV.cv = cv; ACV.ctx = c; ACV.data = A;
+    const v = ACV.view;
+    // 底板
+    c.clearRect(0, 0, W, H);
+    const bg = c.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#0d1117'); bg.addColorStop(1, '#0a0d12');
+    c.fillStyle = bg; c.fillRect(0, 0, W, H);
+    const at = new Map(cells.map((q) => [q.f, q]));
+    const px = (x) => v.x + x * v.s, py = (y) => v.y + y * v.s;
+    const lab = v.s > 16;
+    // 路：相邻格画实线，跳格画虚线（地图上看着不空）
+    for (const q of cells) {
+      const r = D.rooms[q.f];
+      if (!r) continue;
+      for (const [d, t] of Object.entries(r.e || {})) {
+        const o = at.get(t);
+        if (!o || t < q.f) continue;   // 双向只画一次
+        const [dx, dy] = ({ north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0], northeast: [1, -1], northwest: [-1, -1], southeast: [1, 1], southwest: [-1, 1] })[d] || [0, 0];
+        const adj = o.x === q.x + dx && o.y === q.y + dy;
+        c.beginPath();
+        c.moveTo(px(q.x + 0.5), py(q.y + 0.5));
+        c.lineTo(px(o.x + 0.5), py(o.y + 0.5));
+        c.strokeStyle = adj ? 'rgba(120,170,220,0.55)' : 'rgba(120,140,170,0.16)';
+        c.lineWidth = adj ? Math.max(1, v.s * 0.08) : 1;
+        if (!adj) c.setLineDash([3, 4]);
+        c.stroke();
+        if (!adj) c.setLineDash([]);
+      }
+    }
+    // 房间
+    for (const q of cells) {
+      const sel = ACV.sel === q.f;
+      const isHere = STATS && STATS.room === q.f;
+      const sz = Math.max(3, v.s * 0.72);
+      const rr = D.rooms[q.f] || {};
+      c.fillStyle = isHere ? '#ffd479' : sel ? '#79e0c0' : rr.nf ? '#3b3324' : rr.o ? '#1b3a2c' : '#1d2836';
+      c.strokeStyle = isHere ? '#ffe9b0' : sel ? '#a8ffe4' : rr.nf ? 'rgba(220,190,120,0.5)' : rr.o ? 'rgba(120,210,160,0.45)' : 'rgba(140,180,220,0.45)';
+      c.lineWidth = 1;
+      roundRect(c, px(q.x + 0.5) - sz / 2, py(q.y + 0.5) - sz / 2, sz, sz, Math.min(4, sz * 0.25));
+      c.fill(); c.stroke();
+    }
+    if (lab) {
+      c.font = '11px system-ui, -apple-system, "PingFang SC", sans-serif';
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      for (const q of cells) {
+        const s = (D.rooms[q.f] || {}).s || '';
+        c.fillStyle = 'rgba(210,225,240,0.85)';
+        c.fillText(s.length > 5 ? s.slice(0, 5) : s, px(q.x + 0.5), py(q.y + 1.25) + 8);
+      }
+    }
+    c.fillStyle = 'rgba(200,215,230,0.5)';
+    c.font = '12px system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'top';
+    c.fillText(A.a.n + ' · ' + A.a.r + ' 处', 10, 8);
+  }
+  function roundRect(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+  }
+  function atlasHit(mx, my) {
+    const A = ACV.data; if (!A) return null;
+    const v = ACV.view;
+    const gx = (mx - v.x) / v.s - 0.5, gy = (my - v.y) / v.s - 0.5;
+    let best = null, bd = 0.6;
+    for (const q of A.cells) {
+      const d = Math.max(Math.abs(q.x - gx), Math.abs(q.y - gy));
+      if (d < bd) { bd = d; best = q; }
+    }
+    return best;
+  }
+  function atlasSelect(f) {
+    ACV.sel = f;
+    atlasDraw();
+    const p = document.querySelector('#atlaspanel');
+    const r = D.rooms[f];
+    if (!p || !r) return;
+    const region = f.split('/')[2];
+    p.innerHTML = '<h3>' + esc(r.s) + '</h3><div class="muted">' + esc(regionName(region)) + ' · ' + esc(f) + '</div>' +
+      (r.n && r.n.length ? '<div class="apn">' + r.n.filter((o) => D.npcs[o]).slice(0, 8).map((o) => npcLink(o)).join('、') + '</div>' : '') +
+      goBox(f) +
+      '<div class="apexit">' + Object.entries(r.e || {}).map(([d, t]) => '<a href="#" data-atlasroom="' + esc(t) + '">' + esc(DIRS[d] || d) + ' ' + esc(roomName(t)) + '</a>').join('') + '</div>' +
+      '<p><a href="#/room/' + enc(f) + '">在百科里看这个房间 →</a></p>';
+  }
+  function atlasBind() {
+    const cv = document.querySelector('#atlascanvas canvas');
+    const sel = document.querySelector('#atlaskey');
+    if (sel) sel.onchange = () => { location.hash = '#/atlas/' + enc(sel.value); };
+    if (!cv) return;
+    const box = document.querySelector('#atlascanvas');
+    const zoomAt = (f, mx, my) => {
+      const v = ACV.view, ns = Math.max(2, Math.min(60, v.s * f));
+      v.x = mx - (mx - v.x) * (ns / v.s); v.y = my - (my - v.y) * (ns / v.s); v.s = ns;
+      atlasDraw();
+    };
+    box.addEventListener('wheel', (e) => { e.preventDefault(); const b = box.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - b.left, e.clientY - b.top); }, { passive: false });
+    cv.addEventListener('pointerdown', (e) => { ACV.drag = { x: e.clientX, y: e.clientY, vx: ACV.view.x, vy: ACV.view.y, moved: false }; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener('pointermove', (e) => {
+      const d = ACV.drag;
+      if (!d) return;
+      const dx = e.clientX - d.x, dy = e.clientY - d.y;
+      if (Math.abs(dx) + Math.abs(dy) > 4) d.moved = true;
+      ACV.view.x = d.vx + dx; ACV.view.y = d.vy + dy;
+      atlasDraw();
+    });
+    cv.addEventListener('pointerup', (e) => {
+      const d = ACV.drag; ACV.drag = null;
+      if (!d || d.moved) return;
+      const b = box.getBoundingClientRect();
+      const hit = atlasHit(e.clientX - b.left, e.clientY - b.top);
+      if (hit) atlasSelect(hit.f);
+    });
+    const fit = () => { ACV.cv = null; ACV.view = { s: 1, x: 0, y: 0 }; atlasDraw(); };
+    for (const b of document.querySelectorAll('[data-zoom]')) b.onclick = () => {
+      const z = b.dataset.zoom;
+      if (z === 'fit') return fit();
+      const r = box.getBoundingClientRect();
+      zoomAt(z === 'in' ? 1.3 : 1 / 1.3, r.width / 2, r.height / 2);
+    };
+    for (const a of document.querySelectorAll('[data-atlasroom]')) a.onclick = (e) => {
+      e.preventDefault();
+      const f = a.dataset.atlasroom;
+      const reg = f.split('/')[2];
+      if (AT.regions[reg] && reg !== window.__atlas.key) { location.hash = '#/atlas/' + enc(reg) + '?r=' + enc(f); return; }
+      atlasSelect(f);
+    };
+    window.addEventListener('resize', atlasDraw, { once: true });
+    atlasDraw();
+    if (STATS && STATS.room && window.__atlas.cells.some((q) => q.f === STATS.room)) atlasSelect(STATS.room);
   }
 
   function searchPage(q, page) {
@@ -493,7 +914,7 @@
     return h + '<p class="muted">数据在你打开这一页时从游戏里读出；<a href="#/me" data-reload="1">刷新</a>。</p>';
   }
 
-  const TABS = { '': '首页', me: '我的角色', skills: '武功', fams: '门派', npcs: '人物', items: '物品', rooms: '地点' };
+  const TABS = { '': '首页', me: '我的角色', atlas: '全景图', fams: '门派', find: '寻物', skills: '武功', npcs: '人物', items: '物品', rooms: '地点' };
   const TAB_OF = { skill: 'skills', fam: 'fams', npc: 'npcs', item: 'items', room: 'rooms', region: 'rooms' };
   function route() {
     if (!D) return;
@@ -514,7 +935,9 @@
       case 'rooms': html = roomsPage(); break;
       case 'region': html = region(key, page); break;
       case 'room': html = room(key); break;
-      case 'fams': html = famsPage(); break;
+      case 'fams': html = famOverview(); break;
+      case 'find': html = supplier(f, key, page); break;
+      case 'atlas': html = atlasPage(key); break;
       case 'me':
         html = mePage();
         askStats(() => { if (/^#\/me\b/.test(location.hash)) main.innerHTML = mePage(); }, true);
@@ -532,6 +955,7 @@
     const tab = TABS[kind] !== undefined ? kind : TAB_OF[kind] || (kind === 'search' ? 'x' : '');
     for (const a of document.querySelectorAll('nav a')) a.classList.toggle('on', a.dataset.t === tab);
     main.innerHTML = html;
+    if (kind === 'atlas' && key) atlasBind();
     if (!page) window.scrollTo(0, 0);
     document.title = (D.title || '') + ' 百科';
   }
@@ -623,5 +1047,5 @@
   main.innerHTML = '<p class="muted">正在载入…</p>';
   fetch(enc(game) + '.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((d) => {
     D = d; buildIndex(); route();
-  }).catch((e) => { main.innerHTML = '<p class="muted">载入失败（' + esc(e.message) + '）。离线时需要先在联网状态下打开过一次百科。</p>'; });
+  }).catch((e) => { console.error('WIKI_LOAD', e.stack || e.message); main.innerHTML = '<p class="muted">载入失败（' + esc(e.message) + '）。离线时需要先在联网状态下打开过一次百科。</p>'; });
 })();

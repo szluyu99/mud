@@ -13,6 +13,8 @@ nav::-webkit-scrollbar { display: none; }
 nav a { flex: none; padding: 7px 12px; color: #aaa; border-bottom: 2px solid transparent; }
 nav a.on { color: #fff; border-color: #6af; }
 main { max-width: 760px; margin: 0 auto; padding: 10px 12px 60px; }
+/* 宽屏（PC / 横放的平板）：百科放宽一些，全景图这类要多看几列的地方才好用 */
+@media (min-width: 1100px) { main { max-width: 1080px; } }
 .muted { color: #888; font-size: 13px; }
 .row { display: block; padding: 9px 10px; border-bottom: 1px solid #222; color: inherit; }
 .row:active { background: #1d1d1d; }
@@ -61,3 +63,99 @@ ul.how { margin: 2px 0 2px 0; padding-left: 16px; border: 0; }
 ul.how li { margin: 1px 0; }
 .rowb .go { margin: -4px 0 6px 10px; }
 .rowb .go button { padding: 2px 10px; font-size: 13px; }
+
+/* ================= 寻物（反向索引） ================= */
+.ahead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; }
+.ahead h2 { margin: 0; }
+.ahead a { font-size: 13px; }
+.famgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 10px; }
+.famcard { display: block; padding: 12px; border: 1px solid #2c2c2c; border-radius: 8px; background: #181818; color: inherit; }
+.famcard b { display: block; color: #9cf; font-size: 16px; }
+.famcard .s { display: block; color: #888; font-size: 13px; }
+.famcard .bar { height: 6px; border-radius: 3px; margin: 8px 0 4px; background: #232323; overflow: hidden; }
+.famcard .bar i { display: block; height: 100%; background: linear-gradient(90deg, #4a7, #9cf); }
+.sectrow { display: block; padding: 8px 0; border-bottom: 1px solid #222; color: inherit; }
+.sectrow b { color: #eee; font-weight: 500; }
+.sectrow .b2 { display: block; height: 5px; border-radius: 3px; background: #232323; overflow: hidden; margin-top: 4px; }
+.sectrow .b2 i { display: block; height: 100%; background: #6af; }
+/* 门派对比矩阵 */
+.cmp { display: grid; gap: 2px; font-size: 13px; overflow-x: auto; padding-bottom: 2px; }
+.cmp .h { color: #9cf; font-weight: 500; padding: 6px 4px; white-space: nowrap; }
+.cmp .r { color: #aaa; padding: 6px 4px; white-space: nowrap; }
+.cmp .c { padding: 6px 2px; text-align: center; border-radius: 4px; color: #dfe; }
+.cmp .c.na { color: #444; }
+/* 书单 */
+.bookrow { border: 1px solid #2a2a2a; border-radius: 8px; padding: 10px; margin: 8px 0; background: #171717; }
+.bookrow .bh { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.bookrow .bh .r { color: #fc6; font-size: 13px; }
+.bookrow .list div { display: flex; gap: 8px; align-items: baseline; padding: 3px 0; }
+.bookrow .list .n { color: #ddd; flex: 1; min-width: 0; }
+.bookrow .list .from { color: #888; font-size: 13px; }
+.bookrow .list .acts { display: flex; gap: 4px; }
+button.mini { background: #24384c; color: #cde; border: 0; border-radius: 5px; padding: 2px 9px; font-size: 12px; cursor: pointer; white-space: nowrap; }
+button.mini:active { opacity: .6; }
+.cards2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.cards2 a { display: block; padding: 12px; border: 1px solid #2c2c2c; border-radius: 8px; background: #181818; color: inherit; }
+.cards2 a b { display: block; color: #9cf; font-size: 15px; }
+.cards2 a span { color: #888; font-size: 13px; }
+.wherebox { padding: 6px 0; }
+
+/* ================= 江湖全景图 ================= */
+.atlashead h2 { margin: 4px 0; }
+.islgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.isl { display: flex; flex-direction: column; align-items: center; padding: 10px 8px; border: 1px solid #2c2c2c; border-radius: 8px; background: #171717; color: inherit; }
+.isl b { color: #9cf; font-size: 15px; }
+.isl span { color: #888; font-size: 12px; }
+.islmini { display: block; width: 100%; height: 64px; margin-bottom: 6px; }
+.islmini rect { fill: #2c4a68; }
+.atlaswrap { display: grid; grid-template-columns: 216px minmax(0, 1fr) 270px; gap: 12px; align-items: start; }
+.atlaslist, .atlaspanel { border: 1px solid #262626; border-radius: 10px; background: #161616; max-height: calc(100vh - 110px); overflow: auto; }
+.atlaslisthead { padding: 8px; border-bottom: 1px solid #262626; position: sticky; top: 0; background: #161616; z-index: 1; }
+.atlaslisthead select { width: 100%; background: #222; color: #ddd; border: 1px solid #333; border-radius: 6px; padding: 5px; font-size: 14px; }
+.atlasrooms { padding: 4px 0; }
+.aroom { display: block; padding: 5px 10px; color: #bbb; font-size: 14px; }
+.aroom:hover { background: #1d232b; color: #fff; }
+.atlasmain { min-width: 0; }
+.atlasbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.atlasbar .zbtns { margin-left: auto; display: flex; gap: 4px; }
+.atlascanvas { position: relative; height: min(72vh, 760px); border: 1px solid #262626; border-radius: 10px; overflow: hidden; background: #0d1117; cursor: grab; touch-action: none; }
+.atlascanvas:active { cursor: grabbing; }
+.atlascanvas canvas { display: block; }
+.atlashint { position: absolute; bottom: 6px; left: 10px; color: #556; font-size: 12px; pointer-events: none; }
+.atlaspanel { padding: 10px 12px; font-size: 14px; }
+.atlaspanel h3 { margin: 0 0 2px; border: 0; padding: 0; font-size: 17px; color: #fff; }
+.atlaspanel .apn { margin: 6px 0; color: #bbb; font-size: 13px; line-height: 1.7; }
+.atlaspanel .apexit { display: grid; gap: 2px; margin: 8px 0; }
+.atlaspanel .apexit a { color: #8cf; font-size: 13px; }
+/* 窄屏：全景图改成上下排（列表折叠成下拉、右侧详情挪到图下面） */
+@media (max-width: 900px) {
+  .atlaswrap { grid-template-columns: 1fr; }
+  .atlaslist { max-height: 148px; }
+  .atlasrooms { display: flex; flex-wrap: wrap; gap: 2px 8px; padding: 6px; }
+  .aroom { padding: 3px 6px; }
+  .atlascanvas { height: min(58vh, 520px); }
+  .atlaspanel { max-height: none; }
+  .cmp { font-size: 12px; }
+}
+@media (max-width: 520px) {
+  .famgrid { grid-template-columns: 1fr 1fr; }
+  .cards2 { grid-template-columns: 1fr; }
+}
+
+/* 寻物表格：名字 / 数值 / 出处 / 动作 四列，窄屏时出处折到第二行 */
+table.find { width: 100%; }
+table.find td { vertical-align: middle; }
+table.find td.n { color: #fc6; font-size: 13px; white-space: nowrap; }
+table.find td:nth-child(3) { color: #999; font-size: 13px; }
+table.find tr:active { background: #1a1a1a; }
+.cards2 a.c2 b { color: #9cf; }
+@media (max-width: 560px) {
+  table.find td:nth-child(3) { max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+/* 全景图图例 */
+.legend { display: inline-flex; align-items: center; gap: 3px; color: #7d8b9a; font-size: 12px; }
+.legend i { width: 10px; height: 10px; border-radius: 2px; margin-left: 6px; display: inline-block; }
+.legend i.lo { background: #1b3a2c; border: 1px solid rgba(120,210,160,.6); }
+.legend i.ln { background: #3b3324; border: 1px solid rgba(220,190,120,.6); }
+.legend i.li { background: #1d2836; border: 1px solid rgba(140,180,220,.6); }
