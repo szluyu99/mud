@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
 import { spawn, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const MODE = arg('--mode', 'quick');
@@ -22,6 +23,8 @@ const CONC = +(process.env.CONCURRENCY || 6);
 // 本地服务把 WWW 直接挂在根上（线上才是 /mud/ 前缀）
 const BASE = `http://127.0.0.1:${PORT}/`;
 const RUNS = path.join(DATA, 'runs');
+// 子进程用本脚本所在目录（容器里是 /opt/runner/ops，这样 playwright-core 才解析得到）
+const OPS = path.dirname(fileURLToPath(import.meta.url));
 
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 const runDir = path.join(RUNS, stamp);
@@ -34,7 +37,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function refresh() {
   if (process.env.SKIP_BUILD) { log('skip build'); return { built: false }; }
   const t0 = Date.now();
-  const git = (args) => spawnSync('git', ['-C', REPO, ...args], { encoding: 'utf8' });
+  const git = (args) => spawnSync('git', ['-c', 'safe.directory=*', '-C', REPO, ...args], { encoding: 'utf8' });
   const isRepo = fs.existsSync(path.join(REPO, '.git'));
   let rev = '';
   if (isRepo) {
@@ -101,7 +104,7 @@ function inspectJobs() {
   for (const g of GAMES) for (const s of SIZES) {
     const out = path.join(runDir, `inspect_${g}_${s}`);
     jobs.push({
-      cmd: ['node', 'ops/inspect.mjs', '--site', BASE, '--games', g, '--sizes', s, '--out', out, ...(MODE === 'full' ? [] : ['--quick'])],
+      cmd: ['node', path.join(OPS, 'inspect.mjs'), '--site', BASE, '--games', g, '--sizes', s, '--out', out, ...(MODE === 'full' ? [] : ['--quick'])],
       meta: { stage: 'inspect', game: g, size: s, out }, timeout: 900000,
     });
   }
@@ -121,7 +124,7 @@ function playJobs() {
     ]
     : [{ style: 'sword', city: 'city', tier: 2, route: 'elite' }];
   return plan.map((p) => ({
-    cmd: ['node', 'ops/play.mjs', p.style, p.city],
+    cmd: ['node', path.join(OPS, 'play.mjs'), p.style, p.city],
     env: { BASE, TIER: String(p.tier), ROUTE: p.route },
     meta: { stage: 'play', ...p }, timeout: 1500000,
   }));

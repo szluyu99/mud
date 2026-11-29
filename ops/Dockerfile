@@ -18,6 +18,6 @@ RUN npm install --omit=dev --no-audit --no-fund \
     && npx playwright-core install --with-deps chromium \
     && npx playwright-core install chromium
 
-COPY . /opt/runner/
-
-CMD ["node", "/opt/runner/nightly.mjs"]
+# ops 代码不烤进镜像：运行时常驻容器把仓库里的 ops 挂到 /opt/runner/ops，
+# 这样改脚本只要 push，下一轮就生效（不需要重建镜像）。
+CMD ["node", "/opt/runner/ops/nightly.mjs"]
