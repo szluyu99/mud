@@ -87,8 +87,9 @@ async function runJobs(jobs, tag) {
       let parsed = null;
       const jsonLine = out.buf.trim().split('\n').filter((l) => l.startsWith('{')).pop();
       if (jsonLine) { try { parsed = JSON.parse(jsonLine); } catch (e) { /* 不是 JSON 就算了 */ } }
-      results.push({ ...job.meta, code: out.code, secs, parsed, tail: out.buf.slice(-700) });
-      log(` ${tag} ${out.code === 0 ? 'ok ' : 'FAIL'} ${JSON.stringify(job.meta)} ${secs}s`);
+      const okCodes = job.okCodes || [0];
+      results.push({ ...job.meta, code: out.code, ok: okCodes.includes(out.code), secs, parsed, tail: out.buf.slice(-700) });
+      log(` ${tag} ${okCodes.includes(out.code) ? 'ok ' : 'FAIL'} ${JSON.stringify(job.meta)} ${secs}s`);
       if (job.onDone) job.onDone(out, parsed);
     }
   };
@@ -138,7 +139,7 @@ function lintJobs() {
     cmd: ['node', path.join(OPS, 'lint.mjs'), '--lib', path.join(REPO, 'games', g, 'mudlib'), '--compose', g === 'zjmud' ? '' : 'zjmud,' + g,
       '--driver', process.env.DRIVER || path.join(REPO, 'web/driver'), '--jobs', String(Math.min(24, CONC * 4)),
       '--out', path.join(runDir, `lint_${g}.json`)].filter((x, idx, a) => !(x === '--compose' && a[idx + 1] === '')),
-    meta: { stage: 'lint', game: g }, timeout: 1800000,
+    meta: { stage: 'lint', game: g }, okCodes: [0, 1], timeout: 1800000,
   }));
 }
 
@@ -182,6 +183,7 @@ function report(ctx) {
   }
   for (const r of ctx.lints) {
     const j = r.parsed || {};
+    if (!r.parsed) { bad.push(`${r.game} 编译巡检没跑起来（退出码 ${r.code}）：${(r.tail || '').slice(-120)}`); continue; }
     const fresh = (j.bad || []).filter((b) => !LINT_ALLOW.some((re) => re.test(b.file)));
     const base = readBaseline(r.game);
     for (const b of fresh) if (!base.includes(b.file)) bad.push(`${r.game} 编译不过：${b.file} ${b.err.slice(0, 120)}`);
@@ -215,7 +217,7 @@ ${ctx.inspects.map((r) => { const j = r.parsed || {}; const res = j.results?.[0]
 </table>
 <h2>LPC 编译巡检</h2>
 <table><tr><th>mudlib</th><th>文件</th><th>通过</th><th>不过</th><th>新增</th><th>耗时</th></tr>
-${(ctx.lints || []).map((r) => { const j = r.parsed || {}; const fresh = (j.bad || []).filter((b) => !LINT_ALLOW.some((re) => re.test(b.file))); const base = readBaseline(r.game); const added = fresh.filter((b) => !base.includes(b.file)); return `<tr><td>${esc(r.game)}</td><td>${j.files || '-'}</td><td>${j.ok || '-'}</td><td class="${fresh.length ? 'bad' : 'ok'}">${fresh.length}</td><td>${added.length}</td><td>${Math.round((j.ms || 0) / 1000)}s</td></tr>`; }).join('') || '<tr><td colspan="6" class="mut">快速模式不跑</td></tr>'}
+${(ctx.lints || []).map((r) => { const j = r.parsed || {}; const fresh = (j.bad || []).filter((b) => !LINT_ALLOW.some((re) => re.test(b.file))); const base = readBaseline(r.game); const added = fresh.filter((b) => !base.includes(b.file)); return `<tr><td>${esc(r.game)}</td><td>${j.files || '-'}</td><td>${j.ok || '-'}</td><td class="${fresh.length ? 'bad' : 'ok'}">${j.ok ? fresh.length : '-'}</td><td>${added.length}</td><td>${Math.round((j.ms || 0) / 1000)}s</td></tr>`; }).join('') || '<tr><td colspan="6" class="mut">快速模式不跑</td></tr>'}
 </table>
 ${(ctx.lints || []).flatMap((r) => { const j = r.parsed || {}; const base = readBaseline(r.game); return (j.bad || []).filter((b) => !LINT_ALLOW.some((re) => re.test(b.file)) && !base.includes(b.file)).map((b) => `<div class="bad"><code>${esc(b.file)}</code> ${esc(b.err)}</div>`); }).join('')}
 <h2>远征跑局（只点按钮）</h2>
