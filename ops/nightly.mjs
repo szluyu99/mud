@@ -11,7 +11,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
-const MODE = arg('--mode', 'quick');
+let MODE = arg('--mode', 'quick');
 const LOOP = process.argv.includes('--loop');
 // 三个目录放在同一个挂载点下面（/srv 是宿主 /ssd1/mud-ops）；不要把 /srv/www 单独挂载，
 // 构建脚本会先 rmdir 输出目录，挂载点删不掉会 EBUSY。
@@ -130,6 +130,18 @@ function playJobs() {
   }));
 }
 
+// ---------- 5.5 LPC 编译巡检（全量模式才跑，逐文件 lpcc，抓语法/继承错误） ----------
+const LINT_ALLOW = [/^adm\/daemons\/network\//, /^adm\/daemons\/versiond\.c$/, /^shadow\/telnet\.c$/, /^adm\/daemons\/payd\.c$/];
+function lintJobs() {
+  if (MODE !== 'full') return [];
+  return ['zjmud', 'zjrogue'].map((g) => ({
+    cmd: ['node', path.join(OPS, 'lint.mjs'), '--lib', path.join(REPO, 'games', g, 'mudlib'), '--compose', g === 'zjmud' ? '' : 'zjmud,' + g,
+      '--driver', process.env.DRIVER || path.join(REPO, 'web/driver'), '--jobs', String(Math.min(24, CONC * 4)),
+      '--out', path.join(runDir, `lint_${g}.json`)].filter((x, idx, a) => !(x === '--compose' && a[idx + 1] === '')),
+    meta: { stage: 'lint', game: g }, timeout: 1800000,
+  }));
+}
+
 // ---------- 6. 线上探活（GitHub Pages 那份） ----------
 async function prodCanary() {
   // 线上那份（GitHub Pages）探活：用 curl，代理走 PROD_PROXY（容器里直连不出去）
@@ -147,6 +159,15 @@ async function prodCanary() {
   return out;
 }
 
+function readBaseline(game) {
+  try { return JSON.parse(fs.readFileSync(path.join(DATA, 'lint-baseline', game + '.json'), 'utf8')); } catch (e) { return []; }
+}
+function saveBaseline(game, bad) {
+  const dir = path.join(DATA, 'lint-baseline');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, game + '.json'), JSON.stringify([...new Set(bad)].sort(), null, 1));
+}
+
 // ---------- 7. 汇总报告 ----------
 function report(ctx) {
   const bad = [];
@@ -158,6 +179,12 @@ function report(ctx) {
   for (const r of ctx.plays) {
     const j = r.parsed;
     if (!j?.ok) bad.push(`${r.style} ${r.city} 险${r.tier} ${r.route} 没打通：${j?.stuck || '异常'}（${j?.seconds}s）`);
+  }
+  for (const r of ctx.lints) {
+    const j = r.parsed || {};
+    const fresh = (j.bad || []).filter((b) => !LINT_ALLOW.some((re) => re.test(b.file)));
+    const base = readBaseline(r.game);
+    for (const b of fresh) if (!base.includes(b.file)) bad.push(`${r.game} 编译不过：${b.file} ${b.err.slice(0, 120)}`);
   }
   for (const c of ctx.prod) if (c.status !== 200) bad.push(`线上 ${c.url} 返回 ${c.status || c.error}`);
 
@@ -186,6 +213,11 @@ ${bad.length ? '<ul>' + bad.map((b) => `<li>${esc(b)}</li>`).join('') + '</ul>' 
 <table><tr><th>游戏</th><th>尺寸</th><th>状态</th><th>格底</th><th>面板顶</th><th>页高</th><th>结论</th><th>截图</th></tr>
 ${ctx.inspects.map((r) => { const j = r.parsed || {}; const res = j.results?.[0] || {}; const cells = res.cells || []; return `<tr><td>${esc(r.game)}</td><td>${esc(r.size)}</td><td>${esc(res.st || '')}</td><td>${cells.length ? Math.max(...cells.map((c) => c.bottom)) : '-'}</td><td>${res.cmds ? res.cmds.y : '-'}</td><td>${res.docH || '-'}</td><td class="${r.code === 0 ? 'ok' : 'bad'}">${r.code === 0 ? '通过' : '有问题'}</td><td>${shot(r) ? `<a href="${shot(r)}">图</a>` : ''}</td></tr>`; }).join('')}
 </table>
+<h2>LPC 编译巡检</h2>
+<table><tr><th>mudlib</th><th>文件</th><th>通过</th><th>不过</th><th>新增</th><th>耗时</th></tr>
+${(ctx.lints || []).map((r) => { const j = r.parsed || {}; const fresh = (j.bad || []).filter((b) => !LINT_ALLOW.some((re) => re.test(b.file))); const base = readBaseline(r.game); const added = fresh.filter((b) => !base.includes(b.file)); return `<tr><td>${esc(r.game)}</td><td>${j.files || '-'}</td><td>${j.ok || '-'}</td><td class="${fresh.length ? 'bad' : 'ok'}">${fresh.length}</td><td>${added.length}</td><td>${Math.round((j.ms || 0) / 1000)}s</td></tr>`; }).join('') || '<tr><td colspan="6" class="mut">快速模式不跑</td></tr>'}
+</table>
+${(ctx.lints || []).flatMap((r) => { const j = r.parsed || {}; const base = readBaseline(r.game); return (j.bad || []).filter((b) => !LINT_ALLOW.some((re) => re.test(b.file)) && !base.includes(b.file)).map((b) => `<div class="bad"><code>${esc(b.file)}</code> ${esc(b.err)}</div>`); }).join('')}
 <h2>远征跑局（只点按钮）</h2>
 <table><tr><th>流派</th><th>城市</th><th>难度</th><th>路线</th><th>结果</th><th>用时</th><th>声望</th></tr>
 ${ctx.plays.map((r) => { const j = r.parsed || {}; return `<tr><td>${esc(r.style)}</td><td>${esc(r.city)}</td><td>险${esc(r.tier)}</td><td>${esc(r.route)}</td><td class="${j.ok ? 'ok' : 'bad'}">${j.ok ? '通关' : esc(j.stuck || '失败')}</td><td>${j.seconds || '-'}s</td><td>${j.prestige || 0}</td></tr>`; }).join('')}
@@ -199,7 +231,7 @@ ${ctx.inspects.map((r) => { const s = shot(r); return s ? `<figure><img src="${s
 </div>
 <p class="mut">数据：<code>${esc(DATA)}/runs/${esc(stamp)}</code></p>
 </main></body></html>`;
-  const sum = { when: ctx.when, mode: MODE, rev: ctx.rev, problems: bad, inspects: ctx.inspects.map(({ tail, buf, ...r }) => r), plays: ctx.plays, prod: ctx.prod };
+  const sum = { when: ctx.when, mode: MODE, rev: ctx.rev, problems: bad, lints: (ctx.lints || []).map(({ tail, ...r }) => r), inspects: ctx.inspects.map(({ tail, buf, ...r }) => r), plays: ctx.plays, prod: ctx.prod };
   fs.writeFileSync(path.join(runDir, 'report.html'), html);
   fs.writeFileSync(path.join(runDir, 'summary.json'), JSON.stringify(sum, null, 1));
   // 最新的软链；旧的运行目录只留最近 14 次
@@ -229,20 +261,25 @@ async function once() {
   const t0 = Date.now();
   const { built, rev } = refresh();
   const srv = await serve();
-  let inspects = [], plays = [], prod = [];
+  let inspects = [], lints = [], plays = [], prod = [];
   try {
     inspects = await runJobs(inspectJobs(), 'inspect');
+    lints = await runJobs(lintJobs(), 'lint');
+    for (const r of lints) if (r.parsed?.bad) saveBaseline(r.game, r.parsed.bad.map((b) => b.file));
     plays = await runJobs(playJobs(), 'play');
     prod = await prodCanary();
   } finally { srv.close(); }
-  const bad = report({ when: new Date().toISOString(), rev, inspects, plays, prod });
+  const bad = report({ when: new Date().toISOString(), rev, inspects, lints, plays, prod });
   log(`本轮结束：${bad.length} 个问题，${((Date.now() - t0) / 1000 / 60).toFixed(1)} 分钟，产物 ${runDir}`);
   return bad.length;
 }
 
 if (LOOP) {
-  for (;;) {
+  // 起来先跑一轮快速检查（确认环境是好的），之后每天 03:30 跑全量
+  MODE = process.env.LOOP_FIRST_FULL ? 'full' : 'quick';
+  for (let round = 0; ; round++) {
     const bad = await once().catch((e) => { log('本轮异常', e.message); return 1; });
+    MODE = 'full';
     const now = new Date();
     const next = new Date(now);
     next.setHours(3, 30, 0, 0);
