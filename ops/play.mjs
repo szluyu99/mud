@@ -4,7 +4,7 @@
 import { newPlayer, beBorn, closeDialogs, sleep, send, room, text, barText, launch } from './browser.mjs';
 
 const STYLE = { sword: '剑客', fist: '拳师', blade: '刀客' };
-const END = /完成！|摸出一件宝物|人跑了|你被打倒|远征中倒下了|命都用完|倒了下去/;
+const END = /完成！|摸出一件宝物|人跑了|你被打倒|远征中倒下了|命都用完|倒了下去|守住了|这一趟镖送到了|镖师倒下了/;
 
 export async function playOne(browser, o = {}) {
   const base = (o.base || process.env.BASE || 'http://127.0.0.1:8080/mud/').replace(/\/?$/, '/');
