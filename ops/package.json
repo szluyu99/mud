@@ -1,0 +1,9 @@
+{
+  "name": "mud-ops-runner",
+  "private": true,
+  "type": "module",
+  "description": "开发机常驻任务：界面巡检 + 远征自动跑局 + 站点自检",
+  "dependencies": {
+    "playwright-core": "1.65.1"
+  }
+}
