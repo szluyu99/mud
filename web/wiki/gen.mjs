@@ -222,6 +222,17 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     return { fly: r.from, steps };
   };
 
+  // 有些 NPC 在 create() 里用 NPC_D->generate_cn_name() 随机取名（巡捕、镖师一类），
+  // 百科里读到的是生成时的那个名字，标一下免得让人以为是数据错了。
+  const randCache = new Map();
+  const randName = (f) => {
+    if (randCache.has(f)) return randCache.get(f);
+    let v = 0;
+    try { v = /generate_cn_name\s*\(/.test(fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8')) ? 1 : 0; } catch (e) { v = 0; }
+    randCache.set(f, v);
+    return v;
+  };
+
   // npcs
   const npcs = {};
   for (const n of raw.npc) {
@@ -229,7 +240,7 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     const sk = {};
     for (const [k, v] of Object.entries(n.sk || {})) if (typeof v === 'number') sk[k] = v;
     npcs[f] = {
-      name: plain(n.name), id: (n.ids || [])[0] || '', nick: plain(n.nick), title: plain(n.title),
+      name: plain(n.name), id: (n.ids || [])[0] || '', nick: plain(n.nick), title: plain(n.title), rand: randName(f),
       gender: typeof n.gender === 'string' ? n.gender : '', age: num(n.age), exp: num(n.exp), qi: num(n.qi), neili: num(n.neili),
       shen: num(n.shen), long: plain(n.long),
       fam: n.fam && typeof n.fam.n === 'string' ? { n: plain(n.fam.n), g: num(n.fam.g), t: plain(n.fam.t) } : null,

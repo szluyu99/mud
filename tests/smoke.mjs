@@ -234,6 +234,22 @@ async function zjmudExtras(page, ctx) {
   const lg = await p2.evaluate(() => ({ dots: document.querySelectorAll('.legend i.mn,.legend i.mt,.legend i.ms').length,
     layers: document.querySelectorAll('[data-layer]').length }));
   check('zjmud: wiki 全景图 has layer buttons and a dot legend', lg.dots === 3 && lg.layers === 3, JSON.stringify(lg));
+  // 悬停小卡片：鼠标停在一个格子上，要能看见这间房里有谁、卖什么
+  const hv = await (async () => {
+    const cbox = await p2.locator('#atlascanvas').boundingBox();
+    for (let i = 0; i < 90; i++) {
+      await p2.mouse.move(cbox.x + 18 + (i % 12) * 28, cbox.y + 18 + Math.floor(i / 12) * 32);
+      await p2.waitForTimeout(35);
+      const t = await p2.evaluate(() => { const h = document.querySelector('#atlashover'); return h && h.style.display === 'block' ? h.innerText : ''; });
+      if (/个出口/.test(t)) return t.replace(/\s+/g, ' ');
+    }
+    return '';
+  })();
+  check('zjmud: wiki 全景图 hover gives a card for a cell', /个出口/.test(hv), hv.slice(0, 60));
+  // 寻物「商人」按地方分组
+  await p2.evaluate(() => { location.hash = '#/find/seller'; });
+  const sellOk = await until(p2, () => document.querySelectorAll('main h3').length > 5, 8000);
+  check('zjmud: wiki 寻物 groups merchants by region', sellOk && /扬州|长安|北京/.test(await p2.evaluate(() => [...document.querySelectorAll('main h3')].map((x) => x.textContent).join(' '))), await p2.evaluate(() => String(document.querySelectorAll('main table.find tr').length) + ' rows'));
   await p2.evaluate(() => { location.hash = '#/fam/华山派'; });
   await until(p2, () => !!document.querySelector('main a.btn'), 5000);
   const famBtn = await p2.evaluate(() => { const a = document.querySelector('main a.btn'); return a ? a.getAttribute('href') : ''; });

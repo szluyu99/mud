@@ -352,7 +352,8 @@
     if (!n) return notFound();
     const shen = n.shen > 0 ? '正 ' + n.shen : n.shen < 0 ? '邪 ' + -n.shen : '';
     return '<h2>' + esc(n.name) + (n.nick ? ' <span class="muted">「' + esc(n.nick) + '」</span>' : '') + '</h2>' +
-      '<div class="muted">' + esc(n.title) + (n.id ? ' · ' + esc(n.id) : '') + '</div>' +
+      '<div class="muted">' + esc(n.title) + (n.id ? ' · ' + esc(n.id) : '') +
+        (n.rand ? ' · 名字每次进游戏随机（这类 NPC 的 name 由 NPC_D->generate_cn_name 生成）' : '') + '</div>' +
       kv([['门派', n.fam ? link('fam', n.fam.n, n.fam.n) + ' 第 ' + n.fam.g + ' 代' + (n.fam.t ? ' ' + esc(n.fam.t) : '') : ''],
         ['收徒', n.teach && n.fam ? '可以拜师（apprentice ' + esc(n.id) + '）' : ''], ['性别', esc(n.gender)], ['年龄', n.age],
         ['经验', n.exp.toLocaleString()], ['气血', n.qi], ['内力', n.neili], ['神', shen]]) +
@@ -509,6 +510,8 @@
   function supplier(f, kind, page) {
     let pool = Object.entries(D.items);
     let title = '', list = null, more = null;
+    const top = '<div class="chips">' + [['', '按用途'], ['book', '秘籍'], ['weapon', '武器'], ['armor', '防具'], ['food', '吃喝'], ['seller', '商人']]
+      .map(([v, t]) => '<a class="' + (v === kind ? 'on' : '') + '" href="#/find' + (v ? '/' + v : '') + '">' + t + '</a>').join('') + '</div>';
     if (kind === 'book') {
       title = '秘籍：按武功排';
       pool = pool.filter(([, i]) => i.book);
@@ -527,16 +530,26 @@
       pool = pool.filter(([, i]) => i.food || i.water);
       pool.sort((a, b) => (b[1].food + b[1].water * 40) - (a[1].food + a[1].water * 40));
     } else if (kind === 'seller') {
-      title = '卖货的人';
       const es = Object.entries(D.npcs).filter(([, n]) => n.sell.length && n.at.length);
       es.sort((a, b) => b[1].sell.length - a[1].sell.length);
-      list = es.map(([f, n]) => ({ npc: f, n }));
+      const byReg = new Map();
+      for (const e of es) {
+        const rg = regionOf(e[1].at[0]);
+        if (!byReg.has(rg)) byReg.set(rg, []);
+        byReg.get(rg).push(e);
+      }
+      const groups = [...byReg].sort((a, b) => b[1].length - a[1].length);
+      return '<h2>寻物</h2>' + top + '<div class="muted">' + es.length + ' 个卖货的人，按所在地方分组；点「去」直接带路。' +
+        '<span class="chips" style="margin-left:8px">' + groups.slice(0, 8).map(([rg, arr]) => '<a href="#reg-' + esc(rg) + '">' + esc(regionName(rg)) + ' ' + arr.length + '</a>').join('') + '</span></div>' +
+        groups.map(([rg, arr]) => '<h3 id="reg-' + esc(rg) + '">' + esc(regionName(rg)) + ' <span class="muted">' + arr.length + ' 人</span></h3>' +
+          '<table class="find">' + arr.map(([f, n]) => '<tr><td>' + npcLink(f) + '</td><td>' + roomLink(n.at[0]) + '</td>' +
+            '<td class="n">' + n.sell.length + ' 样</td>' +
+            '<td>' + (n.sell.slice(0, 3).map(itemName).join('、') || '') + (n.sell.length > 3 ? '…' : '') + '</td>' +
+            '<td>' + goBtn(n.at[0], '去') + '</td></tr>').join('') + '</table>').join('');
     } else {
       // 默认：按用途找
       return supplyStart();
     }
-    const top = '<div class="chips">' + [['', '按用途'], ['book', '秘籍'], ['weapon', '武器'], ['armor', '防具'], ['food', '吃喝'], ['seller', '商人']]
-      .map(([v, t]) => '<a class="' + (v === kind ? 'on' : '') + '" href="#/find' + (v ? '/' + v : '') + '">' + t + '</a>').join('') + '</div>';
     const P = 40, end = Math.min(pool.length, (page + 1) * P);
     let body = '';
     if (list && list.some((x) => x.g)) {
@@ -742,7 +755,7 @@
       (fly.room ? '<button class="mini" data-file="' + esc(fly.room) + '" data-go="fly ' + esc(a.f) + '">飞到' + esc(a.n) + '</button>' : '') +
       '<input id="atlasq" placeholder="在这块地方里找…" autocomplete="off">' +
       '<span class="zbtns"><button class="mini" data-zoom="out">－</button><button class="mini" data-zoom="in">＋</button><button class="mini" data-zoom="fit">看全</button></span></div>' +
-      '<div class="atlascanvas" id="atlascanvas"><canvas></canvas><div class="atlashint">滚轮 / 双指缩放，按住拖动；点一块地看详情</div></div></div>' +
+      '<div class="atlascanvas" id="atlascanvas"><canvas></canvas><div class="atlashint">滚轮 / 双指缩放，按住拖动；点一块地看详情</div><div class="atlashover" id="atlashover"></div></div></div>' +
       '<aside class="atlaspanel" id="atlaspanel"><div class="muted">点左边或图上的房间。</div></aside>' +
       '</div>';
   }
@@ -896,9 +909,37 @@
     };
     box.addEventListener('wheel', (e) => { e.preventDefault(); const b = box.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - b.left, e.clientY - b.top); }, { passive: false });
     cv.addEventListener('pointerdown', (e) => { ACV.drag = { x: e.clientX, y: e.clientY, vx: ACV.view.x, vy: ACV.view.y, moved: false }; cv.setPointerCapture(e.pointerId); });
+    // 鼠标悬停在某个格子上时给一张小卡片：谁在这儿、卖什么、几个出口
+    const hov = document.querySelector('#atlashover');
+    const showHover = (e) => {
+      const b = box.getBoundingClientRect();
+      const hit = atlasHit(e.clientX - b.left, e.clientY - b.top);
+      if (!hit || !hov) { if (hov) hov.style.display = 'none'; return; }
+      const r = D.rooms[hit.f] || {};
+      const who = (r.n || []).filter((o) => D.npcs[o]);
+      const shops = who.filter((o) => D.npcs[o].sell.length);
+      const teaches = who.filter((o) => D.npcs[o].teach && D.npcs[o].fam);
+      let h = '<b>' + esc(r.s || hit.f) + '</b>';
+      if (who.length) h += '<div>' + who.slice(0, 3).map((o) => esc(D.npcs[o].name)).join('、') + (who.length > 3 ? ' 等 ' + who.length + ' 人' : '') + '</div>';
+      if (shops.length) {
+        const goods = new Set();
+        for (const o of shops) for (const it of D.npcs[o].sell.slice(0, 4)) goods.add(D.items[it] ? D.items[it].name : it);
+        h += '<div class="hof">卖 ' + [...goods].slice(0, 5).map(esc).join('、') + (goods.size > 5 ? '…' : '') + '</div>';
+      }
+      if (teaches.length) h += '<div class="hof">能拜师：' + teaches.slice(0, 2).map((o) => esc(D.npcs[o].name)).join('、') + '</div>';
+      h += '<div class="hof">' + Object.keys(r.e || {}).length + ' 个出口' + (r.nf ? ' · 禁止战斗' : '') + '</div>';
+      hov.innerHTML = h;
+      hov.style.display = 'block';
+      const bx = box.getBoundingClientRect();
+      const px = Math.min(e.clientX - bx.left + 14, bx.width - 210);
+      const py = Math.min(e.clientY - bx.top + 14, bx.height - 90);
+      hov.style.left = Math.max(4, px) + 'px';
+      hov.style.top = Math.max(4, py) + 'px';
+    };
+    cv.addEventListener('pointerleave', () => { if (hov) hov.style.display = 'none'; });
     cv.addEventListener('pointermove', (e) => {
       const d = ACV.drag;
-      if (!d) return;
+      if (!d) { showHover(e); return; }
       const dx = e.clientX - d.x, dy = e.clientY - d.y;
       if (Math.abs(dx) + Math.abs(dy) > 4) d.moved = true;
       ACV.view.x = d.vx + dx; ACV.view.y = d.vy + dy;
