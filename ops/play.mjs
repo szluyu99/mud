@@ -83,9 +83,10 @@ export async function playOne(browser, o = {}) {
             const wt = await text(page);
             const hp = (wt.match(/foe=(\d+)\/(\d+)/) || [])[1] || '';
             if (!still && !hp) { ended = true; log('战斗结束（房间里没有敌人了）'); break; }
+            if (!still) { ended = true; log('战斗结束（敌人按钮没了）'); break; }
             if (hp && hp === lastFoe) { sameFoe++; } else { sameFoe = 0; lastFoe = hp; }
-            if (sameFoe >= (o.stallChecks || 4)) {
-              log('敌人血量 40 秒没动', hp); out.stuck = 'fight-stall'; out.foeHp = hp; break;
+            if (sameFoe >= (o.stallChecks || 8)) {
+              log('敌人血量 80 秒没动', hp); out.stuck = 'fight-stall'; out.foeHp = hp; break;
             }
           }
         }

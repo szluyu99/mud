@@ -96,7 +96,7 @@ async function runAll(list, runDir) {
       const line = out.trim().split('\n').filter((l) => l.startsWith('{')).pop();
       let parsed = null;
       try { parsed = line ? JSON.parse(line) : null; } catch (e) { parsed = null; }
-      const rec = { ...j, ok: !!(parsed && parsed.ok), stuck: (parsed && parsed.stuck) || 'no-result', seconds: (parsed && parsed.seconds) || 0, prestige: (parsed && parsed.prestige) || 0, tail: out.slice(-500) };
+      const rec = { ...j, ok: !!(parsed && parsed.ok), stuck: parsed && parsed.ok ? '' : ((parsed && parsed.stuck) || 'no-result'), seconds: (parsed && parsed.seconds) || 0, prestige: (parsed && parsed.prestige) || 0, tail: out.slice(-500) };
       results[idx] = rec;
       done++;
       const eta = ((Date.now() - t0) / done) * (list.length - done) / 1000;
@@ -216,7 +216,7 @@ async function once() {
   const meta = { stamp, rev, base: BASE, styles, cities, tiers, routes };
   const page = html({ plays, cell, meta });
   fs.writeFileSync(path.join(runDir, 'heatmap.html'), page);
-  fs.writeFileSync(path.join(runDir, 'heatmap.json'), JSON.stringify({ meta, plays: plays.map(({ tail, ...r }) => r) }, null, 2));
+  fs.writeFileSync(path.join(runDir, 'heatmap.json'), JSON.stringify({ meta, plays }, null, 2));
   const latest = path.join(DATA, 'heat-latest');
   try { fs.unlinkSync(latest); } catch (e) {}
   fs.symlinkSync(runDir, latest);
