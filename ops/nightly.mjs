@@ -210,6 +210,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:5px 6px;b
 code{background:#1b1b1b;padding:1px 4px;border-radius:3px;font-size:12px}
 </style></head><body><main>
 <h1>MUD 夜间巡检 <span class="mut">${esc(ctx.when)} · ${esc(ctx.rev || '')} · 模式 ${esc(MODE)}</span></h1>
+<p class="mut" style="margin:0 0 8px"><a href="../mud-heat-latest.html" style="color:#7ab8ff">难度热图（险 1–5 × 流派 × 城）</a></p>
 <div class="${bad.length ? 'bad' : 'ok'}">${bad.length ? bad.length + ' 个问题' : '全部通过'}</div>
 ${bad.length ? '<ul>' + bad.map((b) => `<li>${esc(b)}</li>`).join('') + '</ul>' : ''}
 <h2>界面巡检（方向九宫格 / 快捷面板）</h2>

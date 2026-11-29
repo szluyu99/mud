@@ -174,6 +174,7 @@ code{background:#1e1e1e;padding:1px 5px;border-radius:4px}
 .legend{margin-top:10px;color:#8a8a8a;font-size:12px}
 </style></head><body>
 <h1>远征难度热图</h1>
+<p style="margin:0 0 6px"><a href="../mud-ops-latest.html" style="color:#7ab8ff">← 回夜间巡检报告</a></p>
 <div class="meta">${meta.stamp} · 构建 <code>${meta.rev || '未拉取'}</code> · ${total} 局 · 机器占用约 ${minutes} 分钟</div>
 <div class="big">
   <div><b>${Math.round((win / total) * 100)}%</b>总通关率（${win}/${total}）</div>
