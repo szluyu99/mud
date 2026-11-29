@@ -8,6 +8,10 @@
 3. **远征跑局**：只点玩家看得见的按钮，从开局打到结算（流派/城市/难度/路线轮换），记录用时、声望、卡在哪。
 4. **线上探活**：HEAD 一遍 GitHub Pages 上的站点和 mudlib 包。
 
+5. **难度热图**（`ops/heatmap.mjs`，每天 04:30 单独跑）：把「险 1–5 × 3 流派 × 4 城」整张矩阵各打一局，
+   统计每个格子的通关率、平均用时、平均声望，画成红→绿的热图，失败的局单列原因（`lost` 命用完 / `fight-stall` 敌人血 80 秒没动 /
+   `fight-timeout` 打不完 / `stuck` 找不到按钮）。
+
 报告写到 `<DATA>/runs/<时间戳>/report.html`（同一目录下有截图和 `summary.json`），`<DATA>/latest` 指向最新一次。
 
 ## 跑法
@@ -26,6 +30,18 @@ node ops/nightly.mjs --mode full --loop     # 常驻：每天 03:30 一整轮
 
 注意：`WWW` 不能单独 bind mount（构建脚本会先 rmdir 输出目录，挂载点删不掉会 EBUSY），
 要和 `repo`/`data` 一起放在同一个挂载点（`/srv`）下。
+
+## 难度热图
+
+```bash
+node ops/heatmap.mjs                                  # 全矩阵 60 局，约 25 分钟
+node ops/heatmap.mjs --styles sword --tiers 1,2 --cities city --reps 2   # 小矩阵
+node ops/heatmap.mjs --loop                           # 常驻：每天 04:30（HEAT_AT=05:00 可改）
+```
+
+环境变量在 nightly 的基础上多两个：`WWW=/srv/www-heat`、`PORT=8081`（和夜巡分开，避免同时 rmSync 同一个输出目录）、
+`HEAT_AT=04:30`。产物 `<DATA>/heat/<时间戳>/{heatmap.html,heatmap.json}`，`<DATA>/heat-latest` 是软链，
+分享目录里是 `mud-heat-latest.html`（跳转页）和保留最近 7 轮的 `mud-heat-<时间戳>/`。
 
 ## 开发机上的部署
 
