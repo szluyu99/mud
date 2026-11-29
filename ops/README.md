@@ -42,8 +42,12 @@ docker run -d --name mud-ops-nightly --restart unless-stopped \
   -w /srv/repo mud-ops:2 node /opt/runner/ops/nightly.mjs --loop
 
 # 顺手把构建产物挂成内网试玩站（http://10.54.124.145:8199/）
-docker run -d --name mud-preview --restart unless-stopped \
-  -p 8199:80 -v /home/zhenyu/mud-ops/www:/usr/share/nginx/html:ro nginx:alpine
+docker run -d --name mud-preview --restart unless-stopped -p 8199:80 \
+  -v /home/zhenyu/mud-ops:/mnt:ro \
+  --entrypoint sh nginx:alpine \
+  -c 'sed -i "s#root   /usr/share/nginx/html;#root   /mnt/www;#" /etc/nginx/conf.d/default.conf && nginx -g "daemon off;"'
 ```
+
+注意预览站要挂**父目录** `/home/zhenyu/mud-ops`（nginx 的 root 指到 `/mnt/www`）。构建时 `build.mjs` 会 `rmSync(www)` 再重建，直接挂 `www` 的话容器握着的是被删掉的旧 inode，页面会变成 403/404。
 
 `ops` 目录是从仓库里挂进容器（`/opt/runner/ops`）的，所以改脚本只需要 push，下一轮就生效，不用重建镜像。
