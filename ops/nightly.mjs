@@ -245,7 +245,10 @@ ${ctx.inspects.map((r) => { const s = shot(r); return s ? `<figure><img src="${s
     try {
       fs.mkdirSync(path.join(process.env.SHARE), { recursive: true });
       fs.cpSync(runDir, path.join(process.env.SHARE, 'mud-ops-' + stamp), { recursive: true });
-      fs.writeFileSync(path.join(process.env.SHARE, 'mud-ops-latest.html'), html);
+      // latest 只做跳转，指向带截图的那一份（直接平铺复制 html 会让截图相对路径失效）
+      fs.writeFileSync(path.join(process.env.SHARE, 'mud-ops-latest.html'),
+        `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=mud-ops-${stamp}/report.html">` +
+        `<p><a href="mud-ops-${stamp}/report.html">打开最新一轮巡检报告</a>`);
       // 分享目录也只留最近 7 次
       const keep = fs.readdirSync(process.env.SHARE).filter((n) => /^mud-ops-\d/.test(n)).sort().slice(0, -7);
       for (const n of keep) fs.rmSync(path.join(process.env.SHARE, n), { recursive: true, force: true });
