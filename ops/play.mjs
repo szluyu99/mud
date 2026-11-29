@@ -67,7 +67,7 @@ export async function playOne(browser, o = {}) {
         const t1 = await text(page);
         const c0 = (t1.match(END) || []).length;
         await tapId(act.id, 1000); await close();
-        let ended = false;
+        let ended = false, lastFoe = '', sameFoe = 0;
         for (let i = 0; i < (o.fightTimeout || 150); i++) {
           await sleep(1000);
           const seg = await since(m0);
@@ -75,8 +75,21 @@ export async function playOne(browser, o = {}) {
           if (/这里没有这个人/.test(seg)) { ended = true; break; }
           const t2 = await text(page);
           if ((t2.match(END) || []).length > c0 || END.test(seg)) { ended = true; break; }
+          // 每 10 秒核对一次：房间里还有没有敌人、它的血有没有动
+          if (i % 10 === 9) {
+            const here = await vis();
+            const still = here.some((b) => /\/kungfu\/class\/yuanzheng\/(enemy|informant)/.test(b.id));
+            await send(page, 'yuanzheng where'); await sleep(700);
+            const wt = await text(page);
+            const hp = (wt.match(/foe=(\d+)\/(\d+)/) || [])[1] || '';
+            if (!still && !hp) { ended = true; log('战斗结束（房间里没有敌人了）'); break; }
+            if (hp && hp === lastFoe) { sameFoe++; } else { sameFoe = 0; lastFoe = hp; }
+            if (sameFoe >= (o.stallChecks || 4)) {
+              log('敌人血量 40 秒没动', hp); out.stuck = 'fight-stall'; out.foeHp = hp; break;
+            }
+          }
         }
-        if (!ended) { log('FIGHT TIMEOUT'); out.stuck = 'fight-timeout'; break; }
+        if (!ended) { if (!out.stuck) { log('FIGHT TIMEOUT'); out.stuck = 'fight-timeout'; } break; }
         await sleep(2000);
         continue;
       }
