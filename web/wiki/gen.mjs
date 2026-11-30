@@ -402,6 +402,44 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     for (const [d, to] of Object.entries(r.e || {})) ex[d] = norm(to);
     rooms[f] = { s: plain(r.s), e: ex, n: Object.keys(r.n || {}).map(norm), nf: r.nf ? 1 : 0, o: r.o ? 1 : 0 };
   }
+  // 出门被挡：valid_leave 里按方向 notify_fail 的规矩（门在、路也在，但走过去会被拦）
+  function leaveGuards(mudlibDir, rooms) {
+    const out = {};
+    for (const f of Object.keys(rooms)) {
+      let src;
+      try { src = fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8'); } catch { continue; }
+      const i = src.indexOf('valid_leave');
+      if (i < 0) continue;
+      const body = src.slice(i, i + 2400);
+      const re = /return\s+notify_fail\s*\(\s*"((?:[^"\\]|\\.){2,90})"/g;
+      const list = [];
+      let m;
+      while ((m = re.exec(body))) {
+        // 往前找最近的带 dir 的判断，条件就在那一行附近
+        const pre = body.slice(Math.max(0, m.index - 260), m.index);
+        // 只看这一条判断，别把上一句的条件算进来
+        const k = pre.lastIndexOf('if');
+        const seg = k >= 0 ? pre.slice(k) : pre;
+        const ds = [...seg.matchAll(/dir\s*(==|!=)\s*"(\w+)"/g)];
+        if (!ds.length) continue;
+        const msg = m[1].replace(/\\n/g, ' ').replace(/\\"/g, '"').trim();
+        const d = [...new Set(ds.map((x) => (x[1] === '==' ? x[2] : '!' + x[2])))];
+        const r = [];
+        const ex = /combat_exp[^;]{0,24}?<\s*(\d+)/.exec(seg);
+        if (ex) r.push('经验 ' + ex[1] + ' 以上');
+        const fam = /family_name"?\]?\s*!=\s*"([^"]+)"/.exec(seg);
+        if (fam) r.push(fam[1] + '弟子');
+        const sk = /query_skill\s*\(\s*"([\w-]+)"\s*\)\s*<\s*(\d+)/.exec(seg);
+        if (sk) r.push(sk[1] + ' ' + sk[2] + ' 级以上');
+        const ag = /query\s*\(\s*"age"\s*\)\s*<\s*(\d+)/.exec(seg);
+        if (ag) r.push('年龄 ' + ag[1] + ' 以上');
+        if (!list.some((x) => x.m === msg)) list.push({ d, m: msg, r: r.slice(0, 2) });
+      }
+      if (list.length) out[f] = list.slice(0, 6);
+    }
+    return out;
+  }
+
   // where each npc / item stands
   const npcAt = {}, itemAt = {};
   for (const [f, r] of Object.entries(rooms)) for (const o of r.n) (npcAt[o] ||= []).push(f), (itemAt[o] ||= []).push(f);
@@ -412,6 +450,8 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   const arranged = arrangedEdges(mudlibDir, rooms);
   const scan = gatedEdges(mudlibDir, rooms);
   const gated = scan.gated, arena = scan.arena;
+  const lv = leaveGuards(mudlibDir, rooms);
+  for (const f in lv) rooms[f].lv = lv[f];
   const xSkipped = xe.__skipped; delete xe.__skipped;
   for (const f in xe) rooms[f].x = xe[f];
 

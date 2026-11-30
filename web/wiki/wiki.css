@@ -321,3 +321,7 @@ body.nomore { overflow: hidden; }
 .steps { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.9; }
 .steps .gcmd { color: #f9c76b; font-weight: 600; }
 .steps .greq { color: #c9a227; }
+
+/* 出口下面挂一句「过去会被拦下」 */
+.exline { margin: 2px 0; }
+.lreq { color: #d9a05b; font-size: 12.5px; line-height: 1.6; margin: 1px 0 5px 14px; padding-left: 7px; border-left: 2px solid rgba(217, 160, 91, 0.4); }

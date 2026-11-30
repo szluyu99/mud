@@ -917,7 +917,11 @@
       (near(f) ? '' : ' · <span title="资料里没有一条能走过来的路">走不到</span>') +
       (inAtlas ? ' · <a href="#/atlas/' + enc(rg) + '?r=' + enc(f) + '">在全景图上看看</a>' : '') + '</div>' +
       section('怎么去', goBox(f)) +
-      section('出口', ex.length ? '<div class="exits">' + ex.map(([d, to]) => esc(DIRS[d] || d) + ' ' + roomLink(to)).join('<br>') + '</div>' : '') +
+      section('出口', ex.length ? '<div class="exits">' + ex.map(([d, to]) => {
+        const gs = (r.lv || []).filter((g) => g.d.indexOf(d) >= 0);
+        const note = gs.length ? '<div class="lreq">过去会被拦下：' + gs.map((g) => esc(g.m) + (g.r && g.r.length ? '（需要 ' + esc(g.r.join('、')) + '）' : '')).join('<br>') + '</div>' : '';
+        return '<div class="exline">' + esc(DIRS[d] || d) + ' ' + roomLink(to) + note + '</div>';
+      }).join('') + '</div>' : '') +
       section('怎么进来的', (inX.length || rest.length) ? '<div class="exits">' +
         inX.map((x) => '从 ' + roomLink(x.from) + ' 用 <code>' + esc(x.cmd) + '</code>').join('<br>') +
         (inX.length && rest.length ? '<br>' : '') + rest.join('<br>') + '</div>' : '') +

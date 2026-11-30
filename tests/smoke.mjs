@@ -315,6 +315,12 @@ async function zjmudExtras(page, ctx) {
   const goTxt = await p2.evaluate(() => (document.querySelector('main .go')?.innerText || '').replace(/\s+/g, ' '));
   check('zjmud: wiki 路线 marks the door that wants a key',
     /unlock east/.test(goTxt) && /laofang key/.test(goTxt), goTxt.slice(0, 140));
+  // 门在、路也在，但走过去会被拦下来（valid_leave）
+  await p2.evaluate(() => { location.hash = '#/room/%2Fd%2Fwudang%2Fnanyangong'; });
+  await until(p2, () => /南岩宫/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const lvTxt = await p2.evaluate(() => (document.querySelector('main .lreq')?.innerText || '').replace(/\s+/g, ' '));
+  check('zjmud: wiki 出口 warns when leaving gets you stopped',
+    /真武剑阵/.test(lvTxt) && /武当派弟子/.test(lvTxt) && /经验 10000/.test(lvTxt), lvTxt.slice(0, 160));
   check('zjmud: wiki 房间 says what a conditional door needs',
     gkOk && /怎么进来的/.test(gkTxt) && /laofang key/.test(gkTxt) && /unlock/.test(gkTxt), gkTxt.slice(0, 160));
   // 任务
