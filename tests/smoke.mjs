@@ -329,6 +329,18 @@ async function zjmudExtras(page, ctx) {
   const rmOk = await until(p2, () => /没进物品库/.test(document.querySelector('main')?.innerText || ''), 8000);
   check('zjmud: wiki 房间 says when objects are not in the item list', rmOk, '');
 
+  // 师承：门派 → 代数
+  await p2.evaluate(() => { location.hash = '#/tree'; });
+  const trOk = await until(p2, () => document.querySelectorAll('.famcard').length > 20, 8000);
+  check('zjmud: wiki 师承 lists families', trOk, '');
+  await p2.evaluate(() => { location.hash = '#/tree/少林派'; });
+  const tr2 = await until(p2, () => document.querySelectorAll('.genrow').length > 3, 8000);
+  const genTxt = await p2.evaluate(() => [...document.querySelectorAll('.genhead b')].map((x) => x.innerText).join(','));
+  check('zjmud: wiki 师承 groups by generation', tr2 && /第 \d+ 代/.test(genTxt), genTxt.slice(0, 60));
+  const gcardOk = await p2.evaluate(() => { const a = document.querySelector('.gcard'); if (!a) return false; a.click(); return true; });
+  await until(p2, () => /^#\/npc\//.test(location.hash), 5000);
+  check('zjmud: wiki 师承 cards jump to the person', gcardOk && /#\/npc\//.test(await p2.evaluate(() => location.hash)), '');
+
   // 来源不明物品：筛选 + 说明
   await p2.evaluate(() => { location.hash = '#/items?f=nosrc'; });
   const nsOk = await until(p2, () => /查不到固定出处/.test(document.querySelector('main')?.innerText || ''), 8000);

@@ -605,6 +605,73 @@
       (rs.length > end ? '<a class="more" href="#/make?p=' + (page + 1) + '">再看 ' + (rs.length - end) + ' 张药方</a>' : '');
   }
 
+  // ---------- 师承：按门派里的「第几代」排 ----------
+  const CN = { 零: 0, 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+  function cnNum(str) {
+    if (!str) return 0;
+    if (/^\d+$/.test(str)) return +str;
+    let n = 0, cur = 0;
+    for (const ch of str) {
+      if (ch === '十') { cur = (cur || 1) * 10; n += cur; cur = 0; }
+      else if (ch === '百') { cur = (cur || 1) * 100; n += cur; cur = 0; }
+      else if (CN[ch] != null) cur = CN[ch];
+    }
+    return n + cur;
+  }
+  const genOf = (n) => {
+    if (!n) return 0;
+    if (n.fam && n.fam.g) return n.fam.g;
+    const m = (n.title || '').match(/第([^代]{1,6})代/);
+    return m ? cnNum(m[1]) : 0;
+  };
+  const roleOf = (n) => {
+    let t = n.title || '';
+    if (n.fam && n.fam.n) t = t.split(n.fam.n).join('');
+    t = t.replace(/第[^代]{1,6}代/, '').trim();
+    return t || '同门';
+  };
+  const LEAD_RE = /教主|帮主|掌门|方丈|门主|宫主|洞主|首座|盟主/;
+  function treeIndex() {
+    const rowsF = Object.entries(D.fams).map(([k, l]) => {
+      const ns = l.map((f) => D.npcs[f]).filter(Boolean);
+      const gens = ns.map(genOf).filter((g) => g > 0);
+      const lead = ns.find((n) => LEAD_RE.test(n.title || '')) ||
+        ns.slice().sort((a, b) => genOf(a) - genOf(b) || b.exp - a.exp)[0];
+      return { k, n: ns.length, lo: gens.length ? Math.min(...gens) : 0, hi: gens.length ? Math.max(...gens) : 0, lead, g: new Set(gens).size };
+    }).sort((a, b) => b.n - a.n);
+    return '<h2>师承</h2><div class="muted">按门派里标的「第几代」排。游戏本身不记录谁拜了谁，所以同一代并列，不画师徒连线。</div>' +
+      section('按人数看', '<div class="famgrid">' + rowsF.map((r) => '<a class="famcard" href="#/tree/' + enc(r.k) + '"><b>' + esc(r.k) + '</b>' +
+        '<div class="s">' + r.n + ' 人 · ' + (r.lo ? '第 ' + r.lo + '–' + r.hi + ' 代' : '没标代数') + '</div>' +
+        '<div class="muted">' + (r.lead ? '掌门/核心：' + esc(r.lead.name) : '') + '</div></a>').join('') + '</div>');
+  }
+  function treePage(k) {
+    const l = D.fams[k];
+    if (!l) return notFound();
+    const ns = l.map((f) => [f, D.npcs[f]]).filter((x) => x[1]);
+    const by = new Map();
+    for (const [f, n] of ns) { const g = genOf(n); if (!by.has(g)) by.set(g, []); by.get(g).push([f, n]); }
+    const gens = [...by.keys()].sort((a, b) => (a === 0 ? 1e9 : a) - (b === 0 ? 1e9 : b));
+    const rows = gens.map((g) => {
+      const list = by.get(g).sort((a, b) => (b[1].teach ? 1 : 0) - (a[1].teach ? 1 : 0) || b[1].exp - a[1].exp);
+      return '<div class="genrow"><div class="genhead"><b>' + (g ? '第 ' + g + ' 代' : '没标代数') + '</b><span>' + list.length + ' 人</span></div>' +
+        '<div class="gwrap">' + list.map(([f, n]) => {
+          const at = n.at[0];
+          const skills = Object.keys(n.sk || {}).filter((x) => D.skills[x]).length;
+          const loc = at
+            ? roomName(at) + (near(at) ? ' · ' + near(at).n + ' 步'
+              : ((D.rooms[at] && D.rooms[at].go) ? ' · 飞过去再走 ' + ((D.rooms[at].go.steps || []).length) + ' 步' : ' · 路走不到'))
+            : '没有固定地点';
+          return '<a class="gcard" href="#/npc/' + enc(f) + '"><b>' + esc(n.name) + '</b>' +
+            '<div class="r">' + esc(roleOf(n)) + '</div>' +
+            '<div class="m">' + esc(loc) + '</div>' +
+            '<div class="m">' + (n.teach ? '教 ' + skills + ' 门' : '不教武功') + ((n.sell || []).length ? ' · 卖 ' + n.sell.length + ' 样' : '') + '</div></a>';
+        }).join('') + '</div></div>';
+    }).join('');
+    return '<h2>' + esc(k) + ' · 代数</h2><div class="muted">共 ' + ns.length + ' 人，' + (gens.filter((g) => g).length) + ' 个世代。同一代并列；点名字看他的武功、在哪儿、要不要收徒。</div>' +
+      '<p><a class="btn" href="#/tree">← 所有门派</a> <a class="btn" href="#/fam/' + enc(k) + '">' + esc(k) + '的门派页 →</a></p>' +
+      '<div class="gens">' + rows + '</div>';
+  }
+
   // ---------- 地图纠错：把走不通、没画全、费劲的地方列出来（数据体检） ----------
   function checkPage() {
     const R = D.rooms;
@@ -721,7 +788,7 @@
   function fam(k) {
     const l = D.fams[k];
     if (!l) return notFound();
-    const cmpLink = '<p><a class="btn" href="#/fams">在同名武功的对比表里看这个门派 →</a></p>';
+    const cmpLink = '<p><a class="btn" href="#/fams">在同名武功的对比表里看这个门派 →</a> <a class="btn" href="#/tree/' + enc(k) + '">这一门的代数图 →</a></p>';
     const ns = l.map((f) => [f, D.npcs[f]]).sort((a, b) => a[1].fam.g - b[1].fam.g || b[1].exp - a[1].exp);
     const teachList = ns.filter(([, n]) => n.teach && n.fam);
     const sks = {};
@@ -1491,7 +1558,7 @@
     return h + '<p class="muted">数据在你打开这一页时从游戏里读出；<a href="#/me" data-reload="1">刷新</a>。</p>';
   }
 
-  const TABS = { '': '首页', me: '我的角色', atlas: '全景图', fams: '门派', find: '寻物', skills: '武功', npcs: '人物', items: '物品', make: '配药', rooms: '地点', check: '地图纠错', quest: '任务' };
+  const TABS = { '': '首页', me: '我的角色', atlas: '全景图', fams: '门派', tree: '师承', find: '寻物', skills: '武功', npcs: '人物', items: '物品', make: '配药', rooms: '地点', check: '地图纠错', quest: '任务' };
   const TAB_OF = { skill: 'skills', fam: 'fams', npc: 'npcs', item: 'items', room: 'rooms', region: 'rooms' };
   function route() {
     if (!D) return;
@@ -1512,6 +1579,7 @@
       case 'rooms': html = roomsPage(); break;
       case 'check': html = checkPage(); break;
       case 'make': html = makePage(page); break;
+      case 'tree': html = key ? treePage(key) : treeIndex(); break;
       case 'quest': html = questPage(); break;
       case 'region': html = region(key, page); break;
       case 'room': html = room(key); break;
