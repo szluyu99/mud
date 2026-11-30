@@ -743,7 +743,12 @@ async function zjrogueExtras(page) {
   check('wiki: search 独孤 finds 独孤九剑', /独孤九剑/.test(await p.textContent('main')));
   check('wiki: search box 16px (no iOS zoom)', (await p.evaluate(() => getComputedStyle(document.querySelector('#q')).fontSize)) === '16px');
   await p.evaluate(() => { location.hash = '#/room/' + encodeURIComponent('/d/quanzhen/damen'); }); await p.waitForTimeout(500);
-  check('wiki: room page lists 特殊出入 (knock)', /特殊出入[\s\S]*knock/.test(await p.textContent('main')));
+  check('wiki: room page lists 特殊出入 (knock)', /(特殊出入|从这儿出去要先开门的)[\s\S]*knock/.test(await p.textContent('main')));
+  await p.evaluate(() => { location.hash = '#/room/' + encodeURIComponent('/d/city/houyuan'); }); await p.waitForTimeout(400);
+  const hy = await p.textContent('main');
+  check('wiki: room page says what a locked door needs', /从这儿出去要先开门的[\s\S]*unlock[\s\S]*laofang key/.test(hy));
+  await p.evaluate(() => { location.hash = '#/room/' + encodeURIComponent('/d/city/dongxiang'); }); await p.waitForTimeout(400);
+  check('wiki: route marks the step that needs a key', /unlock east（要有 laofang key/.test(await p.textContent('main')));
   check('wiki: no page errors', !errs.length, errs);
   await ctx.close();
 }

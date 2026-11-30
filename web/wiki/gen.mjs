@@ -433,7 +433,15 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
         if (sk) r.push(sk[1] + ' ' + sk[2] + ' 级以上');
         const ag = /query\s*\(\s*"age"\s*\)\s*<\s*(\d+)/.exec(seg);
         if (ag) r.push('年龄 ' + ag[1] + ' 以上');
-        if (!list.some((x) => x.m === msg)) list.push({ d, m: msg, r: r.slice(0, 2) });
+        // 没写数字条件时，按原话归一类，玩家至少知道是被谁挡的、还是根本不该走
+        const gkind = r.length ? 'req'
+          : /时间|开放|营业|打烊|时辰|关闭|点开/.test(msg) ? 'time'
+          : /毒|水|自杀|危险|摔|掉下去|深坑/.test(msg) ? 'hazard'
+          : /弟子|客人|本店|本馆|本派|本门|公爷|女孩子|大老爷们|官|歹人/.test(msg) ? 'role'
+          : /拦住|一拦|挡住|止步|别乱走|别乱逛|喝道|大吼|放肆|请回|不能进|想偷/.test(msg) ? 'guard'
+          : 'other';
+        const wm = /^([\u4e00-\u9fa5]{2,4})(伸手)?(一把)?(拦住|挡住|喝道|大吼)/.exec(msg);
+        if (!list.some((x) => x.m === msg)) list.push({ d, m: msg, r: r.slice(0, 2), k: gkind, w: wm ? wm[1] : '' });
       }
       if (list.length) out[f] = list.slice(0, 6);
     }
@@ -523,6 +531,8 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
           at: from,
           m: g.map((x) => x.m),
           r: g.map((x) => x.r || []),
+          k: g[0].k || '',
+          w: g[0].w || '',
         });
       }
       idx += d.length;
@@ -704,6 +714,22 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   for (const [f, r] of Object.entries(rooms)) {
     const o = { ...r, go: pathTo(f) };
     const warn = pathWarn(f);
+    if (o.go) {
+      // 记下路线经过的房间，页面才好知道「这一步是从哪间屋出去的」
+      const chain = [];
+      for (let c = f; c && route[c];) {
+        chain.unshift(c);
+        if (!route[c].prev) break;
+        c = route[c].prev;
+      }
+      // 一步一条记录（一段路可能是「西、西」两小步）
+      const at = [];
+      for (let j = 0; j + 1 < chain.length; j++) {
+        const n = (route[chain[j + 1]].d || []).length;
+        for (let k = 0; k < n; k++) at.push(chain[j]);
+      }
+      o.go.at = at;
+    }
     if (o.go && warn) {
       o.go.warn = warn;
       // 给一条不碰禁地的走法（多绕太多就不提了）

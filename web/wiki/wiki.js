@@ -52,6 +52,20 @@
     if (e.r && e.r.length) bits.push(e.r.join('、'));
     return '从 ' + roomLink(e.f) + ' 往' + (DIRS[e.d] || e.d) + (bits.length ? '：' + bits.join('，') : '（资料里没写清条件）');
   });
+  // gated 是按「目标房间」存的，这里反过来建个「从哪间屋出去」的索引
+  let GOUT = null;
+  const goutOf = (f) => {
+    if (!GOUT) {
+      GOUT = new Map();
+      for (const [to, list] of Object.entries(D.gated || {})) {
+        for (const e of (list || [])) {
+          if (!GOUT.has(e.f)) GOUT.set(e.f, []);
+          GOUT.get(e.f).push({ to, d: e.d, c: e.c, r: e.r || [] });
+        }
+      }
+    }
+    return GOUT.get(f) || [];
+  };
   let ARENA = null;
   const arenaIn = (f) => {
     if (!ARENA) ARENA = new Set((D || {}).arena || []);
@@ -238,10 +252,11 @@
   function goBoxHtml(f, r) {
     const cmds = ['fly ' + r.go.fly].concat(r.go.steps);
     // 路上有「先 unlock 再 east」这种要做动作的门时，把要什么写在后头
-    const gt = (D.gated || {})[f] || [];
-    const parts = r.go.steps.map((d) => {
+    const at = r.go.at || [];
+    const parts = r.go.steps.map((d, i) => {
       if (DIRS[d]) return esc(DIRS[d]);
-      const g = gt.find((e) => {
+      // 这一步是从 at[i] 这间屋出去的，看它的门要什么
+      const g = goutOf(at[i] || '').find((e) => {
         const base = (e.c || '').replace(/^do_/, '');
         return base && (d === base || d.split(/\s+/)[0] === base);
       });
@@ -798,9 +813,11 @@
     for (const [f, r] of ws) {
       if (r.go.alt) alt++;
       for (const w of (r.go.warn || [])) {
-        const msg = (w.m && w.m[0]) || '';
+        let msg = (w.m && w.m[0]) || '';
+        // 原话开头的名字已经在「谁在拦」里了，去掉免得重复
+        if (w.w && msg.startsWith(w.w)) msg = msg.slice(w.w.length).replace(/^[，,：:\s]+/, '');
         const key = w.at + '|' + msg;
-        if (!by.has(key)) by.set(key, { at: w.at, msg, need: new Set(), rooms: [], alt: 0 });
+        if (!by.has(key)) by.set(key, { at: w.at, msg, need: new Set(), rooms: [], alt: 0, k: w.k || 'other', who: w.w || '' });
         const g = by.get(key);
         (w.r || []).flat().filter(Boolean).forEach((x) => g.need.add(x));
         g.rooms.push(f);
@@ -808,21 +825,27 @@
       }
     }
     const list = [...by.values()].sort((a, b) => b.rooms.length - a.rooms.length);
-    const kind = (str) => (/弟子/.test(str) ? '门派' : /经验|内力|等级|年龄/.test(str) ? '修为' : '其它');
+    const needKind = (str) => (/弟子|门派/.test(str) ? '门派' : /经验|内力|等级|年龄/.test(str) ? '修为' : '别的条件');
+    const KIND_CN = { guard: '有人守着', role: '身份规矩', hazard: '危险地带', time: '限时', other: '没写条件', req: '要条件' };
+    const kindOf = (w) => {
+      const needs = (w.r || []).flat().filter(Boolean);
+      if (needs.length) return needKind(needs.join(' '));
+      return KIND_CN[w.k] || '没写条件';
+    };
     // 按房间算：一间房只归一类，几个卡片加起来正好是总数
     const stat = {};
     for (const [f, r] of ws) {
-      const needs = (r.go.warn || []).flatMap((w) => (w.r || []).flat()).filter(Boolean);
-      const msgs = (r.go.warn || []).flatMap((w) => w.m || []).join(' ');
-      const k = needs.length ? [...new Set(needs.map(kind))].join('＋')
-        : /拦住|一拦|挡住|止步|不让|别乱走|wu法|无法/.test(msgs) ? '有人守着' : '没写条件';
+      const ws2 = r.go.warn || [];
+      const lat = ws2.find((w) => ((w.r || []).flat().filter(Boolean)).length) || ws2[0];
+      const k = lat ? kindOf(lat) : '没写条件';
       stat[k] = (stat[k] || 0) + 1;
     }
     const cards = '<div class="stats">' + Object.entries(stat).sort((a, b) => b[1] - a[1])
       .map(([k, v]) => '<a href="#/gates"><b>' + v + '</b><span>' + esc(k) + '</span><i>间房卡在这类条件上</i></a>').join('') + '</div>';
-    const table = '<table><tr><th>拦人的地方</th><th>说的什么</th><th>需要</th><th>卡住</th><th>波及</th></tr>' +
-      list.slice(0, 40).map((g) => '<tr><td>' + roomLink(g.at) + '</td><td>' + esc(g.msg) + '</td><td>' +
-        ([...g.need].join('、') || '<span class="muted">没写</span>') + '</td><td class="n">' + g.rooms.length + ' 间</td><td>' +
+    const table = '<table><tr><th>拦人的地方</th><th>谁在拦</th><th>说的什么</th><th>需要</th><th>卡住</th><th>波及</th></tr>' +
+      list.slice(0, 40).map((g) => '<tr><td>' + roomLink(g.at) + '</td><td>' +
+        (g.who ? esc(g.who) : '<span class="muted">—</span>') + '</td><td>' + esc(g.msg) + '</td><td>' +
+        ([...g.need].join('、') || '<span class="muted">' + kindOf({ k: g.k, r: [] }) + '</span>') + '</td><td class="n">' + g.rooms.length + ' 间</td><td>' +
         g.rooms.slice(0, 3).map((f) => roomLink(f)).join(' ') + (g.rooms.length > 3 ? ' 等' : '') + '</td></tr>').join('') + '</table>' +
       (list.length > 40 ? '<p class="muted">另有 ' + (list.length - 40) + ' 处拦人的地方</p>' : '');
     return '<h2>进不去的地方</h2><p class="muted">按游戏里出门的限制整理的：一共 ' + by.size + ' 处在拦人，' +
@@ -980,7 +1003,13 @@
       section('怎么进来的', (inX.length || rest.length) ? '<div class="exits">' +
         inX.map((x) => '从 ' + roomLink(x.from) + ' 用 <code>' + esc(x.cmd) + '</code>').join('<br>') +
         (inX.length && rest.length ? '<br>' : '') + rest.join('<br>') + '</div>' : '') +
-      section('特殊出入', (r.x || []).length ? '<div class="exits">' + r.x.map((x) => '<code>' + esc(x.c) + '</code>' + (x.d ? ' 后往' + esc(DIRS[x.d] || x.d) : '') + ' → ' + roomLink(x.t)).join('<br>') + '</div>' : '') +
+      section('从这儿出去要先开门的', goutOf(f).length ? '<div class="exits">' + goutOf(f).map((e) => {
+        const cmd = (e.c || '').replace(/^do_/, '');
+        return '往' + esc(DIRS[e.d] || e.d) + ' → ' + roomLink(e.to) +
+          (cmd ? '：先 <code>' + esc(cmd) + '</code>' : '') +
+          (e.r && e.r.length ? '<div class="lreq">需要 ' + esc(e.r.join('、')) + '</div>' : '');
+      }).join('<br>') + '</div>' : '') +
+      section('特殊出入', (r.x || []).filter((x) => !goutOf(f).some((e) => e.to === x.t && e.d === x.d)).length ? '<div class="exits">' + r.x.filter((x) => !goutOf(f).some((e) => e.to === x.t && e.d === x.d)).map((x) => '<code>' + esc(x.c) + '</code>' + (x.d ? ' 后往' + esc(DIRS[x.d] || x.d) : '') + ' → ' + roomLink(x.t)).join('<br>') + '</div>' : '') +
       section('人物', who.length ? '<div class="tags">' + [...new Set(who)].map((o) => npcLink(o).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
       section('物品', what.length ? '<div class="tags">' + [...new Set(what)].map((o) => itemLink(o).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
       (() => { const un = unknownIn(r); return un.length ? '<p class="muted">这里还有 ' + un.length + ' 样东西没进物品库（多是坐骑、尸首或按次数刷出来的），上面没列。</p>' : ''; })();
