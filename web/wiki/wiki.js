@@ -890,7 +890,13 @@
     for (const f of teach) { const n = D.npcs[f]; for (const [s, lv] of Object.entries(n.sk)) if (D.skills[s] && D.skills[s].enable.length) sks.set(s, Math.max(sks.get(s) || 0, lv)); }
     const top = ns.slice().sort((a, b) => b.exp - a.exp)[0];
     const gens = ns.map((n) => n.fam.g).filter((g) => g > 0).sort((a, b) => a - b);
-    return { k, n: ns.length, teach: teach.length, skills: sks, top, gen: gens, rooms: new Set(ns.flatMap((n) => n.at.map((f) => f.split('/').slice(0, 3).join('/')))) };
+    // 正邪：掌门的神；战力：经验最高的几位（掌门常常才几万经验，名下弟子才是真打手）
+    let shen = 0;
+    for (const n of ns) if (n.shen > 0) shen++; else if (n.shen < 0) shen--;
+    const byExp = ns.filter((n) => n.exp).sort((a, b) => b.exp - a.exp).slice(0, 3);
+    const power = byExp.reduce((a, n) => a + n.exp, 0);
+    return { k, n: ns.length, teach: teach.length, skills: sks, top, gen: gens, shen, byExp, power,
+      rooms: new Set(ns.flatMap((n) => n.at.map((f) => f.split('/').slice(0, 3).join('/')))) };
   }
   function famOverview() {
     const all = Object.keys(D.fams).map(famStats).sort((a, b) => b.teach - a.teach || b.n - a.n);
@@ -903,7 +909,38 @@
           '<span class="bar"><i style="width:' + Math.max(4, pct) + '%"></i></span>' +
           '<span class="s">掌门 ' + (f.top ? esc(f.top.name) : '—') + (f.top ? ' · ' + f.top.exp.toLocaleString() : '') + '</span></a>';
       }).join('') + '</div>' +
-      '<h3>门派对比（同名武功：哪个门派的师父教得最高）</h3>' + famCompare();
+      '<h3>门派势力</h3>' + famPower() +
+      '<h3>门派对比（同名武功：哪个门派的师父教得最高）</h3>' + famCompare() +
+      '<h3>武功重叠</h3>' + famOverlap();
+  }
+  // 势力：战力前三、正邪、人数；正邪用「正/邪」标记，看不出倾向的不标
+  function famPower() {
+    const all = Object.keys(D.fams).map(famStats);
+    const maxP = Math.max(...all.map((f) => f.power), 1);
+    const rows = all.slice().sort((a, b) => b.power - a.power).map((f) => {
+      const tone = f.shen > f.n * 0.3 ? '<b class="ok">正</b>' : f.shen < -f.n * 0.3 ? '<b class="no">邪</b>' : '<span class="muted">中立</span>';
+      return '<tr><td>' + link('fam', f.k, f.k) + '</td><td class="n">' + tone + '</td>' +
+        '<td class="n">' + f.n + ' 人 · ' + f.teach + ' 收徒</td>' +
+        '<td style="width:45%"><span class="bar"><i style="width:' + Math.max(3, Math.round(f.power * 100 / maxP)) + '%"></i></span></td>' +
+        '<td class="n">' + (f.byExp[0] ? esc(f.byExp[0].name) + ' ' + f.byExp[0].exp.toLocaleString() : '—') + '</td></tr>';
+    }).join('');
+    return '<p class="muted">战力 = 门下经验最高的三位加起来；正邪按门人的「神」投票（正 vs 邪），看不出倾向的算中立。</p>' +
+      '<table><tr><td>门派</td><td class="n">立场</td><td class="n">规模</td><td></td><td class="n">头号人物</td></tr>' + rows + '</table>';
+  }
+  // 两个门派的武功重叠：能一起练的有多少
+  function famOverlap() {
+    const all = Object.keys(D.fams).map(famStats).filter((f) => f.skills.size);
+    const top = all.slice().sort((a, b) => b.skills.size - a.skills.size).slice(0, 12);
+    const cell = (a, b) => {
+      if (a === b) return '<span class="muted">—</span>';
+      let same = 0;
+      for (const k of a.skills.keys()) if (b.skills.has(k)) same++;
+      return same ? String(same) : '<span class="muted">0</span>';
+    };
+    return '<p class="muted">表的数字是两个门派「都能教」的武功数；想转派还留着功夫的话，挑重叠多的。</p>' +
+      '<div class="cmpwrap"><table class="cmp"><tr><td></td>' + top.map((f) => '<th>' + link('fam', f.k, f.k) + '</th>').join('') + '</tr>' +
+      top.map((a) => '<tr><th>' + link('fam', a.k, a.k) + '</th>' + top.map((b) => '<td class="c">' + cell(a, b) + '</td>').join('') + '</tr>').join('') +
+      '</table></div>';
   }
   // 门派对比：同一门武功，哪个门派的师父教得最高（颜色深浅代替表格，手机上也能看）
   function famCompare() {
