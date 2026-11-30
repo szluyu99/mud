@@ -749,6 +749,9 @@ async function zjrogueExtras(page) {
   check('wiki: room page says what a locked door needs', /从这儿出去要先开门的[\s\S]*unlock[\s\S]*laofang key/.test(hy));
   await p.evaluate(() => { location.hash = '#/room/' + encodeURIComponent('/d/city/dongxiang'); }); await p.waitForTimeout(400);
   check('wiki: route marks the step that needs a key', /unlock east（要有 laofang key/.test(await p.textContent('main')));
+  await p.evaluate(() => { location.hash = '#/room/' + encodeURIComponent('/d/city/houyuan'); }); await p.waitForTimeout(400);
+  const safeTxt = await p.textContent('main .safe');
+  check('wiki: room page sums up the neighborhood', /出门有 \d+ 处会被拦下/.test(safeTxt) && /这一片 \d+ 间里/.test(safeTxt), safeTxt);
   check('wiki: no page errors', !errs.length, errs);
   await ctx.close();
 }

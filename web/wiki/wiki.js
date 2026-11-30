@@ -973,6 +973,43 @@
     return '<p><a class="btn" href="#/atlas/' + enc(rg) + '?r=' + enc(f) + '">在地图上看看这个位置 →</a></p>';
   }
 
+  // 这一带安不安全：本间 + 同区域几步内的情况，一眼能判断要不要进去
+  let RSTAT = null;
+  const regionStat = (rg) => {
+    if (!RSTAT) {
+      RSTAT = new Map();
+      for (const [k, v] of Object.entries(D.regions || {})) {
+        const rs = v.rooms || [];
+        RSTAT.set(k, {
+          n: rs.length,
+          nf: rs.filter((f) => (D.rooms[f] || {}).nf).length,
+          gate: rs.filter((f) => ((D.gated || {})[f] || []).length).length,
+          block: rs.filter((f) => ((D.rooms[f] || {}).lv || []).length).length,
+        });
+      }
+    }
+    return RSTAT.get(rg) || null;
+  };
+  function safeRow(f) {
+    const r = D.rooms[f] || {};
+    const bits = [];
+    if (r.nf) bits.push('<span class="sf nf">这里不能动武</span>');
+    const lv = r.lv || [];
+    if (lv.length) bits.push('<span class="sf warn">出门有 ' + lv.length + ' 处会被拦下</span>');
+    const gi = ((D.gated || {})[f] || []).length;
+    if (gi) bits.push('<span class="sf gate">进来要条件</span>');
+    if (goutOf(f).length) bits.push('<span class="sf gate">出去要先开门</span>');
+    const st = regionStat(regionOf(f));
+    if (st && st.n > 1) {
+      const near = [];
+      if (st.nf) near.push(st.nf + ' 间不能动武');
+      if (st.gate) near.push(st.gate + ' 间进门要条件');
+      if (st.block) near.push(st.block + ' 间出门会被拦');
+      if (near.length) bits.push('<span class="sf near">这一片 ' + st.n + ' 间里：' + near.join('、') + '</span>');
+    }
+    return bits.length ? '<div class="safe">' + bits.join('') + '</div>' : '';
+  }
+
   function room(f) {
     const r = D.rooms[f];
     if (!r) return notFound();
@@ -994,6 +1031,7 @@
     return '<h2>' + esc(r.s) + '</h2><div class="muted">' + link('region', rg, regionName(rg)) + (r.nf ? ' · 禁止战斗' : '') +
       (near(f) ? '' : ' · <span title="资料里没有一条能走过来的路">走不到</span>') +
       (inAtlas ? ' · <a href="#/atlas/' + enc(rg) + '?r=' + enc(f) + '">在全景图上看看</a>' : '') + '</div>' +
+      safeRow(f) +
       section('怎么去', goBox(f)) +
       section('出口', ex.length ? '<div class="exits">' + ex.map(([d, to]) => {
         const gs = (r.lv || []).filter((g) => g.d.indexOf(d) >= 0);
