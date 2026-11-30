@@ -292,6 +292,10 @@ async function zjmudExtras(page, ctx) {
   check('zjmud: wiki 地图纠错 tells how to get into unreachable areas',
     /资料里的入口/.test(chkDark) && /说 back|用 enter |用 swim/.test(chkDark),
     chkDark.slice(chkDark.indexOf('资料里的入口'), chkDark.indexOf('资料里的入口') + 90));
+  // 不是走进去的地方：比武场由 daemon 安排、阴曹地府是死后、副本靠动态生成、竞技场要报名
+  check('zjmud: wiki 地图纠错 names the scenes you cannot walk into',
+    /安排进场|死后|按需生成|竞技场/.test(chkDark),
+    chkDark.slice(chkDark.indexOf('安排进场') - 20, chkDark.indexOf('安排进场') + 40));
   await p2.evaluate(() => { location.hash = '#/room/%2Fd%2Fxiakedao%2Fhaitan'; });
   const htOk = await until(p2, () => /海滩/.test(document.querySelector('main')?.innerText || ''), 8000);
   const htTxt = await p2.evaluate(() => document.querySelector('main').innerText.replace(/\s+/g, ' '));

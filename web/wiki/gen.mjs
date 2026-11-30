@@ -244,6 +244,12 @@ function transferEdges(mudlibDir, rooms) {
       return lo;
     };
     const from = '/' + rel.replace(/\.c$/, '');
+    for (const m of src.matchAll(/(\w+)\s*->\s*set\s*\(\s*"exits\/(\w+)"\s*,\s*"(\/d\/[^"]+)"\s*\)/g)) {
+      const t = norm(m[3]);
+      if (!rooms[t]) continue;
+      if (!out[t]) out[t] = [];
+      if (!out[t].some((x) => x.f === from && x.k === 'open')) out[t].push({ f: from, a: m[2], k: 'open' });
+    }
     for (const m of src.matchAll(RE)) {
       const raw = m[2];
       let t = null;
@@ -275,6 +281,67 @@ function transferEdges(mudlibDir, rooms) {
     }
   }
   for (const k of Object.keys(out)) if (!out[k].length) delete out[k];
+  return out;
+}
+
+// 有条件的出口：源码里 set("exits/x", …) 写了，但 dump 出来没有（要靠门派/等级/钥匙才开）
+// 结果 { 房间: [ { f: 从哪间房, d: 方向 } ] }
+function gatedEdges(mudlibDir, rooms) {
+  const out = {};
+  const arena = [];
+  out.__arena = arena;
+  for (const f of Object.keys(rooms)) {
+    if (XBAD.test(f)) continue;
+    let src;
+    try { src = fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8'); } catch { continue; }
+    if (/\/jingji\//.test(f) || src.includes('jjenter.h') || src.includes('jjroom.h') || /int\s+is_jjroom\s*\(/.test(src)) arena.push(f);
+    if (!src.includes('exits/')) continue;
+    const have = rooms[f].e || {};
+    for (const m of src.matchAll(/set\s*\(\s*"exits\/(\w+)"\s*,\s*(__DIR__\s*"[^"]+"|"\/[^"]+")\s*\)/g)) {
+      const raw = m[2];
+      let t = null;
+      if (/^__DIR__/.test(raw)) {
+        const p2 = /__DIR__\s*"([^"]+)"/.exec(raw);
+        if (p2) t = path.posix.normalize(path.posix.dirname(f) + '/' + p2[1]).replace(/\.c$/, '');
+      } else t = /"(\/[^"]+)"/.exec(raw)[1].replace(/\.c$/, '');
+      if (!t || !rooms[t] || t === f) continue;
+      if (have[m[1]] === t) continue; // 本来就画得出来，不算「有条件」
+      if (!out[t]) out[t] = [];
+      if (!out[t].some((x) => x.f === f && x.d === m[1])) out[t].push({ f, d: m[1] });
+    }
+  }
+  return { gated: out, arena };
+}
+
+// 不是走过去的场景：daemon 安排、死后安置、动态生成
+// 结果 { 房间: [ { f: 出处文件, k: 'daemon'|'startroom'|'dynamic' } ] }
+function arrangedEdges(mudlibDir, rooms) {
+  const out = {};
+  const add = (room, f, k) => {
+    if (!rooms[room]) return;
+    if (!out[room]) out[room] = [];
+    if (!out[room].some((x) => x.f === f && x.k === k)) out[room].push({ f, k });
+  };
+  const dirs = ['adm/daemons', 'adm/npc', 'cmds', 'clone'];
+  for (const d of dirs) {
+    const root = path.join(mudlibDir, d);
+    if (!fs.existsSync(root)) continue;
+    for (const [abs, isDir] of walk(root)) {
+      if (isDir || !abs.endsWith('.c')) continue;
+      let src;
+      try { src = fs.readFileSync(abs, 'utf8'); } catch { continue; }
+      const f = '/' + path.relative(mudlibDir, abs).replace(/\.c$/, '');
+      for (const m of src.matchAll(/#define\s+\w*_?ROOM\s+"(\/d\/[^"]+)"/g)) {
+        const p2 = norm(m[1]).replace(/\/+$/, '');
+        for (const r of Object.keys(rooms)) if (r === p2 || r.startsWith(p2)) add(r, f, 'daemon');
+      }
+      for (const m of src.matchAll(/set\s*\(\s*"startroom"\s*,\s*"(\/d\/[^"]+)"/g)) add(norm(m[1]), f, 'startroom');
+      for (const m of src.matchAll(/get_dir\s*\(\s*"(\/d\/[^"]+?)\/?"/g)) {
+        const pre = m[1].replace(/\/$/, '');
+        for (const r of Object.keys(rooms)) if (r === pre || r.startsWith(pre + '/')) add(r, f, 'dynamic');
+      }
+    }
+  }
   return out;
 }
 
@@ -317,6 +384,9 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   // 特殊进出：房间源码里 add_action 的指令会开出口（knock gate → 开 east）或直接把人挪走（enter dong）
   const xe = actionEdges(mudlibDir, rooms);
   const howIn = transferEdges(mudlibDir, rooms);
+  const arranged = arrangedEdges(mudlibDir, rooms);
+  const scan = gatedEdges(mudlibDir, rooms);
+  const gated = scan.gated, arena = scan.arena;
   const xSkipped = xe.__skipped; delete xe.__skipped;
   for (const f in xe) rooms[f].x = xe[f];
 
@@ -538,5 +608,5 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   }
   for (const [k, rg] of Object.entries(regions)) if (!flyOf[k]) flyOf[k] = null;
 
-  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, quests, recipes, howIn };
+  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, quests, recipes, howIn, arranged, gated, arena };
 }
