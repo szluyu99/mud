@@ -308,6 +308,12 @@ async function zjmudExtras(page, ctx) {
   await p2.evaluate(() => { location.hash = '#/room/%2Fd%2Fcity%2Fcangku'; });
   const ckOk = await until(p2, () => /仓库/.test(document.querySelector('main')?.innerText || ''), 8000);
   check('zjmud: wiki 房间 marks the rooms you cannot walk to', ckOk && /走不到/.test(await p2.evaluate(() => document.querySelector('main').innerText)), '');
+  // 「有条件的门」要说清拿什么开
+  await p2.evaluate(() => { location.hash = '#/room/%2Fd%2Fcity%2Fdongxiang'; });
+  const gkOk = await until(p2, () => /东厢/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const gkTxt = await p2.evaluate(() => document.querySelector('main').innerText.replace(/\s+/g, ' '));
+  check('zjmud: wiki 房间 says what a conditional door needs',
+    gkOk && /怎么进来的/.test(gkTxt) && /laofang key/.test(gkTxt) && /unlock/.test(gkTxt), gkTxt.slice(0, 160));
   // 任务
   await p2.evaluate(() => { location.hash = '#/quest'; });
   const qOk = await until(p2, () => /在哪儿接师门任务/.test(document.querySelector('main')?.innerText || '') && document.querySelectorAll('main button[data-go]').length > 5, 8000);

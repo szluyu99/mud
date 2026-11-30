@@ -289,7 +289,6 @@ function transferEdges(mudlibDir, rooms) {
 function gatedEdges(mudlibDir, rooms) {
   const out = {};
   const arena = [];
-  out.__arena = arena;
   for (const f of Object.keys(rooms)) {
     if (XBAD.test(f)) continue;
     let src;
@@ -306,8 +305,34 @@ function gatedEdges(mudlibDir, rooms) {
       } else t = /"(\/[^"]+)"/.exec(raw)[1].replace(/\.c$/, '');
       if (!t || !rooms[t] || t === f) continue;
       if (have[m[1]] === t) continue; // 本来就画得出来，不算「有条件」
+      // 交代一下这扇门靠什么开：函数名、钥匙、内力、经验、武功等级、门派
+      const lines = src.split('\n');
+      const at = src.slice(0, m.index).split('\n').length - 1;
+      let fn = '';
+      for (let i = at; i >= 0 && at - i < 120; i--) {
+        const q = lines[i].trim();
+        if (!q || /[;{}]/.test(q)) continue;
+        const mm = /^[\w\*][\w\s\*]*?\b(\w+)\s*\([^()]*\)\s*$/.exec(q);
+        if (mm && !/^(if|while|for|switch|return)$/.test(mm[1])) { fn = mm[1]; break; }
+      }
+      const win = lines.slice(Math.max(0, at - 30), at + 1).join('\n');
+      const req = [];
+      const key = /present\s*\(\s*"([^"]+)"\s*(?:,\s*this_player\(\))?\s*\)/.exec(win);
+      if (key) req.push('要有 ' + key[1]);
+      if (/delete\s*\(\s*"exits\//.test(win)) req.push('有人守着时会关上');
+      const qt = /query_temp\s*\(\s*"([^"]+)"\s*\)/.exec(win);
+      if (qt) req.push('身上要有 ' + qt[1] + ' 的标记');
+      const nl = /set\s*\(\s*"neili"\s*,\s*\w+\s*-\s*(\d+)/.exec(win);
+      if (nl) req.push('内力 ' + nl[1] + ' 以上');
+      const ex = /combat_exp[^\d]{0,24}(\d{4,})/.exec(win);
+      if (ex) req.push('经验 ' + ex[1] + ' 以上');
+      const sk = /query_skill\s*\(\s*"([\w-]+)"\s*\)\s*>=\s*(\d+)/.exec(win);
+      if (sk) req.push(sk[1] + ' ' + sk[2] + ' 级');
+      if (/family_name|query\s*\(\s*"family\//.test(win)) req.push('本门弟子');
+      const ag = /query\s*\(\s*"age"\s*\)\s*[<>=]+\s*(\d+)/.exec(win);
+      if (ag) req.push('年龄 ' + ag[1] + ' 以上');
       if (!out[t]) out[t] = [];
-      if (!out[t].some((x) => x.f === f && x.d === m[1])) out[t].push({ f, d: m[1] });
+      if (!out[t].some((x) => x.f === f && x.d === m[1])) out[t].push({ f, d: m[1], c: fn, r: req.slice(0, 3) });
     }
   }
   return { gated: out, arena };

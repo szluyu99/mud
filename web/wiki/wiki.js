@@ -45,7 +45,13 @@
   };
   const arrIn = (f) => ((D.arranged || {})[f] || []).map(arrOf);
   // 源码里写了这扇门，但资料里的出口表没它 —— 多半要靠门派、等级、钥匙之类才开
-  const gateIn = (f) => ((D.gated || {})[f] || []).map((e) => '从 ' + roomLink(e.f) + ' 往' + (DIRS[e.d] || e.d) + '（这条门在资料里是有条件的）');
+  const gateIn = (f) => ((D.gated || {})[f] || []).map((e) => {
+    const bits = [];
+    const cmd = (e.c || '').replace(/^do_/, '');
+    if (cmd) bits.push('先 <code>' + esc(cmd) + '</code>');
+    if (e.r && e.r.length) bits.push(e.r.join('、'));
+    return '从 ' + roomLink(e.f) + ' 往' + (DIRS[e.d] || e.d) + (bits.length ? '：' + bits.join('，') : '（资料里没写清条件）');
+  });
   let ARENA = null;
   const arenaIn = (f) => {
     if (!ARENA) ARENA = new Set((D || {}).arena || []);
@@ -886,11 +892,17 @@
     const who = r.n.filter((o) => D.npcs[o]), what = r.n.filter((o) => D.items[o]);
     const rg = regionOf(f);
     const inAtlas = AT && AT.regions[rg] && AT.regions[rg].m.indexOf(f + '|') >= 0;
+    const gt = (D.gated || {})[f] || [];
     const inX = [];
-    for (const [g, gr] of Object.entries(D.rooms)) for (const x of gr.x || []) if (x.t === f) inX.push({ from: g, cmd: x.c });
+    for (const [g, gr] of Object.entries(D.rooms))
+      for (const x of gr.x || [])
+        // 同一个来源还有一条「有条件的门」时，用那条（带条件，更具体）
+        if (x.t === f && !gt.some((e) => e.f === g)) inX.push({ from: g, cmd: x.c });
     // 同一个来源既在「特殊出入」里、又有送人记录时，只留更具体的那条
     const inSrc = new Set(inX.map((x) => x.from));
-    const rest = ((D.howIn || {})[f] || []).filter((e) => !inSrc.has(e.f)).map(howOf).concat(arrIn(f)).concat(gateIn(f)).concat(arenaIn(f));
+    const rest = ((D.howIn || {})[f] || [])
+      .filter((e) => !inSrc.has(e.f) && !gt.some((g) => g.f === e.f))
+      .map(howOf).concat(arrIn(f)).concat(gateIn(f)).concat(arenaIn(f));
     return '<h2>' + esc(r.s) + '</h2><div class="muted">' + link('region', rg, regionName(rg)) + (r.nf ? ' · 禁止战斗' : '') +
       (near(f) ? '' : ' · <span title="资料里没有一条能走过来的路">走不到</span>') +
       (inAtlas ? ' · <a href="#/atlas/' + enc(rg) + '?r=' + enc(f) + '">在全景图上看看</a>' : '') + '</div>' +
