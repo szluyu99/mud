@@ -83,6 +83,36 @@ function learnOpen(mudlibDir, f) {
   const m = src.match(/int\s+recognize_apprentice\s*\([^)]*\)\s*\{([\s\S]*?)\n\}/);
   return m && /^\s*return\s+1\s*;\s*$/.test(m[1].replace(/\/\/[^\n]*/g, '')) ? 1 : 2;
 }
+// 谁会掉东西：NPC 源码里 new("/clone/...")（die()、被打、开箱子都会走到这里）
+function dropItems(mudlibDir, npcFiles, itemSet) {
+  const out = {};
+  for (const f of npcFiles) {
+    let src = '';
+    try { src = fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8'); } catch (e) { continue; }
+    const got = [];
+    for (const m of src.matchAll(/new\s*\(\s*"([^"]+)"\s*\)/g)) {
+      const it = norm(m[1]);
+      if (itemSet.has(it) && !got.includes(it)) got.push(it);
+    }
+    if (got.length) out[f] = got.slice(0, 8);
+  }
+  return out;
+}
+// 一个物品里能掏出什么（宝箱、药囊、鱼篓…）：物品源码自己 new 别的物品
+const innerCache = new Map();
+function innerItems(mudlibDir, f, itemSet) {
+  if (innerCache.has(f)) return innerCache.get(f);
+  let src = '';
+  try { src = fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8'); } catch (e) { innerCache.set(f, []); return []; }
+  const got = [];
+  for (const m of src.matchAll(/new\s*\(\s*"([^"]+)"\s*\)/g)) {
+    const it = norm(m[1]);
+    if (it !== f && itemSet.has(it) && !got.includes(it)) got.push(it);
+  }
+  const out = got.slice(0, 6);
+  innerCache.set(f, out);
+  return out;
+}
 // 谁会改你的身份：源码里 ->set("class", "bonze") 之类（拜师时改、剃度时改）
 function classGivers(mudlibDir, npcFiles) {
   const out = {};
@@ -265,12 +295,24 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
       arm: it.ap && typeof it.ap === 'object' ? num(it.ap.armor) : null,
       skt: typeof it.skt === 'string' ? it.skt : '', at: typeof it.at === 'string' ? it.at : '',
       food: num(it.food), water: it.water && typeof it.water === 'object' ? 1 : 0,
-      sold: [], carried: [], found: itemAt[f] || [],
+      sold: [], carried: [], found: itemAt[f] || [], drop: [],
     };
   }
   for (const [nf, n] of Object.entries(npcs)) {
     for (const s of n.sell) if (items[s]) items[s].sold.push(nf);
     for (const s of n.inv) if (items[s] && !items[s].carried.includes(nf)) items[s].carried.push(nf);
+    if (!Array.isArray(n.drop)) n.drop = [];
+  }
+  // 谁倒下 / 打开会掉什么：扫源码里 new("/clone/...") 的物品
+  for (const [nf, list] of Object.entries(dropItems(mudlibDir, Object.keys(npcs), new Set(Object.keys(items))))) {
+    if (!npcs[nf]) continue;
+    npcs[nf].drop = list;
+    for (const it of list) if (items[it]) items[it].drop.push(nf);
+  }
+  // 打开/砍开某个容器也会掉：物品文件自己也 new 东西（宝箱、尸块、鱼篓…）
+  for (const [f, it] of Object.entries(items)) {
+    const inner = innerItems(mudlibDir, f, new Set(Object.keys(items)));
+    if (inner.length) it.inner = inner;
   }
   // skills
   const skills = {};
@@ -296,6 +338,32 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     if (rc && (rc.req.length || rc.said.length || rc.daily)) n.rc = rc;
   }
 
+  // 任务：师门任务由谁发（questd 的 mlist）、跑腿任务的收货人和货物（quest/supply.c）
+  const quests = { families: [], supplies: { objs: [], rcv: [] } };
+  try {
+    const qd = fs.readFileSync(path.join(mudlibDir, 'adm/daemons/questd.c'), 'utf8');
+    const m = qd.match(/mapping\s+mlist\s*=\s*\(\[([\s\S]*?)\]\)/);
+    if (m) {
+      for (const line of m[1].split('\n')) {
+        const q = line.match(/"([^"]+)"\s*:\s*CLASS_D\("([^"]+)"\)\s*\+\s*"([^"]+)"/);
+        if (q) quests.families.push({ fam: q[1], file: '/kungfu/class/' + q[2] + q[3] });
+      }
+    }
+  } catch (e) { /* 没有就算了 */ }
+  try {
+    const sq = fs.readFileSync(path.join(mudlibDir, 'adm/daemons/quest/supply.c'), 'utf8');
+    const o = sq.match(/string\s+\*supply_objs\s*=\s*\(\{([\s\S]*?)\}\)/);
+    if (o) for (const line of o[1].split('\n')) {
+      const q = line.match(/^\s*"([^"]+)"/);
+      if (q) quests.supplies.objs.push(q[1].replace(/\.c$/, ''));
+    }
+    const r = sq.match(/mapping\s+rcv_npcs\s*=\s*\(\[([\s\S]*?)\]\)/);
+    if (r) for (const line of r[1].split('\n')) {
+      const q = line.match(/"([^"]+)"\s*:\s*"([^"]+)"/);
+      if (q) quests.supplies.rcv.push({ room: q[1], id: q[2] });
+    }
+  } catch (e) { /* 没有就算了 */ }
+
   // families
   const fams = {};
   for (const [nf, n] of Object.entries(npcs)) if (n.fam) (fams[n.fam.n] ||= []).push(nf);
@@ -306,8 +374,52 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     const k = f.split('/')[2];
     (regions[k] ||= { name: regionName[k] || k, rooms: [] }).rooms.push(f);
   }
+  const srcCache = new Map();
+  const srcShort = (f) => {
+    if (srcCache.has(f)) return srcCache.get(f);
+    let out = '';
+    try {
+      const t = fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8');
+      const at = t.search(/"short"\s*,/);
+      const q = at >= 0 && t.slice(at).match(/^"short"\s*,\s*"([^"]+)"/);
+      if (q) out = plain(q[1].replace(/\$(HI|HIR|HIY|HIG|HIB|HIM|HIW|HIC|BLK|RED|GRN|YEL|BLU|MAG|CYN|WHT|NOR|BLINK|HIRE|HIBR|BOLD|U)\$/g, ''));
+    } catch (e) { out = ''; }
+    srcCache.set(f, out);
+    return out;
+  };
+  // 极少数房间的 short 在原始文件里就是 GBK 字节被当成别的编码读进来的乱码（±øÆ÷¿â 这种），认得出就还原：
+  // 先按 UTF-8 试，再按 GBK 试，哪个能解出中文就用哪个
+  const decUtf8 = new TextDecoder('utf-8', { fatal: true });
+  let decGbk = null;
+  try { decGbk = new TextDecoder('gb18030', { fatal: true }); } catch (e) { decGbk = null; }
+  const looksFubar = (v) => {
+    const t = String(v || '');
+    return /[\u00c0-\u00ff]/.test(t) && !/[\u4e00-\u9fff]/.test(t);
+  };
+  const readable = (v) => /[\u4e00-\u9fff]/.test(v) && !/[\ufffd\u00c0-\u00ff]/.test(v);
+  const demojibake = (v) => {
+    const t = String(v || '');
+    if (!looksFubar(t)) return '';
+    const bytes = Uint8Array.from([...t].map((c) => c.charCodeAt(0) & 0xff));
+    for (const dec of [decUtf8, decGbk]) {
+      if (!dec) continue;
+      try {
+        const out = dec.decode(bytes);
+        if (readable(out)) return out;
+      } catch (e) { /* 解不开就换下一种 */ }
+    }
+    return '';
+  };
   const roomOut = {};
-  for (const [f, r] of Object.entries(rooms)) roomOut[f] = { ...r, go: pathTo(f) };
+  for (const [f, r] of Object.entries(rooms)) {
+    const o = { ...r, go: pathTo(f) };
+    // 房间源码里 set("short", …) 写的是什么就是什么
+    const clean = srcShort(f);
+    if (clean && clean !== String(o.s || '')) o.s2 = clean;
+    const fixed = demojibake(o.s) || (looksFubar(o.s2) ? demojibake(o.s2) : '');
+    if (fixed) { o.s = fixed; delete o.s2; }
+    roomOut[f] = o;
+  }
 
   // 谁会给你改身份（出家、入道、当乞丐…），拜师条件里「身份必须是 X」时用
   const cls = classGivers(mudlibDir, Object.keys(npcs));
@@ -321,5 +433,5 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   }
   for (const [k, rg] of Object.entries(regions)) if (!flyOf[k]) flyOf[k] = null;
 
-  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf };
+  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, quests };
 }

@@ -16,10 +16,18 @@
   const skName = (id) => (D.skills[id] ? D.skills[id].name : id);
   const npcName = (f) => (D.npcs[f] ? D.npcs[f].name : f.split('/').pop());
   const itemName = (f) => (D.items[f] ? D.items[f].name : f.split('/').pop());
-  const roomName = (f) => (D.rooms[f] ? D.rooms[f].s : f.split('/').pop());
+  const roomName = (f) => (D.rooms[f] ? (D.rooms[f].s2 || D.rooms[f].s) : f.split('/').pop());
   const regionOf = (f) => f.split('/')[2] || '';
   const regionName = (k) => (D.regions[k] ? D.regions[k].name : k);
   const roomLabel = (f) => regionName(regionOf(f)) + '·' + roomName(f);
+  // 「东西从哪来」小结：卖/身上/掉/开
+  const WHERE_OF = (i) => {
+    const w = [];
+    if (i.sold.length) w.push('卖'); if (i.carried.length) w.push('身上');
+    if (i.drop && i.drop.length) w.push('掉'); if (i.inner && i.inner.length) w.push('开');
+    return w.join(' ');
+  };
+  const atOf = (f) => (D.npcs[f] && D.npcs[f].at[0]) || '';
   const skLink = (id) => (D.skills[id] ? link('skill', id, skName(id)) : esc(id));
   const npcLink = (f) => (D.npcs[f] ? link('npc', f, npcName(f)) : esc(npcName(f)));
   const itemLink = (f) => (D.items[f] ? link('item', f, itemName(f)) : esc(itemName(f)));
@@ -44,13 +52,129 @@
     for (const [k, r] of Object.entries(D.rooms)) IDX.push(['room', k, r.s, regionName(regionOf(k)), r.s + ' ' + regionName(regionOf(k))]);
     for (const k of Object.keys(D.fams)) IDX.push(['fam', k, k, D.fams[k].length + ' 人', k]);
   }
+  // ---------- 条件式搜索：门派 X / 师父 X / 卖 X / 身上有 X / 掉 X / 教 X / 等级>=N ----------
+  // 例：门派 少林；教 剑法；卖 药；身上有 银两；掉 刀谱；经验>=50000
+  const COND = [
+    ['门派', 'fam'], ['师父', 'master'], ['卖', 'sell'], ['身上有', 'carry'], ['掉', 'drop'], ['有', 'carry'],
+    ['教', 'teach'], ['学', 'learn'], ['会', 'know'],
+  ];
+  function condParse(q) {
+    const parts = q.split(/[\s,，;；]+/).filter(Boolean);
+    const out = [];
+    let rest = '';
+    const KW = COND.map((c) => c[0]);
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i];
+      // 「门派 少林」和「门派少林」都认
+      let word = KW.find((w) => part === w);
+      let v = word ? parts[i + 1] || '' : '';
+      if (word && v) { out.push([COND.find((c) => c[0] === word)[1], v]); i++; continue; }
+      word = KW.find((w) => part.startsWith(w) && part.length > w.length);
+      if (word) { out.push([COND.find((c) => c[0] === word)[1], part.slice(word.length)]); continue; }
+      const m = part.match(/^(经验|等级)\s*(>=|>|<=|<|=)\s*(\d+)$/);
+      if (m) {
+        const n = +m[3];
+        out.push([m[1] === '经验' ? 'exp' : 'lv', { '>=': (x) => x >= n, '>': (x) => x > n, '<=': (x) => x <= n, '<': (x) => x < n, '=': (x) => x === n }[m[2]], m[2] + n]);
+        continue;
+      }
+      rest = (rest ? rest + ' ' : '') + part;
+    }
+    return { conds: out, rest: rest.trim() };
+  }
+  const hasW = (t, v) => String(t || '').toLowerCase().includes(v.toLowerCase());
+  const matchList = (list, nameOf, v) => (list || []).some((it) => {
+    const nm = typeof it === 'string' ? (D.items[it] && D.items[it].name) || (D.npcs[it] && D.npcs[it].name) || (D.skills[it] && D.skills[it].name) || it : nameOf(it);
+    return hasW(nm, v) || hasW(it[0] || it, v);
+  });
+  // 武功在 npc 上用 mapping 存（基础功夫名 → 最高级 / 招式名 → 等级），按名字和 key 都认
+  function matchSkillMap(m, v) {
+    if (!m) return false;
+    for (const [k, lv] of Object.entries(m)) {
+      if (hasW(skName(k), v) || hasW(k, v)) return true;
+      if (Array.isArray(lv) && lv.some((x) => hasW(skName(x), v))) return true;
+      if (typeof lv === 'string' && (hasW(skName(lv), v) || hasW(lv, v))) return true;
+    }
+    return false;
+  }
+  function condMatch(kind, k, conds) {
+    const n = D.npcs[k], i = D.items[k];
+    for (const [c, v] of conds) {
+      if (c === 'exp' || c === 'lv') {
+        const num = c === 'exp' ? (n ? n.exp || 0 : 0) : n ? n.qi || 0 : 0;
+        if (!v(num)) return false;
+        continue;
+      }
+      if (kind === 'npc') {
+        if (!n) return false;
+        if (c === 'fam' && !(n.fam && hasW(n.fam.n, v)) && !hasW(n.fam && n.fam.g, v)) return false;
+        if (c === 'sell' && !matchList(n.sell, null, v)) return false;
+        if (c === 'carry' && !matchList(n.inv, null, v)) return false;
+        if (c === 'drop' && !matchList(n.drop, null, v)) return false;
+        if (c === 'teach' && !(n.teach && (matchSkillMap(n.map, v) || matchSkillMap(n.sk, v)))) return false;
+        if ((c === 'learn' || c === 'know' || c === 'master') && !(matchSkillMap(n.sk, v) || matchSkillMap(n.map, v))) return false;
+      } else if (kind === 'item') {
+        if (!i) return false;
+        if (!hasW(i.name, v) && !hasW(k, v)) return false;
+        if (c === 'sell' && !(i.sold || []).length) return false;
+        if (c === 'drop' && !(i.drop || []).length) return false;
+      }
+    }
+    return true;
+  }
+  function condSearch(q) {
+    const { conds, rest } = condParse(q);
+    if (!conds.length) return null;
+    const word = rest.toLowerCase();
+    const out = [];
+    const matchText = (name) => !word || name.toLowerCase().includes(word);
+    const ITEMC = ['sell', 'drop'];
+    const forItem = conds.every(([c]) => ITEMC.includes(c));
+    const forNpc = true;
+    if (forNpc) {
+      for (const [k, n] of Object.entries(D.npcs)) {
+        if (!matchText(n.name)) continue;
+        if (condMatch('npc', k, conds)) out.push(['npc', k, n.name, (n.fam ? n.fam.n + ' ' : '') + (n.at[0] ? roomLabel(n.at[0]) : '')]);
+      }
+    }
+    if (forItem) {
+      for (const [k, i] of Object.entries(D.items)) {
+        if (!matchText(i.name)) continue;
+        if (condMatch('item', k, conds)) out.push(['item', k, i.name, (i.sold || []).length ? '有卖' : (i.drop || []).length ? '掉落' : '']);
+      }
+    }
+    return out;
+  }
   const KIND = { skill: '武功', npc: '人物', item: '物品', room: '地点', fam: '门派' };
+  // 除了名字，还能按「用途/属性」搜：门派、师父、掉落、买卖、兵器类型…
+  function hayOf(kind, k, e) {
+    let extra = '';
+    if (kind === 'npc') {
+      const n = D.npcs[k];
+      extra = [n.fam ? n.fam.n : '', Object.keys(n.map || {}).map(skName).join(' ') + ' ' + (n.teach ? '师父 ' : ''),
+        (n.sell || []).map((it) => D.items[it] ? D.items[it].name : '').join(' '),
+        (n.inv || []).map((it) => D.items[it] ? D.items[it].name : '').join(' ')].join(' ');
+    } else if (kind === 'skill') {
+      const s = D.skills[k];
+      extra = (s.teach || []).map((t) => { const nn = D.npcs[t[0]]; return (nn && nn.name) || ''; }).join(' ') + ' ' + (s.books || []).map((b) => (D.items[b] && D.items[b].name) || '').join(' ');
+    } else if (kind === 'item') {
+      const i = D.items[k];
+      extra = (i.drop || []).map((f) => D.npcs[f] ? D.npcs[f].name : '').join(' ');
+    }
+    return e + ' ' + extra;
+  }
+  // 条件式：门派 X / 师父 X / 卖 X / 身上有 X / 掉 X / 教 X
+  function poolOf(kind) {
+    if (kind === 'npc') return Object.entries(D.npcs).map(([k, n]) => ({ k, n }));
+    if (kind === 'item') return Object.entries(D.items).map(([k, i]) => ({ k, i }));
+    if (kind === 'skill') return Object.entries(D.skills).map(([k, s]) => ({ k, s }));
+    return [];
+  }
   function search(q) {
     q = q.trim().toLowerCase();
     if (!q) return [];
     const res = [];
     for (const e of IDX) {
-      const hay = e[4].toLowerCase(), name = e[2].toLowerCase();
+      const hay = hayOf(e[0], e[1], e[4]).toLowerCase(), name = e[2].toLowerCase();
       const i = hay.indexOf(q);
       if (i < 0) continue;
       res.push([name === q ? 0 : name.startsWith(q) ? 1 : name.includes(q) ? 2 : 3, e]);
@@ -107,6 +231,9 @@
       c('#/atlas', '江湖全景图', '每个房间一格，挨着的就能走过去') +
       c('#/find', '寻物', '我要用的东西，去哪儿弄') +
       c('#/fams', '门派', '谁收徒、谁教得最高') + '</div>' +
+      '<h3>还有这些</h3><div class="cards">' +
+      c('#/quest', '任务', '师门任务谁发、跑腿任务送给谁') +
+      c('#/check', '地图纠错', '哪些房间走不通、画不全') + '</div>' +
       '<h3>按类别查</h3><div class="cards">' + c('#/skills', '武功', Object.keys(D.skills).length + ' 种') +
       c('#/npcs', '人物', Object.keys(D.npcs).length + ' 个') + c('#/items', '物品', Object.keys(D.items).length + ' 件') +
       c('#/rooms', '地点', Object.keys(D.rooms).length + ' 处') + '</div><p class="muted">数据生成于 ' + esc(D.made) + '</p></div>';
@@ -131,10 +258,29 @@
       section('门派', Object.keys(fams).length ? '<div class="tags">' + Object.keys(fams).map((n) => link('fam', n, n).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
       section('可以激发为', s.enable.length ? '<div class="tags">' + s.enable.map((e) => skLink(e).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
       section('绝招', s.pfm.length ? '<table>' + s.pfm.map((p) => '<tr><td>' + esc(p.name || p.id) + '</td><td class="n"><code>' + esc(p.k + ' ' + (s.enable.find((e) => e !== 'parry') || '') + '.' + p.id) + '</code></td></tr>').join('') + '</table>' : '') +
-      section('哪里学（能收徒的师父，按等级）', s.teach.length ? '<table>' + s.teach.slice(0, 40).map(([f, lv]) => {
-        const n = D.npcs[f];
-        return '<tr><td>' + npcLink(f) + (n && n.fam ? ' <span class="muted">' + esc(n.fam.n) + '</span>' : '') + (n && n.at[0] ? '<br><span class="muted">' + roomLink(n.at[0]) + '</span>' : '') + '</td><td class="n">' + lv + ' 级</td></tr>';
-      }).join('') + '</table>' : '') +
+      section('哪里学（能收徒的师父，按远近和等级）', s.teach.length ? (() => {
+        const rows = s.teach.map(([f, lv]) => ({ f, lv, n: D.npcs[f], e: D.npcs[f] && D.npcs[f].at[0] ? near(D.npcs[f].at[0]) : null }))
+          .sort((a, b) => (a.e ? a.e.n : 9999) - (b.e ? b.e.n : 9999) || b.lv - a.lv);
+        const best = Math.max(...s.teach.map(([, lv]) => lv));
+        const bs = Math.min(...s.teach.map(([, lv]) => lv));
+        const top = rows.filter((r) => r.lv === best).slice(0, 3);
+        const close = [...rows].sort((a, b) => ((a.e ? a.e.n : 9999) - (b.e ? b.e.n : 9999)) || b.lv - a.lv)[0];
+        return '<div class="muted">教的等级从 ' + bs + ' 到 ' + best + ' 级。最高：' + top.map((r) => npcLink(r.f) + '（' + esc(nearText(r.e)) + '）').join('、') +
+          (close && close.lv !== best ? '；离得最近：' + npcLink(close.f) + '（' + close.lv + ' 级，' + esc(nearText(close.e)) + '）' : '') + '</div>' +
+          '<table>' + rows.slice(0, 40).map(({ f, lv, n, e }) => {
+            const at = n && n.at[0];
+            const reqs = ((n && n.rc && n.rc.req) || []).map((r) => r.t).filter(Boolean);
+            const gate = reqs.length ? '<br><span class="muted">门槛：' + esc(reqs.slice(0, 3).join('、')) + (reqs.length > 3 ? ' 等' : '') + '</span>' : '';
+            return '<tr><td>' + npcLink(f) + (n && n.fam ? ' <span class="muted">' + esc(n.fam.n) + '</span>' : '') + (at ? '<br><span class="muted">' + roomLink(at) + '</span>' : '') + gate + '</td>' +
+              '<td class="n">' + lv + ' 级<br><span class="muted">' + esc(nearText(e)) + '</span></td><td>' + (at ? goBtn(at, '去') : '') + '</td></tr>';
+          }).join('') + '</table>' + (rows.length > 40 ? '<p class="muted">另有 ' + (rows.length - 40) + ' 位师父，用搜索找名字。</p>' : '');
+      })() : '') +
+      section('学习顺序（秘籍一本一本往上读）', s.books.length > 1 ? (() => {
+        const bs = s.books.map((b) => [b, D.items[b].book]).sort((a, b) => a[1].min - b[1].min);
+        return '<table>' + bs.map(([b, bk], i) => '<tr><td class="n">' + (i + 1) + '</td><td>' + itemLink(b) + '</td><td class="n">' + bk.min + ' → ' + bk.max + ' 级' +
+          (bk.exp ? '<br><span class="muted">要 ' + bk.exp.toLocaleString() + ' 经验</span>' : '') + '</td><td>' + (D.items[b].sold.length ? '<span class="muted">' + npcName(D.items[b].sold[0]) + ' 有卖</span>' : D.items[b].found.length ? '<span class="muted">地上有</span>' : '') + '</td></tr>').join('') +
+          '</table><p class="muted">前一本读到头，才能读下一本；读完还有师父能练，见上面「哪里学」。</p>';
+      })() : '') +
       section('秘籍', s.books.length ? '<table>' + s.books.map((b) => { const it = D.items[b]; return '<tr><td>' + itemLink(b) + '</td><td class="n">' + (it && it.book ? it.book.min + '→' + it.book.max + ' 级' : '') + '</td></tr>'; }).join('') + '</table>' : '') +
       '<p class="muted">会这门功夫的人物共 ' + s.know + ' 个。</p>';
   }
@@ -217,7 +363,8 @@
         else { const b = canJoin(m, st || {}); how = b === 0 ? '拜他为师后能学，条件都满足' : b > 0 ? '拜他为师后能学，他还有 ' + b + ' 条拜师条件你不满足' : '拜他为师后能学'; rank = b === 0 ? 1 : 2; }
       } else if (m.lt === 2) { how = '有条件才教（交学费或做过任务）'; rank = 3; }
       else continue;
-      out.push({ nf, lv, how, rank, cost: npcCost(nf, st) });
+      const near1 = near((m.at || [])[0]) || null;
+      out.push({ nf, lv, how, rank, cost: st && st.room ? npcCost(nf, st) : [near1 ? near1.n : 9999, near1 ? near1.name + ' 走 ' + near1.n + ' 步' : '走不到'], near: near1 });
     }
     out.sort((a, b) => a.rank - b.rank || a.cost[0] - b.cost[0] || a.lv - b.lv);
     return out;
@@ -362,7 +509,8 @@
       section('在哪', showWhere(n.at) + atlasHint(n.at[0])) +
       section('武功', skillTable(n.sk, n.map)) +
       section('出售', n.sell.length ? '<table>' + n.sell.map((i) => '<tr><td>' + itemLink(i) + '</td><td class="n">' + money(D.items[i] ? D.items[i].value : 0) + '</td></tr>').join('') + '</table>' : '') +
-      section('身上带着', n.inv.length ? '<div class="tags">' + [...new Set(n.inv)].map((i) => itemLink(i).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '');
+      section('身上带着', n.inv.length ? '<div class="tags">' + [...new Set(n.inv)].map((i) => itemLink(i).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
+      section('倒下会掉', n.drop.length ? '<div class="tags">' + n.drop.map((i) => itemLink(i).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '');
   }
 
   function itemKind(i) {
@@ -379,22 +527,104 @@
     else if (f) es = es.filter(([, i]) => itemKind(i) === f);
     es.sort(byName);
     return chips(opts, f, '#/items') + listPage(es, '#/items' + (f ? '?f=' + enc(f) : ''), page, ([k, i]) =>
-      row('#/item/' + enc(k), i.name, itemKind(i), (i.value ? money(i.value) : '') + (i.sold.length ? ' · ' + npcName(i.sold[0]) + '有卖' : '')));
+      row('#/item/' + enc(k), i.name, itemKind(i), (i.value ? money(i.value) : '') + (WHERE_OF(i) ? ' · ' + WHERE_OF(i) : '')));
   }
   const propList = (p) => Object.entries(p || {}).filter(([, v]) => typeof v === 'number' && v).map(([k, v]) => '<span class="tag">' + esc((D.skills[k] ? skName(k) : PROP[k] || k) + ' ' + (v > 0 ? '+' : '') + v) + '</span>').join('');
   const PROP = { damage: '伤害', armor: '防御', dodge: '躲闪', parry: '招架', attack: '命中' };
   function item(f) {
     const i = D.items[f];
     if (!i) return notFound();
+    const inner = i.inner || [];
     return '<h2>' + esc(i.name) + '</h2><div class="muted">' + esc(itemKind(i) || '物品') + (i.skt ? ' · ' + esc(skName(i.skt)) : '') + (i.at ? ' · ' + esc(i.at) : '') + '</div>' +
       kv([['价格', i.value ? money(i.value) : ''], ['重量', i.w ? i.w + '' : ''], ['食物', i.food ? '可吃 ' + i.food : ''], ['饮水', i.water ? '可以喝' : '']]) +
       (i.book ? section('秘籍', kv([['武功', skLink(i.book.s)], ['等级', i.book.min + ' → ' + i.book.max], ['需要经验', i.book.exp ? i.book.exp.toLocaleString() : '']])) : '') +
       section('属性', (i.wp || i.ap) ? '<div class="tags">' + propList(i.wp) + propList(i.ap) + '</div>' : '') +
       (i.long ? '<h3>描述</h3><div class="long">' + esc(i.long) + '</div>' : '') +
-      section('谁在卖', i.sold.length ? '<table>' + i.sold.map((n) => '<tr><td>' + npcLink(n) + '</td><td class="n">' + (D.npcs[n] && D.npcs[n].at[0] ? roomLink(D.npcs[n].at[0]) + goBtn(D.npcs[n].at[0], '去') : '') + '</td></tr>').join('') + '</table>' : '') +
+      section('谁在卖', i.sold.length ? (() => {
+        const rows = i.sold.map((n) => ({ n, at: atOf(n), e: atOf(n) ? near(atOf(n)) : null })).sort(nearSort);
+        return '<table>' + rows.map(({ n, at, e }) => '<tr><td>' + npcLink(n) + '</td><td class="n">' + (at ? nearText(e) : '') + '</td><td>' + (at ? roomLink(at) + goBtn(at, '去') : '') + '</td></tr>').join('') + '</table>';
+      })() : '') +
       section('谁身上有', i.carried.length ? '<div class="tags">' + i.carried.slice(0, 30).map((n) => npcLink(n).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
+      section('谁倒下会掉', i.drop.length ? (() => {
+        const rows = i.drop.map((n) => ({ n, at: atOf(n), e: atOf(n) ? near(atOf(n)) : null })).sort(nearSort);
+        return '<table>' + rows.map(({ n, at, e }) => '<tr><td>' + npcLink(n) + '</td><td class="n">' + (at ? nearText(e) : '') + '</td><td>' + (at ? roomLink(at) + goBtn(at, '去') : '') + '</td></tr>').join('') + '</table>';
+      })() : '') +
+      section('打开有', inner ? '<div class="tags">' + inner.map((x) => itemLink(x).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
       showWhere(i.found, '地上能捡到') +
-      (!i.sold.length && !i.carried.length && !i.found.length ? '<p class="muted">没找到固定的获得途径，可能是任务奖励或要特殊方式得到。</p>' : '');
+      (!i.sold.length && !i.carried.length && !i.found.length && !i.drop.length && !inner.length ? '<p class="muted">没找到固定的获得途径，可能是任务奖励或要特殊方式得到。</p>' : '');
+  }
+
+  // ---------- 地图纠错：把走不通、没画全、费劲的地方列出来（数据体检） ----------
+  function checkPage() {
+    const R = D.rooms;
+    const ns = (f) => near(f);
+    const oneway = [], dead = [], dark = [], norm = [];
+    for (const [f, r] of Object.entries(R)) {
+      for (const [d, t] of Object.entries(r.e || {})) {
+        const back = R[t] && (R[t].e || {});
+        const opp = { north: 'south', south: 'north', east: 'west', west: 'east', northeast: 'southwest', southwest: 'northeast', northwest: 'southeast', southeast: 'northwest' }[d];
+        if (back && !Object.values(back).includes(f)) oneway.push(f);
+      }
+      if (!Object.keys(r.e || {}).length && !(r.x || []).length) dead.push(f);
+      if (!ns(f) && (Object.keys(r.e || {}).length || (r.x || []).length)) dark.push(f);
+    }
+    // 重复的出口目标：一个房间好几个方向通到同一间房
+    for (const [f, r] of Object.entries(R)) {
+      const seen = {};
+      for (const [d, t] of Object.entries(r.e || {})) (seen[t] = seen[t] || []).push(d);
+      if (Object.values(seen).some((v) => v.length > 1)) norm.push(f);
+    }
+    const uniq = (a) => [...new Set(a)];
+    const ow = uniq(oneway), dp = uniq(dead), dk = uniq(dark), nd = uniq(norm);
+    const tbl = (list, note) => '<table>' + list.slice(0, 60).map((f) => '<tr><td>' + roomLink(f) + '</td><td class="n">' + esc(roomLabel(f)) + '</td><td>' + (R[f].go ? goBtn(f, '去') : '') + '</td></tr>').join('') + '</table>' +
+      (list.length > 60 ? '<p class="muted">另有 ' + (list.length - 60) + ' 处</p>' : '') + (note ? '<p class="muted">' + note + '</p>' : '');
+    return '<h2>地图纠错</h2>' +
+      '<div class="muted">数据里的通道不一定都能走：有的靠 knock、enter、swim 这类特殊动作，有的要走暗门。这里按「走不进去 / 画不全 / 费劲」三类列出来，方便判断哪些是真问题。</div>' +
+      '<div class="cards2">' +
+      '<a class="c2" href="#chk-oneway"><b>单行道 ' + ow.length + '</b><span>走出去回不来（多半是跳崖、掉坑、单向门）</span></a>' +
+      '<a class="c2" href="#chk-dead"><b>没出口 ' + dp.length + '</b><span>房间一个出口都没读到（被困住，或靠暗门）</span></a>' +
+      '<a class="c2" href="#chk-dark"><b>走不到 ' + dk.length + '</b><span>有出口，但从城里任何一处都走不过去</span></a>' +
+      '<a class="c2" href="#chk-norm"><b>重复出口 ' + nd.length + '</b><span>好几个方向通到同一间房（地图上会叠在一起）</span></a>' +
+      '</div>' +
+      section('单行道', tbl(ow, '')) + section('没出口', tbl(dp, '')) +
+      section('走不到', tbl(dk, '')) + section('重复出口', tbl(nd, ''));
+  }
+
+  // ---------- 任务：师门任务谁发、跑腿任务把货送给谁 ----------
+  const QKIND = [
+    ['技能', '向师父讨教，练成新的招式或提高某门功夫的上限'],
+    ['捉拿', '点名要某个人（或某个门派的人）的人头'],
+    ['护送', '把东西或人送到指定地点'],
+    ['寻宝', '去某个地方把藏起来的东西找回来'],
+    ['跑腿', '照着货单买齐东西，送给收货的人'],
+    ['杀神', '取人性命换取「神」的奖励（正邪值会变）'],
+    ['打听', '在城里打听消息，问出线索'],
+  ];
+  function questPage() {
+    const Q = D.quests || { families: [], supplies: { objs: [], rcv: [] } };
+    let h = '<h2>任务</h2><div class="muted">游戏里能接的活分两种：门派里向掌门领的「师门任务」，和满城跑的「跑腿任务」。' +
+      '师门任务的具体内容每次随机，下面写的是它可能考你什么。</div>';
+    h += '<div class="cards2"><a class="c2" href="#qq-fam"><b>师门任务 ' + Q.families.length + ' 个门派</b><span>去掌门那儿领，做完给潜能和门派贡献</span></a>' +
+      '<a class="c2" href="#qq-run"><b>跑腿任务 ' + Q.supplies.rcv.length + ' 个收货人</b><span>照着货单买齐 ' + Q.supplies.objs.length + ' 种货，送到指定的人手上</span></a></div>';
+    h += section('师门任务可能考你什么', '<table>' + QKIND.map((k) => '<tr><td><b>' + esc(k[0]) + '</b></td><td>' + esc(k[1]) + '</td></tr>').join('') + '</table>');
+    if (Q.families.length) {
+      h += '<h3 id="qq-fam">在哪儿接师门任务</h3><table>' + Q.families.map((f2) => {
+        const n = D.npcs[f2.file];
+        const room = n && n.at[0];
+        return '<tr><td>' + esc(f2.fam) + '</td><td>' + (n ? npcLink(f2.file) : '<span class="muted">' + esc(f2.file) + '</span>') +
+          '</td><td>' + (room ? roomLink(room) + ' <span class="muted">' + esc(nearText(near(room))) + '</span>' : '') + '</td><td>' + (room ? goBtn(room, '去') : '') + '</td></tr>';
+      }).join('') + '</table>';
+    }
+    if (Q.supplies.objs.length) {
+      h += '<h3 id="qq-run">跑腿任务：货单</h3><p class="muted">这些是任务可能点名的货，先看清是谁要，再照着买。</p>' +
+        '<div class="tags">' + Q.supplies.objs.map((o) => (D.items[o] ? itemLink(o) : '<span class="tag">' + esc(o) + '</span>')).join('') + '</div>';
+      h += '<h3>收货的人</h3><table>' + Q.supplies.rcv.map((r) => {
+        const npc = Object.entries(D.npcs).find(([, n]) => n.id === r.id && n.at.includes(r.room));
+        return '<tr><td>' + (npc ? npcLink(npc[0]) : '<span class="muted">' + esc(r.id) + '</span>') + '</td><td>' + roomLink(r.room) +
+          '</td><td class="muted">' + esc(nearText(near(r.room))) + '</td><td>' + goBtn(r.room, '去') + '</td></tr>';
+      }).join('') + '</table>';
+    }
+    return h;
   }
 
   function roomsPage() {
@@ -510,7 +740,7 @@
   function supplier(f, kind, page) {
     let pool = Object.entries(D.items);
     let title = '', list = null, more = null;
-    const top = '<div class="chips">' + [['', '按用途'], ['book', '秘籍'], ['weapon', '武器'], ['armor', '防具'], ['food', '吃喝'], ['seller', '商人']]
+    const top = '<div class="chips">' + [['', '按用途'], ['book', '秘籍'], ['weapon', '武器'], ['armor', '防具'], ['food', '吃喝'], ['loot', '掉落'], ['seller', '商人']]
       .map(([v, t]) => '<a class="' + (v === kind ? 'on' : '') + '" href="#/find' + (v ? '/' + v : '') + '">' + t + '</a>').join('') + '</div>';
     if (kind === 'book') {
       title = '秘籍：按武功排';
@@ -529,6 +759,10 @@
       title = '吃喝：按管饱排';
       pool = pool.filter(([, i]) => i.food || i.water);
       pool.sort((a, b) => (b[1].food + b[1].water * 40) - (a[1].food + a[1].water * 40));
+    } else if (kind === 'loot') {
+      title = '掉落：打谁能拿到什么';
+      pool = pool.filter(([, i]) => i.drop && i.drop.length);
+      pool.sort((a, b) => b[1].drop.length - a[1].drop.length || b[1].value - a[1].value);
     } else if (kind === 'seller') {
       const es = Object.entries(D.npcs).filter(([, n]) => n.sell.length && n.at.length);
       es.sort((a, b) => b[1].sell.length - a[1].sell.length);
@@ -560,6 +794,7 @@
         for (const b of g.books) for (const n of D.items[b].sold) sell.set(n, (sell.get(n) || 0) + 1);
         const found = new Set(); for (const b of g.books) for (const r of D.items[b].found) found.add(r);
         const carry = new Set(); for (const b of g.books) for (const n of D.items[b].carried) carry.add(n);
+        const drop = new Set(); for (const b of g.books) for (const n of (D.items[b].drop || [])) drop.add(n);
         const tr = teachersFor(g.sk);
         const acts = [];
         for (const [n] of [...sell].slice(0, 2)) acts.push(['卖', n, D.npcs[n] && D.npcs[n].at[0]]);
@@ -573,6 +808,8 @@
             (at ? esc(roomLabel(at).split('·')[1] || roomLabel(at)) : '') + '</span></span><span class="acts">' + (at ? goBtn(at, '去') : '') + '</span></div>').join('') +
           (found.size ? '<div><span class="from">地上</span><span class="n">' + [...found].slice(0, 2).map((f) => roomLink(f)).join('、') + '</span><span class="acts"></span></div>' : '') +
           (carry.size ? '<div><span class="from">身上</span><span class="n muted">' + carry.size + ' 个人带着</span><span class="acts"></span></div>' : '') +
+          (drop.size ? '<div><span class="from">掉</span><span class="n">' + [...drop].slice(0, 2).map((n) => npcLink(n)).join('、') + '</span><span class="acts">' +
+            (atOf([...drop][0]) ? goBtn(atOf([...drop][0]), '去') : '') + '</span></div>' : '') +
           (!sell.size && !found.size && !carry.size && !tr.length ? '<div><span class="from">—</span><span class="n muted">没找到固定途径</span><span class="acts"></span></div>' : '') +
           '</div></div>';
       }).join('') + '</div>' + more;
@@ -582,10 +819,10 @@
       body = '<table class="find">' + list.slice(0, end).map((e) => '<tr><td>' + npcLink(e.npc) + '</td><td>' + (e.n.at[0] ? roomLink(e.n.at[0]) : '') + '</td><td class="n">' + e.n.sell.slice(0, 3).map(itemName).join('、') + ' 等 ' + e.n.sell.length + ' 样</td><td>' + (e.n.at[0] ? goBtn(e.n.at[0], '去') : '') + '</td></tr>').join('') + '</table>';
     } else {
       body = '<table class="find">' + pool.slice(0, end).map(([k, i]) => {
-        const where = i.sold.length ? D.npcs[i.sold[0]] : i.found.length ? D.rooms[i.found[0]] : null;
-        const at = i.sold.length && D.npcs[i.sold[0]] && D.npcs[i.sold[0]].at[0] ? D.npcs[i.sold[0]].at[0] : i.found[0] || '';
+        const dropN = i.drop && i.drop.length ? i.drop[0] : '';
+        const at = i.sold.length ? atOf(i.sold[0]) : dropN ? atOf(dropN) : i.found[0] || '';
         return '<tr><td>' + itemLink(k) + '</td><td class="n">' + esc(itemStat(i)) + '</td>' +
-          '<td>' + (i.sold.length ? npcLink(i.sold[0]) + ' 卖' : i.found.length ? roomLink(i.found[0]) + ' 地上' : '<span class="muted">—</span>') + '</td>' +
+          '<td>' + (i.sold.length ? npcLink(i.sold[0]) + ' 卖' : dropN ? npcLink(dropN) + ' 会掉' : i.found.length ? roomLink(i.found[0]) + ' 地上' : '<span class="muted">—</span>') + '</td>' +
           '<td>' + (at ? goBtn(at, '去') : '') + '</td></tr>';
       }).join('') + '</table>' + (end < pool.length ? '<a class="more" href="#/find/' + enc(kind) + '?p=' + (page + 1) + '">更多…</a>' : '');
     }
@@ -601,6 +838,7 @@
       '<a class="c2" href="#/find/weapon"><b>武器 ' + Object.values(D.items).filter((i) => i.dmg && (i.dmg[0] || i.dmg[1])).length + '</b><span>按伤害排，能打到哪一档一目了然</span></a>' +
       '<a class="c2" href="#/find/armor"><b>防具 ' + Object.values(D.items).filter((i) => i.arm).length + '</b><span>按防御排</span></a>' +
       '<a class="c2" href="#/find/food"><b>吃喝</b><span>哪里能买到管饱的</span></a>' +
+      '<a class="c2" href="#/find/loot"><b>掉落 ' + Object.values(D.items).filter((i) => i.drop && i.drop.length).length + '</b><span>打谁会掉什么东西，猎手的目标表</span></a>' +
       '<a class="c2" href="#/find/seller"><b>商人 ' + sellers + '</b><span>谁卖什么，一点就带路</span></a>' +
       '</div>' +
       '<div class="muted">想按名字找东西，用上面的搜索框；想按「我要什么用」找，从这里进。同一个条目里都会给「带我去」。</div>' +
@@ -609,6 +847,39 @@
         '<a class="row" href="#/find/book"><b>' + esc(skName(g.sk)) + '</b><span class="s">' + g.min + '→' + g.max + ' 级 · ' +
         teachersFor(g.sk).length + ' 位师父 · ' + g.books.length + ' 本</span></a>').join('');
   }
+
+  // ---------- 路程：从各城落脚点走过去的步数（房间图 BFS，只用来排序/显示远近） ----------
+  const ROADD = { north: [0, -1], northeast: [1, -1], east: [1, 0], southeast: [1, 1], south: [0, 1], southwest: [-1, 1], west: [-1, 0], northwest: [-1, -1] };
+  let RD = null;
+  const road = () => {
+    if (RD) return RD;
+    RD = [];
+    for (const p of D.fly) {
+      const dist = new Map([[p.room, 0]]);
+      const q = [p.room];
+      for (let i = 0; i < q.length; i++) {
+        const c = q[i];
+        const r = D.rooms[c];
+        if (!r) continue;
+        const out = [];
+        for (const [d, t] of Object.entries(r.e || {})) if (ROADD[d]) out.push([t, ROADD[d]]);
+        for (const x of r.x || []) if (ROADD[x.d] && !r.e[x.t]) out.push([x.t, ROADD[x.d]]);
+        for (const [t, v] of out) if (D.rooms[t] && !dist.has(t) && dist.get(c) < 400) { dist.set(t, dist.get(c) + 1); q.push(t); }
+      }
+      // 飞行点的代号（xd、hj…）和区域目录名不一样，靠 flyOf 反查一座城来称呼
+      const rk = Object.keys(D.flyOf || {}).find((k) => D.flyOf[k] && D.flyOf[k].fly === p.key);
+      RD.push({ key: p.key, name: regionName(rk || p.key), dist });
+    }
+    return RD;
+  };
+  // 从最近的一个落脚点走过去要多少步、从哪座城出发
+  const near = (f) => {
+    const list = road();
+    for (const r of list) if (r.dist.has(f)) return { key: r.key, name: r.name, n: r.dist.get(f) };
+    return null;
+  };
+  const nearText = (e) => (e ? e.name + ' ' + e.n + ' 步' : '走不到');
+  const nearSort = (a, b) => (a.e ? a.e.n : 9999) - (b.e ? b.e.n : 9999);
 
   // ---------- 门派：一览 + 怎么入门 + 比拼 ----------
   function famStats(k) {
@@ -1027,10 +1298,13 @@
     else if (STATS && STATS.room && window.__atlas.cells.some((q2) => q2.f === STATS.room)) atlasSelect(STATS.room);
   }
 
+  const SEARCH_EG = ['门派 少林', '教 独孤九剑', '卖 刀', '掉 秘籍', '身上有 药', '经验>=500000 教 内功'];
   function searchPage(q, page) {
-    const res = search(q);
-    if (!res.length) return '<p class="muted">没有找到「' + esc(q) + '」。</p>';
-    return listPage(res, '#/search/' + enc(q), page, (e) => row('#/' + e[0] + '/' + enc(e[1]), e[2], KIND[e[0]], e[3]));
+    const cond = condSearch(q);
+    const res = cond || search(q);
+    const eg = '<div class="muted">还能按条件找：' + SEARCH_EG.map((e) => '<a class="tag" href="#/search/' + enc(e) + '">' + esc(e) + '</a>').join(' ') + '</div>';
+    if (!res.length) return '<p class="muted">没有找到「' + esc(q) + '」。</p>' + eg;
+    return listPage(res, '#/search/' + enc(q), page, (e) => row('#/' + e[0] + '/' + enc(e[1]), e[2], KIND[e[0]], e[3])) + eg;
   }
   const notFound = () => '<p class="muted">没有这个条目。</p>';
 
@@ -1096,7 +1370,7 @@
     return h + '<p class="muted">数据在你打开这一页时从游戏里读出；<a href="#/me" data-reload="1">刷新</a>。</p>';
   }
 
-  const TABS = { '': '首页', me: '我的角色', atlas: '全景图', fams: '门派', find: '寻物', skills: '武功', npcs: '人物', items: '物品', rooms: '地点' };
+  const TABS = { '': '首页', me: '我的角色', atlas: '全景图', fams: '门派', find: '寻物', skills: '武功', npcs: '人物', items: '物品', rooms: '地点', check: '地图纠错', quest: '任务' };
   const TAB_OF = { skill: 'skills', fam: 'fams', npc: 'npcs', item: 'items', room: 'rooms', region: 'rooms' };
   function route() {
     if (!D) return;
@@ -1115,6 +1389,8 @@
       case 'items': html = items(f, page); break;
       case 'item': html = item(key); break;
       case 'rooms': html = roomsPage(); break;
+      case 'check': html = checkPage(); break;
+      case 'quest': html = questPage(); break;
       case 'region': html = region(key, page); break;
       case 'room': html = room(key); break;
       case 'fams': html = famOverview(); break;

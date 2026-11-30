@@ -272,6 +272,32 @@ async function zjmudExtras(page, ctx) {
   await p2.waitForTimeout(300);
   const litB = await litOf();
   check('zjmud: wiki 全景图 can dim everything but shops', litB > 0 && litB < litA * 0.7, litA + ' → ' + litB);
+  // 物品来源闭环：掉落 / 打开有
+  await p2.evaluate(() => { location.hash = '#/find/loot'; });
+  const lootOk = await until(p2, () => /掉落：打谁能拿到什么/.test(document.querySelector('main')?.innerText || '') && document.querySelectorAll('main table tr').length > 8, 8000);
+  check('zjmud: wiki 寻物 lists what drops from whom', lootOk, await p2.evaluate(() => String(document.querySelectorAll('main table tr').length) + ' rows'));
+  await p2.evaluate(() => { location.hash = '#/npc/' + encodeURIComponent('/kungfu/class/hu/hufei'); });
+  const dropOk = await until(p2, () => /倒下会掉/.test(document.querySelector('main')?.innerText || ''), 8000);
+  check('zjmud: wiki 人物 shows what he drops', dropOk);
+  // 地图纠错
+  await p2.evaluate(() => { location.hash = '#/check'; });
+  const chkOk = await until(p2, () => /地图纠错/.test(document.querySelector('main')?.innerText || '') && /单行道 \d+/.test(document.querySelector('main').innerText), 8000);
+  const chkTxt = await p2.evaluate(() => document.querySelector('main').innerText.replace(/\s+/g, ' ').slice(0, 160));
+  check('zjmud: wiki 地图纠错 counts broken links', chkOk && /没出口 \d+/.test(chkTxt), chkTxt);
+  // 任务
+  await p2.evaluate(() => { location.hash = '#/quest'; });
+  const qOk = await until(p2, () => /在哪儿接师门任务/.test(document.querySelector('main')?.innerText || '') && document.querySelectorAll('main button[data-go]').length > 5, 8000);
+  const qTxt = await p2.evaluate(() => document.querySelector('main').innerText.replace(/\s+/g, ' ').slice(0, 120));
+  check('zjmud: wiki 任务 lists who hands out clan quests', qOk && /跑腿任务/.test(qTxt), qTxt);
+  // 条件式搜索
+  await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('门派 少林 教 拳'); });
+  const cndOk = await until(p2, () => /人物/.test(document.querySelector('main')?.innerText || '') && document.querySelectorAll('main a.row').length > 2, 8000);
+  const cndFirst = await p2.evaluate(() => (document.querySelector('main a.row') || {}).innerText || '');
+  check('zjmud: wiki search understands 门派+教 conditions', cndOk && /少林/.test(cndFirst + await p2.evaluate(() => document.querySelector('main').innerText)), cndFirst.slice(0, 40));
+  // 武功页：师父带门槛、秘籍有顺序
+  await p2.evaluate(() => { location.hash = '#/skill/blade'; });
+  const sbOk = await until(p2, () => /门槛：/.test(document.querySelector('main')?.innerText || '') && /学习顺序/.test(document.querySelector('main').innerText), 8000);
+  check('zjmud: wiki 武功 shows teacher gates and reading order', sbOk);
   await p2.evaluate(() => { location.hash = '#/fam/华山派'; });
   await until(p2, () => !!document.querySelector('main a.btn'), 5000);
   const famBtn = await p2.evaluate(() => { const a = document.querySelector('main a.btn'); return a ? a.getAttribute('href') : ''; });
