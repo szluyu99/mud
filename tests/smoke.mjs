@@ -483,6 +483,16 @@ async function zjmudExtras(page, ctx) {
   const ftNum = (ftInfo.t.match(/原文里提到「桂花」（(\d+) 处）/) || [])[1] || 0;
   check('zjmud: wiki search looks inside the text', ftOk && ftNum > 0 && ftInfo.n > 1, 'hits=' + ftInfo.n + ' text=' + ftInfo.t.replace(/\s+/g, ' ').slice(0, 80));
 
+  await p2.evaluate(() => { location.hash = '#/npc/%2Fkungfu%2Fclass%2Femei%2Fmiejue'; });
+  const qaOk = await until(p2, () => /问他的话/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const qaTxt = await p2.evaluate(() => document.querySelector('main').innerText);
+  check('zjmud: wiki 问话 shows conditions and the other answers', qaOk && /前提：/.test(qaTxt) && /或「/.test(qaTxt), qaTxt.replace(/\s+/g, ' ').slice(0, 130));
+
+  await p2.evaluate(() => { location.hash = '#/story'; });
+  const storyOk = await until(p2, () => /要满足条件才肯说的/.test(document.querySelector('main')?.innerText || ''), 9000);
+  const storyTxt = await p2.evaluate(() => document.querySelector('main').innerText);
+  check('zjmud: wiki 情节 collects the hidden bits', storyOk && /共 \d+ 处/.test(storyTxt) && (await p2.evaluate(() => document.querySelectorAll('main table.story tr').length)) > 20, storyTxt.replace(/\s+/g, ' ').slice(0, 130));
+
   await p2.evaluate(() => { location.hash = '#/help'; });
   const helpOk = await until(p2, () => /共 \d+ 篇/.test(document.querySelector('main')?.innerText || ''), 8000);
   check('zjmud: wiki 帮助 carries the in-game help', helpOk && (await p2.evaluate(() => document.querySelectorAll('main .cards2 a').length)) > 50, '');

@@ -593,6 +593,27 @@
       esc(cmds.concat(['apprentice ' + n.id]).join(';')) + '">去拜师</button>' +
       (bad ? ' <span class="muted">还有 ' + bad + ' 条不满足，去了多半会被拒绝</span>' : ' <span class="muted">走到' + esc(n.name) + '那里发 <code>apprentice ' + esc(n.id) + '</code></span>') + '</div>';
   }
+
+  // 问话：写死的直接给原文，写在函数里的把条件与几种回答都摊开
+  function askTable(n) {
+    const qa = (n.qa || []).filter((e) => e && e.k);
+    if (!qa.length && !(n.ask || []).length) return '';
+    const rows = (qa.length ? qa : (n.ask || []).map(([k, v]) => ({ k, a: v, ans: v ? [v] : [], cond: [], give: [] }))).map((e) => {
+      const ans = e.ans && e.ans.length ? e.ans : (e.a ? [e.a] : []);
+      let body = '';
+      if (ans.length) {
+        body += '<div class="sayline">「' + esc(ans[0]) + '」</div>';
+        if (ans.length > 1) body += '<div class="alt">' + ans.slice(1, 4).map((x) => '或「' + esc(x) + '」').join('<br>') + '</div>';
+      }
+      if ((e.cond || []).length) body += '<div class="need">前提：' + e.cond.map((x) => esc(x)).join('、') + '</div>';
+      if ((e.give || []).length) body += '<div class="tags">' + e.give.map((x) => '<span class="tag">' + esc(x) + '</span>').join('') + '</div>';
+      if (!ans.length && !(e.cond || []).length) body = '<span class="muted">这一问由源码里的 ' + (e.fn ? '<code>ask_' + esc(e.fn.replace(/^ask_/, '')) + '</code> ' : '函数') + '回答，答案要看他当时的情形（多半跟你的任务进度有关）。</span>';
+      return '<tr><td class="kw">' + esc(e.k) + '</td><td>' + body + '</td></tr>';
+    }).join('');
+    const id = n.id || (n.id ? n.id : '');
+    return '<table class="ask">' + rows + '</table><p class="muted">游戏里直接说「ask ' + esc(Array.isArray(id) ? id[0] : id || '…') + ' ' + esc(qa[0] ? qa[0].k : n.ask[0][0]) + '」。</p>';
+  }
+
   function npc(f) {
     const n = D.npcs[f];
     if (!n) return notFound();
@@ -605,9 +626,12 @@
         ['经验', n.exp.toLocaleString()], ['气血', n.qi], ['内力', n.neili], ['神', shen]]) +
       (n.teach && n.fam ? section('拜师条件', '<div id="rcbox">' + recruitBox(n, STATS, f) + '</div>') : '') +
       (n.long ? '<h3>描述</h3><div class="long">' + esc(n.long) + '</div>' : '') +
-      section('问他的话', (n.ask || []).length ? '<table class="ask">' + n.ask.map(([k, v]) =>
-        '<tr><td class="kw">' + esc(k) + '</td><td>' + (v ? esc(v) : '<span class="muted">（这个他要看情形才答，游戏里问才有下文）</span>') + '</td></tr>').join('') + '</table>' +
-        '<p class="muted">游戏里直接说「ask ' + esc(n.id || '…') + ' ' + esc(n.ask[0][0]) + '」。</p>' : '') +
+      section('问他的话', askTable(n)) +
+      section('能引出的事', (n.story || []).length ? '<table class="story">' + n.story.map((st) => '<tr><td>' +
+        ((st.cond || []).length ? '要' + st.cond.join('、') : '不限条件') + '</td><td>' +
+        ((st.say || []).length ? '「' + esc(st.say[0].replace(/\$N|\$n/g, '你')) + '」' : '') +
+        ((st.gifts || []).length ? '　给' + st.gifts.map((g) => (D.items[g] ? itemLink(g) : esc(g))).join('、') : '') +
+        ((st.learn || []).length ? '　' + st.learn.join('、') : '') + '</td></tr>').join('') + '</table>' : '') +
       section('他会念叨的话', (n.chat || []).length ? '<div class="chats">' + n.chat.map((c) => '<div>「' + esc(c) + '」</div>').join('') + '</div>' : '') +
       section('在哪', (n.at.length ? '' : '<div class="note">资料里查不到他站在哪：可能是随机生成的 NPC，或者只在特定条件下出现。</div>') + showWhere(n.at) + atlasHint(n.at[0])) +
       section('武功', skillTable(n.sk, n.map)) +
@@ -2084,6 +2108,54 @@
     a.href = URL.createObjectURL(b); a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
+
+  // ---------- 情节：写死在函数里的那些事 ----------
+  function storyList() {
+    const out = [];
+    for (const [f, n] of Object.entries(D.npcs || {})) {
+      for (const st of n.story || []) {
+        const ask = (n.qa || []).filter((e) => e.ans && e.ans.length);
+        out.push({ f, n, st, ask });
+      }
+    }
+    return out;
+  }
+  function storyPage() {
+    const all = storyList();
+    const kindOf = (st) => (st.gifts && st.gifts.length ? '给东西' : (st.conds || st.cond || []).length ? '有条件' : '改状态');
+    const groups = {};
+    for (const e of all) {
+      const rg = (D.regions[(e.n.at[0] || '').split('/')[2]] || {}).name || '其它';
+      (groups[rg] = groups[rg] || []).push(e);
+    }
+    const secs = Object.entries(groups).sort((a, b) => b[1].length - a[1].length).map(([rg, es]) =>
+      section(rg + '（' + es.length + ' 处）', '<table class="story">' + es.map(({ f, n, st }) => {
+        const parts = [];
+        if (st.kind === 'give' && st.ob) parts.push('把' + (D.items[st.ob] ? itemLink(st.ob) : esc(st.ob)) + '交给他');
+        if ((st.cond || []).length) parts.push('要' + st.cond.join('、'));
+        if ((st.say || []).length) parts.push('他说「' + esc(st.say[0].replace(/\$N|\$n/g, '你')) + '」');
+        if ((st.gifts || []).length) parts.push('给你' + st.gifts.slice(0, 4).map((g) => (D.items[g] ? itemLink(g) : esc(g))).join('、'));
+        if ((st.learn || []).length) parts.push(st.learn.join('、'));
+        if ((st.marks || []).length) parts.push(st.marks.join('、'));
+        return '<tr><td>' + npcLink(f) + '</td><td class="n">' + esc(n.fam ? n.fam.n : '') + '</td><td>' + parts.join('；') + '</td></tr>';
+      }).join('') + '</table>'));
+    // 问话要满足条件才肯说的
+    const gateQ = [];
+    for (const [f, n] of Object.entries(D.npcs || {})) {
+      for (const e of n.qa || []) {
+        if ((e.cond || []).length && (e.ans || []).length) gateQ.push({ f, n, e });
+      }
+    }
+    const gateSec = gateQ.length ? section('要满足条件才肯说的（' + gateQ.length + ' 条）',
+      '<div class="muted">同一句话，条件不同答得不一样。下面只列「有前提」的那些。</div><table class="story">' +
+      gateQ.slice(0, 120).map(({ f, n, e }) => '<tr><td>' + npcLink(f) + '</td><td class="n">' + esc(e.k) + '</td><td>要' + e.cond.map((x) => esc(x)).join('、') +
+        '　→「' + esc((e.ans[e.ans.length - 1] || e.ans[0] || '').slice(0, 60)) + '」</td></tr>').join('') + '</table>') : '';
+    return '<h2>情节</h2><div class="muted">这些东西在游戏里没有菜单可点：要跟对的人说对的话，或者在某个时候做某件事。' +
+      '下面都是从源码函数里读出来的——条件、台词、给的东西。共 ' + all.length + ' 处，分布在 ' + Object.keys(groups).length + ' 个地方。</div>' +
+      '<div class="note">只收录「改变状态或给东西」的函数；纯台词的不算。写死成字符串的问话不在这里，去人物页看「问他的话」。</div>' +
+      secs.join('') + gateSec;
+  }
+
   function aboutPage() {
     const n = { r: Object.keys(D.rooms).length, n: Object.keys(D.npcs).length, i: Object.keys(D.items).length, s: Object.keys(D.skills).length };
     return '<h2>这是什么</h2>' +
@@ -2223,7 +2295,7 @@
     return h + '<p class="muted">数据在你打开这一页时从游戏里读出；<a href="#/me" data-reload="1">刷新</a>。</p>';
   }
 
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', stats: '统计' };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', stats: '统计' };
   const TAB_OF = { skill: 'skills', fam: 'fams', npc: 'npcs', item: 'items', room: 'rooms', region: 'rooms' };
   function route() {
     if (!D) return;
@@ -2245,6 +2317,7 @@
       case 'check': html = checkPage(); break;
       case 'help': html = helpPage(key); break;
       case 'about': html = aboutPage(); break;
+      case 'story': html = storyPage(); break;
     case 'gates': html = gatesPage(); break;
       case 'stats': html = statsPage(); break;
       case 'pfm': html = pfmPage(f, page); break;

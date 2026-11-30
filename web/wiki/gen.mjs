@@ -830,7 +830,105 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   }
   for (const [k, rg] of Object.entries(regions)) if (!flyOf[k]) flyOf[k] = null;
 
+  // 写死在函数里、只能问出来的情节：set("inquiry", ([ 关键词 : (: 函数 :) ]))
+  // 从函数体里读出「什么条件」「问到什么」「答什么」，够写成人能看懂的一段话
+  const QUESTSKIP = /^(setup|create|init|heart_beat|reset|destruct|die|greet|special_attack|reward|check_ok|give_reward|do_\w+|ask_\w+|announce|hello|idle_chat)$/;
+  function fnText(src, fn) {
+    const def = new RegExp('\\b(?:mixed|int|void|string|object|mapping|varargs\\s+\\w+)\\s+' + fn + '\\s*\\([^)]*\\)\\s*\\{');
+    const dm = def.exec(src);
+    const at = dm ? dm.index : src.indexOf(fn + '(');
+    if (at < 0) return '';
+    let i = src.indexOf('{', at), depth = 0, j = i;
+    for (; j < src.length; j++) {
+      if (src[j] === '{') depth++;
+      else if (src[j] === '}') { depth--; if (!depth) break; }
+    }
+    return src.slice(i, j + 1);
+  }
+  function askLogic(mudlibDir, npcFiles, itemSet) {
+    const skillCn = (k) => (skills[k] && skills[k].name) || k;
+    const out = {};      // npcFile → [{k, a, path:[…]}]
+    const stories = {};  // npcFile → [{fn, path:[…]}]
+    const seen = new Set();
+    const CLASSMAP = { bonze: '出家人', eunach: '太监', fighter: '武人', scholar: '书生', beggar: '乞丐', taoist: '道士' };
+    const HUMAN = /[\u4e00-\u9fa5]/;
+    const condOf = (body) => {
+      const c = [];
+      const push = (v) => { if (v && c.indexOf(v) < 0) c.push(v); };
+      for (const m of body.matchAll(/query\("([\w\/]+)"\)\s*(?:!=\s*"([^"]+)"|(?:<|<=|>|>=)\s*(-?\d+)|\s*==\s*(-?\d+))/g)) {
+        const k = m[1].replace(/^family\/family_name$/, 'family_name'), v = m[2] || m[3] || m[4];
+        if (/^(id|name|object|ob|nick|title|long|short)$/.test(k)) continue;
+        if (m[2]) {
+          if (!HUMAN.test(m[2]) && !CLASSMAP[m[2]]) continue;
+          const val = CLASSMAP[m[2]] || m[2].replace(/派$/, '派');
+          push((k === 'family_name' ? '是本门弟子' : k === 'class' ? '身份是' + val : k + ' 是 ' + val));
+        } else if (/combat_exp/.test(k)) push('经验 ' + Number(v).toLocaleString() + ' 以上');
+        else if (/^shen/.test(k)) push(Number(v) > 0 ? '神 ' + Number(v).toLocaleString() + ' 以上（行侠仗义）' : '神 高于 ' + Number(v));
+        else if (/^(per|int|con|str|dex)$/.test(k)) push({ per: '福缘', int: '悟性', con: '根骨', str: '膂力', dex: '身法' }[k] + ' ' + v);
+        else if (/age/.test(k)) push('年龄 ' + v + ' 以上');
+        else if (/^class/.test(k)) push('身份是' + (CLASSMAP[v] || v));
+        else push(k + ' 达标（' + v + ' 以上）');
+      }
+      for (const m of body.matchAll(/query_skill\("([\w-]+)",\s*1?\)\s*(?:<|<=)\s*(\d+)/g)) push(skillCn(m[1]) + ' ' + m[2] + ' 级以上');
+      for (const m of body.matchAll(/present\("([^"]+)"/g)) { const it = itemSet['/clone/' + m[1]]; if (it) push('身上带着' + it.name); }
+      for (const m of body.matchAll(/query_temp\("([\w\/]+)"\)/g)) push('身上留有「' + m[1] + '」的标记');
+      return c.slice(0, 4);
+    };
+    for (const f of npcFiles) {
+      let src = '';
+      try { src = fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8').replace(/:\s*\(\s*[^:]\s*:/g, ''); } catch (e) { continue; }
+      const m = /set\("inquiry"\s*,\s*\(\[([\s\S]*?)\]\)\s*\)/.exec(src);
+      if (!m) continue;
+      const list = [], st = [];
+      for (const e of m[1].matchAll(/"([^"]+)"\s*:\s*(?:"((?:[^"\\]|\\.)*)"|\(\s*:\s*(\w+)\s*:\)\s*(?:\n\s*|\s*)?\(\s*:\s*(\w+)?\s*:\)?|\(\s*:\s*(\w+)\s*:\))/g)) {
+        const k = e[1];
+        if (e[2] !== undefined) { let txt = e[2]; if (txt) list.push({ k, a: txt }); continue; }
+        const fn = e[3] || (e[4] ? e[4] : e[5]);
+        if (!fn) continue;
+        const body = fnText(src, fn);
+        if (!body) continue;
+        const say = [...body.matchAll(/return\s+"((?:[^"\\]|\\.)*)"/g)].map((x) => x[1]).filter(Boolean);
+        const mv = [...body.matchAll(/command\("say\s+([^"]+)"\)/g)].map((x) => x[1]);
+        const gives = [...body.matchAll(/set\("can_perform\/([\w-]+)\/(\w+)"/g)].map((x) => '学会「' + skillCn(x[1]) + '」里的「' + x[2] + '」');
+        const cond = condOf(body);
+        const ans = [...new Set(say.concat(mv.map((x) => x.replace(/\$N|\$n/g, '你'))))]
+          .map((x) => x.replace(/\\n/g, ' ').trim()).filter(Boolean).slice(0, 4);
+        list.push({ k, a: ans[0] || '', fn, cond, ans, gives });
+      }
+      if (list.length) out[f] = list;
+      // 剧情：函数里既改玩家状态又给东西/称号的
+      for (const fm of src.matchAll(/\n(?:mixed|int|void|string|object|varargs\s+\w+)\s+(\w+)\s*\([^)]*\)\s*\{/g)) {
+        const fn = fm[1];
+        if (QUESTSKIP.test(fn)) continue;
+        const body = fnText(src, fn);
+        if (!body || body.length > 6000) continue;
+        const sets = [...body.matchAll(/(?:\w+|me)->set\("([\w\/]+)"\s*,\s*\(?\s*(-?\d+|"[^"]*")/g)].map((x) => x[1]);
+        const news = [...body.matchAll(/new\((__DIR__\s*"[^"]+"|"\/[^"]+")\)/g)].map((x) => x[1]);
+        if (!sets.length && !news.length) continue;
+        if (sets.every((k) => /^(temp|pending)\//.test(k)) && !news.length) continue;
+        const say = [...body.matchAll(/command\("say\s+([^"]+)"\)/g)].map((x) => x[1]);
+        const rets = [...body.matchAll(/return\s+"((?:[^"\\]|\\.){4,})"/g)].map((x) => x[1]);
+        const gifts = news.map((x) => {
+          const p = x.replace(/__DIR__\s*"/, '').replace(/"/g, '').replace(/^\//, '/');
+          return itemSet[p] ? itemSet[p].name : p.split('/').pop();
+        });
+        const learn = [...body.matchAll(/set\("can_learn\/([\w-]+)\/([\w-]+)"/g)].map((x) => '学会「' + skillCn(x[2]) + '」');
+        const marks = sets.filter((k) => /can_perform|marks|title|quest/.test(k)).slice(0, 3)
+          .map((k) => (/can_perform/.test(k) ? '得到一门绝招' : /marks/.test(k) ? '留下一个「' + k.split('/').pop() + '」的印记' : /title/.test(k) ? '换个称号' : '推进「' + k + '」'));
+        const obid = (/ob->query\("id"\)\s*==\s*"([^"]+)"/.exec(body) || [])[1] || '';
+        const obItem = obid ? Object.keys(itemSet).find((k) => k.replace(/^.*\//, '').indexOf(obid.split(' ')[0]) === 0 || (itemSet[k].id || []).indexOf(obid) >= 0) : '';
+        const cond = condOf(body);
+        if (!cond.length && !say.length && !gifts.length && !marks.length && !learn.length) continue;
+        st.push({ fn, kind: /^accept_/.test(fn) ? 'give' : 'do', ob: obItem || obid, cond, say: say.slice(0, 2), gifts, learn, marks, rets: rets.slice(0, 2) });
+      }
+      if (st.length) stories[f] = st;
+    }
+    return { ask: out, stories };
+  }
   // 游戏里的 help 文本（mudlib/help 下按主题分文件，含 $HIG$ 这类颜色标记）
+  const qlogic = askLogic(mudlibDir, Object.keys(npcs), items);
+  for (const [f, list] of Object.entries(qlogic.ask)) if (npcs[f]) npcs[f].qa = list.map((e) => ({ k: e.k, a: e.a || '', fn: e.fn || '', ans: e.ans || [], cond: e.cond || [], give: e.gives || [] }));
+  for (const [f, list] of Object.entries(qlogic.stories)) if (npcs[f]) npcs[f].story = list;
   const help = [];
   const helpRoot = path.join(mudlibDir, 'help');
   if (fs.existsSync(helpRoot)) for (const [p2, dir] of walk(helpRoot)) {
