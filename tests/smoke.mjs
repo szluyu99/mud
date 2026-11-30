@@ -250,6 +250,28 @@ async function zjmudExtras(page, ctx) {
   await p2.evaluate(() => { location.hash = '#/find/seller'; });
   const sellOk = await until(p2, () => document.querySelectorAll('main h3').length > 5, 8000);
   check('zjmud: wiki 寻物 groups merchants by region', sellOk && /扬州|长安|北京/.test(await p2.evaluate(() => [...document.querySelectorAll('main h3')].map((x) => x.textContent).join(' '))), await p2.evaluate(() => String(document.querySelectorAll('main table.find tr').length) + ' rows'));
+  // 详情面板里的「这里有卖」可以点，点了去物品页看谁还卖
+  await p2.evaluate(() => { location.hash = '#/atlas/city?r=' + encodeURIComponent('/d/city/zuixianlou'); });
+  const goodsOk = await until(p2, () => document.querySelectorAll('#atlaspanel a.hg').length >= 3, 8000);
+  check('zjmud: wiki 全景图 panel lists what a shop sells', goodsOk, await p2.evaluate(() => String(document.querySelectorAll('#atlaspanel a.hg').length) + ' goods'));
+  await p2.evaluate(() => { document.querySelector('#atlaspanel a.hg').click(); });
+  const toItem = await until(p2, () => /谁在卖/.test(document.querySelector('main')?.innerText || ''), 8000);
+  check('zjmud: wiki 全景图 a good links to who sells it', toItem, await p2.evaluate(() => location.hash.slice(0, 40)));
+  // 「只看有商店」把没商店的地方压暗
+  await p2.evaluate(() => { location.hash = '#/atlas/city'; });
+  await until(p2, () => !!document.querySelector('#atlascanvas canvas'), 8000);
+  await p2.waitForTimeout(900);
+  const litOf = async () => p2.evaluate(() => {
+    const cv = document.querySelector('#atlascanvas canvas');
+    const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+    let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 220) n++;
+    return n;
+  });
+  const litA = await litOf();
+  await p2.click('#atlasfilter');
+  await p2.waitForTimeout(300);
+  const litB = await litOf();
+  check('zjmud: wiki 全景图 can dim everything but shops', litB > 0 && litB < litA * 0.7, litA + ' → ' + litB);
   await p2.evaluate(() => { location.hash = '#/fam/华山派'; });
   await until(p2, () => !!document.querySelector('main a.btn'), 5000);
   const famBtn = await p2.evaluate(() => { const a = document.querySelector('main a.btn'); return a ? a.getAttribute('href') : ''; });

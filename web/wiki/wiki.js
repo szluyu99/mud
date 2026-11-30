@@ -753,6 +753,7 @@
       '<span class="legend"><i class="lo"></i>户外<i class="ln"></i>安全区<i class="li"></i>屋里</span>' +
       '<span class="legend"><i class="mn"></i>有人<i class="mt"></i>能拜师<i class="ms"></i>卖东西</span>' +
       (fly.room ? '<button class="mini" data-file="' + esc(fly.room) + '" data-go="fly ' + esc(a.f) + '">飞到' + esc(a.n) + '</button>' : '') +
+      '<button class="mini lb" id="atlasfilter" title="只把有商店的地方点亮">只看有商店</button>' +
       '<input id="atlasq" placeholder="在这块地方里找…" autocomplete="off">' +
       '<span class="zbtns"><button class="mini" data-zoom="out">－</button><button class="mini" data-zoom="in">＋</button><button class="mini" data-zoom="fit">看全</button></span></div>' +
       '<div class="atlascanvas" id="atlascanvas"><canvas></canvas><div class="atlashint">滚轮 / 双指缩放，按住拖动；点一块地看详情</div><div class="atlashover" id="atlashover"></div></div></div>' +
@@ -763,7 +764,7 @@
   // ---------- 全景图的画布 ----------
   const ACV = { cv: null, ctx: null, view: { s: 1, x: 0, y: 0 }, drag: null, sel: null, pinch: null };
   // 图上要标哪几类地点（默认只标「有人」）
-  const ACL = { layers: { npc: 1, teach: 0, shop: 0 } };
+  const ACL = { layers: { npc: 1, teach: 0, shop: 0 }, onlyShop: 0 };
   function atlasDraw() {
     const cv = document.querySelector('#atlascanvas canvas');
     const wrap = document.querySelector('#atlascanvas');
@@ -810,8 +811,12 @@
         if (!adj) c.setLineDash([]);
       }
     }
-    // 房间
+    // 房间（「只看有商店」时把没商店的地方压暗）
+    const mkAll = A.marks || new Map();
     for (const q of cells) {
+      const m0 = mkAll.get(q.f);
+      const dimmed = ACL.onlyShop && !(m0 && m0.shop);
+      c.globalAlpha = dimmed ? 0.22 : 1;
       const sel = ACV.sel === q.f;
       const isHere = STATS && STATS.room === q.f;
       const sz = Math.max(3, v.s * 0.72);
@@ -821,6 +826,7 @@
       c.lineWidth = 1;
       roundRect(c, px(q.x + 0.5) - sz / 2, py(q.y + 0.5) - sz / 2, sz, sz, Math.min(4, sz * 0.25));
       c.fill(); c.stroke();
+      c.globalAlpha = 1;
     }
     // 标记层：有人 / 能拜师 / 卖东西
     const mk = A.marks;
@@ -846,6 +852,8 @@
       c.font = '11px system-ui, -apple-system, "PingFang SC", sans-serif';
       c.textAlign = 'center'; c.textBaseline = 'middle';
       for (const q of cells) {
+        const m1 = mkAll.get(q.f);
+        if (ACL.onlyShop && !(m1 && m1.shop)) continue;
         const s = (D.rooms[q.f] || {}).s || '';
         c.fillStyle = 'rgba(210,225,240,0.85)';
         c.fillText(s.length > 5 ? s.slice(0, 5) : s, px(q.x + 0.5), py(q.y + 1.25) + 8);
@@ -892,6 +900,17 @@
     const region = f.split('/')[2];
     p.innerHTML = '<h3>' + esc(r.s) + '</h3><div class="muted">' + esc(regionName(region)) + ' · ' + esc(f) + '</div>' +
       (r.n && r.n.length ? '<div class="apn">' + r.n.filter((o) => D.npcs[o]).slice(0, 8).map((o) => npcLink(o)).join('、') + '</div>' : '') +
+      (() => {
+        const goods = new Map();
+        for (const o of (r.n || [])) {
+          const nn = D.npcs[o];
+          if (!nn || !nn.sell || !nn.sell.length) continue;
+          for (const it of nn.sell) if (!goods.has(it)) goods.set(it, D.items[it] ? D.items[it].name : it);
+        }
+        if (!goods.size) return '';
+        return '<div class="apgoods"><b>这里有卖</b> ' + [...goods].slice(0, 14).map(([k2, nm]) => '<a class="hg" href="#/item/' + enc(k2) + '">' + esc(nm) + '</a>').join('、') +
+          (goods.size > 14 ? ' 等 ' + goods.size + ' 样' : '') + '</div>';
+      })() +
       goBox(f) +
       '<div class="apexit">' + Object.entries(r.e || {}).map(([d, t]) => '<a href="#" data-atlasroom="' + esc(t) + '">' + esc(DIRS[d] || d) + ' ' + esc(roomName(t)) + '</a>').join('') + '</div>' +
       '<p><a href="#/room/' + enc(f) + '">在百科里看这个房间 →</a></p>';
@@ -914,6 +933,7 @@
     const showHover = (e) => {
       const b = box.getBoundingClientRect();
       const hit = atlasHit(e.clientX - b.left, e.clientY - b.top);
+      clearTimeout(hideT);
       if (!hit || !hov) { if (hov) hov.style.display = 'none'; return; }
       const r = D.rooms[hit.f] || {};
       const who = (r.n || []).filter((o) => D.npcs[o]);
@@ -922,9 +942,10 @@
       let h = '<b>' + esc(r.s || hit.f) + '</b>';
       if (who.length) h += '<div>' + who.slice(0, 3).map((o) => esc(D.npcs[o].name)).join('、') + (who.length > 3 ? ' 等 ' + who.length + ' 人' : '') + '</div>';
       if (shops.length) {
-        const goods = new Set();
-        for (const o of shops) for (const it of D.npcs[o].sell.slice(0, 4)) goods.add(D.items[it] ? D.items[it].name : it);
-        h += '<div class="hof">卖 ' + [...goods].slice(0, 5).map(esc).join('、') + (goods.size > 5 ? '…' : '') + '</div>';
+        const goods = new Map();
+        for (const o of shops) for (const it of D.npcs[o].sell) if (!goods.has(it)) goods.set(it, D.items[it] ? D.items[it].name : it);
+        h += '<div class="hof">卖 ' + [...goods].slice(0, 6).map(([k2, nm]) => '<a class="hg" href="#/item/' + enc(k2) + '">' + esc(nm) + '</a>').join('、') +
+          (goods.size > 6 ? ' 等 ' + goods.size + ' 样' : '') + '</div>';
       }
       if (teaches.length) h += '<div class="hof">能拜师：' + teaches.slice(0, 2).map((o) => esc(D.npcs[o].name)).join('、') + '</div>';
       h += '<div class="hof">' + Object.keys(r.e || {}).length + ' 个出口' + (r.nf ? ' · 禁止战斗' : '') + '</div>';
@@ -936,7 +957,14 @@
       hov.style.left = Math.max(4, px) + 'px';
       hov.style.top = Math.max(4, py) + 'px';
     };
-    cv.addEventListener('pointerleave', () => { if (hov) hov.style.display = 'none'; });
+    // 卡片本身可点（点货名跳物品页），所以离开画布不是立刻收起，留一点时间给鼠标挪过去
+    let hideT = 0;
+    const hideSoon = () => { clearTimeout(hideT); hideT = setTimeout(() => { if (hov) hov.style.display = 'none'; }, 420); };
+    cv.addEventListener('pointerleave', hideSoon);
+    if (hov) {
+      hov.addEventListener('mouseenter', () => clearTimeout(hideT));
+      hov.addEventListener('mouseleave', hideSoon);
+    }
     cv.addEventListener('pointermove', (e) => {
       const d = ACV.drag;
       if (!d) { showHover(e); return; }
@@ -953,6 +981,11 @@
       if (hit) atlasSelect(hit.f);
     });
     const fit = () => { ACV.cv = null; ACV.view = { s: 1, x: 0, y: 0 }; atlasDraw(); };
+    const fb = document.querySelector('#atlasfilter');
+    if (fb) {
+      fb.classList.toggle('on', !!ACL.onlyShop);
+      fb.onclick = () => { ACL.onlyShop = ACL.onlyShop ? 0 : 1; fb.classList.toggle('on', !!ACL.onlyShop); atlasDraw(); };
+    }
     for (const b of document.querySelectorAll('[data-zoom]')) b.onclick = () => {
       const z = b.dataset.zoom;
       if (z === 'fit') return fit();
