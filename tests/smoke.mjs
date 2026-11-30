@@ -293,6 +293,11 @@ async function zjmudExtras(page, ctx) {
     /资料里的入口/.test(chkDark) && /说 back|用 enter |用 swim/.test(chkDark),
     chkDark.slice(chkDark.indexOf('资料里的入口'), chkDark.indexOf('资料里的入口') + 90));
   // 不是走进去的地方：比武场由 daemon 安排、阴曹地府是死后、副本靠动态生成、竞技场要报名
+  await p2.evaluate(() => { location.hash = '#/gates'; });
+  const gtOk = await until(p2, () => /进不去的地方/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const gtTxt = await p2.evaluate(() => document.querySelector('main').innerText.replace(/\s+/g, ' '));
+  check('zjmud: wiki 进不去的地方 lists who blocks what',
+    gtOk && /处在拦人/.test(gtTxt) && /有人守着|没写条件/.test(gtTxt) && /间房卡在/.test(gtTxt), gtTxt.slice(0, 150));
   check('zjmud: wiki 地图纠错 names the scenes you cannot walk into',
     /安排进场|死后|按需生成|竞技场/.test(chkDark),
     chkDark.slice(chkDark.indexOf('安排进场') - 20, chkDark.indexOf('安排进场') + 40));

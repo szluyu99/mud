@@ -301,7 +301,8 @@
       '<h3>还有这些</h3><div class="cards">' +
       c('#/quest', '任务', '师门任务谁发、跑腿任务送给谁') +
       c('#/check', '地图纠错', '哪些房间走不通、画不全') +
-      c('#/stats', '统计', '一共多少东西、哪些连不上') + '</div>' +
+      c('#/stats', '统计', '一共多少东西、哪些连不上') +
+      c('#/gates', '进不去的地方', '哪里在拦人、要什么条件') + '</div>' +
       '<h3>按类别查</h3><div class="cards">' + c('#/skills', '武功', Object.keys(D.skills).length + ' 种') +
       c('#/npcs', '人物', Object.keys(D.npcs).length + ' 个') + c('#/items', '物品', Object.keys(D.items).length + ' 件') +
       c('#/rooms', '地点', Object.keys(D.rooms).length + ' 处') + '</div><p class="muted">数据生成于 ' + esc(D.made) + '</p></div>';
@@ -786,6 +787,48 @@
       '<div><h3>经验最高的十个</h3>' + tbl(expTop.map(npcRow), ['人物', '在哪', '气', '经验']) + '</div>' +
       '</div>' +
       section('最值钱的十件东西', tbl(valTop.map((f) => '<tr><td>' + itemLink(f) + '</td><td class="n">' + esc((I[f].sold || []).length ? '有卖' : (I[f].drop || []).length ? '有人掉' : (I[f].found || []).length ? '地上有' : '来源不明') + '</td><td class="r">' + num(I[f].value) + '</td></tr>'), ['物品', '怎么来', '价值']));
+  }
+
+  // 进不去的地方：按 valid_leave 的拦人点汇总，一眼看全江湖上的门槛
+  function gatesPage() {
+    const ws = Object.entries(D.rooms).filter(([f, r]) => r.go && r.go.warn && r.go.warn.length);
+    if (!ws.length) return '<h2>进不去的地方</h2><p class="muted">资料里没有发现会拦人的地方。</p>';
+    const by = new Map();
+    let alt = 0;
+    for (const [f, r] of ws) {
+      if (r.go.alt) alt++;
+      for (const w of (r.go.warn || [])) {
+        const msg = (w.m && w.m[0]) || '';
+        const key = w.at + '|' + msg;
+        if (!by.has(key)) by.set(key, { at: w.at, msg, need: new Set(), rooms: [], alt: 0 });
+        const g = by.get(key);
+        (w.r || []).flat().filter(Boolean).forEach((x) => g.need.add(x));
+        g.rooms.push(f);
+        if (r.go.alt) g.alt++;
+      }
+    }
+    const list = [...by.values()].sort((a, b) => b.rooms.length - a.rooms.length);
+    const kind = (str) => (/弟子/.test(str) ? '门派' : /经验|内力|等级|年龄/.test(str) ? '修为' : '其它');
+    // 按房间算：一间房只归一类，几个卡片加起来正好是总数
+    const stat = {};
+    for (const [f, r] of ws) {
+      const needs = (r.go.warn || []).flatMap((w) => (w.r || []).flat()).filter(Boolean);
+      const msgs = (r.go.warn || []).flatMap((w) => w.m || []).join(' ');
+      const k = needs.length ? [...new Set(needs.map(kind))].join('＋')
+        : /拦住|一拦|挡住|止步|不让|别乱走|wu法|无法/.test(msgs) ? '有人守着' : '没写条件';
+      stat[k] = (stat[k] || 0) + 1;
+    }
+    const cards = '<div class="stats">' + Object.entries(stat).sort((a, b) => b[1] - a[1])
+      .map(([k, v]) => '<a href="#/gates"><b>' + v + '</b><span>' + esc(k) + '</span><i>间房卡在这类条件上</i></a>').join('') + '</div>';
+    const table = '<table><tr><th>拦人的地方</th><th>说的什么</th><th>需要</th><th>卡住</th><th>波及</th></tr>' +
+      list.slice(0, 40).map((g) => '<tr><td>' + roomLink(g.at) + '</td><td>' + esc(g.msg) + '</td><td>' +
+        ([...g.need].join('、') || '<span class="muted">没写</span>') + '</td><td class="n">' + g.rooms.length + ' 间</td><td>' +
+        g.rooms.slice(0, 3).map((f) => roomLink(f)).join(' ') + (g.rooms.length > 3 ? ' 等' : '') + '</td></tr>').join('') + '</table>' +
+      (list.length > 40 ? '<p class="muted">另有 ' + (list.length - 40) + ' 处拦人的地方</p>' : '');
+    return '<h2>进不去的地方</h2><p class="muted">按游戏里出门的限制整理的：一共 ' + by.size + ' 处在拦人，' +
+      ws.length + ' 间房的默认路线上会撞见，其中 ' + alt + ' 间另有走法可以绕开。</p>' + cards +
+      section('哪几处地方在拦人', table) +
+      '<p class="muted">数据来自房间源码的 valid_leave；挡路的可能是守门的 NPC、时辰、门派身份或修为。单间房的细节看那个房间的「出口」一栏。</p>';
   }
 
   function checkPage() {
@@ -1773,6 +1816,7 @@
       case 'item': html = item(key); break;
       case 'rooms': html = roomsPage(); break;
       case 'check': html = checkPage(); break;
+    case 'gates': html = gatesPage(); break;
       case 'stats': html = statsPage(); break;
       case 'make': html = makePage(page); break;
       case 'tree': html = key ? treePage(key) : treeIndex(); break;
