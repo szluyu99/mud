@@ -750,6 +750,22 @@
     }
     const uniq = (a) => [...new Set(a)];
     const ow = uniq(oneway), dp = uniq(dead), dk = uniq(dark), nd = uniq(norm);
+    // 按区域归类：一整片区域都走不到，往往说明这地方要从 NPC/任务入口进（副本、海岛、擂台）
+    const darkSet = new Set(dk);
+    const byReg = new Map();
+    for (const f of dk) { const k = regionOf(f) || '？'; if (!byReg.has(k)) byReg.set(k, []); byReg.get(k).push(f); }
+    const regRows = [...byReg.entries()].map(([k, l]) => {
+      const all = ((D.regions[k] || {}).rooms || []).filter((x) => R[x]).length || l.length;
+      return { k, l, all };
+    }).sort((a, b) => b.l.length - a.l.length);
+    // 孤岛：周围没有别的走不到的房间（其余多半整片连在一起）
+    const nb = (f) => {
+      const r = R[f] || {}, out = [];
+      for (const t of Object.values(r.e || {})) out.push(t);
+      for (const x of r.x || []) out.push(x.t);
+      return out.filter((t) => darkSet.has(t)).length;
+    };
+    const singles = dk.filter((f) => nb(f) === 0);
     const tbl = (list, note) => '<table>' + list.slice(0, 60).map((f) => '<tr><td>' + roomLink(f) + '</td><td class="n">' + esc(roomLabel(f)) + '</td><td>' + (R[f].go ? goBtn(f, '去') : '') + '</td></tr>').join('') + '</table>' +
       (list.length > 60 ? '<p class="muted">另有 ' + (list.length - 60) + ' 处</p>' : '') + (note ? '<p class="muted">' + note + '</p>' : '');
     return '<h2>地图纠错</h2>' +
@@ -757,11 +773,18 @@
       '<div class="stats">' +
       '<a href="#chk-oneway"><b>' + ow.length + '</b><span>单行道</span><i>走出去回不来，多半是跳崖、掉坑、单向门</i></a>' +
       '<a href="#chk-dead"><b>' + dp.length + '</b><span>没出口</span><i>房间一个出口都没读到，可能被困住，也可能靠暗门</i></a>' +
-      '<a href="#chk-dark"><b>' + dk.length + '</b><span>走不到</span><i>有出口，但从城里任何一处都走不过去</i></a>' +
+      '<a href="#chk-dark"><b>' + dk.length + '</b><span>走不到</span><i>有出口，但从城里任何一处都走不过去；分布在 ' + regRows.length + ' 片区域，其中 ' + singles.length + ' 间是孤岛</i></a>' +
       '<a href="#chk-norm"><b>' + nd.length + '</b><span>重复出口</span><i>好几个方向通到同一间房，地图上会叠在一起</i></a>' +
       '</div>' +
       section('单行道', tbl(ow, ''), 'chk-oneway') + section('没出口', tbl(dp, ''), 'chk-dead') +
-      section('走不到', tbl(dk, ''), 'chk-dark') + section('重复出口', tbl(nd, ''), 'chk-norm');
+      section('走不到：成片的地方', '<p class="muted">这些区域里的房间在资料里一条从飞行点走通的路都没有，多半是副本、海岛、擂台、地宫这类要从 NPC 或任务入口进的场景。点区域名看全景图。</p>' +
+        (regRows.length ? '<table><tr><th>区域</th><th>走不到</th><th>该区域房间</th><th>里头几间</th></tr>' + regRows.slice(0, 40).map((g) => '<tr><td><a href="#/atlas/' + enc(g.k) + '">' + esc(regionName(g.k)) + '</a></td><td class="r">' + g.l.length + '</td><td class="r">' + g.all +
+          '</td><td class="muted">' + esc(g.l.slice(0, 3).map((x) => roomName(x)).join('、')) + '</td></tr>').join('') + '</table>' : '<p class="muted">没有。</p>') +
+        (regRows.length > 40 ? '<p class="muted">另有 ' + (regRows.length - 40) + ' 片</p>' : ''), 'chk-dark') +
+      section('走不到：单独一间', '<p class="muted">周围没有别的走不到的房间，通常是从隔壁用机关、暗门、push 进去的库房或暗室。</p>' +
+        (singles.length ? '<table>' + singles.slice(0, 60).map((f) => '<tr><td>' + roomLink(f) + '</td><td class="n">' + esc(roomLabel(f)) + '</td><td class="muted">' + esc((R[f].e ? Object.keys(R[f].e).map((d) => DIRS[d] || d).join('、') : '') || '—') + '</td></tr>').join('') + '</table>' : '<p class="muted">没有。</p>') +
+        (singles.length > 60 ? '<p class="muted">另有 ' + (singles.length - 60) + ' 间</p>' : '')) +
+      section('重复出口', tbl(nd, ''), 'chk-norm');
   }
 
   // ---------- 任务：师门任务谁发、跑腿任务把货送给谁 ----------
@@ -827,10 +850,14 @@
     const who = r.n.filter((o) => D.npcs[o]), what = r.n.filter((o) => D.items[o]);
     const rg = regionOf(f);
     const inAtlas = AT && AT.regions[rg] && AT.regions[rg].m.indexOf(f + '|') >= 0;
+    const inX = [];
+    for (const [g, gr] of Object.entries(D.rooms)) for (const x of gr.x || []) if (x.t === f) inX.push({ from: g, cmd: x.c });
     return '<h2>' + esc(r.s) + '</h2><div class="muted">' + link('region', rg, regionName(rg)) + (r.nf ? ' · 禁止战斗' : '') +
+      (near(f) ? '' : ' · <span title="资料里没有一条能走过来的路">走不到</span>') +
       (inAtlas ? ' · <a href="#/atlas/' + enc(rg) + '?r=' + enc(f) + '">在全景图上看看</a>' : '') + '</div>' +
       section('怎么去', goBox(f)) +
       section('出口', ex.length ? '<div class="exits">' + ex.map(([d, to]) => esc(DIRS[d] || d) + ' ' + roomLink(to)).join('<br>') + '</div>' : '') +
+      section('怎么进来的', inX.length ? '<div class="exits">' + inX.map((x) => '从 ' + roomLink(x.from) + ' 用 <code>' + esc(x.cmd) + '</code>').join('<br>') + '</div>' : '') +
       section('特殊出入', (r.x || []).length ? '<div class="exits">' + r.x.map((x) => '<code>' + esc(x.c) + '</code>' + (x.d ? ' 后往' + esc(DIRS[x.d] || x.d) : '') + ' → ' + roomLink(x.t)).join('<br>') + '</div>' : '') +
       section('人物', who.length ? '<div class="tags">' + [...new Set(who)].map((o) => npcLink(o).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
       section('物品', what.length ? '<div class="tags">' + [...new Set(what)].map((o) => itemLink(o).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
@@ -1038,7 +1065,17 @@
   }
 
   // ---------- 路程：从各城落脚点走过去的步数（房间图 BFS，只用来排序/显示远近） ----------
-  const ROADD = { north: [0, -1], northeast: [1, -1], east: [1, 0], southeast: [1, 1], south: [0, 1], southwest: [-1, 1], west: [-1, 0], northwest: [-1, -1] };
+  // 方向 → 画图/算距离用的偏移。上下楼、进出、斜上斜下都算一步，只是不挪格子；
+  // 八卦（乾坎艮震巽离坤兑）和 leitai 这类特殊门也认一步，否则一整片房间会被判成「走不到」
+  const ROADD = {
+    north: [0, -1], northeast: [1, -1], east: [1, 0], southeast: [1, 1],
+    south: [0, 1], southwest: [-1, 1], west: [-1, 0], northwest: [-1, -1],
+    northup: [0, -1], southup: [0, 1], eastup: [1, 0], westup: [-1, 0],
+    northdown: [0, -1], southdown: [0, 1], eastdown: [1, 0], westdown: [-1, 0],
+    up: [0, 0], down: [0, 0], enter: [0, 0], out: [0, 0],
+    乾: [-1, -1], 坎: [0, -1], 艮: [1, -1], 震: [1, 0], 巽: [1, 1], 离: [0, 1], 坤: [-1, 1], 兑: [-1, 0],
+  };
+  const dirv = (d) => ROADD[d] || [0, 0];
   let RD = null;
   const road = () => {
     if (RD) return RD;
@@ -1051,8 +1088,8 @@
         const r = D.rooms[c];
         if (!r) continue;
         const out = [];
-        for (const [d, t] of Object.entries(r.e || {})) if (ROADD[d]) out.push([t, ROADD[d]]);
-        for (const x of r.x || []) if (ROADD[x.d] && !r.e[x.t]) out.push([x.t, ROADD[x.d]]);
+        for (const [d, t] of Object.entries(r.e || {})) out.push([t, dirv(d)]);
+        for (const x of r.x || []) if (!(r.e || {})[x.t]) out.push([x.t, dirv(x.d)]);
         for (const [t, v] of out) if (D.rooms[t] && !dist.has(t) && dist.get(c) < 400) { dist.set(t, dist.get(c) + 1); q.push(t); }
       }
       // 飞行点的代号（xd、hj…）和区域目录名不一样，靠 flyOf 反查一座城来称呼
@@ -1069,6 +1106,29 @@
   };
   const nearText = (e) => (e ? e.name + ' ' + e.n + ' 步' : '走不到');
   const nearSort = (a, b) => (a.e ? a.e.n : 9999) - (b.e ? b.e.n : 9999);
+  // 无向连通块：用来把「走不到」的房间按块归类（同一块多半是同一个副本/场景）
+  let GR = null;
+  const graph = () => {
+    if (GR) return GR;
+    const R = D.rooms, ids = Object.keys(R);
+    const adj = new Map(ids.map((f) => [f, new Set()]));
+    const join = (a, b) => { if (R[a] && R[b] && a !== b) { adj.get(a).add(b); adj.get(b).add(a); } };
+    for (const f of ids) {
+      const r = R[f];
+      for (const t of Object.values(r.e || {})) join(f, t);
+      for (const x of r.x || []) join(f, x.t);
+    }
+    const comp = new Map(), comps = [];
+    for (const from of ids) {
+      if (comp.has(from)) continue;
+      const c = comps.length, list = [from], q = [from];
+      comp.set(from, c);
+      for (let i = 0; i < q.length; i++) for (const t of adj.get(q[i])) if (!comp.has(t)) { comp.set(t, c); q.push(t); list.push(t); }
+      comps.push(list);
+    }
+    GR = { adj, comp, comps, region: (f) => regionOf(f) };
+    return GR;
+  };
 
   // ---------- 门派：一览 + 怎么入门 + 比拼 ----------
   function famStats(k) {

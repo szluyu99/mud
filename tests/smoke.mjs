@@ -284,6 +284,17 @@ async function zjmudExtras(page, ctx) {
   const chkOk = await until(p2, () => /地图纠错/.test(document.querySelector('main')?.innerText || '') && /\d+\s*单行道/.test(document.querySelector('main').innerText), 8000);
   const chkTxt = await p2.evaluate(() => document.querySelector('main').innerText.replace(/\s+/g, ' ').slice(0, 160));
   check('zjmud: wiki 地图纠错 counts broken links', chkOk && /\d+\s*没出口/.test(chkTxt) && /\d+\s*单行道/.test(chkTxt), chkTxt);
+  // 走不到的房间按片分组（上下楼、进出这类出口也要算通路，否则整片会被误判）
+  const chkDark = await p2.evaluate(() => document.querySelector('main').innerText.replace(/\s+/g, ' '));
+  check('zjmud: wiki 地图纠错 groups unreachable rooms by area',
+    /走不到：成片的地方/.test(chkDark) && /走不到：单独一间/.test(chkDark) && /侠客岛|fuben|梅庄/.test(chkDark), chkDark.slice(chkDark.indexOf('走不到：'), chkDark.indexOf('走不到：') + 90));
+  await p2.evaluate(() => { location.hash = '#/room/%2Fd%2Fbaituo%2Fdamen'; });
+  const btOk = await until(p2, () => /怎么去/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const btTxt = await p2.evaluate(() => document.querySelector('main').innerText.replace(/\s+/g, ' '));
+  check('zjmud: wiki 房间 treats up/down exits as real paths', btOk && !/走不到/.test(btTxt) && /步/.test(btTxt), btTxt.slice(0, 120));
+  await p2.evaluate(() => { location.hash = '#/room/%2Fd%2Fcity%2Fcangku'; });
+  const ckOk = await until(p2, () => /仓库/.test(document.querySelector('main')?.innerText || ''), 8000);
+  check('zjmud: wiki 房间 marks the rooms you cannot walk to', ckOk && /走不到/.test(await p2.evaluate(() => document.querySelector('main').innerText)), '');
   // 任务
   await p2.evaluate(() => { location.hash = '#/quest'; });
   const qOk = await until(p2, () => /在哪儿接师门任务/.test(document.querySelector('main')?.innerText || '') && document.querySelectorAll('main button[data-go]').length > 5, 8000);
