@@ -312,6 +312,9 @@ async function zjmudExtras(page, ctx) {
   await p2.evaluate(() => { location.hash = '#/room/%2Fd%2Fcity%2Fdongxiang'; });
   const gkOk = await until(p2, () => /东厢/.test(document.querySelector('main')?.innerText || ''), 8000);
   const gkTxt = await p2.evaluate(() => document.querySelector('main').innerText.replace(/\s+/g, ' '));
+  const goTxt = await p2.evaluate(() => (document.querySelector('main .go')?.innerText || '').replace(/\s+/g, ' '));
+  check('zjmud: wiki 路线 marks the door that wants a key',
+    /unlock east/.test(goTxt) && /laofang key/.test(goTxt), goTxt.slice(0, 140));
   check('zjmud: wiki 房间 says what a conditional door needs',
     gkOk && /怎么进来的/.test(gkTxt) && /laofang key/.test(gkTxt) && /unlock/.test(gkTxt), gkTxt.slice(0, 160));
   // 任务

@@ -316,3 +316,8 @@ body.nomore { overflow: hidden; }
 @media (max-width: 560px) {
   table.tdark th:nth-child(4), table.tdark td:nth-child(4) { display: none; }
 }
+
+/* 路线里的动作步（先 unlock 再 east）和它要的东西 */
+.steps { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.9; }
+.steps .gcmd { color: #f9c76b; font-weight: 600; }
+.steps .greq { color: #c9a227; }

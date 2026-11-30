@@ -237,9 +237,19 @@
   }
   function goBoxHtml(f, r) {
     const cmds = ['fly ' + r.go.fly].concat(r.go.steps);
-    const txt = r.go.steps.map((d) => DIRS[d] || d).join(' → ');
+    // 路上有「先 unlock 再 east」这种要做动作的门时，把要什么写在后头
+    const gt = (D.gated || {})[f] || [];
+    const parts = r.go.steps.map((d) => {
+      if (DIRS[d]) return esc(DIRS[d]);
+      const g = gt.find((e) => {
+        const base = (e.c || '').replace(/^do_/, '');
+        return base && (d === base || d.split(/\s+/)[0] === base);
+      });
+      const need = g && g.r && g.r.length ? '<span class="greq">（' + esc(g.r.join('、')) + '）</span>' : '';
+      return '<b class="gcmd">' + esc(d) + '</b>' + need;
+    });
     return '<div class="go">先 <code>fly ' + esc(r.go.fly) + '</code>（' + esc(roomLabel((D.fly.find((p) => p.key === r.go.fly) || {}).room || '')) + '）' +
-      (r.go.steps.length ? '，再走 ' + r.go.steps.length + ' 步：<br><code>' + esc(txt) + '</code>' : '，就在落脚点。') +
+      (r.go.steps.length ? '，再走 ' + r.go.steps.length + ' 步：<br><span class="steps">' + parts.join(' → ') + '</span>' : '，就在落脚点。') +
       '<br><button data-file="' + esc(f) + '" data-go="' + esc(cmds.join(';')) + '">带我去</button> <button data-copy="' + esc(cmds.join(';')) + '">复制指令</button></div>';
   }
   // 地上能捡到：items.found 反查到房间（dump 里房间的 objects 只记一部分，靠这个兜住）
