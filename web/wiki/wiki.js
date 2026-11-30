@@ -187,7 +187,7 @@
   const rows = (items, more) => items.join('') + (more ? '<a class="more" href="' + more + '">更多…</a>' : '');
   const row = (href, title, right, sub) => '<a class="row" href="' + href + '">' + (right ? '<span class="r">' + esc(right) + '</span>' : '') +
     '<b>' + esc(title) + '</b>' + (sub ? '<span class="s">' + esc(sub) + '</span>' : '') + '</a>';
-  const section = (t, body) => (body ? '<h3>' + esc(t) + '</h3>' + body : '');
+  const section = (t, body, id) => (body ? '<h3' + (id ? ' id="' + id + '"' : '') + '>' + esc(t) + '</h3>' + body : '');
   const kv = (pairs) => '<div class="kv">' + pairs.filter((p) => p[1] !== '' && p[1] != null && p[1] !== 0).map((p) => '<div>' + esc(p[0]) + '</div><div>' + p[1] + '</div>').join('') + '</div>';
   const GOBOX = new Map();
   function goBox(f) {
@@ -580,14 +580,14 @@
       (list.length > 60 ? '<p class="muted">另有 ' + (list.length - 60) + ' 处</p>' : '') + (note ? '<p class="muted">' + note + '</p>' : '');
     return '<h2>地图纠错</h2>' +
       '<div class="muted">数据里的通道不一定都能走：有的靠 knock、enter、swim 这类特殊动作，有的要走暗门。这里按「走不进去 / 画不全 / 费劲」三类列出来，方便判断哪些是真问题。</div>' +
-      '<div class="cards2">' +
-      '<a class="c2" href="#chk-oneway"><b>单行道 ' + ow.length + '</b><span>走出去回不来（多半是跳崖、掉坑、单向门）</span></a>' +
-      '<a class="c2" href="#chk-dead"><b>没出口 ' + dp.length + '</b><span>房间一个出口都没读到（被困住，或靠暗门）</span></a>' +
-      '<a class="c2" href="#chk-dark"><b>走不到 ' + dk.length + '</b><span>有出口，但从城里任何一处都走不过去</span></a>' +
-      '<a class="c2" href="#chk-norm"><b>重复出口 ' + nd.length + '</b><span>好几个方向通到同一间房（地图上会叠在一起）</span></a>' +
+      '<div class="stats">' +
+      '<a href="#chk-oneway"><b>' + ow.length + '</b><span>单行道</span><i>走出去回不来，多半是跳崖、掉坑、单向门</i></a>' +
+      '<a href="#chk-dead"><b>' + dp.length + '</b><span>没出口</span><i>房间一个出口都没读到，可能被困住，也可能靠暗门</i></a>' +
+      '<a href="#chk-dark"><b>' + dk.length + '</b><span>走不到</span><i>有出口，但从城里任何一处都走不过去</i></a>' +
+      '<a href="#chk-norm"><b>' + nd.length + '</b><span>重复出口</span><i>好几个方向通到同一间房，地图上会叠在一起</i></a>' +
       '</div>' +
-      section('单行道', tbl(ow, '')) + section('没出口', tbl(dp, '')) +
-      section('走不到', tbl(dk, '')) + section('重复出口', tbl(nd, ''));
+      section('单行道', tbl(ow, ''), 'chk-oneway') + section('没出口', tbl(dp, ''), 'chk-dead') +
+      section('走不到', tbl(dk, ''), 'chk-dark') + section('重复出口', tbl(nd, ''), 'chk-norm');
   }
 
   // ---------- 任务：师门任务谁发、跑腿任务把货送给谁 ----------

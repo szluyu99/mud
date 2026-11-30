@@ -281,9 +281,9 @@ async function zjmudExtras(page, ctx) {
   check('zjmud: wiki 人物 shows what he drops', dropOk);
   // 地图纠错
   await p2.evaluate(() => { location.hash = '#/check'; });
-  const chkOk = await until(p2, () => /地图纠错/.test(document.querySelector('main')?.innerText || '') && /单行道 \d+/.test(document.querySelector('main').innerText), 8000);
+  const chkOk = await until(p2, () => /地图纠错/.test(document.querySelector('main')?.innerText || '') && /\d+\s*单行道/.test(document.querySelector('main').innerText), 8000);
   const chkTxt = await p2.evaluate(() => document.querySelector('main').innerText.replace(/\s+/g, ' ').slice(0, 160));
-  check('zjmud: wiki 地图纠错 counts broken links', chkOk && /没出口 \d+/.test(chkTxt), chkTxt);
+  check('zjmud: wiki 地图纠错 counts broken links', chkOk && /\d+\s*没出口/.test(chkTxt) && /\d+\s*单行道/.test(chkTxt), chkTxt);
   // 任务
   await p2.evaluate(() => { location.hash = '#/quest'; });
   const qOk = await until(p2, () => /在哪儿接师门任务/.test(document.querySelector('main')?.innerText || '') && document.querySelectorAll('main button[data-go]').length > 5, 8000);
