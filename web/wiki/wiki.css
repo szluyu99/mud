@@ -286,3 +286,11 @@ a.backlink { display: inline-block; margin: 14px 0 0; font-size: 13px; color: #9
 a.backlink:hover { color: #dff; }
 .who { padding: 3px 0; font-size: 14px; }
 .booklist { display: grid; gap: 0; }
+
+/* 全景图：全屏 + 走不到的孤岛 */
+.atlascanvas.full { position: fixed; inset: 0; height: 100vh; width: 100vw; z-index: 60; border-radius: 0; border: 0; }
+body.nomore { overflow: hidden; }
+.legend i.lx { background: #1a1f25; border: 1px dashed rgba(140,155,170,.7); }
+.atlasexit { display: none; position: absolute; top: 10px; right: 10px; z-index: 2;
+  background: rgba(20,30,40,.9); color: #cfe6ff; border: 1px solid #3f5b78; border-radius: 6px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
+.atlascanvas.full .atlasexit { display: block; }

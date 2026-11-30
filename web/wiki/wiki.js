@@ -205,6 +205,14 @@
       (r.go.steps.length ? '，再走 ' + r.go.steps.length + ' 步：<br><code>' + esc(txt) + '</code>' : '，就在落脚点。') +
       '<br><button data-file="' + esc(f) + '" data-go="' + esc(cmds.join(';')) + '">带我去</button> <button data-copy="' + esc(cmds.join(';')) + '">复制指令</button></div>';
   }
+  // 地上能捡到：items.found 反查到房间（dump 里房间的 objects 只记一部分，靠这个兜住）
+  let GROUND = null;
+  const groundOf = (f) => {
+    if (!GROUND) { GROUND = new Map(); for (const [k, i] of Object.entries(D.items)) for (const r of (i.found || [])) { if (!GROUND.has(r)) GROUND.set(r, []); GROUND.get(r).push(k); } }
+    return GROUND.get(f) || [];
+  };
+  // 房间的 objects 里有东西没进物品库（马、尸首、生成器）：给一句说明，别装作没有
+  const unknownIn = (r) => (Array.isArray(r.n) ? r.n : Object.keys(r.n || {})).filter((x) => !D.npcs[x] && !D.items[x]);
   function showWhere(fs, title) {
     if (!fs.length) return '';
     return section(title || '在哪', fs.slice(0, 6).map((f) => '<div class="wherebox">' + roomLink(f) + goBox(f) + '</div>').join('') +
@@ -520,14 +528,22 @@
     if (i.food || i.water) return '食物';
     return '';
   }
+  const hasSource = (i) => !!((i.sold || []).length || (i.carried || []).length || (i.found || []).length ||
+    (i.drop || []).length || (i.inner || []).length || i.recipe);
   function items(f, page) {
-    const opts = [['', '全部'], ['秘籍', '秘籍'], ['武器', '武器'], ['防具', '防具'], ['食物', '食物'], ['sold', '有卖']];
+    const opts = [['', '全部'], ['秘籍', '秘籍'], ['武器', '武器'], ['防具', '防具'], ['食物', '食物'], ['材料', '药材'], ['sold', '有卖'], ['nosrc', '来源不明']];
     let es = Object.entries(D.items);
-    if (f === 'sold') es = es.filter(([, i]) => i.sold.length);
+    if (f === 'sold') es = es.filter(([, i]) => (i.sold || []).length);
+    else if (f === '材料') es = es.filter(([, i]) => i.use && i.use.length);
+    else if (f === 'nosrc') es = es.filter(([, i]) => !hasSource(i));
     else if (f) es = es.filter(([, i]) => itemKind(i) === f);
     es.sort(byName);
-    return chips(opts, f, '#/items') + listPage(es, '#/items' + (f ? '?f=' + enc(f) : ''), page, ([k, i]) =>
-      row('#/item/' + enc(k), i.name, itemKind(i), (i.value ? money(i.value) : '') + (WHERE_OF(i) ? ' · ' + WHERE_OF(i) : '')));
+    const note = f === 'nosrc'
+      ? '<p class="muted">这 ' + es.length + ' 样东西在源码里查不到固定出处：多半是随机掉落、任务奖励，或者比武、帮会、副本这类特定场合才有。药材类的用途已经列在「药材」里。</p>'
+      : '';
+    return chips(opts, f, '#/items') + note + listPage(es, '#/items' + (f ? '?f=' + enc(f) : ''), page, ([k, i]) =>
+      row('#/item/' + enc(k), i.name, itemKind(i) + (i.use && i.use.length ? ' · 药材' : ''),
+        (i.value ? money(i.value) : '') + (WHERE_OF(i) ? ' · ' + WHERE_OF(i) : (!hasSource(i) ? ' · 来源不明' : ''))));
   }
   const propList = (p) => Object.entries(p || {}).filter(([, v]) => typeof v === 'number' && v).map(([k, v]) => '<span class="tag">' + esc((D.skills[k] ? skName(k) : PROP[k] || k) + ' ' + (v > 0 ? '+' : '') + v) + '</span>').join('');
   const PROP = { damage: '伤害', armor: '防御', dodge: '躲闪', parry: '招架', attack: '命中' };
@@ -550,8 +566,43 @@
         return '<table>' + rows.map(({ n, at, e }) => '<tr><td>' + npcLink(n) + '</td><td class="n">' + (at ? nearText(e) : '') + '</td><td>' + (at ? roomLink(at) + goBtn(at, '去') : '') + '</td></tr>').join('') + '</table>';
       })() : '') +
       section('打开有', inner ? '<div class="tags">' + inner.map((x) => itemLink(x).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
+      section('药方', i.recipe ? recipeCard(recipeOf(f)) : '') +
+      section('能配什么药', i.use && i.use.length ? rows(i.use.map((mf) => {
+        const m = D.items[mf], r = recipeOf(mf);
+        return row('#/item/' + enc(mf), m ? m.name : mf, r ? r.herbs.length + ' 味药材' : '', r ? reqText(r) : '');
+      })) : '') +
       showWhere(i.found, '地上能捡到') +
-      (!i.sold.length && !i.carried.length && !i.found.length && !i.drop.length && !inner.length ? '<p class="muted">没找到固定的获得途径，可能是任务奖励或要特殊方式得到。</p>' : '');
+      (!hasSource(i) ? '<p class="muted">' + (i.use && i.use.length
+        ? '这是配药用的药材：能配 ' + i.use.length + ' 种药，详见下面的「能配什么药」。'
+        : (itemKind(i) === '秘籍' ? '这本秘籍查不到固定出处：多半是某个 NPC 身上、任务奖励或者特殊场合才拿得到。'
+          : (itemKind(i) === '武器' || itemKind(i) === '防具') ? '这件装备查不到固定出处：一般是随机掉落或任务奖励，偶尔是某个高手的随身之物。'
+            : (!i.value ? '不值钱，也没有固定出处：多半是打造、任务或某个玩法里的边角料。'
+              : '查不到固定出处：游戏里一般是随机掉落、任务奖励，或者比武、帮会、副本这类特定场合才有。'))) + '</p>' : '');
+  }
+
+  // ---------- 配药：药方 ⇄ 药材 ----------
+  const recipeOf = (f) => (D.recipes || []).find((r) => r.f === f);
+  const skNameOf = (id) => (D.skills[id] && D.skills[id].name) || id;
+  const reqText = (r) => ((r.reqs || []).map(([id, lv]) => skNameOf(id) + ' ' + lv + ' 级').join(' · ') || '无技能门槛') + (r.min ? ' · 内功 ' + r.min : '');
+  function recipeCard(r) {
+    if (!r) return '';
+    const it = D.items[r.f] || {};
+    return '<div class="bookrow"><div class="bh"><b>' + itemLink(r.f) + '</b>' +
+      '<span class="r">' + reqText(r) + '</span></div>' +
+      '<div class="tags">' + r.herbs.map(([h, n]) => (D.items[h] ? itemLink(h) : esc(h)).replace('<a ', '<a class="tag" ') + ' <span class="muted">×' + n + '</span>').join('') + '</div>' +
+      '<div class="muted">耗内力 ' + r.neili + ' · 精力 ' + r.jing + ' · 需要 ' + r.time + ' 分' + (it.value ? ' · 成品值 ' + it.value : '') + '</div></div>';
+  }
+  function makePage(page) {
+    const rs = (D.recipes || []).slice().sort((a, b) => ((a.reqs[0] || [0, 0])[1] - (b.reqs[0] || [0, 0])[1]) || a.f.localeCompare(b.f));
+    if (!rs.length) return '<h2>配药</h2><div class="muted">这版数据里没解析到药方。</div>';
+    const herbCount = new Map();
+    for (const r of rs) for (const [h] of r.herbs) herbCount.set(h, (herbCount.get(h) || 0) + 1);
+    const hot = [...herbCount].sort((a, b) => b[1] - a[1]).slice(0, 12);
+    const P = 12, end = Math.min(rs.length, (page + 1) * P);
+    return '<h2>配药</h2><div class="muted">' + rs.length + ' 张药方，靠「炼丹术」按方下药（游戏里 make 药名）。药材多在野外采、药铺买；点药材看它谁卖、哪里能采。</div>' +
+      section('最常用的药材', '<div class="tags">' + hot.map(([h, n]) => (D.items[h] ? itemLink(h) : esc(h)).replace('<a ', '<a class="tag" ') + ' <span class="muted">' + n + ' 张方子</span>').join('') + '</div>') +
+      rs.slice(0, end).map(recipeCard).join('') +
+      (rs.length > end ? '<a class="more" href="#/make?p=' + (page + 1) + '">再看 ' + (rs.length - end) + ' 张药方</a>' : '');
   }
 
   // ---------- 地图纠错：把走不通、没画全、费劲的地方列出来（数据体检） ----------
@@ -659,7 +710,8 @@
       section('出口', ex.length ? '<div class="exits">' + ex.map(([d, to]) => esc(DIRS[d] || d) + ' ' + roomLink(to)).join('<br>') + '</div>' : '') +
       section('特殊出入', (r.x || []).length ? '<div class="exits">' + r.x.map((x) => '<code>' + esc(x.c) + '</code>' + (x.d ? ' 后往' + esc(DIRS[x.d] || x.d) : '') + ' → ' + roomLink(x.t)).join('<br>') + '</div>' : '') +
       section('人物', who.length ? '<div class="tags">' + [...new Set(who)].map((o) => npcLink(o).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
-      section('物品', what.length ? '<div class="tags">' + [...new Set(what)].map((o) => itemLink(o).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '');
+      section('物品', what.length ? '<div class="tags">' + [...new Set(what)].map((o) => itemLink(o).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
+      (() => { const un = unknownIn(r); return un.length ? '<p class="muted">这里还有 ' + un.length + ' 样东西没进物品库（多是坐骑、尸首或按次数刷出来的），上面没列。</p>' : ''; })();
   }
 
   function famsPage() {
@@ -740,7 +792,7 @@
   function supplier(f, kind, page) {
     let pool = Object.entries(D.items);
     let title = '', list = null, more = null;
-    const top = '<div class="chips">' + [['', '按用途'], ['book', '秘籍'], ['weapon', '武器'], ['armor', '防具'], ['food', '吃喝'], ['loot', '掉落'], ['seller', '商人']]
+    const top = '<div class="chips">' + [['', '按用途'], ['book', '秘籍'], ['weapon', '武器'], ['armor', '防具'], ['food', '吃喝'], ['loot', '掉落'], ['ground', '地上'], ['seller', '商人']]
       .map(([v, t]) => '<a class="' + (v === kind ? 'on' : '') + '" href="#/find' + (v ? '/' + v : '') + '">' + t + '</a>').join('') + '</div>';
     if (kind === 'book') {
       title = '秘籍：按武功排';
@@ -763,6 +815,20 @@
       title = '掉落：打谁能拿到什么';
       pool = pool.filter(([, i]) => i.drop && i.drop.length);
       pool.sort((a, b) => b[1].drop.length - a[1].drop.length || b[1].value - a[1].value);
+    } else if (kind === 'ground') {
+      const es = Object.entries(D.items).filter(([, i]) => i.found.length).sort((a, b) => b[1].found.length - a[1].found.length);
+      const byReg = new Map();
+      for (const e of es) {
+        const rg = regionOf(e[1].found[0]);
+        if (!byReg.has(rg)) byReg.set(rg, []);
+        byReg.get(rg).push(e);
+      }
+      const groups = [...byReg].sort((a, b) => b[1].length - a[1].length);
+      return '<h2>寻物</h2>' + top + '<div class="muted">' + es.length + ' 样东西是直接丢在地上的，按所在地分。</div>' +
+        groups.map(([rg, arr]) => '<h3>' + esc(regionName(rg)) + ' <span class="muted">' + arr.length + ' 样</span></h3>' +
+          '<table class="find">' + arr.map(([f, i]) => '<tr><td>' + itemLink(f) + '</td><td>' + roomLink(i.found[0]) + '</td>' +
+            '<td class="n">' + (i.value ? i.value : '—') + '</td><td>' + nearText(near(i.found[0])) + '</td>' +
+            '<td>' + goBtn(i.found[0], '去') + '</td></tr>').join('') + '</table>').join('');
     } else if (kind === 'seller') {
       const es = Object.entries(D.npcs).filter(([, n]) => n.sell.length && n.at.length);
       es.sort((a, b) => b[1].sell.length - a[1].sell.length);
@@ -1058,13 +1124,13 @@
       [['npc', '有人'], ['teach', '能拜师'], ['shop', '卖东西']].map(([k2, t]) =>
         '<button class="mini lb' + (ACL.layers[k2] ? ' on' : '') + '" data-layer="' + k2 + '" title="把这类地点标在图上">' + t + '</button>').join('') +
       '</span>' +
-      '<span class="legend"><i class="lo"></i>户外<i class="ln"></i>安全区<i class="li"></i>屋里</span>' +
+      '<span class="legend"><i class="lo"></i>户外<i class="ln"></i>安全区<i class="li"></i>屋里<i class="lx"></i>走不到 ' + cells.filter((c) => D.rooms[c.f] && !D.rooms[c.f].go).length + '</span>' +
       '<span class="legend"><i class="mn"></i>有人<i class="mt"></i>能拜师<i class="ms"></i>卖东西</span>' +
       (fly.room ? '<button class="mini" data-file="' + esc(fly.room) + '" data-go="fly ' + esc(a.f) + '">飞到' + esc(a.n) + '</button>' : '') +
       '<button class="mini lb" id="atlasfilter" title="只把有商店的地方点亮">只看有商店</button>' +
       '<input id="atlasq" placeholder="在这块地方里找…" autocomplete="off">' +
-      '<span class="zbtns"><button class="mini" data-zoom="out">－</button><button class="mini" data-zoom="in">＋</button><button class="mini" data-zoom="fit">看全</button></span></div>' +
-      '<div class="atlascanvas" id="atlascanvas"><canvas></canvas><div class="atlashint">滚轮 / 双指缩放，按住拖动；点一块地看详情</div><div class="atlashover" id="atlashover"></div></div></div>' +
+      '<span class="zbtns"><button class="mini" data-zoom="out">－</button><button class="mini" data-zoom="in">＋</button><button class="mini" data-zoom="fit">看全</button><button class="mini" data-full="1" title="铺满屏幕看">全屏</button></span></div>' +
+      '<div class="atlascanvas" id="atlascanvas"><canvas></canvas><button class="atlasexit" id="atlasfull-exit">退出全屏</button><div class="atlashint">滚轮 / 双指缩放，按住拖动；点一块地看详情</div><div class="atlashover" id="atlashover"></div></div></div>' +
       '<aside class="atlaspanel" id="atlaspanel"><div class="muted">点左边或图上的房间。</div></aside>' +
       '</div>';
   }
@@ -1124,16 +1190,20 @@
     for (const q of cells) {
       const m0 = mkAll.get(q.f);
       const dimmed = ACL.onlyShop && !(m0 && m0.shop);
-      c.globalAlpha = dimmed ? 0.22 : 1;
       const sel = ACV.sel === q.f;
       const isHere = STATS && STATS.room === q.f;
-      const sz = Math.max(3, v.s * 0.72);
       const rr = D.rooms[q.f] || {};
-      c.fillStyle = isHere ? '#ffd479' : sel ? '#79e0c0' : rr.nf ? '#3b3324' : rr.o ? '#1b3a2c' : '#1d2836';
-      c.strokeStyle = isHere ? '#ffe9b0' : sel ? '#a8ffe4' : rr.nf ? 'rgba(220,190,120,0.5)' : rr.o ? 'rgba(120,210,160,0.45)' : 'rgba(140,180,220,0.45)';
+      // 走不到的地方（没有从落脚点走过来的路线）：压暗 + 虚线边，一眼能分出孤岛
+      const lost = !rr.go && !sel && !isHere;
+      c.globalAlpha = dimmed ? 0.22 : lost ? 0.45 : 1;
+      const sz = Math.max(3, v.s * 0.72);
+      c.fillStyle = isHere ? '#ffd479' : sel ? '#79e0c0' : lost ? '#1a1f25' : rr.nf ? '#3b3324' : rr.o ? '#1b3a2c' : '#1d2836';
+      c.strokeStyle = isHere ? '#ffe9b0' : sel ? '#a8ffe4' : lost ? 'rgba(120,135,150,0.55)' : rr.nf ? 'rgba(220,190,120,0.5)' : rr.o ? 'rgba(120,210,160,0.45)' : 'rgba(140,180,220,0.45)';
       c.lineWidth = 1;
+      if (lost) c.setLineDash([2, 2]);
       roundRect(c, px(q.x + 0.5) - sz / 2, py(q.y + 0.5) - sz / 2, sz, sz, Math.min(4, sz * 0.25));
       c.fill(); c.stroke();
+      c.setLineDash([]);
       c.globalAlpha = 1;
     }
     // 标记层：有人 / 能拜师 / 卖东西
@@ -1300,6 +1370,20 @@
       const r = box.getBoundingClientRect();
       zoomAt(z === 'in' ? 1.3 : 1 / 1.3, r.width / 2, r.height / 2);
     };
+    const fullBtn = document.querySelector('[data-full]');
+    const exitBtn = document.getElementById('atlasfull-exit');
+    const setFull = () => {
+      const on = box.classList.toggle('full');
+      document.body.classList.toggle('nomore', on);
+      if (fullBtn) fullBtn.textContent = on ? '退出全屏' : '全屏';
+      if (exitBtn) exitBtn.hidden = !on;
+      setTimeout(() => { ACV.cv = null; ACV.view = { s: 1, x: 0, y: 0 }; atlasDraw(); }, 30);
+    };
+    if (fullBtn) fullBtn.onclick = setFull;
+    if (exitBtn) exitBtn.onclick = setFull;
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && box.classList.contains('full')) fullBtn && fullBtn.click();
+    });
     for (const a of document.querySelectorAll('[data-atlasroom]')) a.onclick = (e) => {
       e.preventDefault();
       const f = a.dataset.atlasroom;
@@ -1407,7 +1491,7 @@
     return h + '<p class="muted">数据在你打开这一页时从游戏里读出；<a href="#/me" data-reload="1">刷新</a>。</p>';
   }
 
-  const TABS = { '': '首页', me: '我的角色', atlas: '全景图', fams: '门派', find: '寻物', skills: '武功', npcs: '人物', items: '物品', rooms: '地点', check: '地图纠错', quest: '任务' };
+  const TABS = { '': '首页', me: '我的角色', atlas: '全景图', fams: '门派', find: '寻物', skills: '武功', npcs: '人物', items: '物品', make: '配药', rooms: '地点', check: '地图纠错', quest: '任务' };
   const TAB_OF = { skill: 'skills', fam: 'fams', npc: 'npcs', item: 'items', room: 'rooms', region: 'rooms' };
   function route() {
     if (!D) return;
@@ -1427,6 +1511,7 @@
       case 'item': html = item(key); break;
       case 'rooms': html = roomsPage(); break;
       case 'check': html = checkPage(); break;
+      case 'make': html = makePage(page); break;
       case 'quest': html = questPage(); break;
       case 'region': html = region(key, page); break;
       case 'room': html = room(key); break;

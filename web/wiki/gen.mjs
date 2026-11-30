@@ -69,8 +69,15 @@ async function dump({ driverDir, mudlibDir, config }) {
 }
 
 // ---------- cleaning ----------
+// 描述里残留的 :cmds:xxx]:15] 提示标记（游戏里是「点一下」的按钮），可能套两层
+const stripMark = (s) => {
+  let prev;
+  do { prev = s; s = s.replace(/(:[a-z][\w-]*:[^\]\n]*\]|:\d+\])/gi, ''); } while (s !== prev);
+  return s;
+};
 const plain = (s) => (typeof s === 'string'
-  ? s.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').replace(/\x1b\d{3}/g, '').replace(/\$(br|zj|z2)#/g, '').trim()
+  ? stripMark(s.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').replace(/\x1b\d{3}/g, '').replace(/\$(br|zj|z2)#/g, ''))
+      .replace(/ {2,}/g, ' ').replace(/^[\s,，]+/, '').trim()
   : '');
 // 去掉 .c，补上开头的 /（有的房间写成 "d/gaibang/..."，游戏里一样能走）
 const norm = (f) => (typeof f === 'string' ? f.replace(/\.c$/, '').replace(/^(?=[^/])/, '/') : '');
@@ -113,6 +120,35 @@ function innerItems(mudlibDir, f, itemSet) {
   innerCache.set(f, out);
   return out;
 }
+// 配药：clone/medicine/*.c 里写着 mixture（要哪些药材、几份，耗多少内力气/精力/时间、还差什么技能）
+function mixtures(mudlibDir, itemSet) {
+  const dir = path.join(mudlibDir, 'clone/medicine');
+  let names = [];
+  try { names = fs.readdirSync(dir).filter((n) => n.endsWith('.c')); } catch (e) { return []; }
+  const out = [];
+  const STD = ['herb', 'neili', 'jing', 'jingli', 'min_level', 'time'];
+  for (const n of names) {
+    let src = '';
+    try { src = fs.readFileSync(path.join(dir, n), 'utf8'); } catch (e) { continue; }
+    const mix = src.match(/"mixture"\s*,\s*\(\[([\s\S]*?)\]\)\s*\)/);
+    if (!mix) continue;
+    const body = mix[1];
+    const herb = body.match(/"herb"\s*:\s*\(\[([\s\S]*?)\]\)/);
+    if (!herb) continue;
+    const herbs = [];
+    for (const h of herb[1].matchAll(/"([\w-]+)"\s*:\s*(\d+)/g)) herbs.push([h[1], +h[2]]);
+    if (!herbs.length) continue;
+    const f = '/clone/medicine/' + n.replace(/\.c$/, '');
+    if (!itemSet.has(f)) continue;
+    const flat = body.replace(herb[0], '');
+    const num = (k) => { const m = flat.match(new RegExp('"' + k + '"\\s*:\\s*(\\d+)')); return m ? +m[1] : 0; };
+    const reqs = [];
+    for (const m of flat.matchAll(/"([\w-]+)"\s*:\s*(\d+)/g)) if (!STD.includes(m[1])) reqs.push([m[1], +m[2]]);
+    out.push({ f, herbs, neili: num('neili'), jing: num('jing'), time: num('time'), min: num('min_level'), reqs });
+  }
+  return out;
+}
+
 // 谁会改你的身份：源码里 ->set("class", "bonze") 之类（拜师时改、剃度时改）
 function classGivers(mudlibDir, npcFiles) {
   const out = {};
@@ -309,6 +345,18 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     npcs[nf].drop = list;
     for (const it of list) if (items[it]) items[it].drop.push(nf);
   }
+  // 配药：药材 ⇄ 药方 互相反查
+  const recipes = mixtures(mudlibDir, new Set(Object.keys(items)));
+  for (const r of recipes) {
+    if (items[r.f]) items[r.f].recipe = 1;
+    for (const [h] of r.herbs) {
+      const hk = Object.keys(items).find((k) => k.split('/').pop() === h);
+      r.herbs2 = r.herbs2 || [];
+      if (hk) { items[hk].use = items[hk].use || []; if (!items[hk].use.includes(r.f)) items[hk].use.push(r.f); r.herbs2.push([hk, r.herbs.find((x) => x[0] === h)[1]]); }
+    }
+  }
+  for (const r of recipes) if (r.herbs2) r.herbs = r.herbs2;
+
   // 打开/砍开某个容器也会掉：物品文件自己也 new 东西（宝箱、尸块、鱼篓…）
   for (const [f, it] of Object.entries(items)) {
     const inner = innerItems(mudlibDir, f, new Set(Object.keys(items)));
@@ -433,5 +481,5 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   }
   for (const [k, rg] of Object.entries(regions)) if (!flyOf[k]) flyOf[k] = null;
 
-  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, quests };
+  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, quests, recipes };
 }

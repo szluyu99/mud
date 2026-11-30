@@ -311,6 +311,38 @@ async function zjmudExtras(page, ctx) {
   await until(p2, () => !!document.querySelector('main a.btn'), 5000);
   const famBtn = await p2.evaluate(() => { const a = document.querySelector('main a.btn'); return a ? a.getAttribute('href') : ''; });
   check('zjmud: wiki 门派 links to the compare matrix', famBtn === '#/fams', famBtn);
+
+  // 配药：药方 → 药材 → 能配什么药
+  await p2.evaluate(() => { location.hash = '#/make'; });
+  const mkOk = await until(p2, () => /张药方/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const mkTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
+  check('zjmud: wiki 配药 lists recipes with herbs', mkOk && /张方子/.test(mkTxt) && /耗内力/.test(mkTxt), mkTxt.replace(/\s+/g, ' ').slice(0, 160));
+  await p2.evaluate(() => { location.hash = '#/item/%2Fclone%2Fherb%2Ftianqi'; });
+  const herbOk = await until(p2, () => /能配什么药/.test(document.querySelector('main')?.innerText || ''), 8000);
+  check('zjmud: wiki 药材 shows which pills it makes', herbOk && /炼丹术|医术|药学|秘籍/.test(await p2.evaluate(() => document.querySelector('main').innerText)), '', );
+
+  // 地上能捡到：寻物入口 + 房间页
+  await p2.evaluate(() => { location.hash = '#/find/ground'; });
+  const grOk = await until(p2, () => /直接丢在地上/.test(document.querySelector('main')?.innerText || ''), 8000);
+  check('zjmud: wiki 寻物 has a ground-pickup list', grOk && (await p2.evaluate(() => document.querySelectorAll('table.find tr').length)) > 20, '');
+  await p2.evaluate(() => { location.hash = '#/room/%2Fd%2Fcity%2Fmajiu'; });
+  const rmOk = await until(p2, () => /没进物品库/.test(document.querySelector('main')?.innerText || ''), 8000);
+  check('zjmud: wiki 房间 says when objects are not in the item list', rmOk, '');
+
+  // 来源不明物品：筛选 + 说明
+  await p2.evaluate(() => { location.hash = '#/items?f=nosrc'; });
+  const nsOk = await until(p2, () => /查不到固定出处/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const nsTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
+  check('zjmud: wiki 物品 can filter the ones with no source', nsOk && (await p2.evaluate(() => document.querySelectorAll('main a.row').length)) > 40, nsTxt.replace(/\s+/g, ' ').slice(0, 120));
+  await p2.evaluate(() => { location.hash = '#/item/%2Fclone%2Fbox%2Fchaoji_box'; });
+  const boxTxt = await until(p2, () => /超级宝箱|宝箱/.test(document.querySelector('main')?.innerText || ''), 8000).then(() => p2.evaluate(() => document.querySelector('main').innerText));
+  check('zjmud: wiki 描述里没有残留的指令标记', boxTxt && !/:[a-z]+:[^\]]*\]/.test(boxTxt), '');
+
+  // 全景图：全屏 + 走不到图例
+  await p2.evaluate(() => { location.hash = '#/atlas/city'; });
+  const fsOk = await until(p2, () => !!document.querySelector('[data-full]'), 8000);
+  check('zjmud: wiki 全景图 has a fullscreen toggle', fsOk && /走不到/.test(await p2.evaluate(() => document.querySelector('.legend').innerText)), '');
+
   check('zjmud: wiki tab has no page errors', !e2.length, e2);
   await p2.close();
   // 「去 名字」：按人物找房间，走到药铺
