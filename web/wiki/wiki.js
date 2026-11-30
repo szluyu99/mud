@@ -241,7 +241,8 @@
       c('#/fams', '门派', '谁收徒、谁教得最高') + '</div>' +
       '<h3>还有这些</h3><div class="cards">' +
       c('#/quest', '任务', '师门任务谁发、跑腿任务送给谁') +
-      c('#/check', '地图纠错', '哪些房间走不通、画不全') + '</div>' +
+      c('#/check', '地图纠错', '哪些房间走不通、画不全') +
+      c('#/stats', '统计', '一共多少东西、哪些连不上') + '</div>' +
       '<h3>按类别查</h3><div class="cards">' + c('#/skills', '武功', Object.keys(D.skills).length + ' 种') +
       c('#/npcs', '人物', Object.keys(D.npcs).length + ' 个') + c('#/items', '物品', Object.keys(D.items).length + ' 件') +
       c('#/rooms', '地点', Object.keys(D.rooms).length + ' 处') + '</div><p class="muted">数据生成于 ' + esc(D.made) + '</p></div>';
@@ -673,6 +674,61 @@
   }
 
   // ---------- 地图纠错：把走不通、没画全、费劲的地方列出来（数据体检） ----------
+  function statsPage() {
+    const R = D.rooms, N = D.npcs, I = D.items, S = D.skills;
+    const rf = Object.keys(R), nf = Object.keys(N), itf = Object.keys(I), sf = Object.keys(S);
+    const regs = Object.keys(D.regions || {}).map((k) => Object.assign({ k }, D.regions[k]))
+      .sort((a, b) => (b.rooms || []).length - (a.rooms || []).length);
+    const reach = rf.filter((f) => near(f)).length;
+    const dark = rf.filter((f) => !near(f) && (Object.keys(R[f].e || {}).length || (R[f].x || []).length)).length;
+    const withGo = rf.filter((f) => R[f].go).length;
+    const mine = (f) => (N[f] || {});
+    const nReach = nf.filter((f) => (mine(f).at || []).length).length;
+    const itSrc = itf.filter((f) => hasSource(I[f])).length;
+    const sTeach = sf.filter((f) => (S[f].teach || []).length).length;
+    const sPfm = sf.filter((f) => (S[f].pfm || []).length).length;
+    const fams = Object.keys(D.fams || {}).filter((k) => D.fams[k].length);
+    const famN = fams.reduce((a, k) => a + D.fams[k].length, 0);
+    const qiTop = nf.slice().sort((a, b) => (+mine(b).qi || 0) - (+mine(a).qi || 0)).slice(0, 10);
+    const expTop = nf.slice().sort((a, b) => (+mine(b).exp || 0) - (+mine(a).exp || 0)).slice(0, 10);
+    const valTop = itf.slice().sort((a, b) => (+I[b].value || 0) - (+I[a].value || 0)).slice(0, 10);
+    const card = (h, t, n) => '<a href="' + h + '"><b>' + t + '</b><span>' + n + '</span></a>';
+    const cell = (v, k, note) => '<a href="' + (v) + '"><b>' + k + '</b><span>' + note + '</span></a>';
+    const tbl = (rows, head) => '<table>' + (head ? '<tr>' + head.map((h) => '<th>' + esc(h) + '</th>').join('') + '</tr>' : '') + rows.join('') + '</table>';
+    const num = (n) => (+n || 0).toLocaleString('zh-CN');
+    const npcRow = (f) => '<tr><td>' + npcLink(f) + '</td><td class="n">' + esc((mine(f).at || []).map(roomName).join('、') || '没有固定位置') + '</td><td class="r">' + num(mine(f).qi) + '</td><td class="r">' + num(mine(f).exp) + '</td></tr>';
+    return '<h2>统计</h2>' +
+      '<div class="muted">这一份数据一共多少、连得起来的有多少。点数字进去看具体是哪些。</div>' +
+      '<div class="stats">' +
+      cell('#/rooms', num(rf.length), '房间 · 能走到 ' + num(reach)) +
+      cell('#/npcs', num(nf.length), '人物 · 有落脚处 ' + num(nReach)) +
+      cell('#/items', num(itf.length), '物品 · 有来源 ' + num(itSrc)) +
+      cell('#/skills', num(sf.length), '武功 · 有师父 ' + num(sTeach)) +
+      cell('#/fams', num(fams.length), '门派 · 收录 ' + num(famN) + ' 人') +
+      cell('#/atlas', num(regs.length), '区域 · 平均 ' + Math.round(rf.length / (regs.length || 1)) + ' 间') +
+      '</div>' +
+      section('连不上的地方', tbl([
+        '<tr><td>走不到的房间</td><td class="r">' + num(dark) + '</td><td class="muted">没有飞行点能通到，可能要特殊动作才进得去</td><td>' + (dark ? '<a class="mini" href="#/check">看看</a>' : '') + '</td></tr>',
+        '<tr><td>有 go 路线的房间</td><td class="r">' + num(withGo) + '</td><td class="muted">点「去」能自动带路的那些</td><td></td></tr>',
+        '<tr><td>没有固定位置的人物</td><td class="r">' + num(nf.length - nReach) + '</td><td class="muted">游走、生成、或者只在任务里出现</td><td></td></tr>',
+        '<tr><td>没有来源的物品</td><td class="r">' + num(itf.length - itSrc) + '</td><td class="muted">既没人卖、也没人掉、地上也捡不到</td><td><a class="mini" href="#/items?f=nosrc">看看</a></td></tr>',
+        '<tr><td>既没师父也没秘籍的武功</td><td class="r">' + num(sf.filter((f) => !(S[f].teach || []).length && !Object.keys(S[f].book || {}).length).length) + '</td><td class="muted">游戏里学不到，或者只给 NPC 用</td><td></td></tr>',
+        '<tr><td>有绝招的武功</td><td class="r">' + num(sPfm) + '</td><td class="muted">带 pfm 的技能</td><td><a class="mini" href="#/skills?f=pfm">看看</a></td></tr>',
+        '<tr><td>药方</td><td class="r">' + num((D.recipes || []).length) + '</td><td class="muted">能配出成品的方子</td><td><a class="mini" href="#/make">看看</a></td></tr>',
+      ])) +
+      section('人物最多的地方', tbl(regs.slice(0, 12).map((g) => {
+        const rooms = g.rooms || [];
+        const ppl = rooms.reduce((a, f) => a + ((R[f] && R[f].n) || []).filter((p) => N[p]).length, 0);
+        const shop = rooms.filter((f) => ((R[f] && R[f].n) || []).some((p) => N[p] && (N[p].sell || []).length)).length;
+        return '<tr><td><a href="#/atlas/' + enc(g.k) + '">' + esc(g.name || g.k) + '</a></td><td class="r">' + num(rooms.length) + '</td><td class="r">' + num(ppl) + '</td><td class="r">' + num(shop) + '</td></tr>';
+      }), ['区域', '房间', '人物', '有商店'])) +
+      '<div class="twocol">' +
+      '<div><h3>气最厚的十个</h3>' + tbl(qiTop.map(npcRow), ['人物', '在哪', '气', '经验']) + '</div>' +
+      '<div><h3>经验最高的十个</h3>' + tbl(expTop.map(npcRow), ['人物', '在哪', '气', '经验']) + '</div>' +
+      '</div>' +
+      section('最值钱的十件东西', tbl(valTop.map((f) => '<tr><td>' + itemLink(f) + '</td><td class="n">' + esc((I[f].sold || []).length ? '有卖' : (I[f].drop || []).length ? '有人掉' : (I[f].found || []).length ? '地上有' : '来源不明') + '</td><td class="r">' + num(I[f].value) + '</td></tr>'), ['物品', '怎么来', '价值']));
+  }
+
   function checkPage() {
     const R = D.rooms;
     const ns = (f) => near(f);
@@ -1558,7 +1614,7 @@
     return h + '<p class="muted">数据在你打开这一页时从游戏里读出；<a href="#/me" data-reload="1">刷新</a>。</p>';
   }
 
-  const TABS = { '': '首页', me: '我的角色', atlas: '全景图', fams: '门派', tree: '师承', find: '寻物', skills: '武功', npcs: '人物', items: '物品', make: '配药', rooms: '地点', check: '地图纠错', quest: '任务' };
+  const TABS = { '': '首页', me: '我的角色', atlas: '全景图', fams: '门派', tree: '师承', find: '寻物', skills: '武功', npcs: '人物', items: '物品', make: '配药', rooms: '地点', check: '地图纠错', quest: '任务', stats: '统计' };
   const TAB_OF = { skill: 'skills', fam: 'fams', npc: 'npcs', item: 'items', room: 'rooms', region: 'rooms' };
   function route() {
     if (!D) return;
@@ -1578,6 +1634,7 @@
       case 'item': html = item(key); break;
       case 'rooms': html = roomsPage(); break;
       case 'check': html = checkPage(); break;
+      case 'stats': html = statsPage(); break;
       case 'make': html = makePage(page); break;
       case 'tree': html = key ? treePage(key) : treeIndex(); break;
       case 'quest': html = questPage(); break;

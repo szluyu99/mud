@@ -127,6 +127,9 @@ table tr:first-child td { color: #93a2b0; font-size: 13px; }
 .cards a b, .cards2 a b, .famcard b, .isl b { display: block; color: var(--accent); font-size: 16px; font-weight: 600; margin-bottom: 2px; }
 .cards a span, .cards2 a span, .famcard .s, .isl span { color: var(--fg-dim); font-size: 13px; line-height: 1.5; }
 .cards2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.twocol { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.twocol > div { min-width: 0; }
+.twocol > div > h3:first-child { margin-top: 0; }
 .cards2 a.c2 b { color: var(--accent); }
 
 /* 统计大数字（地图纠错这类先给个总量） */
@@ -276,6 +279,7 @@ body.embed #play, body.embed #game { display: none !important; }
 @media (max-width: 520px) {
   .famgrid { grid-template-columns: 1fr 1fr; }
   .cards2 { grid-template-columns: 1fr; }
+  .twocol { grid-template-columns: 1fr; gap: 4px; }
   .stats { grid-template-columns: 1fr 1fr; }
   .stats a b { font-size: 22px; }
   .cards, .cards2 { grid-template-columns: 1fr 1fr; }

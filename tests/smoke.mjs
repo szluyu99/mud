@@ -341,6 +341,14 @@ async function zjmudExtras(page, ctx) {
   await until(p2, () => /^#\/npc\//.test(location.hash), 5000);
   check('zjmud: wiki 师承 cards jump to the person', gcardOk && /#\/npc\//.test(await p2.evaluate(() => location.hash)), '');
 
+  // 统计页：各类总量 + 连不上的地方
+  await p2.evaluate(() => { location.hash = '#/stats'; });
+  const stOk = await until(p2, () => document.querySelectorAll('main .stats a').length === 6, 8000);
+  const stTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
+  check('zjmud: wiki 统计 counts every kind of entry', stOk && /房间 · 能走到/.test(stTxt) && /走不到的房间/.test(stTxt) && /最值钱的十件东西/.test(stTxt), stTxt.replace(/\s+/g, ' ').slice(0, 140));
+  const stNo = await p2.evaluate(() => [...document.querySelectorAll('main .stats a')].every((a) => /^#\//.test(a.getAttribute('href') || '')));
+  check('zjmud: wiki 统计 numbers link to their pages', stNo, '');
+
   // 来源不明物品：筛选 + 说明
   await p2.evaluate(() => { location.hash = '#/items?f=nosrc'; });
   const nsOk = await until(p2, () => /查不到固定出处/.test(document.querySelector('main')?.innerText || ''), 8000);
