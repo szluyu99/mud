@@ -288,6 +288,15 @@ async function zjmudExtras(page, ctx) {
   const chkDark = await p2.evaluate(() => document.querySelector('main').innerText.replace(/\s+/g, ' '));
   check('zjmud: wiki 地图纠错 groups unreachable rooms by area',
     /走不到：成片的地方/.test(chkDark) && /走不到：单独一间/.test(chkDark) && /侠客岛|fuben|梅庄/.test(chkDark), chkDark.slice(chkDark.indexOf('走不到：'), chkDark.indexOf('走不到：') + 90));
+  // 走不到的地方要给出资料里的入口（NPC 让你说句话、房间让你做个动作、或者哪个物件）
+  check('zjmud: wiki 地图纠错 tells how to get into unreachable areas',
+    /资料里的入口/.test(chkDark) && /说 back|用 enter |用 swim/.test(chkDark),
+    chkDark.slice(chkDark.indexOf('资料里的入口'), chkDark.indexOf('资料里的入口') + 90));
+  await p2.evaluate(() => { location.hash = '#/room/%2Fd%2Fxiakedao%2Fhaitan'; });
+  const htOk = await until(p2, () => /海滩/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const htTxt = await p2.evaluate(() => document.querySelector('main').innerText.replace(/\s+/g, ' '));
+  check('zjmud: wiki 房间 says how to get in when there is no walking route',
+    htOk && /走不到/.test(htTxt) && /怎么进来的/.test(htTxt) && /说 back/.test(htTxt), htTxt.slice(0, 160));
   await p2.evaluate(() => { location.hash = '#/room/%2Fd%2Fbaituo%2Fdamen'; });
   const btOk = await until(p2, () => /怎么去/.test(document.querySelector('main')?.innerText || ''), 8000);
   const btTxt = await p2.evaluate(() => document.querySelector('main').innerText.replace(/\s+/g, ' '));

@@ -222,6 +222,62 @@ function actionEdges(mudlibDir, rooms) {
   return out;
 }
 
+// 别处的「送人」动作：NPC 或别的房间把玩家 move() 进来
+// 结果 { 目标房间: [ { f: 从哪(文件), a: 怎么说/怎么做 } ] }
+function transferEdges(mudlibDir, rooms) {
+  const SKIP = /^\/(adm\/etc|adm\/log|data|log|include|bin|backup)\//;
+  const RE = /(\w+)\s*->\s*move\s*\(\s*(__DIR__\s*"[^"]+"|"\/[^"]+")\s*\)/g;
+  const out = {};
+  for (const [abs, isDir] of walk(mudlibDir)) {
+    if (isDir || !abs.endsWith('.c')) continue;
+    const rel = path.relative(mudlibDir, abs);
+    if (SKIP.test('/' + rel)) continue;
+    let src;
+    try { src = fs.readFileSync(abs, 'utf8'); } catch { continue; }
+    if (!src.includes('->move')) continue;
+    const lines = src.split('\n');
+    const offs = [0];
+    for (let i = 0; i < lines.length; i++) offs.push(offs[i] + lines[i].length + 1);
+    const lineOf = (idx) => {
+      let lo = 0, hi = offs.length - 1;
+      while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (offs[mid] <= idx) lo = mid; else hi = mid - 1; }
+      return lo;
+    };
+    const from = '/' + rel.replace(/\.c$/, '');
+    for (const m of src.matchAll(RE)) {
+      const raw = m[2];
+      let t = null;
+      if (/^__DIR__/.test(raw)) {
+        const p2 = /__DIR__\s*"([^"]+)"/.exec(raw);
+        if (p2) t = path.posix.normalize(path.posix.dirname(from) + '/' + p2[1]).replace(/\.c$/, '');
+      } else t = /"(\/[^"]+)"/.exec(raw)[1].replace(/\.c$/, '');
+      if (!t || !rooms[t] || t === from) continue;
+      // 往上找最近的函数头（最多 120 行）
+      const at = lineOf(m.index);
+      let name = '';
+      const win = [];
+      for (let i = at; i >= 0 && at - i < 120; i--) {
+        win.unshift(lines[i]);
+        const s2 = lines[i].trim();
+        if (!s2 || /[;{}]/.test(s2)) continue;
+        const mm = /^[\w\*][\w\s\*]*?\b(\w+)\s*\([^()]*\)\s*$/.exec(s2);
+        if (mm && !/^(if|while|for|switch|return)$/.test(mm[1])) { name = mm[1]; break; }
+      }
+      const body = win.join('\n');
+      if (!/(this_player\s*\(|->move\s*\(\s*me\b)/.test(body + m[1])) continue;
+      const am = [...body.matchAll(/arg\s*==\s*"(\w+)"/g)].pop();
+      const arg = am ? am[1] : '';
+      let act = arg, kind = '';
+      if (/^do_(\w+)/.test(name)) { act = name.slice(3) + (arg ? ' ' + arg : ''); kind = 'do'; }
+      else if (/^ask_(\w+)/.test(name)) { act = arg || name.slice(4); kind = 'ask'; }
+      if (!out[t]) out[t] = [];
+      if (!out[t].some((x) => x.f === from && x.a === act)) out[t].push({ f: from, a: act, k: kind });
+    }
+  }
+  for (const k of Object.keys(out)) if (!out[k].length) delete out[k];
+  return out;
+}
+
 // fly 指令的落脚点：从 cmds/usr/fly.c 里读出「简称 → 房间」
 function flyPoints(mudlibDir) {
   const f = path.join(mudlibDir, 'cmds/usr/fly.c');
@@ -260,6 +316,7 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
 
   // 特殊进出：房间源码里 add_action 的指令会开出口（knock gate → 开 east）或直接把人挪走（enter dong）
   const xe = actionEdges(mudlibDir, rooms);
+  const howIn = transferEdges(mudlibDir, rooms);
   const xSkipped = xe.__skipped; delete xe.__skipped;
   for (const f in xe) rooms[f].x = xe[f];
 
@@ -481,5 +538,5 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   }
   for (const [k, rg] of Object.entries(regions)) if (!flyOf[k]) flyOf[k] = null;
 
-  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, quests, recipes };
+  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, quests, recipes, howIn };
 }

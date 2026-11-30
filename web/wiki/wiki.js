@@ -20,6 +20,21 @@
   const regionOf = (f) => f.split('/')[2] || '';
   const regionName = (k) => (D.regions[k] ? D.regions[k].name : k);
   const roomLabel = (f) => regionName(regionOf(f)) + '·' + roomName(f);
+
+  // 别处的「送人」动作：NPC 让你说句话、房间让你做个动作，就把你挪进去了
+  const howOf = (e) => {
+    const npc = (D.npcs || {})[e.f];
+    const isRoom = !!(D.rooms || {})[e.f];
+    const nm = npc ? npc.name : (isRoom ? roomLink(e.f) : '<code>' + esc(e.f.split('/').pop()) + '</code>');
+    if (npc) {
+      if (e.k === 'ask') return '对 ' + nm + ' 说 ' + e.a;
+      if (e.k === 'do') return '找 ' + nm + ' 用 <code>' + esc(e.a) + '</code>';
+      return '找 ' + nm + ' 带进去';
+    }
+    if (!isRoom) return '用 <code>' + esc(e.a || '?') + '</code> 动 ' + nm;
+    return '从 ' + nm + ' ' + (e.a ? '用 <code>' + esc(e.a) + '</code>' : '触发') + ' 进去';
+  };
+  const howIn = (f) => ((D.howIn || {})[f] || []).map(howOf);
   // 「东西从哪来」小结：卖/身上/掉/开
   const WHERE_OF = (i) => {
     const w = [];
@@ -756,7 +771,9 @@
     for (const f of dk) { const k = regionOf(f) || '？'; if (!byReg.has(k)) byReg.set(k, []); byReg.get(k).push(f); }
     const regRows = [...byReg.entries()].map(([k, l]) => {
       const all = ((D.regions[k] || {}).rooms || []).filter((x) => R[x]).length || l.length;
-      return { k, l, all };
+      const hints = [];
+      for (const f of l) for (const h of howIn(f)) if (!hints.includes(h) && hints.length < 3) hints.push(h);
+      return { k, l, all, hints };
     }).sort((a, b) => b.l.length - a.l.length);
     // 孤岛：周围没有别的走不到的房间（其余多半整片连在一起）
     const nb = (f) => {
@@ -778,8 +795,8 @@
       '</div>' +
       section('单行道', tbl(ow, ''), 'chk-oneway') + section('没出口', tbl(dp, ''), 'chk-dead') +
       section('走不到：成片的地方', '<p class="muted">这些区域里的房间在资料里一条从飞行点走通的路都没有，多半是副本、海岛、擂台、地宫这类要从 NPC 或任务入口进的场景。点区域名看全景图。</p>' +
-        (regRows.length ? '<table><tr><th>区域</th><th>走不到</th><th>该区域房间</th><th>里头几间</th></tr>' + regRows.slice(0, 40).map((g) => '<tr><td><a href="#/atlas/' + enc(g.k) + '">' + esc(regionName(g.k)) + '</a></td><td class="r">' + g.l.length + '</td><td class="r">' + g.all +
-          '</td><td class="muted">' + esc(g.l.slice(0, 3).map((x) => roomName(x)).join('、')) + '</td></tr>').join('') + '</table>' : '<p class="muted">没有。</p>') +
+        (regRows.length ? '<table class="tdark"><tr><th>区域</th><th>走不到</th><th>该区域房间</th><th>里头几间</th><th>资料里的入口</th></tr>' + regRows.slice(0, 40).map((g) => '<tr><td><a href="#/atlas/' + enc(g.k) + '">' + esc(regionName(g.k)) + '</a></td><td class="r">' + g.l.length + '</td><td class="r">' + g.all +
+          '</td><td class="muted">' + esc(g.l.slice(0, 3).map((x) => roomName(x)).join('、')) + '</td><td class="muted">' + (g.hints.length ? g.hints.join('<br>') : (g.k === 'fuben' ? '副本：由副本入口或任务生成，资料里没有固定入口' : '资料里没写入口')) + '</td></tr>').join('') + '</table>' : '<p class="muted">没有。</p>') +
         (regRows.length > 40 ? '<p class="muted">另有 ' + (regRows.length - 40) + ' 片</p>' : ''), 'chk-dark') +
       section('走不到：单独一间', '<p class="muted">周围没有别的走不到的房间，通常是从隔壁用机关、暗门、push 进去的库房或暗室。</p>' +
         (singles.length ? '<table>' + singles.slice(0, 60).map((f) => '<tr><td>' + roomLink(f) + '</td><td class="n">' + esc(roomLabel(f)) + '</td><td class="muted">' + esc((R[f].e ? Object.keys(R[f].e).map((d) => DIRS[d] || d).join('、') : '') || '—') + '</td></tr>').join('') + '</table>' : '<p class="muted">没有。</p>') +
@@ -852,12 +869,17 @@
     const inAtlas = AT && AT.regions[rg] && AT.regions[rg].m.indexOf(f + '|') >= 0;
     const inX = [];
     for (const [g, gr] of Object.entries(D.rooms)) for (const x of gr.x || []) if (x.t === f) inX.push({ from: g, cmd: x.c });
+    // 同一个来源既在「特殊出入」里、又有送人记录时，只留更具体的那条
+    const inSrc = new Set(inX.map((x) => x.from));
+    const rest = ((D.howIn || {})[f] || []).filter((e) => !inSrc.has(e.f)).map(howOf);
     return '<h2>' + esc(r.s) + '</h2><div class="muted">' + link('region', rg, regionName(rg)) + (r.nf ? ' · 禁止战斗' : '') +
       (near(f) ? '' : ' · <span title="资料里没有一条能走过来的路">走不到</span>') +
       (inAtlas ? ' · <a href="#/atlas/' + enc(rg) + '?r=' + enc(f) + '">在全景图上看看</a>' : '') + '</div>' +
       section('怎么去', goBox(f)) +
       section('出口', ex.length ? '<div class="exits">' + ex.map(([d, to]) => esc(DIRS[d] || d) + ' ' + roomLink(to)).join('<br>') + '</div>' : '') +
-      section('怎么进来的', inX.length ? '<div class="exits">' + inX.map((x) => '从 ' + roomLink(x.from) + ' 用 <code>' + esc(x.cmd) + '</code>').join('<br>') + '</div>' : '') +
+      section('怎么进来的', (inX.length || rest.length) ? '<div class="exits">' +
+        inX.map((x) => '从 ' + roomLink(x.from) + ' 用 <code>' + esc(x.cmd) + '</code>').join('<br>') +
+        (inX.length && rest.length ? '<br>' : '') + rest.join('<br>') + '</div>' : '') +
       section('特殊出入', (r.x || []).length ? '<div class="exits">' + r.x.map((x) => '<code>' + esc(x.c) + '</code>' + (x.d ? ' 后往' + esc(DIRS[x.d] || x.d) : '') + ' → ' + roomLink(x.t)).join('<br>') + '</div>' : '') +
       section('人物', who.length ? '<div class="tags">' + [...new Set(who)].map((o) => npcLink(o).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
       section('物品', what.length ? '<div class="tags">' + [...new Set(what)].map((o) => itemLink(o).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +

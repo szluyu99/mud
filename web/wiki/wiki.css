@@ -311,3 +311,8 @@ body.nomore { overflow: hidden; }
 .gcard b { display: block; color: #dbeaff; font-size: 14px; }
 .gcard .r { color: var(--gold); font-size: 12px; }
 .gcard .m { color: var(--fg-dim); font-size: 12px; margin-top: 2px; line-height: 1.5; }
+
+/* 窄屏：走不到那张表列太多，藏掉「里头几间」 */
+@media (max-width: 560px) {
+  table.tdark th:nth-child(4), table.tdark td:nth-child(4) { display: none; }
+}
