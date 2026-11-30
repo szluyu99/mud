@@ -255,6 +255,13 @@
     return '<div class="go">先 <code>fly ' + esc(r.go.fly) + '</code>（' + esc(roomLabel((D.fly.find((p) => p.key === r.go.fly) || {}).room || '')) + '）' +
       (r.go.steps.length ? '，再走 ' + r.go.steps.length + ' 步：<br><span class="steps">' + parts.join(' → ') + '</span>' : '，就在落脚点。') +
       (wl.length ? '<div class="gwarn">路上有 ' + wl.length + ' 处会拦人：<br>' + wl.join('<br>') + '</div>' : '') +
+      (r.go.alt && r.go.alt.steps.length ? (() => {
+        const acmds = ['fly ' + r.go.alt.fly].concat(r.go.alt.steps);
+        const asteps = r.go.alt.steps.map((d) => (DIRS[d] ? esc(DIRS[d]) : '<b class="gcmd">' + esc(d) + '</b>')).join(' → ');
+        const more = r.go.alt.steps.length - r.go.steps.length;
+        return '<div class="galt">换个走法（' + (more > 0 ? '多 ' + more + ' 步，' : '') + '不碰禁地）：<br><span class="steps">' + asteps + '</span>' +
+          '<br><button data-file="' + esc(f) + '" data-go="' + esc(acmds.join(';')) + '">走这条</button></div>';
+      })() : '') +
       '<br><button data-file="' + esc(f) + '" data-go="' + esc(cmds.join(';')) + '">带我去</button> <button data-copy="' + esc(cmds.join(';')) + '">复制指令</button></div>';
   }
   // 地上能捡到：items.found 反查到房间（dump 里房间的 objects 只记一部分，靠这个兜住）

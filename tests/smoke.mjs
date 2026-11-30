@@ -325,6 +325,15 @@ async function zjmudExtras(page, ctx) {
   const gwTxt = await p2.evaluate(() => (document.querySelector('main .gwarn')?.innerText || '').replace(/\s+/g, ' '));
   check('zjmud: wiki 路线 warns about guards on the way',
     /会被拦下/.test(gwTxt) && /武当派弟子/.test(gwTxt) && /第 \d+ 步/.test(gwTxt), gwTxt.slice(0, 170));
+  // 有别的走法时给一条绕开禁地的
+  await p2.evaluate(() => { location.hash = '#/room/%2Fd%2Fcity%2Fgbandao'; });
+  await until(p2, () => /丐帮/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const altOk = await p2.evaluate(() => {
+    const g = document.querySelector('main .galt');
+    return { txt: (g?.innerText || '').replace(/\s+/g, ' '), btn: !!document.querySelector('main .galt button[data-go]') };
+  });
+  check('zjmud: wiki 路线 offers a detour around guards',
+    altOk.btn && /不碰禁地/.test(altOk.txt), altOk.txt.slice(0, 140));
   check('zjmud: wiki 出口 warns when leaving gets you stopped',
     /真武剑阵/.test(lvTxt) && /武当派弟子/.test(lvTxt) && /经验 10000/.test(lvTxt), lvTxt.slice(0, 160));
   check('zjmud: wiki 房间 says what a conditional door needs',

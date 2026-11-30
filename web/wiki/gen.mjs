@@ -479,6 +479,32 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     for (let c = f; route[c] && route[c].prev; c = route[c].prev) steps.unshift(...route[c].d);
     return { fly: r.from, steps };
   };
+  // 绕开「会被拦下的门」的走法：同样的图，只是不走那些方向
+  const route2 = {};
+  {
+    const q = [];
+    for (const p of fly) if (!route2[p.room]) { route2[p.room] = { from: p.key, prev: null, d: null, len: 0 }; q.push(p.room); }
+    for (let i = 0; i < q.length; i++) {
+      const cur = q[i];
+      const edges = Object.entries(rooms[cur].e).map(([d, to]) => [[d], to]);
+      for (const x of rooms[cur].x || []) edges.push([x.d ? [x.c, x.d] : [x.c], x.t]);
+      for (const [d, to] of edges) {
+        if (!rooms[to] || route2[to]) continue;
+        const dir = d[d.length - 1];
+        if ((rooms[cur].lv || []).some((g) => g.d.indexOf(dir) >= 0)) continue; // 这条会被拦，绕开
+        route2[to] = { from: route2[cur].from, prev: cur, d, len: route2[cur].len + 1 };
+        q.push(to);
+      }
+    }
+  }
+  const pathAlt = (f) => {
+    const r = route2[f];
+    if (!r) return null;
+    const steps = [];
+    for (let c = f; route2[c] && route2[c].prev; c = route2[c].prev) steps.unshift(...route2[c].d);
+    return { fly: r.from, steps };
+  };
+
   // 路线上会把人拦下来的地方（房间的 valid_leave 管着这一方向）
   const pathWarn = (f) => {
     if (!route[f]) return null;
@@ -678,7 +704,12 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   for (const [f, r] of Object.entries(rooms)) {
     const o = { ...r, go: pathTo(f) };
     const warn = pathWarn(f);
-    if (o.go && warn) o.go.warn = warn;
+    if (o.go && warn) {
+      o.go.warn = warn;
+      // 给一条不碰禁地的走法（多绕太多就不提了）
+      const alt = pathAlt(f);
+      if (alt && alt.steps.length && alt.steps.length <= o.go.steps.length + 40) o.go.alt = alt;
+    }
     // 房间源码里 set("short", …) 写的是什么就是什么
     const clean = srcShort(f);
     if (clean && clean !== String(o.s || '')) o.s2 = clean;
