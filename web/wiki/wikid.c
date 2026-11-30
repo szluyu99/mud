@@ -147,6 +147,23 @@ void do_npc(string f)
 	m["lt"] = function_exists("recognize_apprentice", ob) ? 1 : 0;
 	inv = all_inventory(ob);
 	m["inv"] = map(inv, (: base_name($1) :));
+	if (arrayp(ob->query("chat_msg")))
+	{
+		string *chats = ({});
+		foreach (mixed c in ob->query("chat_msg")) if (stringp(c)) chats += ({ c });
+		if (sizeof(chats)) m["chat"] = chats;
+	}
+	if (mapp(ob->query("inquiry")))
+	{
+		mapping q = ([]);
+		mixed v;
+		foreach (string k in keys(ob->query("inquiry")))
+		{
+			v = ob->query("inquiry")[k];
+			q[k] = stringp(v) ? v : 0;
+		}
+		if (sizeof(q)) m["ask"] = q;
+	}
 	emit(js(m));
 	foreach (object o in inv) if (o) destruct(o);
 	destruct(ob);
@@ -181,6 +198,15 @@ void do_room(string f)
 		for (i = 0; i < sizeof(ks); i++) if (stringp(ks[i])) o[ks[i]] = objs[ks[i]];
 		m["n"] = o;
 	}
+	if (stringp(ob->query("long"))) m["long"] = ob->query("long");
+	if (mapp(objs = ob->query("item_desc")))
+	{
+		mapping d = ([]);
+		ks = keys(objs);
+		for (i = 0; i < sizeof(ks); i++) if (stringp(ks[i]) && stringp(objs[ks[i]])) d[ks[i]] = objs[ks[i]];
+		if (sizeof(d)) m["d"] = d;
+	}
+	if (mapp(objs = ob->query("action_list"))) m["al"] = keys(objs);
 	if (ob->query("no_fight")) m["nf"] = 1;
 	if (ob->query("sleep_room")) m["sl"] = 1;
 	emit(js(m));

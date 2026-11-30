@@ -347,3 +347,34 @@ div.safe span.sf.near { color:var(--fg-dim) }
 /* 长路径别把手机版撑破 */
 table td code { word-break: break-all; }
 @media (max-width: 560px) { table { font-size: 12px; } table td code { font-size: 11px; } }
+
+/* 房间描述与可查看的东西 */
+div.roomlong { margin: 10px 0 4px; padding: 12px 14px; background: var(--bg-card); border-left: 2px solid #3f6c96; border-radius: var(--r-sm); line-height: 1.75; color: var(--fg-soft) }
+div.look { margin: 0 0 8px; padding: 8px 12px; background: var(--bg-card); border-radius: var(--r-sm) }
+div.look b { color: var(--accent); font-weight: 600; margin-right: 6px }
+div.look div { margin-top: 4px; color: var(--fg-soft); line-height: 1.7 }
+/* NPC 问答与台词 */
+table.ask td.kw { color: var(--accent); white-space: nowrap; width: 1%; padding-right: 12px }
+table.ask td { line-height: 1.7 }
+div.chats div { padding: 6px 10px; margin-bottom: 6px; background: var(--bg-card); border-radius: var(--r-sm); color: var(--fg-soft); line-height: 1.7 }
+/* 全文搜索结果 */
+div.hit { padding: 10px 12px; margin-bottom: 8px; background: var(--bg-card); border-radius: var(--r-sm) }
+div.hit h4 { margin: 0 0 4px; font-size: 15px; font-weight: 600 }
+div.hit p { margin: 0; color: var(--fg-soft); line-height: 1.7 }
+div.hit mark { background: #3a3320; color: var(--gold); padding: 0 2px; border-radius: 2px }
+
+/* 浅色主题：只是把调色板换掉，其余规则不动 */
+html[data-theme="light"] { --bg:#f6f4ef; --bg-card:#fffdf8; --bg-card2:#fbf8f1; --bg-head:#efece4; --bg-field:#fffdf8;
+  --line:#e2ddd1; --line2:#d9d3c5; --line3:#cfc8b8; --fg:#2b2823; --fg-dim:#8a8377; --fg-soft:#4a463d;
+  --accent:#2f6f9e; --link:#1f6699; --gold:#9a6b12; --ok:#2f7d4f; --bad:#b53a3a }
+html[data-theme="light"] body { background: var(--bg); color: var(--fg) }
+html[data-theme="light"] div.roomlong, html[data-theme="light"] div.look,
+html[data-theme="light"] div.hit, html[data-theme="light"] div.chats div { background: #fffdf8; border-color: var(--line) }
+html[data-theme="light"] .top, html[data-theme="light"] nav { background: var(--bg-head) }
+html[data-theme="light"] .atlascanvas { background: #eef1f4 }
+html[data-theme="light"] div.hit mark { background: #f6e6b8; color: #7a4d00 }
+/* 帮助文本 */
+div.helptext p { margin: 0 0 2px; line-height: 1.85; color: var(--fg-soft); min-height: 8px }
+div.helptext { background: var(--bg-card); border-radius: var(--r); padding: 14px 16px; border-left: 2px solid #3f6c96 }
+ul.tips { margin: 0; padding-left: 20px; line-height: 1.9; color: var(--fg-soft) }
+ul.tips li { margin-bottom: 2px }

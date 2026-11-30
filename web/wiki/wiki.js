@@ -605,7 +605,11 @@
         ['经验', n.exp.toLocaleString()], ['气血', n.qi], ['内力', n.neili], ['神', shen]]) +
       (n.teach && n.fam ? section('拜师条件', '<div id="rcbox">' + recruitBox(n, STATS, f) + '</div>') : '') +
       (n.long ? '<h3>描述</h3><div class="long">' + esc(n.long) + '</div>' : '') +
-      section('在哪', showWhere(n.at) + atlasHint(n.at[0])) +
+      section('问他的话', (n.ask || []).length ? '<table class="ask">' + n.ask.map(([k, v]) =>
+        '<tr><td class="kw">' + esc(k) + '</td><td>' + (v ? esc(v) : '<span class="muted">（这个他要看情形才答，游戏里问才有下文）</span>') + '</td></tr>').join('') + '</table>' +
+        '<p class="muted">游戏里直接说「ask ' + esc(n.id || '…') + ' ' + esc(n.ask[0][0]) + '」。</p>' : '') +
+      section('他会念叨的话', (n.chat || []).length ? '<div class="chats">' + n.chat.map((c) => '<div>「' + esc(c) + '」</div>').join('') + '</div>' : '') +
+      section('在哪', (n.at.length ? '' : '<div class="note">资料里查不到他站在哪：可能是随机生成的 NPC，或者只在特定条件下出现。</div>') + showWhere(n.at) + atlasHint(n.at[0])) +
       section('武功', skillTable(n.sk, n.map)) +
       section('出售', n.sell.length ? '<table>' + n.sell.map((i) => '<tr><td>' + itemLink(i) + '</td><td class="n">' + money(D.items[i] ? D.items[i].value : 0) + '</td></tr>').join('') + '</table>' : '') +
       section('身上带着', n.inv.length ? '<div class="tags">' + [...new Set(n.inv)].map((i) => itemLink(i).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
@@ -632,8 +636,10 @@
     const note = f === 'nosrc'
       ? '<p class="muted">这 ' + es.length + ' 样东西在源码里查不到固定出处：多半是随机掉落、任务奖励，或者比武、帮会、副本这类特定场合才有。药材类的用途已经列在「药材」里。</p>'
       : '';
+    const dup = {};
+    for (const [, i] of Object.entries(D.items)) dup[i.name] = (dup[i.name] || 0) + 1;
     return chips(opts, f, '#/items') + note + listPage(es, '#/items' + (f ? '?f=' + enc(f) : ''), page, ([k, i]) =>
-      row('#/item/' + enc(k), i.name, itemKind(i) + (i.use && i.use.length ? ' · 药材' : ''),
+      row('#/item/' + enc(k), i.name + (dup[i.name] > 1 ? ' <span class="muted">×' + dup[i.name] + '</span>' : ''), itemKind(i) + (i.use && i.use.length ? ' · 药材' : ''),
         (i.value ? money(i.value) : '') + (WHERE_OF(i) ? ' · ' + WHERE_OF(i) : (!hasSource(i) ? ' · 来源不明' : ''))));
   }
   const propList = (p) => Object.entries(p || {}).filter(([, v]) => typeof v === 'number' && v).map(([k, v]) => '<span class="tag">' + esc((D.skills[k] ? skName(k) : PROP[k] || k) + ' ' + (v > 0 ? '+' : '') + v) + '</span>').join('');
@@ -656,7 +662,20 @@
         const rows = i.drop.map((n) => ({ n, at: atOf(n), e: atOf(n) ? near(atOf(n)) : null })).sort(nearSort);
         return '<table>' + rows.map(({ n, at, e }) => '<tr><td>' + npcLink(n) + '</td><td class="n">' + (at ? nearText(e) : '') + '</td><td>' + (at ? roomLink(at) + goBtn(at, '去') : '') + '</td></tr>').join('') + '</table>';
       })() : '') +
+      section('同名的另一个文件', (() => {
+        const sib = Object.entries(D.items).filter(([f2, j]) => f2 !== f && j.name === i.name);
+        if (!sib.length) return '';
+        return '<div class="muted">源码里同一件东西写在几个文件里，数值可能不同：</div><div class="tags">' +
+          sib.map(([f2, j]) => '<a class="tag" href="#/item/' + enc(f2) + '" title="' + esc(f2) + '">' + esc(f2) + (j.value ? ' · ' + money(j.value) : '') + '</a>').join('') + '</div>';
+      })()) +
       section('打开有', inner ? '<div class="tags">' + inner.map((x) => itemLink(x).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
+      section('谁问起这件东西', (() => {
+        const ids = [i.name].concat(i.id || []).filter(Boolean);
+        if (!ids.length) return '';
+        const who = Object.entries(D.npcs).filter(([, n]) => (n.ask || []).some(([k]) => ids.indexOf(k) >= 0));
+        return who.length ? '<table>' + who.slice(0, 12).map(([f2, n]) => '<tr><td>' + npcLink(f2) + '</td><td class="n">' + esc(n.at[0] ? roomName(n.at[0]) : '') +
+          '</td></tr>').join('') + '</table><p class="muted">他们会问起这件东西，通常意味着任务或奇遇的线索。</p>' : '';
+      })()) +
       section('药方', i.recipe ? recipeCard(recipeOf(f)) : '') +
       section('能配什么药', i.use && i.use.length ? rows(i.use.map((mf) => {
         const m = D.items[mf], r = recipeOf(mf);
@@ -1235,7 +1254,11 @@
     return '<h2>' + esc(r.s) + '</h2><div class="muted">' + link('region', rg, regionName(rg)) + (r.nf ? ' · 禁止战斗' : '') +
       (near(f) ? '' : ' · <span title="资料里没有一条能走过来的路">走不到</span>') +
       (inAtlas ? ' · <a href="#/atlas/' + enc(rg) + '?r=' + enc(f) + '">在全景图上看看</a>' : '') + '</div>' +
+      (r.lg ? '<div class="long roomlong">' + esc(r.lg) + '</div>' : '') +
       safeRow(f) +
+      section('可以看的', (r.d || []).length ? (r.d || []).map(([k, v]) =>
+        '<div class="look"><b>' + esc(k) + '</b><div>' + esc(v) + '</div></div>').join('') : '') +
+      section('能做的事', (r.al || []).length ? '<div class="tags">' + r.al.map((a) => '<span class="tag">' + esc(a) + '</span>').join('') + '</div>' : '') +
       section('怎么去', goBox(f)) +
       section('出口', ex.length ? '<div class="exits">' + ex.map(([d, to]) => {
         const gs = (r.lv || []).filter((g) => g.d.indexOf(d) >= 0);
@@ -1996,13 +2019,120 @@
   }
 
   const SEARCH_EG = ['门派 少林', '教 独孤九剑', '卖 刀', '掉 秘籍', '身上有 药', '经验>=500000 教 内功'];
+
+  // ---------- 全文检索：在描述、台词、问答原文里找 ----------
+  let TIDX = null;
+  function textIndex() {
+    if (TIDX) return TIDX;
+    const out = [];
+    for (const [f, r] of Object.entries(D.rooms || {})) {
+      const t = [r.lg || '', ...((r.d || []).map(([k, v]) => k + ' ' + v))].join(' ').trim();
+      if (t) out.push({ k: 'room', f: f, t: r.s || f, x: t });
+    }
+    for (const [f, n] of Object.entries(D.npcs || {})) {
+      const b = [n.name, n.nick || '', n.long || '', ...(n.chat || []), ...((n.ask || []).map(([k, v]) => k + ' ' + (v || '')))].join(' ').trim();
+      if (b) out.push({ k: 'npc', f: f, t: n.name, x: b });
+    }
+    for (const [f, i] of Object.entries(D.items || {})) {
+      const b = [i.name, i.long || ''].join(' ').trim();
+      if (b) out.push({ k: 'item', f: f, t: i.name, x: b });
+    }
+    TIDX = out;
+    return out;
+  }
+  const snapText = (txt, q) => {
+    const at = txt.toLowerCase().indexOf(q.toLowerCase());
+    if (at < 0) return '';
+    const a = Math.max(0, at - 34), b = Math.min(txt.length, at + q.length + 46);
+    const raw = (a > 0 ? '…' : '') + txt.slice(a, b) + (b < txt.length ? '…' : '');
+    return esc(raw).replace(new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), (m) => '<mark>' + m + '</mark>');
+  };
+  function textHits(q, limit) {
+    if (!q || q.length < 2) return [];
+    const low = q.toLowerCase();
+    const res = [];
+    for (const e of textIndex()) {
+      if (e.x.toLowerCase().indexOf(low) < 0) continue;
+      const sn = snapText(e.x, q);
+      if (!sn) continue;
+      res.push({ k: e.k, f: e.f, t: e.t, sn: sn });
+      if (res.length >= limit) break;
+    }
+    return res;
+  }
+
   function searchPage(q, page) {
     const cond = condSearch(q);
     const res = cond || search(q);
     const eg = '<div class="muted">还能按条件找：' + SEARCH_EG.map((e) => '<a class="tag" href="#/search/' + enc(e) + '">' + esc(e) + '</a>').join(' ') + '</div>';
-    if (!res.length) return '<p class="muted">没有找到「' + esc(q) + '」。</p>' + eg;
-    return listPage(res, '#/search/' + enc(q), page, (e) => row('#/' + e[0] + '/' + enc(e[1]), e[2], KIND[e[0]], e[3])) + eg;
+    const KN = { room: '房间', npc: '人物', item: '物品' };
+    const hits = textHits(q, 60);
+    const hitBox = hits.length ? section('原文里提到「' + esc(q) + '」（' + hits.length + ' 处）',
+      hits.map((h) => '<div class="hit"><h4><a href="#/' + h.k + '/' + enc(h.f) + '">' + esc(h.t) + '</a>' +
+        ' <span class="muted">' + KN[h.k] + (h.k === 'room' ? ' · ' + nearText(near(h.f)) : '') + '</span></h4>' +
+        '<p>' + h.sn + '</p></div>').join('')) : '';
+    if (!res.length) return (hits.length ? '' : '<p class="muted">没有找到「' + esc(q) + '」。</p>') + hitBox + eg;
+    return listPage(res, '#/search/' + enc(q), page, (e) => row('#/' + e[0] + '/' + enc(e[1]), e[2], KIND[e[0]], e[3])) + hitBox + eg;
   }
+
+
+  // ---------- 关于 / 数据导出 / 更新公告 ----------
+  function csvOf(rows) { return rows.map((r) => r.map((c) => '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"').join(',')).join('\r\n') }
+  function download(name, text, type) {
+    const b = new Blob(['\ufeff' + text], { type: (type || 'text/csv') + ';charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  function aboutPage() {
+    const n = { r: Object.keys(D.rooms).length, n: Object.keys(D.npcs).length, i: Object.keys(D.items).length, s: Object.keys(D.skills).length };
+    return '<h2>这是什么</h2>' +
+      '<div class="long roomlong">这是《书剑江湖》——一个二十多年前的中文 MUD，现在用 FluffOS 编译成 WebAssembly 跑在浏览器里。<br><br>' +
+      '这个百科不是手写的词条，而是<b>从游戏源码里抽出来的</b>：' + n.r + ' 个房间、' + n.n + ' 个人物、' + n.i + ' 件物品、' + n.s + ' 门武功，' +
+      '连房间描述、NPC 的对话和念叨的话、师父的收徒条件、商店的价目都直接从代码里读出来。资料哪天变了，百科跟着变。</div>' +
+      section('怎么用', '<ul class="tips">' +
+        '<li>顶上那个框可以直接搜名字，也能按条件搜——试试「门派 少林」「教 独孤九剑」「经验>=500000 教 内功」。</li>' +
+        '<li>每个地点、人物、物品页都能「带我去」，复制那串指令进游戏就能自动走过去。</li>' +
+        '<li>「全景图」把每个区域铺成小地图，能缩放、能点格子看那间屋。</li>' +
+        '<li>装在手机上有离线缓存，断网也能翻（第二次打开之后）。</li>' +
+        '<li>想自己拿数据？下面有 json 和两张 csv。</li></ul>') +
+      section('数据导出', '<div class="tags">' +
+        '<button class="mini" id="dl-json">整份 json（' + Math.round(JSON.stringify(D).length / 1024) + ' KB）</button>' +
+        '<button class="mini" id="dl-items">物品表 csv</button>' +
+        '<button class="mini" id="dl-skills">武功表 csv</button>' +
+        '<button class="mini" id="dl-rooms">地点表 csv</button></div>' +
+        '<p class="muted">csv 带 BOM，Excel 直接打开不乱码。</p>') +
+      section('怎么做的', '<div class="muted">构建时用 FluffOS 跑一遍游戏源码，把房间、人物、物品 dump 成 json（' +
+        'web/wiki/wikid.c + gen.mjs），再在浏览器里渲染。全部是静态文件，没有后端。</div>') +
+      '<p class="muted">最近更新：' + esc(D.made || '') + '</p>';
+  }
+  function bindAbout() {
+    const j = $('#dl-json');
+    if (j) j.onclick = () => download('zjmud.json', JSON.stringify(D), 'application/json');
+    const it = $('#dl-items');
+    if (it) it.onclick = () => download('items.csv', csvOf([['名称', '文件', '价值', '重量', '伤害', '防御', '谁在卖', '地上有', '掉落于']].concat(
+      Object.entries(D.items).map(([f, i]) => [i.name, f, i.value, i.w, (i.dmg || []).join('/'), i.arm || '', (i.sold || []).length, (i.found || []).length, (i.drop || []).length]))));
+    const sk = $('#dl-skills');
+    if (sk) sk.onclick = () => download('skills.csv', csvOf([['名称', '编号', '种类', '能当', '绝招数', '师父数']].concat(
+      Object.entries(D.skills).map(([k, v]) => [v.name, k, v.type || '', (v.enable || []).join('/'), (v.pfm || []).length, (v.teach || []).length]))));
+    const rm = $('#dl-rooms');
+    if (rm) rm.onclick = () => download('rooms.csv', csvOf([['名称', '文件', '区域', '出口数', '户外', '有商店']].concat(
+      Object.entries(D.rooms).map(([f, r]) => [r.s, f, (D.regions[f.split('/')[2]] || {}).name || '', Object.keys(r.e || {}).length, r.o ? '是' : '', (r.n || []).length ? '有' : '']))));
+  }
+
+  // ---------- 游戏自带的帮助文本 ----------
+  function helpPage(k) {
+    const H = D.help || [];
+    if (!k) {
+      return '<h2>游戏里的帮助</h2><div class="muted">从游戏目录里原样搬过来的说明，共 ' + H.length + ' 篇。</div>' +
+        '<div class="cards2">' + H.map((e) => '<a class="isl" href="#/help/' + enc(e.k) + '"><b>' + esc(e.t) + '</b><span>' + esc(e.k) + '</span></a>').join('') + '</div>';
+    }
+    const e = H.find((x) => x.k === k);
+    if (!e) return notFound();
+    return '<h2>' + esc(e.t) + '</h2><div class="muted">help/' + esc(e.k) + '</div>' +
+      '<div class="helptext">' + e.x.split('\n').map((l) => '<p>' + esc(l) + '</p>').join('') + '</div>';
+  }
+
   const notFound = () => '<p class="muted">没有这个条目。</p>';
 
   // ---------- router ----------
@@ -2067,7 +2197,7 @@
     return h + '<p class="muted">数据在你打开这一页时从游戏里读出；<a href="#/me" data-reload="1">刷新</a>。</p>';
   }
 
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', stats: '统计' };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', stats: '统计' };
   const TAB_OF = { skill: 'skills', fam: 'fams', npc: 'npcs', item: 'items', room: 'rooms', region: 'rooms' };
   function route() {
     if (!D) return;
@@ -2087,6 +2217,8 @@
       case 'item': html = item(key); break;
       case 'rooms': html = roomsPage(); break;
       case 'check': html = checkPage(); break;
+      case 'help': html = helpPage(key); break;
+      case 'about': html = aboutPage(); break;
     case 'gates': html = gatesPage(); break;
       case 'stats': html = statsPage(); break;
       case 'pfm': html = pfmPage(f, page); break;
@@ -2123,6 +2255,7 @@
     for (const a of document.querySelectorAll('nav a')) a.classList.toggle('on', a.dataset.t === tab);
     main.innerHTML = html;
     if (kind === 'atlas' && key) atlasBind();
+    if (kind === 'about') bindAbout();
     if (!page) window.scrollTo(0, 0);
     document.title = (D.title || '') + ' 百科';
   }
@@ -2188,6 +2321,29 @@
     sel.onchange = () => { location.href = '?g=' + enc(sel.value); };
     const play = $('#play');
     if (play) play.href = '../' + enc(game) + '/';
+    // 深色 / 浅色
+    const root = document.documentElement;
+    const saved = (() => { try { return localStorage.getItem('wiki-theme') } catch (e) { return null } })();
+    if (saved === 'light') root.dataset.theme = 'light';
+    const tb = $('#theme');
+    const syncTheme = () => { if (tb) tb.textContent = root.dataset.theme === 'light' ? '深色' : '浅色'; };
+    syncTheme();
+    if (tb) tb.onclick = () => {
+      if (root.dataset.theme === 'light') delete root.dataset.theme; else root.dataset.theme = 'light';
+      try { localStorage.setItem('wiki-theme', root.dataset.theme === 'light' ? 'light' : 'dark') } catch (e) {}
+      syncTheme();
+    };
+    // 复制当前页链接
+    const sb = $('#share');
+    if (sb) sb.onclick = async () => {
+      const url = location.href;
+      try { await navigator.clipboard.writeText(url); sb.textContent = '已复制'; } catch (e) {
+        const ta = document.createElement('textarea'); ta.value = url; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); sb.textContent = '已复制'; } catch (e2) { sb.textContent = '复制失败'; }
+        ta.remove();
+      }
+      setTimeout(() => { sb.textContent = '复制链接'; }, 1600);
+    };
     let t = 0;
     $('#q').addEventListener('input', (e) => {
       clearTimeout(t);

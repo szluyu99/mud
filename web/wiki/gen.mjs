@@ -400,7 +400,14 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     const f = norm(r.f);
     const ex = {};
     for (const [d, to] of Object.entries(r.e || {})) ex[d] = norm(to);
-    rooms[f] = { s: plain(r.s), e: ex, n: Object.keys(r.n || {}).map(norm), nf: r.nf ? 1 : 0, o: r.o ? 1 : 0 };
+    const desc = r.d && typeof r.d === 'object'
+      ? Object.entries(r.d).map(([k, v]) => [plain(k), typeof v === 'string'
+        ? plain(v).replace(/^[^\n：:]{1,12}:[a-z][a-z0-9 _-]*$/gm, '').trim() : ''])
+        .filter(([k, v]) => k && v).slice(0, 12)
+      : [];
+    const acts = Array.isArray(r.al) ? r.al.filter((x) => typeof x === 'string').map(plain).filter(Boolean).slice(0, 12) : [];
+    rooms[f] = { s: plain(r.s), e: ex, n: Object.keys(r.n || {}).map(norm), nf: r.nf ? 1 : 0, o: r.o ? 1 : 0,
+      lg: plain(r.long || ''), d: desc, al: acts };
   }
   // 出门被挡：valid_leave 里按方向 notify_fail 的规矩（门在、路也在，但走过去会被拦）
   function leaveGuards(mudlibDir, rooms) {
@@ -566,6 +573,9 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
       lt: n.lt ? learnOpen(mudlibDir, f) : 0,
       sell: (n.sell || []).filter((x) => typeof x === 'string').map(norm),
       inv: (n.inv || []).map(norm),
+      chat: (n.chat || []).filter((x) => typeof x === 'string').map((x) => plain(x).replace(/\$[Nn]/g, '')).filter(Boolean).slice(0, 8),
+      ask: Object.entries(n.ask || {}).filter(([k]) => typeof k === 'string' && k.length < 20)
+        .map(([k, v]) => [plain(k), typeof v === 'string' ? plain(v) : '']).slice(0, 40),
       at: npcAt[f] || [],
     };
   }
@@ -820,5 +830,20 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   }
   for (const [k, rg] of Object.entries(regions)) if (!flyOf[k]) flyOf[k] = null;
 
-  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events };
+  // 游戏里的 help 文本（mudlib/help 下按主题分文件，含 $HIG$ 这类颜色标记）
+  const help = [];
+  const helpRoot = path.join(mudlibDir, 'help');
+  if (fs.existsSync(helpRoot)) for (const [p2, dir] of walk(helpRoot)) {
+    if (dir) continue;
+    const rel = path.relative(helpRoot, p2).split(path.sep).join('/');
+    let raw = '';
+    try { raw = fs.readFileSync(p2, 'utf8'); } catch (e) { continue; }
+    const body = plain(raw.replace(/\$[A-Z]{2,}\$/g, ''));
+    if (!body) continue;
+    const title = (body.split('\n').find((x) => x.trim()) || rel).trim().slice(0, 40);
+    help.push({ k: rel, t: title, x: body.slice(0, 6000) });
+  }
+  help.sort((a, b) => a.k.localeCompare(b.k));
+
+  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help };
 }

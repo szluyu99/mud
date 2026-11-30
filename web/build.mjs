@@ -187,7 +187,7 @@ for (const g of GAMES) {
 {
   const wdir = path.join(out, 'wiki');
   fs.mkdirSync(wdir, { recursive: true });
-  for (const f of ['wiki.js', 'wiki.css']) fs.copyFileSync(path.join(root, 'web/wiki', f), path.join(wdir, f));
+  for (const f of ['wiki.js', 'wiki.css', 'og.png']) fs.copyFileSync(path.join(root, 'web/wiki', f), path.join(wdir, f));
   const list = [];
   for (const g of GAMES.filter((x) => x.wiki)) {
     const t0 = Date.now();

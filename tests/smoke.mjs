@@ -462,6 +462,43 @@ async function zjmudExtras(page, ctx) {
   const fbTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
   check('zjmud: wiki 副本 lists dungeons and their bosses', fbOk && /经验/.test(fbTxt) && (await p2.evaluate(() => document.querySelectorAll('main tbody tr').length)) > 2, fbTxt.replace(/\s+/g, ' ').slice(0, 120));
 
+  // 文本补齐：房间描述、NPC 问话与台词、帮助、关于、同名文件、浅色主题、全文检索
+  await p2.evaluate(() => { location.hash = '#/room/%2Fd%2Fcity%2Fguangchang'; });
+  const roomOk = await until(p2, () => /这里是城市的正中心/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const roomTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
+  check('zjmud: wiki 房间 has the room description', roomOk && /可以看的/.test(roomTxt) && /树洞/.test(roomTxt), roomTxt.replace(/\s+/g, ' ').slice(0, 120));
+
+  await p2.evaluate(() => { location.hash = '#/npc/%2Fd%2Fbaituo%2Fnpc%2Fjinhua'; });
+  const askOk = await until(p2, () => /问他的话/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const askTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
+  check('zjmud: wiki 人物 lists what you can ask about', askOk && /绣花鞋/.test(askTxt), askTxt.replace(/\s+/g, ' ').slice(0, 120));
+
+  await p2.evaluate(() => { location.hash = '#/npc/%2Fd%2Fbaituo%2Fnpc%2Ffox'; });
+  const chatOk = await until(p2, () => /他会念叨的话/.test(document.querySelector('main')?.innerText || ''), 8000);
+  check('zjmud: wiki 人物 lists the idle lines', chatOk && /狐狸向后挪/.test(await p2.evaluate(() => document.querySelector('main').innerText)), '');
+
+  await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('桂花'); });
+  const ftOk = await until(p2, () => /原文里提到/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const ftInfo = await p2.evaluate(() => { const m = document.querySelector('main'); return { n: document.querySelectorAll('main div.hit').length, t: ((m && (m.innerText || m.textContent)) || '') }; });
+  const ftNum = (ftInfo.t.match(/原文里提到「桂花」（(\d+) 处）/) || [])[1] || 0;
+  check('zjmud: wiki search looks inside the text', ftOk && ftNum > 0 && ftInfo.n > 1, 'hits=' + ftInfo.n + ' text=' + ftInfo.t.replace(/\s+/g, ' ').slice(0, 80));
+
+  await p2.evaluate(() => { location.hash = '#/help'; });
+  const helpOk = await until(p2, () => /共 \d+ 篇/.test(document.querySelector('main')?.innerText || ''), 8000);
+  check('zjmud: wiki 帮助 carries the in-game help', helpOk && (await p2.evaluate(() => document.querySelectorAll('main .cards2 a').length)) > 50, '');
+
+  await p2.evaluate(() => { location.hash = '#/about'; });
+  const abOk = await until(p2, () => /从游戏源码里抽出来的/.test(document.querySelector('main')?.innerText || ''), 8000);
+  check('zjmud: wiki 关于 explains the data and exports it', abOk && !!(await p2.$('#dl-json')), '');
+
+  await p2.evaluate(() => { location.hash = '#/item/%2Fclone%2Fbaoshi%2Fagate'; });
+  const sibOk = await until(p2, () => /同名的另一个文件/.test(document.querySelector('main')?.innerText || ''), 8000);
+  check('zjmud: wiki 物品 points at same-named files', sibOk, '');
+
+  const themeOn = await p2.evaluate(async () => { document.getElementById('theme').click(); return document.documentElement.dataset.theme; });
+  check('zjmud: wiki has a light theme', themeOn === 'light', themeOn);
+  await p2.evaluate(() => { document.getElementById('theme').click(); });
+
   check('zjmud: wiki tab has no page errors', !e2.length, e2);
   await p2.close();
   // 「去 名字」：按人物找房间，走到药铺
