@@ -479,6 +479,30 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     for (let c = f; route[c] && route[c].prev; c = route[c].prev) steps.unshift(...route[c].d);
     return { fly: r.from, steps };
   };
+  // 路线上会把人拦下来的地方（房间的 valid_leave 管着这一方向）
+  const pathWarn = (f) => {
+    if (!route[f]) return null;
+    const chain = [];
+    for (let c = f; route[c] && route[c].prev; c = route[c].prev) chain.unshift(c);
+    const warn = [];
+    let idx = 0;
+    for (let i = 1; i < chain.length; i++) {
+      const from = chain[i - 1], to = chain[i];
+      const d = route[to].d;
+      const dir = d[d.length - 1];
+      const g = (rooms[from].lv || []).filter((x) => x.d.indexOf(dir) >= 0);
+      if (g.length) {
+        warn.push({
+          s: idx + 1,
+          at: from,
+          m: g.map((x) => x.m),
+          r: g.map((x) => x.r || []),
+        });
+      }
+      idx += d.length;
+    }
+    return warn.length ? warn.slice(0, 4) : null;
+  };
 
   // 有些 NPC 在 create() 里用 NPC_D->generate_cn_name() 随机取名（巡捕、镖师一类），
   // 百科里读到的是生成时的那个名字，标一下免得让人以为是数据错了。
@@ -653,6 +677,8 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   const roomOut = {};
   for (const [f, r] of Object.entries(rooms)) {
     const o = { ...r, go: pathTo(f) };
+    const warn = pathWarn(f);
+    if (o.go && warn) o.go.warn = warn;
     // 房间源码里 set("short", …) 写的是什么就是什么
     const clean = srcShort(f);
     if (clean && clean !== String(o.s || '')) o.s2 = clean;

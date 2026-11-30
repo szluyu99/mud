@@ -319,6 +319,12 @@ async function zjmudExtras(page, ctx) {
   await p2.evaluate(() => { location.hash = '#/room/%2Fd%2Fwudang%2Fnanyangong'; });
   await until(p2, () => /南岩宫/.test(document.querySelector('main')?.innerText || ''), 8000);
   const lvTxt = await p2.evaluate(() => (document.querySelector('main .lreq')?.innerText || '').replace(/\s+/g, ' '));
+  // 路线上会拦人的地方（走一半被挡）
+  await p2.evaluate(() => { location.hash = '#/room/%2Fd%2Fwudang%2Fgaotai'; });
+  await until(p2, () => /高台/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const gwTxt = await p2.evaluate(() => (document.querySelector('main .gwarn')?.innerText || '').replace(/\s+/g, ' '));
+  check('zjmud: wiki 路线 warns about guards on the way',
+    /会被拦下/.test(gwTxt) && /武当派弟子/.test(gwTxt) && /第 \d+ 步/.test(gwTxt), gwTxt.slice(0, 170));
   check('zjmud: wiki 出口 warns when leaving gets you stopped',
     /真武剑阵/.test(lvTxt) && /武当派弟子/.test(lvTxt) && /经验 10000/.test(lvTxt), lvTxt.slice(0, 160));
   check('zjmud: wiki 房间 says what a conditional door needs',
