@@ -422,6 +422,46 @@ async function zjmudExtras(page, ctx) {
   const fsOk = await until(p2, () => !!document.querySelector('[data-full]'), 8000);
   check('zjmud: wiki 全景图 has a fullscreen toggle', fsOk && /走不到/.test(await p2.evaluate(() => document.querySelector('.legend').innerText)), '');
 
+  // 新增的七个页面：绝招、装备、补给、收徒、新手指引、限时、副本
+  await p2.evaluate(() => { location.hash = '#/pfm'; });
+  const pfmOk = await until(p2, () => /个绝招/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const pfmTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
+  check('zjmud: wiki 绝招 lists moves with who teaches', pfmOk && /位师父，最高 \d+ 级/.test(pfmTxt) && (await p2.evaluate(() => document.querySelectorAll('main a.row').length)) > 30, pfmTxt.replace(/\s+/g, ' ').slice(0, 120));
+
+  await p2.evaluate(() => { location.hash = '#/gear?f=dmg'; });
+  const gearOk = await until(p2, () => /伤害最高的兵器/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const gearTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
+  check('zjmud: wiki 装备 ranks weapons by damage', gearOk && /重 \d+ · 值 \d+/.test(gearTxt) && /件兵器/.test(gearTxt), gearTxt.replace(/\s+/g, ' ').slice(0, 120));
+
+  await p2.evaluate(() => { location.hash = '#/shops'; });
+  const shopOk = await until(p2, () => /个商人/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const shopTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
+  check('zjmud: wiki 补给 groups shops by town', shopOk && /扬州 \d+ 家/.test(shopTxt) && (await p2.evaluate(() => document.querySelectorAll('main .cards2 a').length)) > 5, shopTxt.replace(/\s+/g, ' ').slice(0, 120));
+
+  await p2.evaluate(() => { location.hash = '#/learn'; });
+  const learnOk = await until(p2, () => /收徒的人/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const learnTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
+  check('zjmud: wiki 收徒 lists who takes disciples', learnOk && /位师父愿意收徒/.test(learnTxt) && /最好进门的/.test(learnTxt), learnTxt.replace(/\s+/g, ' ').slice(0, 120));
+  await p2.evaluate(() => { location.hash = '#/learnskill/blade'; });
+  const lsOk = await until(p2, () => /谁能教你/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const lsTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
+  check('zjmud: wiki 收徒 answers "who teaches this"', lsOk && /收徒条件/.test(lsTxt) && /教到/.test(lsTxt), lsTxt.replace(/\s+/g, ' ').slice(0, 120));
+
+  await p2.evaluate(() => { location.hash = '#/start'; });
+  const st2 = await until(p2, () => /第一天怎么走/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const st2Txt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
+  check('zjmud: wiki 新手指引 walks through the first steps', st2 && /把基本功练起来/.test(st2Txt) && /找个师父/.test(st2Txt) && /赚点钱/.test(st2Txt), st2Txt.replace(/\s+/g, ' ').slice(0, 120));
+
+  await p2.evaluate(() => { location.hash = '#/events'; });
+  const evOk = await until(p2, () => /按时间来的事/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const evTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
+  check('zjmud: wiki 限时 lists timed events', evOk && /屠人赛/.test(evTxt) && /礼物/.test(evTxt), evTxt.replace(/\s+/g, ' ').slice(0, 120));
+
+  await p2.evaluate(() => { location.hash = '#/fuben'; });
+  const fbOk = await until(p2, () => /个副本/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const fbTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
+  check('zjmud: wiki 副本 lists dungeons and their bosses', fbOk && /经验/.test(fbTxt) && (await p2.evaluate(() => document.querySelectorAll('main tbody tr').length)) > 2, fbTxt.replace(/\s+/g, ' ').slice(0, 120));
+
   check('zjmud: wiki tab has no page errors', !e2.length, e2);
   await p2.close();
   // 「去 名字」：按人物找房间，走到药铺

@@ -235,6 +235,7 @@
   }
 
   // ---------- rendering helpers ----------
+  const card = (h, t, n) => '<a href="' + h + '"><b>' + esc(t) + '</b><span>' + (n || '') + '</span></a>';
   const rows = (items, more) => items.join('') + (more ? '<a class="more" href="' + more + '">更多…</a>' : '');
   const row = (href, title, right, sub) => '<a class="row" href="' + href + '">' + (right ? '<span class="r">' + esc(right) + '</span>' : '') +
     '<b>' + esc(title) + '</b>' + (sub ? '<span class="s">' + esc(sub) + '</span>' : '') + '</a>';
@@ -314,10 +315,18 @@
       c('#/find', '寻物', '我要用的东西，去哪儿弄') +
       c('#/fams', '门派', '谁收徒、谁教得最高') + '</div>' +
       '<h3>还有这些</h3><div class="cards">' +
+      c('#/start', '新手指引', '第一天该干哪几件事') +
       c('#/quest', '任务', '师门任务谁发、跑腿任务送给谁') +
       c('#/check', '地图纠错', '哪些房间走不通、画不全') +
-      c('#/stats', '统计', '一共多少东西、哪些连不上') +
       c('#/gates', '进不去的地方', '哪里在拦人、要什么条件') + '</div>' +
+      '<h3>查东西</h3><div class="cards">' +
+      c('#/pfm', '绝招', (D.skills ? Object.values(D.skills).reduce((n, s) => n + (s.pfm || []).filter((p) => p.name).length, 0) : 0) + ' 个，谁能教') +
+      c('#/gear', '装备', '伤害防御排行，谁卖谁掉') +
+      c('#/shops', '补给', '每个城能买什么') +
+      c('#/learn', '收徒', '想学什么，谁收，差什么') +
+      c('#/events', '限时', '按钟点开的门和活动') +
+      c('#/fuben', '副本', '有哪些副本、boss 是谁') +
+      c('#/stats', '统计', '一共多少东西、哪些连不上') + '</div>' +
       '<h3>按类别查</h3><div class="cards">' + c('#/skills', '武功', Object.keys(D.skills).length + ' 种') +
       c('#/npcs', '人物', Object.keys(D.npcs).length + ' 个') + c('#/items', '物品', Object.keys(D.items).length + ' 件') +
       c('#/rooms', '地点', Object.keys(D.rooms).length + ' 处') + '</div><p class="muted">数据生成于 ' + esc(D.made) + '</p></div>';
@@ -341,7 +350,7 @@
     return '<h2>' + esc(s.name) + '</h2><div class="muted">' + esc(id) + ' · ' + esc(TYPE[s.type] || s.type) + '</div>' +
       section('门派', Object.keys(fams).length ? '<div class="tags">' + Object.keys(fams).map((n) => link('fam', n, n).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
       section('可以激发为', s.enable.length ? '<div class="tags">' + s.enable.map((e) => skLink(e).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
-      section('绝招', s.pfm.length ? '<table>' + s.pfm.map((p) => '<tr><td>' + esc(p.name || p.id) + '</td><td class="n"><code>' + esc(p.k + ' ' + (s.enable.find((e) => e !== 'parry') || '') + '.' + p.id) + '</code></td></tr>').join('') + '</table>' : '') +
+      section('绝招', s.pfm.length ? '<table>' + s.pfm.filter((p) => p.name).map((p) => '<tr><td>' + esc(p.name) + '</td><td class="n"><code>' + esc(pfmCmd(s, p)) + '</code></td></tr>').join('') + '</table>' : '') +
       section('哪里学（能收徒的师父，按远近和等级）', s.teach.length ? (() => {
         const rows = s.teach.map(([f, lv]) => ({ f, lv, n: D.npcs[f], e: D.npcs[f] && D.npcs[f].at[0] ? near(D.npcs[f].at[0]) : null }))
           .sort((a, b) => (a.e ? a.e.n : 9999) - (b.e ? b.e.n : 9999) || b.lv - a.lv);
@@ -366,6 +375,12 @@
           '</table><p class="muted">前一本读到头，才能读下一本；读完还有师父能练，见上面「哪里学」。</p>';
       })() : '') +
       section('秘籍', s.books.length ? '<table>' + s.books.map((b) => { const it = D.items[b]; return '<tr><td>' + itemLink(b) + '</td><td class="n">' + (it && it.book ? it.book.min + '→' + it.book.max + ' 级' : '') + '</td></tr>'; }).join('') + '</table>' : '') +
+      (s.teach.length ? '<p class="muted"><a href="#/learnskill/' + enc(id) + '">我想学这门：谁收徒、差什么条件 →</a></p>' : '') +
+      (s.teach.length || s.books.length ? '' : (() => {
+        const src = (D.skillsSrc && D.skillsSrc[id]) || [];
+        return '<div class="note">这门功夫资料里既没有师父教、也没有秘籍可读，只能靠奇遇、任务或者自带。' +
+          (src.length ? '<br>源码里这几处会给：' + src.map((x) => '<code>' + esc(x) + '</code>').join('、') : '') + '</div>';
+      })()) +
       '<p class="muted">会这门功夫的人物共 ' + s.know + ' 个。</p>';
   }
 
@@ -852,6 +867,195 @@
       ws.length + ' 间房的默认路线上会撞见，其中 ' + alt + ' 间另有走法可以绕开。</p>' + cards +
       section('哪几处地方在拦人', table) +
       '<p class="muted">数据来自房间源码的 valid_leave；挡路的可能是守门的 NPC、时辰、门派身份或修为。单间房的细节看那个房间的「出口」一栏。</p>';
+  }
+
+  // ---------- 绝招索引 ----------
+  let PFM = null;
+  const pfmAll = () => {
+    if (PFM) return PFM;
+    PFM = [];
+    for (const [k, s] of Object.entries(D.skills)) for (const p of s.pfm || []) if (p.name) PFM.push({ k, s, p });
+    return PFM;
+  };
+  const pfmCmd = (s, p) => (p.k === 'exert' ? 'exert ' + p.id : 'perform ' + ((s.enable || []).find((e) => e !== 'parry') || 'unarmed') + '.' + p.id);
+  const pfmNear = (s) => (s.teach || []).map(([n, lv]) => ({ n, lv, e: D.npcs[n] && D.npcs[n].at[0] ? near(D.npcs[n].at[0]) : null })).sort(nearSort)[0];
+  function pfmPage(f, page) {
+    const all = pfmAll();
+    const kinds = [['', '全部'], ['perform', '招式'], ['exert', '运功']];
+    const es = (f ? all.filter((e) => e.p.k === f) : all).slice().sort((a, b) => a.p.name.localeCompare(b.p.name, 'zh'));
+    const taught = all.filter((e) => e.s.teach.length).length;
+    return chips(kinds, f, '#/pfm') +
+      '<div class="muted">共 ' + all.length + ' 个绝招，其中 ' + taught + ' 个有师父能教。招式要有对应兵器/功夫做底子，运功类的直接 exert。</div>' +
+      listPage(es, '#/pfm' + (f ? '?f=' + f : ''), page, (e) => {
+        const best = e.s.teach.length ? Math.max(...e.s.teach.map(([, lv]) => lv)) : 0;
+        const nn = pfmNear(e.s);
+        return row('#/skill/' + enc(e.k), e.p.name, e.p.k === 'exert' ? '运功' : (e.s.enable || []).filter((x) => x !== 'parry').map(skName).join('/'),
+          skName(e.k) + ' · ' + (e.s.teach.length ? e.s.teach.length + ' 位师父，最高 ' + best + ' 级' : '没有师父教，只能靠秘籍或奇遇') + (nn && nn.e ? ' · 最近 ' + nn.e.name + ' ' + nn.e.n + ' 步' : ''));
+      });
+  }
+
+  // ---------- 装备 ----------
+  function gearPage(f, page) {
+    const W = [], A = [];
+    for (const [k, i] of Object.entries(D.items)) {
+      if (i.skt && (i.dmg[0] || i.dmg[1])) W.push({ k, i, v: Math.max(i.dmg[0] || 0, i.dmg[1] || 0) });
+      if (i.arm) A.push({ k, i, v: i.arm });
+    }
+    const kinds = [['', '全部'], ['dmg', '伤害最高'], ['arm', '防御最高'], ['light', '最轻'], ['cheap', '最便宜']];
+    let es;
+    if (f === 'arm') es = A.map((e) => Object.assign({ t: '防具' }, e));
+    else if (f === 'dmg') es = W.map((e) => Object.assign({ t: '兵器' }, e));
+    else if (f === 'light') es = W.concat(A).map((e) => Object.assign({ t: e.i.skt ? '兵器' : '防具' }, e));
+    else if (f === 'cheap') es = W.concat(A).map((e) => Object.assign({ t: e.i.skt ? '兵器' : '防具' }, e));
+    else es = W.map((e) => Object.assign({ t: '兵器' }, e)).concat(A.map((e) => Object.assign({ t: '防具' }, e)));
+    if (f === 'light') es.sort((a, b) => (a.i.w || 99999) - (b.i.w || 99999) || b.v - a.v);
+    else if (f === 'cheap') es.sort((a, b) => (a.i.value || 0) - (b.i.value || 0) || b.v - a.v);
+    else es.sort((a, b) => b.v - a.v || (a.i.w || 0) - (b.i.w || 0));
+    const bestW = W.slice().sort((a, b) => b.v - a.v)[0], bestA = A.slice().sort((a, b) => b.v - a.v)[0];
+    return chips(kinds, f, '#/gear') +
+      '<div class="muted">' + W.length + ' 件兵器、' + A.length + ' 件防具。伤害最高的兵器：' + (bestW ? itemLink(bestW.k) + '（' + bestW.v + '）' : '—') +
+      '；防御最高的防具：' + (bestA ? itemLink(bestA.k) + '（' + bestA.v + '）' : '—') + '。</div>' +
+      listPage(es, '#/gear' + (f ? '?f=' + f : ''), page, (e) => {
+        const i = e.i;
+        const from = (i.sold && i.sold.length) ? npcName(i.sold[0]) + ' 卖' : (i.drop && i.drop.length) ? npcName(i.drop[0]) + ' 掉' : (i.found && i.found.length) ? '地上能捡' : '没写来源';
+        return row('#/item/' + enc(e.k), i.name, e.t + ' ' + e.v + (i.skt ? ' · ' + skName(i.skt) : ''),
+          '重 ' + (i.w || 0) + ' · 值 ' + (i.value || 0) + ' · ' + from);
+      });
+  }
+
+  // ---------- 补给地图 ----------
+  function shopsPage(f, page) {
+    const all = Object.entries(D.npcs).filter(([, n]) => n.sell && n.sell.length);
+    const byReg = {};
+    for (const [k, n] of all) {
+      const rg = n.at[0] ? regionOf(n.at[0]) : '';
+      (byReg[rg] = byReg[rg] || []).push([k, n]);
+    }
+    const keys = Object.keys(byReg).sort((a, b) => byReg[b].length - byReg[a].length);
+    const rows0 = keys.map((rg) => [rg, byReg[rg]]);
+    const cur = f ? byReg[f] || [] : [];
+    const head = '<div class="muted">' + all.length + ' 个商人、' + keys.length + ' 个地方有卖东西。点城市看这条街上能买什么。</div>';
+    if (!f) {
+      return head + '<div class="cards2">' + rows0.map(([rg, list]) => {
+        const goods = new Set();
+        for (const [, n] of list) for (const g of n.sell) goods.add(g);
+        const sample = [...goods].slice(0, 3).map((g) => itemLink(g)).join('、');
+        return card('#/shops/' + enc(rg), (regionName(rg) || '别处') + ' ' + list.length + ' 家', sample || '');
+      }).join('') + '</div>';
+    }
+    const goods = new Set();
+    for (const [, n] of cur) for (const g of n.sell) goods.add(g);
+    return '<h2>' + esc(regionName(f) || f) + '的商店</h2>' +
+      '<div class="muted">' + cur.length + ' 家，共卖 ' + goods.size + ' 种东西。' + (D.flyOf[f] ? '飞到 ' + esc(D.flyOf[f].fly) + ' 再走 ' + (D.flyOf[f].steps || []).length + ' 步到落脚点。' : '') + '</div>' +
+      '<table><thead><tr><th>谁在卖</th><th>在哪</th><th>卖什么</th><th></th></tr></thead><tbody>' +
+      cur.slice().sort((a, b) => b[1].sell.length - a[1].sell.length).map(([k, n]) => '<tr><td>' + npcLink(k) + '</td>' +
+        '<td>' + (n.at[0] ? roomLink(n.at[0]) : '') + '</td>' +
+        '<td>' + n.sell.slice(0, 10).map((g) => itemLink(g)).join('、') + (n.sell.length > 10 ? ' <span class="muted">等 ' + n.sell.length + ' 种</span>' : '') + '</td>' +
+        '<td>' + (n.at[0] ? goBtn(n.at[0], '去') : '') + '</td></tr>').join('') + '</tbody></table>';
+  }
+
+  // ---------- 收徒（反查：想学什么，谁收） ----------
+  function learnPage(sk, page) {
+    const teachNpcs = Object.entries(D.npcs).filter(([, n]) => n.teach && n.rc && (n.rc.req || []).length);
+    if (sk) {
+      const t = (D.skills[sk] && D.skills[sk].teach) || [];
+      const list = t.map(([f, lv]) => ({ f, lv, n: D.npcs[f], e: D.npcs[f] && D.npcs[f].at[0] ? near(D.npcs[f].at[0]) : null })).sort(nearSort);
+      return '<h2>' + esc(skName(sk)) + '：谁能教你</h2><div class="muted">' + list.length + ' 位师父，按远近排。条件是「收徒」的门槛，跟这门功夫本身的等级要求是两回事。</div>' +
+        (list.length ? '<table><thead><tr><th>师父</th><th>门派</th><th class="n">教到</th><th>在哪</th><th>收徒条件</th><th></th></tr></thead><tbody>' +
+          list.map(({ f, lv, n, e }) => {
+            const at = n && n.at[0];
+            const req = ((n && n.rc && n.rc.req) || []).map((r) => r.t).filter(Boolean);
+            return '<tr><td>' + npcLink(f) + '</td><td>' + (n && n.fam ? esc(n.fam.n) : '') + '</td><td class="n">' + lv + ' 级</td>' +
+              '<td>' + (at ? roomLink(at) : '') + (e ? ' <span class="muted">' + esc(nearText(e)) + '</span>' : '') + '</td>' +
+              '<td>' + (req.length ? esc(req.join('；')) : '<span class="muted">没有额外条件</span>') + '</td>' +
+              '<td>' + (at ? goBtn(at, '去') : '') + '</td></tr>';
+          }).join('') + '</tbody></table>' : '<p class="muted">资料里没有收这门功夫的师父。</p>');
+    }
+    const fams = {};
+    for (const [k, n] of teachNpcs) { const f = n.fam ? n.fam.n : '无门派'; (fams[f] = fams[f] || []).push([k, n]); }
+    const keys = Object.keys(fams).sort((a, b) => fams[b].length - fams[a].length);
+    return '<h2>收徒的人</h2><div class="muted">' + teachNpcs.length + ' 位师父愿意收徒（另有 ' + (Object.values(D.npcs).filter((n) => n.teach).length - teachNpcs.length) + ' 位会教功夫但资料里没写收徒条件）。点门派看这一门谁收、差什么。</div>' +
+      '<div class="cards2">' + keys.map((f) => {
+        const list = fams[f];
+        const low = list.map(([, n]) => n).sort((a, b) => a.exp - b.exp)[0];
+        return card('#/learn/' + enc(f), f + ' ' + list.length + ' 位', '最好进门的：' + low.name + '（' + (low.exp || 0).toLocaleString() + ' 经验）');
+      }).join('') + '</div>' +
+      '<h3>想学某门功夫？</h3><p class="muted">武功页每一门都有「我想学这门：谁收徒」的链接，也可以从 <a href="#/skills?f=pfm">绝招索引</a> 反着找。</p>';
+  }
+  function learnFam(famName, page) {
+    const list = Object.entries(D.npcs).filter(([, n]) => n.teach && n.fam && n.fam.n === famName)
+      .map(([k, n]) => ({ k, n, e: n.at[0] ? near(n.at[0]) : null })).sort((a, b) => (a.n.exp || 0) - (b.n.exp || 0));
+    return '<h2>' + esc(famName) + '：谁收徒</h2><div class="muted">' + list.length + ' 位，按入门门槛（经验）从低到高排。</div>' +
+      '<table><thead><tr><th>师父</th><th>身份</th><th class="n">经验</th><th>在哪</th><th>收徒条件</th><th></th></tr></thead><tbody>' +
+      list.map(({ k, n, e }) => {
+        const req = ((n.rc && n.rc.req) || []).map((r) => r.t).filter(Boolean);
+        return '<tr><td>' + npcLink(k) + '</td><td>' + esc(n.fam.t || '') + '（第 ' + (n.fam.g || 0) + ' 代）</td><td class="n">' + (n.exp || 0).toLocaleString() + '</td>' +
+          '<td>' + (n.at[0] ? roomLink(n.at[0]) : '') + (e ? ' <span class="muted">' + esc(nearText(e)) + '</span>' : '') + '</td>' +
+          '<td>' + (req.length ? esc(req.join('；')) : '<span class="muted">没有额外条件</span>') + '</td>' +
+          '<td>' + (n.at[0] ? goBtn(n.at[0], '去') : '') + '</td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+
+  // ---------- 新手指引 ----------
+  function startPage() {
+    const city = '/d/city/kedian';
+    const basics = Object.entries(D.skills).filter(([, s]) => s.type === 'basic' && s.books.length);
+    const teachCity = Object.entries(D.npcs).filter(([, n]) => n.teach && n.rc && n.at[0] && regionOf(n.at[0]) === 'city')
+      .sort((a, b) => (a[1].exp || 0) - (b[1].exp || 0));
+    const rcv = (D.quests && D.quests.supplies && D.quests.supplies.rcv) || [];
+    const shops = Object.entries(D.npcs).filter(([, n]) => n.sell && n.sell.length && n.at[0] && regionOf(n.at[0]) === 'city');
+    const step = (n, t, body) => section(n + '. ' + t, body);
+    return '<h2>第一天怎么走</h2><p class="muted">这一页是把百科里的东西按「新手最先该干的几件事」排了一遍，都给出可直接点的路。</p>' +
+      step('一', '先认路', '<p>出生在' + roomLink(city) + '一带。看路可以点 <a href="#/atlas/city">扬州全景图</a>；点地图上的格子会给出从最近的飞行点过去的走法，复制成指令就能走。</p>' +
+        goBox(city)) +
+      step('二', '把基本功练起来', '<p>基本功夫可以拿书读，先把这几本读了：</p><table>' +
+        basics.slice(0, 8).map(([k, s]) => '<tr><td>' + skLink(k) + '</td><td>' + s.books.slice(0, 3).map((b) => itemLink(b)).join('、') + '</td></tr>').join('') + '</table>') +
+      step('三', '找个师父', '<p>扬州城里收徒的师父，按入门门槛从低到高：</p><table>' +
+        teachCity.slice(0, 6).map(([k, n]) => {
+          const req = ((n.rc && n.rc.req) || []).map((r) => r.t).filter(Boolean);
+          return '<tr><td>' + npcLink(k) + '</td><td class="n">' + (n.exp || 0).toLocaleString() + '</td><td>' + (req.length ? esc(req.join('；')) : '没有额外条件') + '</td><td>' + (n.at[0] ? goBtn(n.at[0], '去') : '') + '</td></tr>';
+        }).join('') + '</table><p class="muted">完整的收徒情况见 <a href="#/learn">收徒</a>。</p>') +
+      step('四', '赚点钱', '<p>扬州能卖东西的商人：</p><table>' +
+        shops.slice(0, 6).map(([k, n]) => '<tr><td>' + npcLink(k) + '</td><td class="muted">' + esc(n.sell.slice(0, 3).map((g) => itemName(g)).join('、')) + '</td><td>' + (n.at[0] ? goBtn(n.at[0], '去') : '') + '</td></tr>').join('') + '</table>' +
+        (rcv.length ? '<p>跑腿任务要送的东西和收货人见 <a href="#/quest">任务</a>（' + rcv.length + ' 个收货人）。</p>' : '')) +
+      step('五', '想好练什么', '<p>先看 <a href="#/pfm">绝招索引</a> 挑一门想练的绝招，再看 <a href="#/skills">武功</a> 页里它的学习顺序；每门功夫页都写着谁教得最高、哪本书能读上去。') +
+      step('六', '别白跑', '<p>出门前看一眼房间页标题下的「这一带」小条：<a href="#/gates">哪些地方在拦人</a>、<a href="#/check">哪些房间资料里走不通</a>。</p>');
+  }
+
+  // ---------- 限时活动 ----------
+  function eventsPage() {
+    const ev = D.events || [];
+    return '<h2>按时间来的事</h2><div class="muted">下面是从游戏源码里找到的、按钟点或星期判断的地方（共 ' + ev.length + ' 处）。文字是源码里原本的提示语，时间是从判断条件推出来的。</div>' +
+      (ev.length ? '<table><thead><tr><th>什么时候</th><th>在哪</th><th>说明</th></tr></thead><tbody>' + ev.map((e) => '<tr><td class="n">' + esc(e.w || '—') + '</td><td><code>' + esc(e.f) + '</code></td><td>' + esc(e.t || '（源码里没写提示语）') + ((e.give && e.give.length) ? '<br><span class="muted">给：' + e.give.map((g) => esc(itemName(g))).join('、') + '</span>' : '') + '</td></tr>').join('') + '</tbody></table>' : '<p class="muted">没有找到固定的时段判断。</p>') +
+      '<p class="muted">这个表是照着源码推的，不是游戏里的官方时刻表；有疑问以游戏内为准。</p>';
+  }
+
+  // ---------- 副本 ----------
+  function fubenPage(page) {
+    const groups = {};
+    for (const [f, r] of Object.entries(D.rooms)) {
+      if (!/^\/d\/fuben\//.test(f)) continue;
+      const key = f.split('/')[3];
+      (groups[key] = groups[key] || []).push(f);
+    }
+    const keys = Object.keys(groups).sort((a, b) => groups[b].length - groups[a].length);
+    const rows0 = keys.map((k) => {
+      const rooms = groups[k];
+      const npcs = [];
+      for (const f of rooms) for (const n of (D.rooms[f].n || [])) if (D.npcs[n]) npcs.push(n);
+      const boss = npcs.map((n) => [n, D.npcs[n]]).sort((a, b) => (b[1].exp || 0) - (a[1].exp || 0))[0];
+      const nf = rooms.filter((f) => D.rooms[f].nf).length;
+      return { k, rooms, boss, nf };
+    }).sort((a, b) => b.rooms.length - a.rooms.length);
+    return '<h2>副本</h2><div class="muted">' + rows0.length + ' 个副本，' + rows0.reduce((n, r) => n + r.rooms.length, 0) + ' 间房。副本房间是运行时生成的，画不到全景图上，入口在各自的上层地图里。</div>' +
+      '<table><thead><tr><th>副本</th><th class="n">间数</th><th>boss</th><th>怎么进</th></tr></thead><tbody>' +
+      rows0.map(({ k, rooms, boss, nf }) => {
+        const how = (D.arranged && D.arranged[rooms[0]]) ? '由 ' + (D.arranged[rooms[0]][0] && D.arranged[rooms[0]][0].f ? D.arranged[rooms[0]][0].f.split('/').pop() : '系统') + ' 生成' : '';
+        return '<tr><td><b>' + esc(k) + '</b><br><span class="muted"><code>' + esc(rooms[0]) + '</code></span></td>' +
+          '<td class="n">' + rooms.length + (nf ? '<br><span class="muted">' + nf + ' 间不能动武</span>' : '') + '</td>' +
+          '<td>' + (boss ? npcLink(boss[0]) + '<br><span class="muted">' + (boss[1].exp || 0).toLocaleString() + ' 经验</span>' : '<span class="muted">没写</span>') + '</td>' +
+          '<td>' + (how || '<span class="muted">资料里没写生成方式</span>') + '</td></tr>';
+      }).join('') + '</tbody></table>';
   }
 
   function checkPage() {
@@ -1863,7 +2067,7 @@
     return h + '<p class="muted">数据在你打开这一页时从游戏里读出；<a href="#/me" data-reload="1">刷新</a>。</p>';
   }
 
-  const TABS = { '': '首页', me: '我的角色', atlas: '全景图', fams: '门派', tree: '师承', find: '寻物', skills: '武功', npcs: '人物', items: '物品', make: '配药', rooms: '地点', check: '地图纠错', quest: '任务', stats: '统计' };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', stats: '统计' };
   const TAB_OF = { skill: 'skills', fam: 'fams', npc: 'npcs', item: 'items', room: 'rooms', region: 'rooms' };
   function route() {
     if (!D) return;
@@ -1885,6 +2089,14 @@
       case 'check': html = checkPage(); break;
     case 'gates': html = gatesPage(); break;
       case 'stats': html = statsPage(); break;
+      case 'pfm': html = pfmPage(f, page); break;
+      case 'gear': html = gearPage(f, page); break;
+      case 'shops': html = key ? shopsPage(key, page) : shopsPage('', page); break;
+      case 'learn': html = key ? learnFam(key) : learnPage(''); break;
+      case 'learnskill': html = learnPage(key); break;
+      case 'start': html = startPage(); break;
+      case 'events': html = eventsPage(); break;
+      case 'fuben': html = fubenPage(page); break;
       case 'make': html = makePage(page); break;
       case 'tree': html = key ? treePage(key) : treeIndex(); break;
       case 'quest': html = questPage(); break;

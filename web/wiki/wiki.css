@@ -338,3 +338,12 @@ div.safe span.sf.nf { color:#8fd3ff; border-color:#2b3d4c }
 div.safe span.sf.warn { color:#ffc46b; border-color:#4a3a22 }
 div.safe span.sf.gate { color:#c9a3ff; border-color:#3a2b4c }
 div.safe span.sf.near { color:var(--fg-dim) }
+
+/* 「这门功夫没人教」之类的小提示 */
+.note { background: var(--bg-card2); border: 1px solid var(--line2); border-left: 2px solid var(--gold);
+  border-radius: var(--r-sm); padding: 9px 12px; margin: 10px 0; color: var(--fg-soft); font-size: 13px; line-height: 1.7; }
+.note code { color: #9fb8cc; }
+
+/* 长路径别把手机版撑破 */
+table td code { word-break: break-all; }
+@media (max-width: 560px) { table { font-size: 12px; } table td code { font-size: 11px; } }

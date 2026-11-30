@@ -748,6 +748,70 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   const cls = classGivers(mudlibDir, Object.keys(npcs));
 
   // 每个 /d/<区域>/ 最近能飞的落脚点（全景图用它把各区域按「怎么过去」摆位）
+  // 武功来自哪儿：谁 set_skill 过它（不是师父的那批，通常是秘籍、任务、礼物）
+  const skillsSrc = {};
+  {
+    const want = new Set(Object.keys(skills));
+    for (const [full] of walk(mudlibDir)) {
+      if (!full.endsWith('.c')) continue;
+      const rel = '/' + path.relative(mudlibDir, full).replace(/\.c$/, '');
+      if (rel.startsWith('/kungfu/class/') || rel.startsWith('/clone/user/') || rel.startsWith('/adm/single/')) continue;
+      let src;
+      try { src = fs.readFileSync(full, 'utf8'); } catch (e) { continue; }
+      if (!src.includes('set_skill(')) continue;
+      const re = /set_skill\s*\(\s*"([\w-]+)"/g;
+      let m;
+      while ((m = re.exec(src))) {
+        if (!want.has(m[1])) continue;
+        (skillsSrc[m[1]] = skillsSrc[m[1]] || []).push(rel);
+      }
+    }
+    for (const k of Object.keys(skillsSrc)) skillsSrc[k] = [...new Set(skillsSrc[k])].slice(0, 6);
+  }
+
+  // 按时间来的事：节日礼物、比武、竞技日（都从源码里读，能对上的才收）
+  const events = (() => {
+    const out = [];
+    const read = (rel) => {
+      try { return fs.readFileSync(path.join(mudlibDir, rel + '.c'), 'utf8'); } catch (e) { return ''; }
+    };
+    // 节日礼物：giftd 的 gift_data 表
+    const gd = read('adm/daemons/giftd');
+    for (const blk of gd.split(/\n\s*\(\[/).slice(1)) {
+      const name = (blk.match(/"name"\s*:\s*"([^"]+)"/) || [])[1];
+      const mon = +(blk.match(/"month"\s*:\s*(\d+)/) || [])[1];
+      const d1 = +(blk.match(/"daymin"\s*:\s*(\d+)/) || [])[1];
+      const d2 = +(blk.match(/"daymax"\s*:\s*(\d+)/) || [])[1];
+      if (!name || !mon) continue;
+      const items = [...blk.matchAll(/"(\/clone\/[^"]+)"/g)].map((m) => m[1]);
+      out.push({ w: mon + ' 月 ' + d1 + (d2 && d2 !== d1 ? '–' + d2 : '') + ' 日', t: name.replace(/\d+$/, '') + '礼物', f: '/adm/daemons/giftd', give: items.map((x) => x.replace(/\.c$/, '')).slice(0, 4), k: 'gift' });
+    }
+    // 比武：pkd 的 tlist 表（HHMM 起止）
+    const pk = read('adm/daemons/pkd');
+    for (const blk of pk.split(/\n\s*\(\[/).slice(1)) {
+      const name = (blk.match(/"name"\s*:\s*"([^"]+)"/) || [])[1];
+      const t = (blk.match(/"time"\s*:\s*\(\{\s*(\d{4})\s*,\s*(\d{4})/) || []);
+      const exp = (blk.match(/"exp"\s*:\s*\(\{\s*(\d+)\s*,\s*(\d+)/) || []);
+      if (!name || !t[1]) continue;
+      const hm = (v) => (+v.slice(0, 2)) + ':' + v.slice(2);
+      out.push({ w: '每天 ' + hm(t[1]) + '–' + hm(t[2]), t: name + (exp[1] ? '（经验 ' + (+exp[1]).toLocaleString() + '–' + (+exp[2]).toLocaleString() + '）' : ''), f: '/adm/daemons/pkd', k: 'match' });
+    }
+    // 竞技日与论剑：familyd 里的星期判断
+    const fd = read('adm/daemons/familyd');
+    const WD = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+    const re = /localtime\s*\(\s*time\s*\(\s*\)\s*\)\s*\[\s*6\s*\]\s*==\s*(\d)\s*&&\s*localtime\s*\(\s*time\s*\(\s*\)\s*\)\s*\[\s*2\s*\]\s*<\s*(\d+)/g;
+    let m;
+    while ((m = re.exec(fd))) {
+      const after = fd.slice(m.index, m.index + 400);
+      const said = (after.match(/return\s+"([^"]{4,80})"/) || [])[1] || '';
+      if (!said) continue;
+      out.push({ w: WD[+m[1]] + ' ' + m[2] + ':00 前', t: said.replace(/\\n|\n/g, ''), f: '/adm/daemons/familyd', k: 'weekly' });
+    }
+    const order = { weekly: 0, match: 1, gift: 2 };
+    return out.filter((e, i, a) => a.findIndex((x) => x.w === e.w && x.t === e.t) === i)
+      .sort((a, b) => (order[a.k] - order[b.k]) || a.w.localeCompare(b.w, 'zh')).slice(0, 40);
+  })();
+
   const flyOf = {};
   for (const [f, r] of Object.entries(roomOut)) {
     const k = f.split('/')[2];
@@ -756,5 +820,5 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   }
   for (const [k, rg] of Object.entries(regions)) if (!flyOf[k]) flyOf[k] = null;
 
-  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, quests, recipes, howIn, arranged, gated, arena };
+  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events };
 }
