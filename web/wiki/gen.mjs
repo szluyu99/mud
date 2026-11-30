@@ -838,8 +838,10 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     const rel = path.relative(helpRoot, p2).split(path.sep).join('/');
     let raw = '';
     try { raw = fs.readFileSync(p2, 'utf8'); } catch (e) { continue; }
-    const body = plain(raw.replace(/\$[A-Z]{2,}\$/g, ''));
-    if (!body) continue;
+    // 行首对齐有意义（ASCII 地图），所以只把制表符换空格、清颜色码和命令标记，不做整体压缩
+    const body = raw.replace(/\$[A-Z]{2,}\$/g, '').replace(/\t/g, '    ')
+      .replace(/\[[a-zA-Z]:[a-zA-Z]+:([^\]]*)\]/g, '$1').trimEnd();
+    if (!body.trim()) continue;
     const title = (body.split('\n').find((x) => x.trim()) || rel).trim().slice(0, 40);
     help.push({ k: rel, t: title, x: body.slice(0, 6000) });
   }

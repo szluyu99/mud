@@ -374,7 +374,9 @@ html[data-theme="light"] .top, html[data-theme="light"] nav { background: var(--
 html[data-theme="light"] .atlascanvas { background: #eef1f4 }
 html[data-theme="light"] div.hit mark { background: #f6e6b8; color: #7a4d00 }
 /* 帮助文本 */
-div.helptext p { margin: 0 0 2px; line-height: 1.85; color: var(--fg-soft); min-height: 8px }
-div.helptext { background: var(--bg-card); border-radius: var(--r); padding: 14px 16px; border-left: 2px solid #3f6c96 }
+pre.helptext { margin: 10px 0; background: var(--bg-card); border-radius: var(--r); padding: 14px 16px; border-left: 2px solid #3f6c96;
+  color: var(--fg-soft); font-family: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", monospace; line-height: 1.55;
+  white-space: pre; overflow-x: auto; font-size: 14px; tab-size: 4 }
+@media (max-width: 560px) { pre.helptext { font-size: 12px; padding: 10px } }
 ul.tips { margin: 0; padding-left: 20px; line-height: 1.9; color: var(--fg-soft) }
 ul.tips li { margin-bottom: 2px }

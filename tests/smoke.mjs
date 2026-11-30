@@ -487,6 +487,15 @@ async function zjmudExtras(page, ctx) {
   const helpOk = await until(p2, () => /共 \d+ 篇/.test(document.querySelector('main')?.innerText || ''), 8000);
   check('zjmud: wiki 帮助 carries the in-game help', helpOk && (await p2.evaluate(() => document.querySelectorAll('main .cards2 a').length)) > 50, '');
 
+  await p2.evaluate(() => { location.hash = '#/help/' + encodeURIComponent('map_yz'); });
+  const mapOk = await until(p2, () => /在交互全景图上打开/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const mapPre = await p2.evaluate(() => {
+    const pre = document.querySelector('pre.helptext');
+    const btn = [...document.querySelectorAll('main a.btn')].find((a) => /全景图/.test(a.textContent));
+    return { lines: pre ? pre.textContent.split('\n').length : 0, head: pre ? pre.textContent.slice(0, 40) : '', href: btn ? btn.getAttribute('href') : '' };
+  });
+  check('zjmud: wiki 帮助 keeps the ASCII maps intact', mapOk && mapPre.lines > 8 && /往汉水|\u2502/.test(mapPre.head) && /#\/atlas\//.test(mapPre.href), JSON.stringify(mapPre));
+
   await p2.evaluate(() => { location.hash = '#/about'; });
   const abOk = await until(p2, () => /从游戏源码里抽出来的/.test(document.querySelector('main')?.innerText || ''), 8000);
   check('zjmud: wiki 关于 explains the data and exports it', abOk && !!(await p2.$('#dl-json')), '');

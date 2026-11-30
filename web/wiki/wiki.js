@@ -2121,16 +2121,42 @@
   }
 
   // ---------- 游戏自带的帮助文本 ----------
+  const HSECT = [
+    [/^map/, '地图', '游戏里绘制的城市和地区图，字符画原样保留'],
+    [/^skills\//, '各派武功说明', '门派武功的练法和特点'],
+    [/^menpai/, '门派介绍', '各门派的人物、武功与来历'],
+    [/^cmd/, '指令说明', '动作、技能、系统、聊天四类命令'],
+    [/^(newbie|welcome|faq|commands|help)$/, '入门', '第一次进游戏该知道的'],
+    [/^(feature|force|channels|emote|freequest|update|anews|schedule)/, '玩法与公告', '特色系统、频道、表情、自由任务、更新公告'],
+    [/^(pay|vip|gift-char|pig_|moshou|protect|sites|system|pixie-jian|xiakedao|jinshe|tiandihui|tit)/, '系统与规矩', '充值、会员、保护、站点这些'],
+  ];
   function helpPage(k) {
     const H = D.help || [];
     if (!k) {
-      return '<h2>游戏里的帮助</h2><div class="muted">从游戏目录里原样搬过来的说明，共 ' + H.length + ' 篇。</div>' +
-        '<div class="cards2">' + H.map((e) => '<a class="isl" href="#/help/' + enc(e.k) + '"><b>' + esc(e.t) + '</b><span>' + esc(e.k) + '</span></a>').join('') + '</div>';
+      const rest = H.slice();
+      const secs = HSECT.map(([re, name, desc]) => {
+        const es = rest.filter((x) => re.test(x.k));
+        for (const x of es) { const i = rest.indexOf(x); if (i >= 0) rest.splice(i, 1); }
+        return es.length ? '<h3>' + esc(name) + '</h3><div class="muted">' + esc(desc) + '</div>' +
+          '<div class="cards2">' + es.map((e) => '<a class="isl" href="#/help/' + enc(e.k) + '"><b>' + esc(e.t) + '</b><span>' + esc(e.k) + '</span></a>').join('') + '</div>' : '';
+      }).join('');
+      return '<h2>游戏里的帮助</h2><div class="muted">从游戏目录里原样搬过来的说明，共 ' + H.length + ' 篇。保持原来的换行和对齐，城市图、天下概貌就是游戏里 help 打出来的样子。</div>' +
+        secs + (rest.length ? '<h3>其它</h3><div class="cards2">' + rest.map((e) => '<a class="isl" href="#/help/' + enc(e.k) + '"><b>' + esc(e.t) + '</b><span>' + esc(e.k) + '</span></a>').join('') + '</div>' : '');
     }
     const e = H.find((x) => x.k === k);
     if (!e) return notFound();
-    return '<h2>' + esc(e.t) + '</h2><div class="muted">help/' + esc(e.k) + '</div>' +
-      '<div class="helptext">' + e.x.split('\n').map((l) => '<p>' + esc(l) + '</p>').join('') + '</div>';
+    const cat = HSECT.findIndex(([re]) => re.test(e.k));
+    const near = cat >= 0 ? H.filter((x) => HSECT[cat][0].test(x.k) && x.k !== e.k).slice(0, 14) : [];
+    const mk = /^map_([a-z]+)$/.exec(e.k);
+    let jump = '';
+    if (mk) {
+      const fl = (D.fly || []).find((x) => x.key === mk[1]);
+      const rk = fl ? fl.room.split('/')[2] : '';
+      if (rk && D.regions[rk]) jump = '<p><a class="btn" href="#/atlas/' + enc(rk) + '">在交互全景图上打开「' + esc(D.regions[rk].name) + '」→</a></p>';
+    }
+    return '<h2>' + esc(e.t) + '</h2><div class="muted">help/' + esc(e.k) + '　游戏里输入「help ' + esc(e.k) + '」也是这篇</div>' + jump +
+      '<pre class="helptext">' + esc(e.x) + '</pre>' +
+      (near.length ? '<div class="muted">同类：' + near.map((x) => '<a class="tag" href="#/help/' + enc(x.k) + '">' + esc(x.t) + '</a>').join(' ') + '</div>' : '');
   }
 
   const notFound = () => '<p class="muted">没有这个条目。</p>';
