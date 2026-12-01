@@ -39,7 +39,7 @@ a:active { opacity: .65; }
 header { position: sticky; top: 0; z-index: 5; background: rgba(22,22,22,.96); backdrop-filter: blur(6px);
   border-bottom: 1px solid var(--line); }
 .top, nav { max-width: 1080px; margin: 0 auto; }
-.top { display: flex; gap: 8px; align-items: center; padding: 9px 12px 0; }
+.top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 9px 12px 0; }
 .top h1 { font-size: 16px; margin: 0; white-space: nowrap; font-weight: 600; letter-spacing: .02em; }
 .top h1 a { color: var(--accent); }
 .top select { background: var(--bg-field); color: var(--fg); border: 1px solid var(--line3); border-radius: var(--r-sm);
@@ -460,4 +460,13 @@ table.story td { word-break: break-word; }
 @media (max-width: 560px) {
   table.story tr { display: block; padding: 6px 0; border-bottom: 1px solid var(--line); }
   table.story td { display: block; border: 0; padding: 1px 0; }
+}
+
+/* 顶栏在手机上分两行：搜索框单独一行，按钮不挤出去 */
+@media (max-width: 560px) {
+  .top { gap: 6px; padding: 8px 10px 0; }
+  .top h1 { font-size: 15px; }
+  .top select { font-size: 13px; padding: 4px 5px; }
+  #q { order: 9; flex: 1 1 100%; }
+  #play, #theme, #share { padding: 5px 8px; font-size: 12.5px; }
 }
