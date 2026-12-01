@@ -51,21 +51,18 @@ header { position: sticky; top: 0; z-index: 5; background: rgba(22,22,22,.96); b
 #q:focus { outline: none; border-color: #4a6f92; background: #1e2429; }
 #play { flex: none; font-size: 13px; padding: 6px 10px; border: 1px solid #2f3d4d; border-radius: var(--r-sm); color: #cfe6ff; }
 #play:hover { background: #1d2a38; color: #fff; }
-nav { max-width:1080px; margin: 6px auto 0; padding: 0 6px 5px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.navrow { display:flex; align-items:baseline; gap:12px; min-height:34px; border-bottom:1px solid rgba(255,255,255,.045); }
-.navrow:last-child { border-bottom:0; }
-.navlabel { flex:0 0 48px; color:var(--fg-dim); font-size:12px; font-weight:600; letter-spacing:.08em; }
-.navlinks { display:flex; flex-wrap:wrap; gap:2px 4px; min-width:0; }
-.navlinks a { display:inline-flex; align-items:center; min-height:28px; padding:4px 9px; color:#9aa3ac; border:1px solid transparent; border-radius:5px; font-size:13px; transition:color .12s,background .12s,border-color .12s; }
+nav { max-width:1080px; margin: 5px auto 0; padding: 3px 6px 4px; display:flex; flex-wrap:wrap; align-items:center; gap:2px 3px; border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+.navrow { display:contents; }
+.navlabel { flex:0 0 auto; margin:0 2px 0 7px; padding:3px 6px; color:var(--fg-dim); background:rgba(140,170,200,.08); border:1px solid var(--line2); border-radius:999px; font-size:11px; font-weight:600; letter-spacing:.04em; line-height:1.2; }
+.navrow.on .navlabel { color:#9cf; border-color:#4d82ad; }
+.navlinks { display:contents; }
+.navlinks a { display:inline-flex; align-items:center; min-height:27px; padding:3px 8px; color:#9aa3ac; border:1px solid transparent; border-radius:5px; font-size:13px; line-height:1.25; transition:color .12s,background .12s,border-color .12s; }
 .navlinks a:hover { color:#dbe7f0; background:rgba(90,150,210,.09); }
 .navlinks a.on, .navlinks a[aria-current="page"] { color:#fff; background:rgba(90,150,210,.16); border-color:#4d82ad; box-shadow:inset 0 -2px #6af; }
-.navrow.on .navlabel { color:#9cf; }
 @media (max-width:700px) {
-  nav { margin-top:4px; padding:2px 4px 4px; }
-  .navrow { gap:7px; min-height:32px; }
-  .navlabel { flex-basis:38px; font-size:11px; }
-  .navlinks { gap:2px; }
-  .navlinks a { min-height:30px; padding:5px 7px; font-size:12px; }
+  nav { padding:2px 3px 4px; gap:2px; }
+  .navlabel { margin-left:3px; padding:3px 5px; font-size:10px; }
+  .navlinks a { min-height:29px; padding:4px 7px; font-size:12px; }
 }
 
 

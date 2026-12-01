@@ -669,7 +669,7 @@ async function zjmudExtras(page, ctx) {
       height: nav.getBoundingClientRect().height,
     };
   });
-  check('zjmud: wiki 顶栏按分类分行且入口全部可见', navShape.rows >= 6 && navShape.links >= 28 && navShape.labels.includes('江湖') && !navShape.hidden && navShape.height < 300, JSON.stringify(navShape));
+  check('zjmud: wiki 顶栏按分类分行且入口全部可见', navShape.rows >= 6 && navShape.links >= 28 && navShape.labels.includes('江湖') && !navShape.hidden && navShape.height < 160, JSON.stringify(navShape));
 
   const navClick = await p2.evaluate(() => {
     const a = [...document.querySelectorAll('nav a')].find((x) => /师承/.test(x.textContent));
