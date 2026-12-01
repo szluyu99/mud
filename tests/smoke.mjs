@@ -547,6 +547,20 @@ async function zjmudExtras(page, ctx) {
   const raTxt = await p2.evaluate(() => document.querySelector('main').innerText);
   check('zjmud: wiki 房间 lists the local rooms actions', raOk && /cut/.test(raTxt) && /给柴/.test(raTxt), '');
 
+  await p2.evaluate(() => { location.hash = '#/line'; });
+  const liOk = await until(p2, () => /人物剧情线/.test(document.querySelector('main')?.innerText || ''), 9000);
+  const liN = await p2.evaluate(() => document.querySelectorAll('main table a[href^="#/line/"]').length);
+  check('zjmud: wiki 剧情线 lists npcs with their own story', liOk && liN > 20, liN + ' 人');
+
+  await p2.evaluate(() => { location.hash = '#/line/' + encodeURIComponent('/d/baituo/npc/jinhua'); });
+  const lnOk = await until(p2, () => /一条线走下来/.test(document.querySelector('main')?.innerText || ''), 9000);
+  const lnTxt = await p2.evaluate(() => document.querySelector('main').innerText);
+  check('zjmud: wiki 剧情线 walks one npc step by step', lnOk && /问他「/.test(lnTxt) && /给他 /.test(lnTxt), '');
+
+  await p2.evaluate(() => { location.hash = '#/npc/' + encodeURIComponent('/d/baituo/npc/jinhua'); });
+  const npOk = await until(p2, () => /他的剧情线/.test(document.querySelector('main')?.innerText || ''), 9000);
+  check('zjmud: wiki 人物 links to his own storyline', npOk, '');
+
   await p2.evaluate(() => { location.hash = '#/atlas/city?r=' + encodeURIComponent('/d/city/beidajie1'); });
   const apOk = await until(p2, () => (document.querySelectorAll('#atlaspanel .famtag').length > 0), 12000);
   const apAsk = await p2.evaluate(() => /能问什么/.test(document.getElementById('atlaspanel').innerText));

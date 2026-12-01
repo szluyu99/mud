@@ -672,7 +672,8 @@
       section('武功', skillTable(n.sk, n.map)) +
       section('出售', n.sell.length ? '<table>' + n.sell.map((i) => '<tr><td>' + itemLink(i) + '</td><td class="n">' + money(D.items[i] ? D.items[i].value : 0) + '</td></tr>').join('') + '</table>' : '') +
       section('身上带着', n.inv.length ? '<div class="tags">' + [...new Set(n.inv)].map((i) => itemLink(i).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
-      section('倒下会掉', n.drop.length ? '<div class="tags">' + n.drop.map((i) => itemLink(i).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '');
+      section('倒下会掉', n.drop.length ? '<div class="tags">' + n.drop.map((i) => itemLink(i).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
+      ((n.story || []).length ? section('他的剧情线', '<p><a class="btn" href="#/line/' + enc(f) + '">把问话、交物、给的东西串成一条线 →</a></p>') : '');
   }
 
   function itemKind(i) {
@@ -2214,6 +2215,86 @@
     return out;
   }
   // ---------- 记号：隐藏剧情里的暗线 ----------
+  // ---------- 一个人的剧情线：把问话、交物、给东西、记号串成一页 ----------
+  function lineSteps(n, f) {
+    const stepOf = (k) => {
+      const arr = (D.markStep || {})[k] || [];
+      const hit = arr.find((x) => x[0] === f);
+      return hit ? hit[1] : 0;
+    };
+    const steps = [];
+    for (const q of n.qa || []) {
+      const ans = (q.ans && q.ans.length ? q.ans : [q.a]).filter(Boolean);
+      steps.push({ t: 'ask', k: q.k, cond: q.cond || [], ans, give: q.give || [], ord: 0 });
+    }
+    for (const st of n.story || []) {
+      const marks = st.marks || [];
+      steps.push({
+        t: st.kind === 'give' ? 'give' : 'do', ob: st.ob || '', cond: st.cond || [],
+        say: (st.lines && st.lines[0]) || (st.say || [])[0] || '', hint: st.hint || '',
+        gifts: st.gifts || [], learn: st.learn || [], marks, fn: st.fn || '',
+        ord: marks.length ? (stepOf(marks[0]) || 99) : 50,
+      });
+    }
+    // 有记号顺序的（他给你打上的第 N 个）排前面，其次问话，再次交物，最后其它
+    return steps.sort((a, b) => (a.ord - b.ord) || (a.t === 'ask' ? -1 : 1));
+  }
+  const oneLine = (x) => String(x || '').replace(/\\n/g, ' ').replace(/\s+/g, ' ').trim();
+  function lineStepHtml(st, i) {
+    const head = '<b>' + (i + 1) + '. </b>';
+    const where = [];
+    if (st.cond.length) where.push('前提：' + esc(st.cond.join('、')));
+    if (st.t === 'ask') {
+      return head + '问他「<code>' + esc(st.k) + '</code>」' + (where.length ? '<div class="lreq">' + where.join('；') + '</div>' : '') +
+        (st.ans.length ? '<div class="long">「' + esc(oneLine(st.ans[0])) + '」' + (st.ans.length > 1 ? '<span class="muted">（也可能说：' + st.ans.slice(1, 3).map((x) => '「' + esc(oneLine(x)) + '」').join('、') + '）</span>' : '') + '</div>' : '') +
+        (st.give.length ? '<div>教给你：' + st.give.map((x) => '<span class="tag">' + esc(x) + '</span>').join(' ') + '</div>' : '');
+    }
+    let objHtml = '';
+    if (st.ob) objHtml = D.items[st.ob] ? itemLink(st.ob) : '<code>' + esc(st.ob.split('/').pop()) + '</code>';
+    else {
+      const hit = (st.cond || []).map((c) => (/([a-z_]+)_times/.exec(c) || [])[1]).find(Boolean);
+      const it = hit ? itemByBase(hit) : '';
+      objHtml = it ? itemLink(it) + '<span class="muted">（源码里按「交过几次」算）</span>' : '<span class="muted">东西（源码里没写清是什么）</span>';
+    }
+    const act = st.t === 'give' ? '给他 ' + objHtml
+      : '照着做一步（源码里的 <code>' + esc(st.fn) + '</code>）';
+    return head + act + (where.length ? '<div class="lreq">' + where.join('；') + '</div>' : '') +
+      (st.say ? '<div class="long">「' + esc(oneLine(st.say)) + '」</div>' : '') +
+      (st.hint ? '<div class="muted">最后补一句：「' + esc(oneLine(st.hint)) + '」</div>' : '') +
+      ((st.gifts || []).length ? '<div>给你：' + st.gifts.map((g) => (D.items[g] ? itemLink(g) : '<code>' + esc(g) + '</code>')).join('、') + '</div>' : '') +
+      ((st.learn || []).length ? '<div>教你：' + st.learn.map((x) => '<span class="tag">' + esc(x) + '</span>').join(' ') + '</div>' : '') +
+      ((st.marks || []).length ? '<div>记下：' + st.marks.map((k) => '<a href="#/mark/' + enc(k) + '"><code>' + esc(k) + '</code></a>').join('、') + '</div>' : '');
+  }
+  function linePage(f) {
+    const n = D.npcs[f];
+    if (!n) return notFound();
+    const steps = lineSteps(n, f);
+    const places = (n.at || []).filter(Boolean);
+    const given = Object.keys(D.markSrc || {}).filter((k) => (D.markSrc[k] || []).indexOf(f) >= 0);
+    const read = Object.keys(D.markUse || {}).filter((k) => (D.markUse[k] || []).indexOf(f) >= 0);
+    return '<h2>' + esc(n.name) + (n.nick ? ' <span class="muted">' + esc(n.nick) + '</span>' : '') + '</h2>' +
+      '<div class="muted">' + (n.title ? esc(n.title) + ' · ' : '') + (n.fam ? esc(n.fam.n) + ' · ' : '') +
+      esc(n.gender || '') + (n.lv ? ' · ' + n.lv + ' 级' : '') + ' · 在 ' + places.map((p) => esc(roomName(p))).join('、') + '</div>' +
+      section('一条线走下来', steps.length ? '<ol class="chain">' + steps.map((st, i) => '<li>' + lineStepHtml(st, i) + '</li>').join('') + '</ol>' +
+        '<div class="note">顺序是从源码里读出来的先后（他打记号的次序 + 问话/交物的分类），不是任务日志；同一条线里可能有几个分支，要按你身上有什么来。</div>'
+        : '<p class="muted">这个人身上没有单独的剧情动作，可能只是普通 NPC 或只有买卖。</p>') +
+      (section('在哪找他', places.length ? '<table>' + places.map((p) => '<tr><td>' + roomLink(p) + '</td><td class="n">' + (near(p) ? near(p).n + ' 步' : '走不到') +
+        '</td><td>' + goBtn(p, '去') + '</td></tr>').join('') + '</table>' : '')) +
+      (given.length ? section('他打上的记号（' + given.length + '）', '<div class="tags">' + given.map((k) => '<a class="tag" href="#/mark/' + enc(k) + '">' + esc(k) + '</a>').join('') + '</div>') : '') +
+      (read.length ? section('他要看的记号（' + read.length + '）', '<div class="tags">' + read.map((k) => '<a class="tag" href="#/mark/' + enc(k) + '">' + esc(k) + '</a>').join('') + '</div>') : '') +
+      section('他这个人', '<p><a class="btn" href="#/npc/' + enc(f) + '">看完整的人物卡（问话、买卖、身上有什么）→</a></p>');
+  }
+  function linesIndex() {
+    const rows = Object.entries(D.npcs || {})
+      .map(([f, n]) => ({ f, n, steps: (n.story || []).length + (n.qa || []).length }))
+      .filter((x) => x.n.story && x.n.story.length)
+      .sort((a, b) => b.steps - a.steps);
+    return '<h2>人物剧情线</h2><div class="muted">' + rows.length + ' 个人身上有自己的小剧情：问什么、给什么、记什么记号。点进去看成一条线。</div>' +
+      (rows.length ? '<table><tr><th>谁</th><th>在哪</th><th>情节</th><th>能问</th></tr>' + rows.map((x) => '<tr><td><a href="#/line/' + enc(x.f) + '">' + esc(x.n.name) + '</a>' +
+        (x.n.title ? ' <span class="muted">' + esc(x.n.title) + '</span>' : '') + '</td><td class="n">' + esc(((x.n.at || [])[0] || '').split('/')[2] || '') + '</td><td>' + (x.n.story || []).length +
+        '</td><td>' + (x.n.qa || []).length + '</td></tr>').join('') + '</table>' : '<p class="muted">没有。</p>');
+  }
+
   function markPage(key) {
     const MS = D.markSrc || {}, MU = D.markUse || {};
     const keys = [...new Set([...Object.keys(MS), ...Object.keys(MU)])];
@@ -2436,7 +2517,7 @@
         return es.length ? '<h3>' + esc(name) + '</h3><div class="muted">' + esc(desc) + '</div>' +
           '<div class="cards2">' + es.map((e) => '<a class="isl" href="#/help/' + enc(e.k) + '"><b>' + esc(e.t) + '</b><span>' + esc(e.k) + '</span></a>').join('') + '</div>' : '';
       }).join('');
-      const rel = [['#/start', '第一天怎么走'], ['#/quest', '任务'], ['#/pfm', '绝招'], ['#/learn', '收徒'], ['#/events', '按时间来的事'], ['#/shops', '补给'], ['#/fuben', '副本'], ['#/place', '哪一带有什么'], ['#/gates', '进不去的地方'], ['#/story', '情节']];
+      const rel = [['#/start', '第一天怎么走'], ['#/quest', '任务'], ['#/pfm', '绝招'], ['#/learn', '收徒'], ['#/events', '按时间来的事'], ['#/shops', '补给'], ['#/fuben', '副本'], ['#/place', '哪一带有什么'], ['#/gates', '进不去的地方'], ['#/story', '情节'], ['#/line', '人物剧情线'], ['#/mark', '记号']];
       const relBox = '<div class="muted">看完说明还想查具体的东西：' + rel.map(([h, t]) => '<a class="tag" href="' + h + '">' + t + '</a>').join(' ') + '</div>';
       return relBox + '<h2>游戏里的帮助</h2><div class="muted">从游戏目录里原样搬过来的说明，共 ' + H.length + ' 篇。保持原来的换行和对齐，城市图、天下概貌就是游戏里 help 打出来的样子。</div>' +
         secs + (rest.length ? '<h3>其它</h3><div class="cards2">' + rest.map((e) => '<a class="isl" href="#/help/' + enc(e.k) + '"><b>' + esc(e.t) + '</b><span>' + esc(e.k) + '</span></a>').join('') + '</div>' : '');
@@ -2539,7 +2620,7 @@
     return h + '<p class="muted">数据在你打开这一页时从游戏里读出；<a href="#/me" data-reload="1">刷新</a>。</p>';
   }
 
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', stats: '统计' };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', stats: '统计' };
   const TAB_OF = { skill: 'skills', fam: 'fams', npc: 'npcs', item: 'items', room: 'rooms', region: 'rooms' };
   function route() {
     if (!D) return;
@@ -2564,6 +2645,7 @@
       case 'story': html = storyPage(); break;
       case 'place': html = placesPage(key); break;
       case 'mark': html = markPage(key); break;
+      case 'line': html = key ? linePage(key) : linesIndex(); break;
     case 'gates': html = gatesPage(); break;
       case 'stats': html = statsPage(); break;
       case 'pfm': html = pfmPage(f, page); break;
