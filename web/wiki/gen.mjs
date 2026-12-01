@@ -1023,7 +1023,7 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   }
 
   // ---------- 第二轮扫描（extra.mjs）：补来源、补数值 ----------
-  let tough = null, rules = null;
+  let tough = null, rules = null, verify = null;
   {
     const refs = refIndex(mudlibDir);
     const plainSrc = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe);
@@ -1040,6 +1040,7 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     for (const [id, s] of Object.entries(skills)) for (const p of s.pfm) { const e = ps[id + '/' + p.id]; if (e) Object.assign(p, e); }
     tough = toughTable(mudlibDir);
     try { rules = JSON.parse(fs.readFileSync(path.join(HERE, 'rules.json'), 'utf8')); } catch (e) { rules = null; }
+    try { verify = JSON.parse(fs.readFileSync(path.join(HERE, 'verify.json'), 'utf8')); } catch (e) { verify = null; }
   }
 
   // 每个场景：有哪些门派出没、谁给谁开过追杀单、这里有多少间房
@@ -1067,5 +1068,5 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   }
   help.sort((a, b) => a.k.localeCompare(b.k));
 
-  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, markSrc, markUse, markStep, roomActs, scenes, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help, tough, rules };
+  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, markSrc, markUse, markStep, roomActs, scenes, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help, tough, rules, verify };
 }

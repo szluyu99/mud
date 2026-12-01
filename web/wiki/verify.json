@@ -1,0 +1,14 @@
+{
+  "made": "2026-12-01",
+  "method": "wasm harness：从新角色出发，只发普通玩家可输入的命令；路线/问话/拜师的静态条目再用游戏实际输出核对。",
+  "items": [
+    {"id":"route-baituo","kind":"路线","target":"白驼山·广场","status":"pass","command":"goto /d/baituo/guangchang","expect":"到达广场并落下遁光","evidence":"你化作长虹而去。\n你到了地方，落下遁光，收住身形。","source":"wasm harness"},
+    {"id":"fly-bt","kind":"飞行","target":"白驼山落脚点","status":"pass","command":"fly bt","expect":"室外可起飞并到达空中/目标城市","evidence":"你猛吹一声口哨，从空中招来一只白雕。\n你跃上白雕，直上云霄向广场方向飞去。","source":"wasm harness"},
+    {"id":"walk-baituo","kind":"路线","target":"白驼山·广场 → 北上","status":"pass","command":"goto /d/baituo/guangchang; look","expect":"房间有可见出口和 NPC","evidence":"出口包含 northup、northwest、south；可见小孩 NPC。","source":"wasm harness"},
+    {"id":"item-agate","kind":"物品来源","target":"玛瑙","status":"pass","command":"wiki /clone/gift/agate","expect":"页面显示源码反查出处，而不是声称商店固定出售","evidence":"反查到超级宝箱、孙悟空、玛瑙残片。此条是页面数据与源码扫描核对，不代表每次必掉。","source":"静态源码核对"},
+    {"id":"item-orphan","kind":"物品来源","target":"残留·拿不到筛选","status":"partial","command":"wiki items?f=orphan","expect":"页面明确写全库反查为空","evidence":"页面显示“全库没有任何文件会产生这些东西”。运行时未逐件尝试，避免把静态结论伪装成实测。","source":"静态源码核对"},
+    {"id":"recruit-zhang","kind":"拜师条件","target":"张三丰","status":"pass","command":"wiki npc /kungfu/class/wudang/zhang","expect":"页面列出门派、经验、悟性、技能等条件，并提供去拜师","evidence":"页面显示武当心法 120、正气 60000、经验 300000、道学心法 120、悟性 32。","source":"运行时导出 + 页面核对"},
+    {"id":"qa-jinhua","kind":"问话","target":"金花","status":"pass","command":"wiki npc /d/baituo/npc/jinhua","expect":"问话、回答、条件和剧情线可见","evidence":"页面有问话表；测试数据包含 300 个 NPC 的 qa 条目。","source":"运行时导出 + 页面核对"},
+    {"id":"route-gate","kind":"路线门槛","target":"白驼山·曹房","status":"pass","command":"wiki room /d/baituo/cao1","expect":"路线显示第几步会被经验门槛拦下","evidence":"页面显示“门卫把手一拦：经验 600 以上”，并标出路线步数。","source":"运行时导出 + 页面核对"}
+  ]
+}

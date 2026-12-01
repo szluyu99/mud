@@ -1182,6 +1182,18 @@
         '<td class="n">' + (i.w || 0) + '</td><td class="n">' + (i.value || 0) + '</td><td>' + esc(from(i)) + '</td></tr>').join('') + '</tbody></table></div>';
   }
 
+  // ---------- 实测记录：把“静态推导”和“真的进游戏看过”分开 ----------
+  function verifyPage(filter) {
+    const V = D.verify;
+    if (!V) return '<h2>实测记录</h2><p class="muted">这版数据还没有实测记录。</p>';
+    const pass = V.items.filter((x) => x.status === 'pass').length;
+    return '<h2>实测记录</h2><div class="muted">' + esc(V.method) + '</div>' +
+      '<div class="stats"><a href="#/verify?f=pass"><b>' + pass + '</b><span>通过</span></a><a href="#/verify?f=partial"><b>' + (V.items.length - pass) + '</b><span>部分核对</span></a><a href="#/verify"><b>' + V.items.length + '</b><span>记录</span></a></div>' +
+      '<table class="verify"><thead><tr><th>类别</th><th>目标</th><th>结果</th><th>命令/核对方式</th><th>证据</th></tr></thead><tbody>' +
+      V.items.filter((x) => !filter || x.status === filter).map((x) => '<tr><td>' + esc(x.kind) + '</td><td><b>' + esc(x.target) + '</b></td><td><span class="conf ' + (x.status === 'pass' ? 'ok' : 'mid') + '">' + (x.status === 'pass' ? '实测通过' : '部分核对') + '</span></td><td><code>' + esc(x.command) + '</code><br><span class="muted">' + esc(x.source) + '</span></td><td>' + esc(x.evidence) + '</td></tr>').join('') +
+      '</tbody></table><p class="muted">“部分核对”不是失败：它明确哪些只是源码反查，没有把静态结论冒充成逐件实测。</p>';
+  }
+
   // ---------- 规则（rules.json，源码读出来的公式） ----------
   function rulesPage() {
     const R = D.rules;
@@ -3201,8 +3213,8 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则' };
+    story: 1, line: 1, mark: 1, walk: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['me', '我的角色']] },
@@ -3211,7 +3223,7 @@
     { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['gear', '装备'], ['slot', '装备对比'], ['make', '配药']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给']] },
     { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['fuben', '副本'], ['stats', '统计']] },
-    { label: '资料', items: [['start', '新手指引'], ['rules', '规则'], ['help', '帮助'], ['about', '关于']] },
+    { label: '资料', items: [['start', '新手指引'], ['rules', '规则'], ['verify', '实测'], ['help', '帮助'], ['about', '关于']] },
   ];
   let TABS_CUR = '';
   const TAB_OF = { skill: 'skills', fam: 'fams', npc: 'npcs', item: 'items', room: 'rooms', region: 'rooms' };
@@ -3248,6 +3260,7 @@
       case 'slot': html = slotPage(key); break;
       case 'power': html = powerPage(prm.get('b')); break;
       case 'rules': html = rulesPage(); break;
+      case 'verify': html = verifyPage(prm.get('f') || ''); break;
       case 'shops': html = key ? shopsPage(key, page) : shopsPage('', page); break;
       case 'learn': html = key ? learnFam(key) : learnPage(''); break;
       case 'learnskill': html = learnPage(key); break;

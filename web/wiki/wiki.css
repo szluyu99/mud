@@ -507,3 +507,6 @@ table.board td.bar { width: 34%; min-width: 80px; }
 table.board td.bar span { display: block; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #4d82ad, var(--accent)); }
 table.board td.bar { background: none; }
 table.board td.bar::before { content: none; }
+table.verify td { vertical-align: top; line-height: 1.65; }
+table.verify td:first-child { white-space: nowrap; color: var(--gold); }
+table.verify code { white-space: pre-wrap; }

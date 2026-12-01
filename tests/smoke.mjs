@@ -449,6 +449,13 @@ async function zjmudExtras(page, ctx) {
   const boxTxt = await until(p2, () => /超级宝箱|宝箱/.test(document.querySelector('main')?.innerText || ''), 8000).then(() => p2.evaluate(() => document.querySelector('main').innerText));
   check('zjmud: wiki 描述里没有残留的指令标记', boxTxt && !/:[a-z]+:[^\]]*\]/.test(boxTxt), '');
 
+  // C2：实测记录页把 harness 证据和静态核对分开
+  await p2.evaluate(() => { location.hash = '#/verify'; });
+  const vrOk = await until(p2, () => /实测记录/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const vrTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
+  check('zjmud: wiki 实测 page separates pass and partial evidence', vrOk && /实测通过/.test(vrTxt) && /部分核对/.test(vrTxt) &&
+    (await p2.evaluate(() => document.querySelectorAll('main table.verify tbody tr').length)) >= 8, vrTxt.replace(/\s+/g, ' ').slice(0, 160));
+
   // C3：统计页的完整度看板
   await p2.evaluate(() => { location.hash = '#/stats'; });
   const bdOk = await until(p2, () => /完整度/.test(document.querySelector('main')?.innerText || ''), 8000);
