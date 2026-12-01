@@ -940,6 +940,9 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
       if (list.length < 6 && !list.some((x) => x.f === rel)) list.push({ f: rel });
     }
   }
+  // 场景记事：谁跟谁有旧账、门徒谁常在这一带走动（给「哪一带」页用）
+  const scenes = {};
+  const roomScene = (f) => { const m = /^\/d\/([^\/]+)/.exec(f || ''); return m ? m[1] : 'other'; };
   const markSrc = {};
   for (const [k, v] of MARKSET) markSrc[k] = v.map((x) => x.f);
 
@@ -958,6 +961,15 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     }
   }
 
+  // 每个场景：有哪些门派出没、谁给谁开过追杀单、这里有多少间房
+  for (const f of Object.keys(npcs)) {
+    const sn = roomScene((npcs[f].at || [])[0] || '');
+    (scenes[sn] = scenes[sn] || { rooms: 0, fams: {}, npcs: 0, feuds: [] });
+    scenes[sn].npcs++;
+    if (npcs[f].fam) scenes[sn].fams[npcs[f].fam.n] = (scenes[sn].fams[npcs[f].fam.n] || 0) + 1;
+  }
+  for (const f of Object.keys(roomOut)) { const sn = roomScene(f); (scenes[sn] = scenes[sn] || { rooms: 0, fams: {}, npcs: 0, feuds: [] }); scenes[sn].rooms++; }
+  const helpEnd = 0;
   const help = [];
   const helpRoot = path.join(mudlibDir, 'help');
   if (fs.existsSync(helpRoot)) for (const [p2, dir] of walk(helpRoot)) {
@@ -974,5 +986,5 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   }
   help.sort((a, b) => a.k.localeCompare(b.k));
 
-  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, markSrc, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help };
+  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, markSrc, scenes, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help };
 }

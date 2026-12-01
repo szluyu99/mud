@@ -503,7 +503,19 @@ async function zjmudExtras(page, ctx) {
   const hsTxt = await p2.evaluate(() => document.querySelector('main').innerText);
   check('zjmud: wiki 帮助里提到武功能点走', hsOk && /在交互全景图上打开/.test(hsTxt) === false || /这篇里提到的武功/.test(hsTxt), hsTxt.replace(/\s+/g, ' ').slice(0, 120));
 
+  await p2.evaluate(() => { location.hash = '#/place'; });
+  const plOk = await until(p2, () => /哪一带有什么/.test(document.querySelector('main')?.innerText || ''), 9000);
+  const plTxt = await p2.evaluate(() => document.querySelector('main').innerText);
+  check('zjmud: wiki 哪一带 lists what is in each area', plOk && /共 \d+ 处/.test(plTxt) && (await p2.evaluate(() => document.querySelectorAll('main a[href^="#/place/"]').length)) > 20, plTxt.replace(/\s+/g, ' ').slice(0, 120));
+
+  await p2.evaluate(() => { location.hash = '#/item/' + encodeURIComponent('/clone/baoshi/agate'); });
+  const ihOk = await until(p2, () => /说明里提到它/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const ihCnt = await p2.evaluate(() => document.querySelectorAll('main a[href^="#/help/"]').length);
+  check('zjmud: wiki 物品 says where help mentions it', ihOk && ihCnt > 0, String(ihCnt));
+
   await p2.evaluate(() => { location.hash = '#/help'; });
+  const hlOk = await p2.evaluate(() => [...document.querySelectorAll('main a')].some((a) => /第一天怎么走/.test(a.textContent)));
+  check('zjmud: wiki 帮助 index links to the other lookups', hlOk, '');
   const helpOk = await until(p2, () => /共 \d+ 篇/.test(document.querySelector('main')?.innerText || ''), 8000);
   check('zjmud: wiki 帮助 carries the in-game help', helpOk && (await p2.evaluate(() => document.querySelectorAll('main .cards2 a').length)) > 50, '');
 

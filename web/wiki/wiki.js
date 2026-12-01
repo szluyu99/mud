@@ -736,6 +736,7 @@
           '</td></tr>').join('') + '</table><p class="muted">他们会问起这件东西，通常意味着任务或奇遇的线索。</p>' : '';
       })()) +
       section('药方', i.recipe ? recipeCard(recipeOf(f)) : '') +
+      section('说明里提到它', itemInHelp(i, f)) +
       section('能配什么药', i.use && i.use.length ? rows(i.use.map((mf) => {
         const m = D.items[mf], r = recipeOf(mf);
         return row('#/item/' + enc(mf), m ? m.name : mf, r ? r.herbs.length + ' 味药材' : '', r ? reqText(r) : '');
@@ -2155,6 +2156,28 @@
     }
     return out;
   }
+  function placesPage(key) {
+    const S = D.scenes || {};
+    if (!key) {
+      const rows = Object.entries(S).filter(([, v]) => v.rooms).sort((a, b) => b[1].rooms - a[1].rooms);
+      return '<h2>哪一带有什么</h2><div class="muted">按地图上的「片」分：这一带住着哪些门派的人、有多少间房、哪些人常在这条街转。共 ' + rows.length + ' 处。</div>' +
+        '<div class="cards2">' + rows.map(([k, v]) => {
+          const fams = Object.entries(v.fams).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([f, n]) => esc(f) + ' ' + n).join('、');
+          const nm = (D.regions[k] || {}).name || k;
+          return '<a class="isl" href="#/place/' + enc(k) + '"><b>' + esc(nm) + '</b><span>' + v.rooms + ' 间房 · ' + v.npcs + ' 人' + (fams ? ' · ' + fams : '') + '</span></a>';
+        }).join('') + '</div>';
+    }
+    const v = S[key];
+    if (!v) return notFound();
+    const nm = (D.regions[key] || {}).name || key;
+    const fams = Object.entries(v.fams).sort((a, b) => b[1] - a[1]);
+    const ppl = Object.entries(D.npcs || {}).filter(([, n]) => ((n.at || [])[0] || '').split('/')[2] === key);
+    return '<h2>' + esc(nm) + '</h2><div class="muted">' + v.rooms + ' 间房 · ' + ppl.length + ' 个人</div>' +
+      (fams.length ? section('出没的门派', '<table>' + fams.map(([f, n]) => '<tr><td><a href="#/fams">' + esc(f) + '</a></td><td>' + n + ' 人</td></tr>').join('') + '</table>') : '') +
+      section('这里有谁', ppl.length ? '<table>' + ppl.slice(0, 200).map(([f, n]) => '<tr><td>' + npcLink(f) + '</td><td class="n">' + esc(n.fam ? n.fam.n : '') + '</td><td>' + esc(n.title || '') + '</td><td>' + roomLink((n.at || [])[0] || '') + '</td></tr>').join('') + '</table>' + (ppl.length > 200 ? '<p class="muted">另有 ' + (ppl.length - 200) + ' 人</p>' : '') : '') +
+      (section('图上看看', '<p><a class="btn" href="#/atlas/' + enc((D.fly || []).find((x) => (x.room || '').split('/')[2] === key) ? key : key) + '">在交互全景图上打开「' + esc(nm) + '」→</a></p>'));
+  }
+
   function storyPage() {
     const all = storyList();
     const kindOf = (st) => (st.gifts && st.gifts.length ? '给东西' : (st.conds || st.cond || []).length ? '有条件' : '改状态');
@@ -2248,7 +2271,9 @@
         return es.length ? '<h3>' + esc(name) + '</h3><div class="muted">' + esc(desc) + '</div>' +
           '<div class="cards2">' + es.map((e) => '<a class="isl" href="#/help/' + enc(e.k) + '"><b>' + esc(e.t) + '</b><span>' + esc(e.k) + '</span></a>').join('') + '</div>' : '';
       }).join('');
-      return '<h2>游戏里的帮助</h2><div class="muted">从游戏目录里原样搬过来的说明，共 ' + H.length + ' 篇。保持原来的换行和对齐，城市图、天下概貌就是游戏里 help 打出来的样子。</div>' +
+      const rel = [['#/start', '第一天怎么走'], ['#/quest', '任务'], ['#/pfm', '绝招'], ['#/learn', '收徒'], ['#/events', '按时间来的事'], ['#/shops', '补给'], ['#/fuben', '副本'], ['#/place', '哪一带有什么'], ['#/gates', '进不去的地方'], ['#/story', '情节']];
+      const relBox = '<div class="muted">看完说明还想查具体的东西：' + rel.map(([h, t]) => '<a class="tag" href="' + h + '">' + t + '</a>').join(' ') + '</div>';
+      return relBox + '<h2>游戏里的帮助</h2><div class="muted">从游戏目录里原样搬过来的说明，共 ' + H.length + ' 篇。保持原来的换行和对齐，城市图、天下概貌就是游戏里 help 打出来的样子。</div>' +
         secs + (rest.length ? '<h3>其它</h3><div class="cards2">' + rest.map((e) => '<a class="isl" href="#/help/' + enc(e.k) + '"><b>' + esc(e.t) + '</b><span>' + esc(e.k) + '</span></a>').join('') + '</div>' : '');
     }
     const e = H.find((x) => x.k === k);
@@ -2269,6 +2294,14 @@
       (near.length ? '<div class="muted">同类：' + near.map((x) => '<a class="tag" href="#/help/' + enc(x.k) + '">' + esc(x.t) + '</a>').join(' ') + '</div>' : '');
   }
 
+  // 物品在 help 正文里被提到的地方
+  function itemInHelp(i, f) {
+    const H = D.help || [];
+    const nm = i.name || '';
+    if (!nm || nm.length < 2) return '';
+    const hits = H.filter((h) => (h.x || '').indexOf(nm) >= 0).slice(0, 6);
+    return hits.length ? '<p class="muted">' + hits.map((h) => '<a class="tag" href="#/help/' + enc(h.k) + '">' + esc(h.t) + '</a>').join(' ') + '</p>' : '';
+  }
   // help 正文里点到的武功名 → 链接
   let HELPNAMES = null;
   function helpSkills(txt) {
@@ -2341,7 +2374,7 @@
     return h + '<p class="muted">数据在你打开这一页时从游戏里读出；<a href="#/me" data-reload="1">刷新</a>。</p>';
   }
 
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', stats: '统计' };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', stats: '统计' };
   const TAB_OF = { skill: 'skills', fam: 'fams', npc: 'npcs', item: 'items', room: 'rooms', region: 'rooms' };
   function route() {
     if (!D) return;
@@ -2364,6 +2397,7 @@
       case 'help': html = helpPage(key); break;
       case 'about': html = aboutPage(); break;
       case 'story': html = storyPage(); break;
+      case 'place': html = placesPage(key); break;
     case 'gates': html = gatesPage(); break;
       case 'stats': html = statsPage(); break;
       case 'pfm': html = pfmPage(f, page); break;
