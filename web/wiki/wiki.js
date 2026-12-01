@@ -2860,17 +2860,15 @@
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
     story: 1, line: 1, mark: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1 };
   const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', stats: '统计' };
-  // 顶栏分组的排布：常用的一级直接点，其余收进下拉。键与 TABS 一致。
+  // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
-    { t: '', label: '首页' },
-    { t: 'find', label: '寻物' },
+    { label: '常用', items: [['', '首页'], ['find', '寻物'], ['me', '我的角色']] },
     { label: '江湖', items: [['atlas', '全景图'], ['place', '哪一带'], ['rooms', '地点'], ['check', '地图纠错'], ['gates', '进不去的地方']] },
     { label: '人物', items: [['npcs', '人物'], ['fams', '门派'], ['tree', '师承'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网']] },
     { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['gear', '装备'], ['make', '配药']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给']] },
     { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['fuben', '副本'], ['stats', '统计']] },
-    { label: '更多', items: [['start', '新手指引'], ['help', '帮助'], ['about', '关于']] },
-    { t: 'me', label: '我的角色' },
+    { label: '资料', items: [['start', '新手指引'], ['help', '帮助'], ['about', '关于']] },
   ];
   let TABS_CUR = '';
   const TAB_OF = { skill: 'skills', fam: 'fams', npc: 'npcs', item: 'items', room: 'rooms', region: 'rooms' };
@@ -2933,8 +2931,12 @@
     }
     const tab = TABS[kind] !== undefined ? kind : TAB_OF[kind] || (kind === 'search' ? 'x' : '');
     TABS_CUR = tab;
-    for (const a of document.querySelectorAll('nav a')) a.classList.toggle('on', a.dataset.t === tab);
-    for (const d of document.querySelectorAll('nav .navg')) {
+    for (const a of document.querySelectorAll('nav a')) {
+      const on = a.dataset.t === tab;
+      a.classList.toggle('on', on);
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    }
+    for (const d of document.querySelectorAll('nav .navrow')) {
       d.classList.toggle('on', !!d.querySelector('a[data-t="' + tab + '"]'));
     }
     // 页面目录：把正文里的 <h3> 收成右上角的一条索引（PC 常驻、窄屏当卡片放在正文上方）
@@ -3033,52 +3035,12 @@
 
   function setup() {
     const nav = $('nav');
-    nav.innerHTML = NAVBAR.map((g, i) => {
-      if (g.t !== undefined) return '<a data-t="' + g.t + '" href="#/' + g.t + '" class="navtop">' + esc(g.label) + '</a>';
-      const cur = g.items.some(([k]) => k === TABS_CUR);
-      return '<div class="navg' + (cur ? ' on' : '') + '" data-g="' + i + '">' +
-        '<button type="button" class="navbtn" aria-haspopup="true" aria-expanded="false">' + esc(g.label) + '<i>▾</i></button>' +
-        '<div class="navmenu">' + g.items.map(([k, t]) => '<a data-t="' + k + '" href="#/' + k + '">' + esc(t) + '</a>').join('') + '</div></div>';
-    }).join('');
-    const closeAll = (except) => {
-      for (const d of nav.querySelectorAll('.navg.open')) {
-        if (d === except) continue;
-        d.classList.remove('open');
-        const b = d.querySelector('.navbtn'); if (b) b.setAttribute('aria-expanded', 'false');
-      }
-    };
-    for (const d of nav.querySelectorAll('.navg')) {
-      const b = d.querySelector('.navbtn');
-      b.onclick = (e) => {
-        e.preventDefault();
-        const open = !d.classList.contains('open');
-        closeAll(d);
-        d.classList.toggle('open', open);
-        b.setAttribute('aria-expanded', open ? 'true' : 'false');
-        // 靠右的分组，下拉菜单会超出屏幕：往左挪回来
-        const m = d.querySelector('.navmenu');
-        if (open && m) {
-          m.style.left = '';
-          if (getComputedStyle(m).position === 'absolute') {
-            const r = m.getBoundingClientRect();
-            const over = r.right - (window.innerWidth - 8);
-            if (over > 0) m.style.left = (-over) + 'px';
-          }
-        }
-      };
-      d.querySelector('.navmenu').addEventListener('click', () => closeAll(null));
-      // 桌面悬停展开时也要别出屏幕
-      d.addEventListener('mouseenter', () => {
-        const m = d.querySelector('.navmenu');
-        if (!m) return;
-        m.style.left = '';
-        const r = m.getBoundingClientRect();
-        const over = r.right - (window.innerWidth - 8);
-        if (over > 0) m.style.left = (-over) + 'px';
-      });
-    }
-    document.addEventListener('click', (e) => { if (!nav.contains(e.target)) closeAll(null); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAll(null); });
+    nav.innerHTML = NAVBAR.map((g) =>
+      '<div class="navrow"><b class="navlabel">' + esc(g.label) + '</b><div class="navlinks">' +
+      g.items.map(([k, t]) => '<a data-t="' + k + '" href="#/' + k + '">' + esc(t) + '</a>').join('') +
+      '</div></div>'
+    ).join('');
+    nav.setAttribute('aria-label', '百科导航');
     const sel = $('#game');
     sel.innerHTML = GAMES.map((g) => '<option value="' + g.id + '"' + (g.id === game ? ' selected' : '') + '>' + esc(g.title) + '</option>').join('');
     sel.style.display = GAMES.length > 1 ? '' : 'none';

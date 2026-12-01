@@ -656,34 +656,30 @@ async function zjmudExtras(page, ctx) {
   check('zjmud: wiki has a light theme', themeOn === 'light', themeOn);
   await p2.evaluate(() => { document.getElementById('theme').click(); });
 
-  // 顶栏：一级少、其余分组，点开能进
+  // 顶栏：分类行，所有入口始终可见，不需要悬停或再点一层
   await p2.evaluate(() => { location.hash = '#/'; });
   await p2.waitForTimeout(300);
   const navShape = await p2.evaluate(() => {
     const nav = document.querySelector('nav');
     return {
-      tops: nav.querySelectorAll(':scope > a.navtop').length,
-      groups: nav.querySelectorAll(':scope > .navg').length,
-      links: [...nav.querySelectorAll('.navmenu a')].map((a) => a.textContent),
-      openNow: nav.querySelectorAll('.navg.open').length,
+      rows: nav.querySelectorAll(':scope > .navrow').length,
+      links: nav.querySelectorAll('.navlinks a').length,
+      labels: [...nav.querySelectorAll('.navlabel')].map((x) => x.textContent),
+      hidden: [...nav.querySelectorAll('a')].some((a) => getComputedStyle(a).display === 'none'),
+      height: nav.getBoundingClientRect().height,
     };
   });
-  check('zjmud: wiki 顶栏收成分组下拉', navShape.tops >= 2 && navShape.groups >= 4 && navShape.openNow === 0 && navShape.links.length >= 20, JSON.stringify({ t: navShape.tops, g: navShape.groups, l: navShape.links.length }));
+  check('zjmud: wiki 顶栏按分类分行且入口全部可见', navShape.rows >= 6 && navShape.links >= 28 && navShape.labels.includes('江湖') && !navShape.hidden && navShape.height < 300, JSON.stringify(navShape));
 
-  const drop = await p2.evaluate(() => {
-    const g = [...document.querySelectorAll('nav .navg')].find((x) => /人物/.test(x.querySelector('.navbtn').textContent));
-    g.querySelector('.navbtn').click();
-    const m = g.querySelector('.navmenu');
-    const r = m.getBoundingClientRect();
-    const inside = getComputedStyle(m).display !== 'none' && r.left >= -1 && r.right <= innerWidth + 1;
-    const a = [...m.querySelectorAll('a')].find((x) => /师承/.test(x.textContent));
+  const navClick = await p2.evaluate(() => {
+    const a = [...document.querySelectorAll('nav a')].find((x) => /师承/.test(x.textContent));
     const href = a ? a.getAttribute('href') : '';
     if (a) a.click();
-    return { inside, href, openNow: document.querySelectorAll('nav .navg.open').length };
+    return { href };
   });
   await p2.waitForTimeout(600);
-  const dropped = await p2.evaluate(() => ({ hash: location.hash, on: [...document.querySelectorAll('nav .navg.on .navbtn')].map((b) => b.textContent.replace('▾', '')) }));
-  check('zjmud: wiki 下拉点开不会出屏幕，且能进到那一页', drop.inside && drop.href === '#/tree' && drop.openNow === 0 && dropped.hash === '#/tree' && dropped.on.includes('人物'), JSON.stringify({ ...drop, ...dropped }));
+  const navCurrent = await p2.evaluate(() => ({ hash: location.hash, current: document.querySelector('nav a[aria-current="page"]')?.textContent || '', group: [...document.querySelectorAll('.navrow.on .navlabel')].map((x) => x.textContent) }));
+  check('zjmud: wiki 分类导航点一下直达并标出当前位置', navClick.href === '#/tree' && navCurrent.hash === '#/tree' && navCurrent.current === '师承' && navCurrent.group.includes('人物'), JSON.stringify({ ...navClick, ...navCurrent }));
 
   check('zjmud: wiki tab has no page errors', !e2.length, e2);
   await p2.close();
