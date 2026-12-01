@@ -380,3 +380,5 @@ pre.helptext { margin: 10px 0; background: var(--bg-card); border-radius: var(--
 @media (max-width: 560px) { pre.helptext { font-size: 12px; padding: 10px } }
 ul.tips { margin: 0; padding-left: 20px; line-height: 1.9; color: var(--fg-soft) }
 ul.tips li { margin-bottom: 2px }
+
+.legend i.mf { background: none; border: 2px solid #c98fd6; }

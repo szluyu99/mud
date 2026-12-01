@@ -229,3 +229,23 @@ export function buildAtlas(D) {
   }
   return { made: new Date().toISOString().slice(0, 10), regions: out };
 }
+
+// 这一带主要住着哪些门派：每个 NPC 归到他所在房间的格子，
+// 每个区域记「门派 → 占了哪些格子」。抽屉里顺手带上每个门派的固定颜色（按名字哈希，稳定）。
+export function buildFamPins(data) {
+  const fams = data.fams || {}, npcs = data.npcs || {};
+  const out = {};
+  for (const [fk, list] of Object.entries(fams)) {
+    for (const f of list || []) {
+      const n = npcs[f];
+      const room = n && n.at && n.at[0];
+      if (!room) continue;
+      const m = /^\/d\/([^\/]+)\//.exec(room);
+      const rk = m ? m[1] : 'other';
+      if (!data.regions || !data.regions[rk]) continue;
+      out[rk] = out[rk] || {};
+      (out[rk][fk] = out[rk][fk] || []).push(room);
+    }
+  }
+  return out;
+}

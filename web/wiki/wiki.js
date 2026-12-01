@@ -1780,11 +1780,11 @@
       '<div class="atlasmain">' +
       '<div class="atlasbar"><b>' + esc(a.n) + '</b><span class="muted">' + a.r + ' 处 · ' + esc(TERN[a.t] || '') + ' · 路画全了 ' + a.k + '%</span>' +
       '<span class="layers">' +
-      [['npc', '有人'], ['teach', '能拜师'], ['shop', '卖东西']].map(([k2, t]) =>
+      [['npc', '有人'], ['teach', '能拜师'], ['shop', '卖东西'], ['fam', '门派']].map(([k2, t]) =>
         '<button class="mini lb' + (ACL.layers[k2] ? ' on' : '') + '" data-layer="' + k2 + '" title="把这类地点标在图上">' + t + '</button>').join('') +
       '</span>' +
       '<span class="legend"><i class="lo"></i>户外<i class="ln"></i>安全区<i class="li"></i>屋里<i class="lx"></i>走不到 ' + cells.filter((c) => D.rooms[c.f] && !D.rooms[c.f].go).length + '</span>' +
-      '<span class="legend"><i class="mn"></i>有人<i class="mt"></i>能拜师<i class="ms"></i>卖东西</span>' +
+      '<span class="legend"><i class="mn"></i>有人<i class="mt"></i>能拜师<i class="ms"></i>卖东西<i class="mf"></i>门派</span>' +
       (fly.room ? '<button class="mini" data-file="' + esc(fly.room) + '" data-go="fly ' + esc(a.f) + '">飞到' + esc(a.n) + '</button>' : '') +
       '<button class="mini lb" id="atlasfilter" title="只把有商店的地方点亮">只看有商店</button>' +
       '<input id="atlasq" placeholder="在这块地方里找…" autocomplete="off">' +
@@ -1797,7 +1797,29 @@
   // ---------- 全景图的画布 ----------
   const ACV = { cv: null, ctx: null, view: { s: 1, x: 0, y: 0 }, drag: null, sel: null, pinch: null };
   // 图上要标哪几类地点（默认只标「有人」）
-  const ACL = { layers: { npc: 1, teach: 0, shop: 0 }, onlyShop: 0 };
+  const ACL = { layers: { npc: 1, teach: 0, shop: 0, fam: 0 }, onlyShop: 0 };
+  // 这一带各门派占的格子：给每个门派一个稳定颜色
+  let FAMP = null;
+  function famPins() {
+    if (FAMP) return FAMP;
+    FAMP = new Map();
+    const F = (window.__atlas && window.__atlas.fam) || {};
+    for (const [fk, rooms] of Object.entries(F)) {
+      for (const [fam, list] of Object.entries(rooms)) {
+        for (const r of list) {
+          if (!FAMP.has(r)) FAMP.set(r, []);
+          const arr = FAMP.get(r);
+          if (!arr.some((x) => x[0] === fam)) arr.push([fam, famColor(fam)]);
+        }
+      }
+    }
+    return FAMP;
+  }
+  function famColor(nm) {
+    let h = 0;
+    for (const ch of String(nm)) h = (h * 31 + ch.codePointAt(0)) % 360;
+    return 'hsl(' + h + ' 62% 58%)';
+  }
   function atlasDraw() {
     const cv = document.querySelector('#atlascanvas canvas');
     const wrap = document.querySelector('#atlascanvas');
@@ -1864,6 +1886,24 @@
       c.fill(); c.stroke();
       c.setLineDash([]);
       c.globalAlpha = 1;
+    }
+    // 门派层：这一带谁在
+    if (ACL.layers.fam) {
+      const FP = famPins();
+      c.lineWidth = Math.max(1, v.s * 0.1);
+      for (const q of cells) {
+        const arr = FP.get(q.f);
+        if (!arr) continue;
+        const cx = px(q.x + 0.5), cy = py(q.y + 0.5);
+        const rr2 = Math.max(3, v.s * 0.36);
+        arr.slice(0, 3).forEach(([, col], i) => {
+          c.beginPath();
+          c.arc(cx + (i - (Math.min(arr.length, 3) - 1) / 2) * (rr2 * 0.55), cy, rr2 * 0.9, 0, Math.PI * 2);
+          c.strokeStyle = col;
+          c.stroke();
+        });
+      }
+      c.lineWidth = 1;
     }
     // 标记层：有人 / 能拜师 / 卖东西
     const mk = A.marks;
@@ -2156,6 +2196,35 @@
     }
     return out;
   }
+  // ---------- 记号：隐藏剧情里的暗线 ----------
+  function markPage(key) {
+    const MS = D.markSrc || {}, MU = D.markUse || {};
+    const keys = [...new Set([...Object.keys(MS), ...Object.keys(MU)])];
+    const sceneOf = (f) => ((f || '').split('/')[2] || 'other');
+    if (!key) {
+      const rows = keys.map((k) => ({ k, set: (MS[k] || []), use: (MU[k] || []) }))
+        .filter((x) => x.use.length || x.set.length)
+        .sort((a, b) => (b.use.length + b.set.length) - (a.use.length + a.set.length));
+      const both = rows.filter((x) => x.set.length && x.use.length);
+      return '<h2>记号</h2><div class="muted">游戏里有些东西不写在身上，而是挂一个「记号」：某人给你打上，另一个人看到才肯往下走。一共 ' + rows.length +
+        ' 个记号，其中 ' + both.length + ' 个既有人打上、也有人要看。</div>' +
+        '<div class="note">这些记号只在当次登录里有效（重启就清），所以下面的「谁给」「谁要」是源码里读到的人和地方，不是一次通关的完整顺序。</div>' +
+        '<table><tr><th>记号</th><th>谁打上</th><th>谁要看</th></tr>' + rows.slice(0, 120).map((x) => '<tr><td><a href="#/mark/' + enc(x.k) + '"><code>' + esc(x.k) + '</code></a></td><td>' +
+          (x.set.length ? x.set.slice(0, 3).map((f) => atLink(f, sceneOf(f))).join('、') : '<span class="muted">没人写</span>') + '</td><td>' +
+          (x.use.length ? x.use.slice(0, 3).map((f) => atLink(f, sceneOf(f))).join('、') : '<span class="muted">没人看</span>') + '</td></tr>').join('') + '</table>' +
+        (rows.length > 120 ? '<p class="muted">另有 ' + (rows.length - 120) + ' 个</p>' : '');
+    }
+    const set = MS[key] || [], use = MU[key] || [];
+    const npcOf = (f) => (D.npcs[f] ? npcLink(f) : roomLink(f) || '<span class="muted">' + esc(f) + '</span>');
+    return '<h2><code>' + esc(key) + '</code></h2><div class="muted">一个隐藏剧情里的记号。</div>' +
+      section('谁打上这个记号（' + set.length + '）', set.length ? '<table>' + set.map((f) => '<tr><td>' + npcOf(f) + '</td><td class="n">' + esc(sceneOf(f)) + '</td></tr>').join('') + '</table>' : '<p class="muted">源码里没找到写它的地方。</p>') +
+      section('谁会看这个记号（' + use.length + '）', use.length ? '<table>' + use.map((f) => '<tr><td>' + npcOf(f) + '</td><td class="n">' + esc(sceneOf(f)) + '</td></tr>').join('') + '</table>' : '<p class="muted">源码里没找到读它的地方。</p>') +
+      (set.length && use.length ? '<div class="note">顺着读：先找上面列的第一个，再去找「谁会看」里那个。</div>' : '');
+  }
+  function atLink(f, scene) {
+    return (D.npcs[f] ? npcLink(f) : roomLink(f)) || ('<span class="muted">' + esc(f) + '</span>');
+  }
+
   function placesPage(key) {
     const S = D.scenes || {};
     if (!key) {
@@ -2191,7 +2260,8 @@
         const parts = [];
         if (st.kind === 'give' && st.ob) parts.push('把' + (D.items[st.ob] ? itemLink(st.ob) : esc(st.ob)) + '交给他');
         if ((st.cond || []).length) parts.push('要' + st.cond.map((x) => condHtml(x)).join('、'));
-        if ((st.say || []).length) parts.push('他说「' + esc(st.say[0].replace(/\$N|\$n/g, '你')) + '」');
+        if ((st.lines || []).length > 1) parts.push('他说「' + esc(st.lines[0]) + '」，最后提一句「' + esc(st.hint) + '」');
+        else if ((st.say || []).length) parts.push('他说「' + esc(st.say[0].replace(/\$N|\$n/g, '你')) + '」');
         if ((st.gifts || []).length) parts.push('给你' + st.gifts.slice(0, 4).map((g) => (D.items[g] ? itemLink(g) : esc(g))).join('、'));
         if ((st.learn || []).length) parts.push(st.learn.join('、'));
         if ((st.marks || []).length) parts.push(st.marks.join('、'));
@@ -2374,7 +2444,7 @@
     return h + '<p class="muted">数据在你打开这一页时从游戏里读出；<a href="#/me" data-reload="1">刷新</a>。</p>';
   }
 
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', stats: '统计' };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', stats: '统计' };
   const TAB_OF = { skill: 'skills', fam: 'fams', npc: 'npcs', item: 'items', room: 'rooms', region: 'rooms' };
   function route() {
     if (!D) return;
@@ -2398,6 +2468,7 @@
       case 'about': html = aboutPage(); break;
       case 'story': html = storyPage(); break;
       case 'place': html = placesPage(key); break;
+      case 'mark': html = markPage(key); break;
     case 'gates': html = gatesPage(); break;
       case 'stats': html = statsPage(); break;
       case 'pfm': html = pfmPage(f, page); break;

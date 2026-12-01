@@ -9,7 +9,7 @@
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'; import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { genWiki } from './wiki/gen.mjs';
-import { buildAtlas } from './wiki/atlas.mjs';
+import { buildAtlas, buildFamPins } from './wiki/atlas.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
@@ -194,7 +194,7 @@ for (const g of GAMES) {
     const data = await genWiki({ driverDir, mudlibDir: gameDir(g, 'mudlib'), config: g.config, title: g.title });
     fs.writeFileSync(path.join(wdir, g.id + '.json'), JSON.stringify(data));
     // 全景图的布局离线算好，页面只当图片画（几 KB，手机上也不卡）
-    fs.writeFileSync(path.join(wdir, g.id + '.atlas.json'), JSON.stringify(buildAtlas(data)));
+    fs.writeFileSync(path.join(wdir, g.id + '.atlas.json'), JSON.stringify({ ...buildAtlas(data), fam: buildFamPins(data) }));
     list.push({ id: g.id, title: g.title });
     console.log(`wiki ${g.id}: ${Object.keys(data.skills).length} skills, ${Object.keys(data.npcs).length} npcs, ${Object.keys(data.items).length} items, ${Object.keys(data.rooms).length} rooms (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
   }

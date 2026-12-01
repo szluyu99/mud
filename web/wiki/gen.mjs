@@ -912,6 +912,7 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
           const p = x.replace(/__DIR__\s*"/, '').replace(/"/g, '').replace(/^\//, '/');
           return itemSet[p] ? itemSet[p].name : p.split('/').pop();
         });
+        const mv = [...body.matchAll(/command\("say\s+([^"]+)"\)/g)].map((x) => x[1]);
         const learn = [...body.matchAll(/set\("can_learn\/([\w-]+)\/([\w-]+)"/g)].map((x) => '学会「' + skillCn(x[2]) + '」');
         const marks = sets.filter((k) => /can_perform|marks|title|quest/.test(k)).slice(0, 3)
           .map((k) => (/can_perform/.test(k) ? '得到一门绝招' : /marks/.test(k) ? '留下一个「' + k.split('/').pop() + '」的印记' : /title/.test(k) ? '换个称号' : '推进「' + k + '」'));
@@ -919,7 +920,10 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
         const obItem = obid ? Object.keys(itemSet).find((k) => k.replace(/^.*\//, '').indexOf(obid.split(' ')[0]) === 0 || (itemSet[k].id || []).indexOf(obid) >= 0) : '';
         const cond = condOf(body);
         if (!cond.length && !say.length && !gifts.length && !marks.length && !learn.length) continue;
-        st.push({ fn, kind: /^accept_/.test(fn) ? 'give' : 'do', ob: obItem || obid, cond, say: say.slice(0, 2), gifts, learn, marks, rets: rets.slice(0, 2) });
+        // 对白拆成条目：第一句多是招呼，后面几句才说清「要什么、去哪儿」
+        const lines = [...new Set(say.concat(mv).map((x) => x.replace(/\$N|\$n/g, '你').replace(/\\n/g, ' ').trim()))].filter(Boolean).slice(0, 4);
+        const hint = lines.length > 1 ? lines[lines.length - 1] : '';
+        st.push({ fn, kind: /^accept_/.test(fn) ? 'give' : 'do', ob: obItem || obid, cond, say: say.slice(0, 2), lines, hint, gifts, learn, marks, rets: rets.slice(0, 2) });
       }
       if (st.length) stories[f] = st;
     }
@@ -927,17 +931,26 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   }
   // 游戏里的 help 文本（mudlib/help 下按主题分文件，含 $HIG$ 这类颜色标记）
   // 标记的来龙去脉：谁 set 了 "job/step" 这类 query_temp 标记（隐藏剧情的暗线）
-  const MARKSET = new Map();   // "job/step" → [{f, fn}]
+  const MARKSET = new Map();   // "job/step" → [{f, r: 场景}]  谁给的
+  const MARKUSE = new Map();   // 同上  谁要
   const walk2 = (root) => { const o = []; if (!fs.existsSync(root)) return o; for (const [p2, dir] of walk(root)) { if (!dir && p2.endsWith('.c')) o.push(p2); } return o; };
   for (const p2 of walk2(mudlibDir)) {
     let src = '';
     try { src = fs.readFileSync(p2, 'utf8'); } catch (e) { continue; }
     const rel = p2.slice(mudlibDir.length).replace(/\.c$/, '');
+    const dm = /^(\/d\/([^\/]+))?/.exec(rel) && rel.startsWith('/d/') ? rel.split('/')[2] : '';
     for (const m of src.matchAll(/(?:\w+)->(?:set_temp|add_temp)\(\s*"([\w\/]+)"/g)) {
       const key = m[1];
       if (!MARKSET.has(key)) MARKSET.set(key, []);
       const list = MARKSET.get(key);
-      if (list.length < 6 && !list.some((x) => x.f === rel)) list.push({ f: rel });
+      if (list.length < 6 && !list.some((x) => x.f === rel)) list.push({ f: rel, r: dm || '' });
+    }
+    // 谁需要这个记号（query_temp 的读取方，按函数记录）
+    for (const m of src.matchAll(/query_temp\(\s*"([\w\/]+)"/g)) {
+      const key = m[1];
+      if (!MARKUSE.has(key)) MARKUSE.set(key, []);
+      const list = MARKUSE.get(key);
+      if (list.length < 8 && !list.some((x) => x.f === rel)) list.push({ f: rel, r: dm || '' });
     }
   }
   // 场景记事：谁跟谁有旧账、门徒谁常在这一带走动（给「哪一带」页用）
@@ -945,6 +958,8 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   const roomScene = (f) => { const m = /^\/d\/([^\/]+)/.exec(f || ''); return m ? m[1] : 'other'; };
   const markSrc = {};
   for (const [k, v] of MARKSET) markSrc[k] = v.map((x) => x.f);
+  const markUse = {};
+  for (const [k, v] of MARKUSE) markUse[k] = v.map((x) => x.f);
 
   const qlogic = askLogic(mudlibDir, Object.keys(npcs), items);
   for (const [f, list] of Object.entries(qlogic.ask)) if (npcs[f]) npcs[f].qa = list.map((e) => ({ k: e.k, a: e.a || '', fn: e.fn || '', ans: e.ans || [], cond: e.cond || [], give: e.gives || [] }));
@@ -986,5 +1001,5 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   }
   help.sort((a, b) => a.k.localeCompare(b.k));
 
-  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, markSrc, scenes, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help };
+  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, markSrc, markUse, scenes, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help };
 }

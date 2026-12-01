@@ -233,7 +233,7 @@ async function zjmudExtras(page, ctx) {
   check('zjmud: wiki 全景图 can walk you from a picked cell', hitGo);
   const lg = await p2.evaluate(() => ({ dots: document.querySelectorAll('.legend i.mn,.legend i.mt,.legend i.ms').length,
     layers: document.querySelectorAll('[data-layer]').length }));
-  check('zjmud: wiki 全景图 has layer buttons and a dot legend', lg.dots === 3 && lg.layers === 3, JSON.stringify(lg));
+  check('zjmud: wiki 全景图 has layer buttons and a dot legend', lg.dots === 3 && lg.layers >= 3, JSON.stringify(lg));
   // 悬停小卡片：鼠标停在一个格子上，要能看见这间房里有谁、卖什么
   const hv = await (async () => {
     const cbox = await p2.locator('#atlascanvas').boundingBox();
@@ -374,8 +374,8 @@ async function zjmudExtras(page, ctx) {
   // 配药：药方 → 药材 → 能配什么药
   await p2.evaluate(() => { location.hash = '#/make'; });
   const mkOk = await until(p2, () => /张药方/.test(document.querySelector('main')?.innerText || ''), 8000);
-  const mkTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
-  check('zjmud: wiki 配药 lists recipes with herbs', mkOk && /张方子/.test(mkTxt) && /耗内力/.test(mkTxt), mkTxt.replace(/\s+/g, ' ').slice(0, 160));
+  const recipeTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
+  check('zjmud: wiki 配药 lists recipes with herbs', mkOk && /张方子/.test(recipeTxt) && /耗内力/.test(recipeTxt), recipeTxt.replace(/\s+/g, ' ').slice(0, 160));
   await p2.evaluate(() => { location.hash = '#/item/%2Fclone%2Fherb%2Ftianqi'; });
   const herbOk = await until(p2, () => /能配什么药/.test(document.querySelector('main')?.innerText || ''), 8000);
   check('zjmud: wiki 药材 shows which pills it makes', herbOk && /炼丹术|医术|药学|秘籍/.test(await p2.evaluate(() => document.querySelector('main').innerText)), '', );
@@ -512,6 +512,16 @@ async function zjmudExtras(page, ctx) {
   const ihOk = await until(p2, () => /说明里提到它/.test(document.querySelector('main')?.innerText || ''), 8000);
   const ihCnt = await p2.evaluate(() => document.querySelectorAll('main a[href^="#/help/"]').length);
   check('zjmud: wiki 物品 says where help mentions it', ihOk && ihCnt > 0, String(ihCnt));
+
+  await p2.evaluate(() => { location.hash = '#/mark'; });
+  const markOk = await until(p2, () => /记号/.test(document.querySelector('main')?.innerText || '') && (document.querySelectorAll('main table tr').length > 5), 9000);
+  const markTxt = await p2.evaluate(() => document.querySelector('main').innerText);
+  check('zjmud: wiki 记号 traces who leaves a mark and who reads it', markOk && /谁打上/.test(markTxt) && /谁要看/.test(markTxt), markTxt.replace(/\s+/g, ' ').slice(0, 130));
+
+  await p2.evaluate(() => { location.hash = '#/mark/' + encodeURIComponent('job/step'); });
+  const mk2 = await until(p2, () => /谁打上这个记号/.test(document.querySelector('main')?.innerText || ''), 9000);
+  const mk2Txt = await p2.evaluate(() => document.querySelector('main').innerText);
+  check('zjmud: wiki 记号 detail shows both sides', mk2 && /谁会看这个记号/.test(mk2Txt) && (await p2.evaluate(() => document.querySelectorAll('main table tr').length)) > 3, mk2Txt.replace(/\s+/g, ' ').slice(0, 130));
 
   await p2.evaluate(() => { location.hash = '#/help'; });
   const hlOk = await p2.evaluate(() => [...document.querySelectorAll('main a')].some((a) => /第一天怎么走/.test(a.textContent)));
