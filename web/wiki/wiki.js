@@ -1597,9 +1597,14 @@
   };
   // 从最近的一个落脚点走过去要多少步、从哪座城出发
   const near = (f) => {
-    const list = road();
-    for (const r of list) if (r.dist.has(f)) return { key: r.key, name: r.name, n: r.dist.get(f) };
-    return null;
+    // 多个落脚点都能走到时，取步数最少的那个（不然会显示成「扬州 30 步」，其实大雪山就在旁边）
+    let best = null;
+    for (const r of road()) {
+      if (!r.dist.has(f)) continue;
+      const n = r.dist.get(f);
+      if (!best || n < best.n) best = { key: r.key, name: r.name, n };
+    }
+    return best;
   };
   const nearText = (e) => (e ? e.name + ' ' + e.n + ' 步' : '走不到');
   const nearSort = (a, b) => (a.e ? a.e.n : 9999) - (b.e ? b.e.n : 9999);
@@ -2651,6 +2656,140 @@
       goBtn(f, '去') + '</td></tr>').join('') + '</table>';
   }
 
+  // 攻略链：记号把人和地方串起来 —— A 给你一个记号，B（或某个房间）要看这个记号，才肯往下走。
+  // 数据全部来自源码扫描（D.markSrc / D.markUse / D.markStep / D.roomActs），不是官方攻略。
+  let WCH = null;
+  function walkChains() {
+    if (WCH) return WCH;
+    const MS = D.markSrc || {}, MU = D.markUse || {};
+    // 买卖、骑乘、上下线这类记号人人都有，接起来没意义
+    const NOISE = /^(goods|item|money|trade|shop|sell|buy|store|bank|apply|beast|time|last|web_log|ip|link_ob|body_ob|moved|logout|inputed|reply|temp_loaded|static|fight_team|owner)/;
+    const ok = (x) => !!(D.npcs || {})[x] || !!(D.rooms || {})[x];
+    const edges = [];
+    for (const [k, from] of Object.entries(MS)) {
+      if (NOISE.test(k)) continue;
+      const fs = (from || []).filter(ok), to = (MU[k] || []).filter(ok);
+      if (!fs.length || !to.length) continue;
+      for (const a of fs) for (const b of to) if (a !== b) edges.push({ k, a, b });
+    }
+    const out = new Map(), inn = new Map();
+    for (const e of edges) {
+      if (!out.has(e.a)) out.set(e.a, []);
+      out.get(e.a).push(e);
+      if (!inn.has(e.b)) inn.set(e.b, []);
+      inn.get(e.b).push(e);
+    }
+    const nodes = [...new Set(edges.flatMap((e) => [e.a, e.b]))];
+    const build = (s) => {
+      const seen = new Set([s]), used = new Set(), seq = [s], via = [];
+      let cur = s;
+      for (let i = 0; i < 7; i++) {
+        // 优先换一个新记号往下接（同一个记号接下去多半是「同一件事的两个当事人」）
+        const nx = (out.get(cur) || []).filter((e) => !seen.has(e.b))
+          .sort((x, y) => (used.has(x.k) - used.has(y.k))
+            || (((inn.get(x.b) || []).length) - ((inn.get(y.b) || []).length))
+            || (x.k.length - y.k.length));
+        if (!nx.length) break;
+        const p = nx[0];
+        seen.add(p.b); used.add(p.k); seq.push(p.b); via.push(p.k); cur = p.b;
+      }
+      return { start: s, seq, via, npcs: seq.filter((f) => D.npcs[f]).length };
+    };
+    const seenSig = new Set();
+    WCH = nodes.filter((n) => !inn.has(n)).map(build)
+      .filter((c) => c.seq.length > 1)
+      .filter((c) => {
+        // 同一个走向只留一条（不同起点接出一样的后半段时，留人多的那条）
+        const sig = c.via.join('>') + '|' + walkName(c.seq[c.seq.length - 1]);
+        if (seenSig.has(sig)) return false;
+        seenSig.add(sig);
+        return true;
+      })
+      .sort((a, b) => (b.npcs - a.npcs) || (b.seq.length - a.seq.length));
+    return WCH;
+  }
+  function walkName(f) {
+    if (D.npcs[f]) return npcName(f);
+    if (D.rooms[f]) return (D.rooms[f].s2 || D.rooms[f].s || f);
+    return f;
+  }
+  // 这一步要做什么：人给动作，房间给机关
+  function walkWhat(f) {
+    const out = [];
+    const n = D.npcs[f];
+    if (n) {
+      const qs = (n.qa || []).filter((q) => q.k);
+      if (qs.length) {
+        out.push('问' + qs.slice(0, 3).map((q) => '<code>' + esc(q.k) + '</code>' + ((q.cond || []).length ? '<span class="muted">（' + esc(q.cond[0]) + '）</span>' : '')).join('、') +
+          (qs.length > 3 ? '<span class="muted"> 等 ' + qs.length + ' 个话头</span>' : ''));
+      }
+      for (const st of (n.story || []).slice(0, 2)) {
+        const p = [];
+        if (st.kind === 'give' && st.ob) p.push('把' + (D.items[st.ob] ? itemLink(st.ob) : '<span class="muted">' + esc(String(st.ob).split('/').pop()) + '</span>') + '交给他');
+        else p.push('照 <code>' + esc(st.fn) + '</code> 做一步');
+        if ((st.gifts || []).length) p.push('得' + st.gifts.slice(0, 3).map((g) => (D.items[g] ? itemLink(g) : esc(g))).join('、'));
+        if ((st.learn || []).length) p.push('学到 ' + st.learn.slice(0, 3).map((x) => esc(x)).join('、'));
+        out.push(p.join('；'));
+      }
+    } else {
+      for (const a of (D.roomActs[f] || []).slice(0, 3)) out.push('敲 <code>' + esc(a.v) + '</code>：' + actParts(a));
+      if (!(D.roomActs[f] || []).length) out.push('<span class="muted">这儿没有需要「敲指令」的机关</span>');
+    }
+    return out;
+  }
+  function walkWhere(f) {
+    const at = D.npcs[f] ? ((D.npcs[f].at || [])[0] || '') : f;
+    if (!at) return '<span class="muted">资料里没有固定位置</span>';
+    const e = near(at);
+    return roomLink(at) + ' <span class="muted">' + esc(nearText(e)) + '</span> ' + goBtn(at, '去');
+  }
+  function walkPage(key) {
+    const chains = walkChains();
+    if (!key) {
+      const withPpl = chains.filter((c) => c.npcs > 0);
+      const roomsOnly = chains.filter((c) => !c.npcs);
+      const rows = withPpl.slice(0, 40);
+      const marksOf = (c) => [...new Set(c.via)].slice(0, 2).map((k) => '<a href="#/mark/' + enc(k) + '"><code>' + esc(k) + '</code></a>').join('、');
+      return '<h2>攻略链</h2><div class="muted">把「某人给你打上的记号」和「谁在等这个记号」接起来，就是一条能跟着走的线：先找谁、他给你什么、接着该去找谁。' +
+        '从源码里一共接出 ' + withPpl.length + ' 条有人物的线，最长 ' + (withPpl.length ? Math.max.apply(null, withPpl.map((c) => c.seq.length)) : 0) + ' 步。</div>' +
+        '<div class="note">这只是「记号接得上」的意思，不代表游戏里必须按这个顺序；有些记号只在一次登录里有效。看完整的一问一答，去<a href="#/mark">记号</a>页或<a href="#/line">剧情线</a>页。</div>' +
+        '<table><tr><th>从哪开始</th><th>几步</th><th>经过</th><th>靠什么记号</th><th></th></tr>' + rows.map((c) => {
+          return '<tr><td>' + (D.npcs[c.start] ? npcLink(c.start) : roomLink(c.start)) + '</td><td class="n">' + c.seq.length + ' 步<br><span class="muted">' + c.npcs + ' 个人</span></td>' +
+            '<td class="n">' + c.seq.map((f) => esc(walkName(f))).join(' → ') + '</td><td class="n">' + marksOf(c) + '</td>' +
+            '<td><a class="btn" href="#/walk/' + enc(c.start) + '">跟着走 →</a></td></tr>';
+        }).join('') + '</table>' + (withPpl.length > 40 ? '<p class="muted">另有 ' + (withPpl.length - 40) + ' 条</p>' : '') +
+        (roomsOnly.length ? section('只在房间之间接得上的（' + roomsOnly.length + ' 条）',
+          '<div class="muted">两头都是房间：走一趟、做个动作，下一个房间才认。多半是休息、过夜、阵法这类。</div>' +
+          '<table><tr><th>从哪开始</th><th>经过</th><th></th></tr>' + roomsOnly.slice(0, 30).map((c) =>
+            '<tr><td>' + roomLink(c.start) + '</td><td class="n">' + c.seq.map((f) => esc(walkName(f))).join(' → ') + '</td>' +
+            '<td><a class="btn" href="#/walk/' + enc(c.start) + '">看看 →</a></td></tr>').join('') + '</table>') : '');
+    }
+    const c = chains.find((x) => x.start === key);
+    if (!c) return notFound();
+    const steps = c.seq.map((f, i) => {
+      const n = D.npcs[f];
+      const mk = i ? c.via[i - 1] : '';
+      const why = i === 0 ? '<span class="muted">这条线的起点：没人先给他打上记号，所以从这里开始。</span>'
+        : (mk === c.via[i - 2] || (i > 1 && mk === c.via[i - 2])
+          ? '还是同一个记号 <a href="#/mark/' + enc(mk) + '"><code>' + esc(mk) + '</code></a>：从「' + esc(walkName(c.seq[i - 1])) + '」那儿带过来的，这里也要看它。'
+          : '因为在「' + esc(walkName(c.seq[i - 1])) + '」那里拿到了 <a href="#/mark/' + enc(mk) + '"><code>' + esc(mk) + '</code></a>，这里要看这个记号。');
+      const myset = (n ? Object.keys(D.markSrc || {}).filter((k) => (D.markSrc[k] || []).indexOf(f) >= 0 && ((D.markUse || {})[k] || []).length) : [])
+        .slice(0, 3);
+      return '<li><div class="wname">' + (n ? npcLink(f) : roomLink(f)) +
+        (n && n.fam ? ' <span class="muted">' + esc(n.fam.n) + (n.title ? ' · ' + esc(n.title) : '') + '</span>' : '') +
+        (n && n.rand ? ' <span class="muted">（名字随机）</span>' : '') + '</div>' +
+        '<div class="wrow">在哪：' + walkWhere(f) + '</div>' +
+        walkWhat(f).map((x) => '<div class="wrow">' + x + '</div>').join('') +
+        (myset.length ? '<div class="wrow">他打上的记号：' + myset.map((k) => '<a href="#/mark/' + enc(k) + '"><code>' + esc(k) + '</code></a>').join('、') + '</div>' : '') +
+        '<div class="wrow wwhy">' + why + '</div></li>';
+    }).join('');
+    return '<h2>攻略链：' + esc(walkName(c.start)) + ' 开始</h2>' +
+      '<div class="muted">一共 ' + c.seq.length + ' 步，经过 ' + c.npcs + ' 个人、' + (c.seq.length - c.npcs) + ' 个房间。</div>' +
+      '<ol class="walk">' + steps + '</ol>' +
+      '<div class="note">每一步的「在哪」都能直接带路；记号只在当次登录有效，中途下线可能就要重来。</div>' +
+      '<p><a class="btn" href="#/walk">← 全部攻略链</a></p>';
+  }
+
   function storyPage() {
     const all = storyList();
     const kindOf = (st) => (st.gifts && st.gifts.length ? '给东西' : (st.conds || st.cond || []).length ? '有条件' : '改状态');
@@ -2858,13 +2997,13 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', stats: '统计' };
+    story: 1, line: 1, mark: 1, walk: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', stats: '统计' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['me', '我的角色']] },
     { label: '江湖', items: [['atlas', '全景图'], ['place', '哪一带'], ['rooms', '地点'], ['check', '地图纠错'], ['gates', '进不去的地方']] },
-    { label: '人物', items: [['npcs', '人物'], ['fams', '门派'], ['tree', '师承'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网']] },
+    { label: '人物', items: [['npcs', '人物'], ['fams', '门派'], ['tree', '师承'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
     { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['gear', '装备'], ['make', '配药']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给']] },
     { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['fuben', '副本'], ['stats', '统计']] },
@@ -2897,6 +3036,7 @@
       case 'mark': html = markPage(key); break;
       case 'line': html = key ? linePage(key) : linesIndex(prm.get('f') === 'gap'); break;
       case 'net': html = netPage(key); break;
+      case 'walk': html = walkPage(key); break;
     case 'gates': html = gatesPage(); break;
       case 'stats': html = statsPage(); break;
       case 'pfm': html = pfmPage(f, page); break;

@@ -611,6 +611,19 @@ async function zjmudExtras(page, ctx) {
   const brk = await p2.evaluate(() => /断掉的地方/.test(document.querySelector('main').innerText));
   check('zjmud: wiki 线索网 lists dangling marks', brk, '');
 
+  await p2.evaluate(() => { location.hash = '#/walk'; });
+  const walkOk = await until(p2, () => /攻略链/.test(document.querySelector('main')?.innerText || ''), 12000);
+  const walkN = await p2.evaluate(() => document.querySelectorAll('main table tr').length);
+  const walkBtns = await p2.evaluate(() => document.querySelectorAll('main a.btn[href^="#/walk/"]').length);
+  check('zjmud: wiki 攻略链 stitches marks into a trail', walkOk && walkN > 8 && walkBtns > 3, walkN + ' 行 / ' + walkBtns + ' 条可跟');
+
+  const w2Href = await p2.evaluate(() => document.querySelector('main a.btn[href^="#/walk/"]')?.getAttribute('href') || '');
+  await p2.evaluate((h) => { location.hash = h; }, w2Href);
+  const w2Ok = await until(p2, () => /攻略链：/.test(document.querySelector('main')?.innerText || ''), 9000);
+  const w2Txt = await p2.evaluate(() => document.querySelector('main').innerText.replace(/\s+/g, ' '));
+  const w2Steps = await p2.evaluate(() => document.querySelectorAll('ol.walk > li').length);
+  check('zjmud: wiki 攻略链 walks step by step', w2Ok && w2Steps >= 2 && /在哪：/.test(w2Txt) && /记号/.test(w2Txt), w2Steps + ' 步');
+
   await p2.evaluate(() => { location.hash = '#/line/' + encodeURIComponent('/d/baituo/npc/jinhua'); });
   const mnOk = await until(p2, () => /他说的话里提到/.test(document.querySelector('main')?.innerText || ''), 9000);
   check('zjmud: wiki 剧情线 links to the people he mentions', mnOk, '');
