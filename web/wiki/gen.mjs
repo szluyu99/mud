@@ -7,6 +7,7 @@
 //   const data = await genWiki({ driverDir, mudlibDir, config: 'config.zj' });
 import fs from 'node:fs';
 import { recruitInfo } from './recruit.mjs';
+import { refIndex, itemOrigin, npcOrigin, skillStats, pfmStats, skillOrigin, toughTable } from './extra.mjs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
@@ -1021,6 +1022,26 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     }
   }
 
+  // ---------- 第二轮扫描（extra.mjs）：补来源、补数值 ----------
+  let tough = null, rules = null;
+  {
+    const refs = refIndex(mudlibDir);
+    const plainSrc = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe);
+    const pick = Object.fromEntries(Object.entries(items).filter(([, it]) => !plainSrc(it)));
+    // [类别, 引用者文件, 标题?]，前端按类别成句；空数组 = 全库没人引用（残留文件）
+    const pack = (o) => o.map((e) => (e.t ? [e.k, e.r, e.t] : [e.k, e.r]));
+    for (const [f, o] of Object.entries(itemOrigin(mudlibDir, refs, pick, () => false).origin)) items[f].orig = pack(o);
+    for (const [f, o] of Object.entries(npcOrigin(mudlibDir, refs, npcs))) npcs[f].orig = pack(o);
+    const skName2 = (k) => (skills[k] && skills[k].name) || k;
+    const ss = skillStats(mudlibDir, Object.keys(skills), skName2);
+    for (const [id, e] of Object.entries(ss)) skills[id].st = e;
+    for (const [id, e] of Object.entries(skillOrigin(mudlibDir, skills, skillsSrc, npcs, ss))) skills[id].orig = e;
+    const ps = pfmStats(mudlibDir, skills, skName2);
+    for (const [id, s] of Object.entries(skills)) for (const p of s.pfm) { const e = ps[id + '/' + p.id]; if (e) Object.assign(p, e); }
+    tough = toughTable(mudlibDir);
+    try { rules = JSON.parse(fs.readFileSync(path.join(HERE, 'rules.json'), 'utf8')); } catch (e) { rules = null; }
+  }
+
   // 每个场景：有哪些门派出没、谁给谁开过追杀单、这里有多少间房
   for (const f of Object.keys(npcs)) {
     const sn = roomScene((npcs[f].at || [])[0] || '');
@@ -1046,5 +1067,5 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   }
   help.sort((a, b) => a.k.localeCompare(b.k));
 
-  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, markSrc, markUse, markStep, roomActs, scenes, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help };
+  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, markSrc, markUse, markStep, roomActs, scenes, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help, tough, rules };
 }

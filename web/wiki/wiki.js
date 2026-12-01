@@ -89,6 +89,24 @@
     return (g ? g + '两黄金' : '') + (s ? s + '两白银' : '') + (c && !g ? c + '文铜钱' : '') || '—';
   };
   const TYPE = { martial: '武功', knowledge: '知识', art: '技艺' };
+  // 「出处」：源码里谁提到了这个文件（extra.mjs 的反查表）。[类别, 引用者, 标题?]
+  const ORIG_KIND = { quest: '任务奖励', story: '奇遇', event: '活动/系统发放', box: '宝箱礼包', fuben: '副本', npc: 'NPC 给/身上', sysnpc: '系统 NPC',
+    room: '房间里刷', item: '别的物品里出', spawn: '系统随机刷出', cmd: '指令里给', sys: '系统', other: '其它' };
+  function origRef(r) {
+    if (D.npcs[r]) return npcLink(r);
+    if (D.items[r]) return itemLink(r);
+    if (D.rooms[r]) return roomLink(r);
+    return '<code>' + esc(r) + '</code>';
+  }
+  function origHtml(orig, what) {
+    if (!orig) return '';
+    if (!orig.length) return '<div class="note">源码里<b>没有任何地方</b>会产生这' + (what || '件东西') + '：多半是改版留下的残留文件，正常游戏里拿不到（资料来源：全库反查）。</div>';
+    const g = {};
+    for (const [k, r, t] of orig) { const h = origRef(r) + (t ? '<span class="muted">「' + esc(t) + '」</span>' : ''); const L = (g[k] = g[k] || []); if (!L.includes(h)) L.push(h); }
+    return '<table class="orig">' + Object.entries(g).map(([k, list]) => '<tr><td class="n">' + esc(ORIG_KIND[k] || k) + '</td><td>' + list.join('、') + '</td></tr>').join('') +
+      '</table><p class="muted">这些是源码里提到它的地方（全库反查），不代表一定掉/一定给，具体看对应文件的条件。</p>';
+  }
+  const origWord = (orig) => (!orig ? '' : !orig.length ? '残留·拿不到' : (ORIG_KIND[orig[0][0]] || '其它'));
   const DIRS = { north: '北', south: '南', east: '东', west: '西', northeast: '东北', northwest: '西北', southeast: '东南', southwest: '西南',
     up: '上', down: '下', enter: '进', out: '出', northup: '北上', southup: '南上', eastup: '东上', westup: '西上',
     northdown: '北下', southdown: '南下', eastdown: '东下', westdown: '西下' };
@@ -360,7 +378,9 @@
     return '<h2>' + esc(s.name) + '</h2><div class="muted">' + esc(id) + ' · ' + esc(TYPE[s.type] || s.type) + '</div>' +
       section('门派', Object.keys(fams).length ? '<div class="tags">' + Object.keys(fams).map((n) => link('fam', n, n).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
       section('可以激发为', s.enable.length ? '<div class="tags">' + s.enable.map((e) => skLink(e).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
-      section('绝招', s.pfm.length ? '<table>' + s.pfm.filter((p) => p.name).map((p) => '<tr><td>' + esc(p.name) + '</td><td class="n"><code>' + esc(pfmCmd(s, p)) + '</code></td></tr>').join('') + '</table>' : '') +
+      section('学和练', skillGates(s)) +
+      section('招式数值（随等级解锁）', skillMoves(s)) +
+      section('绝招', s.pfm.length ? pfmTable(s) : '') +
       section('哪里学（能收徒的师父，按远近和等级）', s.teach.length ? (() => {
         const rows = s.teach.map(([f, lv]) => ({ f, lv, n: D.npcs[f], e: D.npcs[f] && D.npcs[f].at[0] ? near(D.npcs[f].at[0]) : null }))
           .sort((a, b) => (a.e ? a.e.n : 9999) - (b.e ? b.e.n : 9999) || b.lv - a.lv);
@@ -386,11 +406,7 @@
       })() : '') +
       section('秘籍', s.books.length ? '<table>' + s.books.map((b) => { const it = D.items[b]; return '<tr><td>' + itemLink(b) + '</td><td class="n">' + (it && it.book ? it.book.min + '→' + it.book.max + ' 级' : '') + '</td></tr>'; }).join('') + '</table>' : '') +
       (s.teach.length ? '<p class="muted"><a href="#/learnskill/' + enc(id) + '">我想学这门：谁收徒、差什么条件 →</a></p>' : '') +
-      (s.teach.length || s.books.length ? '' : (() => {
-        const src = (D.skillsSrc && D.skillsSrc[id]) || [];
-        return '<div class="note">这门功夫资料里既没有师父教、也没有秘籍可读，只能靠奇遇、任务或者自带。' +
-          (src.length ? '<br>源码里这几处会给：' + src.map((x) => '<code>' + esc(x) + '</code>').join('、') : '') + '</div>';
-      })()) +
+      (s.teach.length || s.books.length ? '' : section('怎么学到', skillOrigHtml(id, s))) +
       '<p class="muted">会这门功夫的人物共 ' + s.know + ' 个。</p>';
   }
 
@@ -680,7 +696,9 @@
         ((st.gifts || []).length ? '　给' + st.gifts.map((g) => (D.items[g] ? itemLink(g) : esc(g))).join('、') : '') +
         ((st.learn || []).length ? '　' + st.learn.join('、') : '') + '</td></tr>').join('') + '</table>' : '') +
       section('他会念叨的话', (n.chat || []).length ? '<div class="chats">' + n.chat.map((c) => '<div>「' + esc(c) + '」</div>').join('') + '</div>' : '') +
-      section('他常待的地方', (n.at.length ? '' : '<div class="note">资料里查不到他站在哪：可能是随机生成的 NPC，或者只在特定条件下出现。</div>') + showWhere(n.at) + atlasHint(n.at[0])) +
+      section('他常待的地方', (n.at.length ? '' : n.orig && n.orig.length ? '<div class="note">他不站在固定房间里，是被下面这些地方叫出来的：</div>' + origHtml(n.orig, '个人')
+        : '<div class="note">资料里查不到他站在哪，源码里也没有地方会把他叫出来：可能是改版残留，或者是巫师手动召唤的。</div>') + showWhere(n.at) + atlasHint(n.at[0])) +
+      section('强弱', npcPower(n)) +
       section('武功', skillTable(n.sk, n.map)) +
       section('出售', n.sell.length ? '<table>' + n.sell.map((i) => '<tr><td>' + itemLink(i) + '</td><td class="n">' + money(D.items[i] ? D.items[i].value : 0) + '</td></tr>').join('') + '</table>' : '') +
       section('身上带着', n.inv.length ? '<div class="tags">' + [...new Set(n.inv)].map((i) => itemLink(i).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
@@ -700,26 +718,32 @@
   const hasSource = (i) => !!((i.sold || []).length || (i.carried || []).length || (i.found || []).length ||
     (i.drop || []).length || (i.inner || []).length || i.recipe);
   function items(f, page) {
-    const opts = [['', '全部'], ['秘籍', '秘籍'], ['武器', '武器'], ['防具', '防具'], ['食物', '食物'], ['材料', '药材'], ['sold', '有卖'], ['nosrc', '来源不明']];
+    const opts = [['', '全部'], ['秘籍', '秘籍'], ['武器', '武器'], ['防具', '防具'], ['食物', '食物'], ['材料', '药材'], ['sold', '有卖'], ['nosrc', '来源不明'], ['traced', '反查到出处'], ['orphan', '残留·拿不到']];
     let es = Object.entries(D.items);
     if (f === 'sold') es = es.filter(([, i]) => (i.sold || []).length);
     else if (f === '材料') es = es.filter(([, i]) => i.use && i.use.length);
     else if (f === 'nosrc') es = es.filter(([, i]) => !hasSource(i));
+    else if (f === 'traced') es = es.filter(([, i]) => i.orig && i.orig.length);
+    else if (f === 'orphan') es = es.filter(([, i]) => i.orig && !i.orig.length);
     else if (f) es = es.filter(([, i]) => itemKind(i) === f);
     es.sort(byName);
+    const oT = Object.values(D.items).filter((i) => i.orig && i.orig.length).length, oO = Object.values(D.items).filter((i) => i.orig && !i.orig.length).length;
     const note = f === 'nosrc'
-      ? '<p class="muted">这 ' + es.length + ' 样东西在源码里查不到固定出处：多半是随机掉落、任务奖励，或者比武、帮会、副本这类特定场合才有。药材类的用途已经列在「药材」里。</p>'
+      ? '<p class="muted">这 ' + es.length + ' 样东西没有商店、没人带、地上也捡不到。全库反查后：<a href="#/items?f=traced">' + oT + ' 件找到了出处</a>（任务奖励、宝箱、奇遇、副本…），<a href="#/items?f=orphan">' + oO + ' 件没有任何地方产生</a>（改版残留，游戏里拿不到）。</p>'
+      : f === 'traced' ? '<p class="muted">这些东西没有固定出处，但源码里有地方会给出来。右边是最主要的一类，点进去看全部。</p>'
+      : f === 'orphan' ? '<p class="muted">全库没有任何文件会产生这些东西：多半是改版残留、测试物品、或者被注释掉的功能。查到了也不用去找。</p>'
       : '';
     const dup = {};
     for (const [, i] of Object.entries(D.items)) dup[i.name] = (dup[i.name] || 0) + 1;
     const solN = es.filter(([, i]) => (i.sold || []).length).length;
     return '<div class="phead"><h2>物品</h2><div class="muted">从武器、秘籍到一块干粮都在这里；点进去能看到谁卖、谁身上带着、谁倒下会掉。</div></div>' +
       chips(opts, f, '#/items') + pline('筛出 <b>' + es.length + '</b> 件（有人卖 <b>' + solN + '</b> 件），按名字排。') + note + listPage(es, '#/items' + (f ? '?f=' + enc(f) : ''), page, ([k, i]) =>
-      row('#/item/' + enc(k), i.name + (dup[i.name] > 1 ? ' <span class="muted">×' + dup[i.name] + '</span>' : ''), itemKind(i) + (i.use && i.use.length ? ' · 药材' : ''),
-        (i.value ? money(i.value) : '') + (WHERE_OF(i) ? ' · ' + WHERE_OF(i) : (!hasSource(i) ? ' · 来源不明' : ''))));
+      row('#/item/' + enc(k), i.name + (dup[i.name] > 1 ? ' ×' + dup[i.name] : ''), itemKind(i) + (i.use && i.use.length ? ' · 药材' : ''),
+        (i.value ? money(i.value) : '') + (WHERE_OF(i) ? ' · ' + WHERE_OF(i) : (i.orig ? ' · ' + origWord(i.orig) : !hasSource(i) ? ' · 来源不明' : ''))));
   }
   const propList = (p) => Object.entries(p || {}).filter(([, v]) => typeof v === 'number' && v).map(([k, v]) => '<span class="tag">' + esc((D.skills[k] ? skName(k) : PROP[k] || k) + ' ' + (v > 0 ? '+' : '') + v) + '</span>').join('');
-  const PROP = { damage: '伤害', armor: '防御', dodge: '躲闪', parry: '招架', attack: '命中' };
+  const PROP = { damage: '伤害', armor: '防御', dodge: '躲闪', parry: '招架', attack: '命中', per: '容貌', warm: '保暖', personality: '性格', int: '悟性', str: '膂力', con: '根骨', dex: '身法',
+    kar: '福缘', max_qi: '气血上限', max_jing: '精上限', max_neili: '内力上限', unarmed_damage: '空手伤害', reduce_poison: '抗毒', pin: '针' };
   function item(f) {
     const i = D.items[f];
     if (!i) return notFound();
@@ -759,7 +783,8 @@
         return row('#/item/' + enc(mf), m ? m.name : mf, r ? r.herbs.length + ' 味药材' : '', r ? reqText(r) : '');
       })) : '') +
       showWhere(i.found, '地上能捡到') +
-      (!hasSource(i) ? '<p class="muted">' + (i.use && i.use.length
+      (i.orig ? section('从哪来（源码反查）', origHtml(i.orig)) : '') +
+      (!hasSource(i) && !i.orig ? '<p class="muted">' + (i.use && i.use.length
         ? '这是配药用的药材：能配 ' + i.use.length + ' 种药，详见下面的「能配什么药」。'
         : (itemKind(i) === '秘籍' ? '这本秘籍查不到固定出处：多半是某个 NPC 身上、任务奖励或者特殊场合才拿得到。'
           : (itemKind(i) === '武器' || itemKind(i) === '防具') ? '这件装备查不到固定出处：一般是随机掉落或任务奖励，偶尔是某个高手的随身之物。'
@@ -990,6 +1015,153 @@
       });
   }
 
+
+  // ---------- 武功：来源、门槛、招式数值、绝招 ----------
+  const SK_WHY = {
+    story: ['奇遇', '这门功夫要靠奇遇（传奇故事）随机找上门，碰上了就会。'],
+    item: ['读物品', '读/吃下某样东西就会。'],
+    gift: ['任务/物品给', '没有师父教，源码里只有下面这些地方会直接给。'],
+    part: ['另一门功夫的一部分', '它是另一门武功里的一路（比如降龙十八掌的一掌、六脉神剑的一脉），练那门功夫就有。'],
+    base: ['自创武功用', '自创武功（create/invent）时可以选它做底子，一般不单独学。'],
+    know: ['知识', '知识类，靠读书或自己领悟，没有固定师父。'],
+    npc: ['只有 NPC 会', '只有 NPC 身上有，源码里没有给玩家的地方：玩家学不到。'],
+    none: ['拿不到', '源码里找不到任何给玩家、也没有 NPC 会的地方：多半是残留或未完成的武功。'],
+  };
+  function skillOrigHtml(id, s) {
+    const o = s.orig;
+    const src = (D.skillsSrc && D.skillsSrc[id]) || [];
+    if (!o) return '<div class="note">这门功夫资料里既没有师父教、也没有秘籍可读。' + (src.length ? '<br>源码里这几处会给：' + src.map((x) => origRef(x)).join('、') : '') + '</div>';
+    const [, txt] = SK_WHY[o.why] || ['', ''];
+    let body = '<div class="note"><b>' + esc((SK_WHY[o.why] || [''])[0]) + '</b>：' + esc(txt) + '</div>';
+    if (o.from && o.from.length) body += '<table class="orig">' + o.from.map((x) => '<tr><td>' + origRef(x.r) + (x.t ? ' <span class="muted">「' + esc(x.t) + '」</span>' : '') + '</td></tr>').join('') + '</table>';
+    if (o.par && o.par.length) body += '<p>属于：' + o.par.map((x) => skLink(x)).join('、') + '</p>';
+    if (o.npc && o.npc.length) body += '<p class="muted">会这门功夫的 NPC：' + o.npc.map((x) => npcLink(x)).join('、') + '</p>';
+    return body;
+  }
+  function skillGates(s) {
+    const st = s.st;
+    if (!st || !(st.learn || st.prac || st.cost)) return '';
+    const C = { qi: '气血', jing: '精', neili: '内力', jingli: '精力' };
+    return kv([['学的门槛', st.learn ? esc(st.learn.join('；')) : '<span class="muted">资料里没写</span>'],
+      ['练的门槛', st.prac ? esc(st.prac.join('；')) : ''],
+      ['练一次花', st.cost ? esc(Object.entries(st.cost).map(([k, v]) => (C[k] || k) + ' ' + v).join('、')) : ''],
+      ['特效', st.hit ? '命中时有额外效果（源码 hit_ob）' : '']]) +
+      '<p class="muted">门槛从源码 valid_learn / practice_skill 读出来；「（有效）」指激发后的有效等级，不带的指这门本身的等级。</p>';
+  }
+  function skillMoves(s) {
+    const a = (s.st && s.st.act) || [];
+    if (!a.length) return '';
+    const cols = ['damage', 'force', 'attack', 'dodge', 'parry'].filter((k) => a.some((x) => x[k] != null));
+    const H = { damage: '伤害', force: '力道', attack: '命中', dodge: '躲闪', parry: '招架' };
+    const best = {};
+    for (const k of cols) best[k] = Math.max(...a.map((x) => x[k] || 0));
+    return '<div class="tw"><table class="moves"><thead><tr><th class="n">等级</th><th>招式</th>' + cols.map((k) => '<th class="n">' + H[k] + '</th>').join('') + '<th>伤害类型</th></tr></thead><tbody>' +
+      a.map((x) => '<tr><td class="n">' + (x.lvl || 0) + '</td><td>' + esc(x.n || '—') + '</td>' +
+        cols.map((k) => '<td class="n' + (x[k] === best[k] && best[k] ? ' hi' : '') + '">' + (x[k] == null ? '' : x[k]) + '</td>').join('') + '<td>' + esc(x.t || '') + '</td></tr>').join('') +
+      '</tbody></table></div><p class="muted">等级到了就会解锁那一招，出招时从已解锁的招里随机挑（越高级的越容易挑中）。数值是加成，不是最终伤害，最终伤害见<a href="#/rules">规则</a>页。</p>';
+  }
+  function pfmTable(s) {
+    return '<table class="pfm">' + s.pfm.filter((p) => p.name).map((p) => {
+      const bits = [];
+      if (p.req && p.req.length) bits.push('要：' + esc(p.req.join('；')));
+      const cost = [];
+      if (p.neili) cost.push('耗内力 ' + p.neili);
+      if (p.busy) cost.push('自己忙乱 ' + p.busy + ' 回合');
+      if (p.tbusy) cost.push('对方忙乱 <code>' + esc(p.tbusy) + '</code>');
+      if (cost.length) bits.push(cost.join(' · '));
+      if (p.hit) bits.push('命中判定 <code>' + esc(p.hit) + '</code>');
+      if (p.dmg) bits.push('伤害 <code>' + esc(p.dmg) + '</code>');
+      if (p.once) bits.push('<span class="muted">' + esc(p.once) + '</span>');
+      if (p.need) bits.push('<span class="muted">玩家要先学会这招（师父传授或奇遇）才能用</span>');
+      return '<tr><td><b>' + esc(p.name) + '</b><br><code>' + esc(pfmCmd(s, p)) + '</code></td><td>' + (bits.join('<br>') || '<span class="muted">资料里没写</span>') + '</td></tr>';
+    }).join('') + '</table><p class="muted">ap/dp 是双方相关武功的有效等级，公式原样照抄源码；更多解释见<a href="#/rules">规则</a>页。</p>';
+  }
+
+  // ---------- NPC 强弱：游戏里 look 给的评价 ----------
+  function toughOf(exp) {
+    const T = D.tough;
+    if (!T) return '';
+    if (exp < 500) return T.desc[0];
+    for (let i = 0; i < T.desc.length - 1; i++) if (exp >= T.exp[i] && exp < T.exp[i + 1]) return T.desc[i + 1];
+    return T.desc[T.desc.length - 1];
+  }
+  const toughIdx = (exp) => { const T = D.tough; if (!T) return 0; const d = toughOf(exp); return T.desc.indexOf(d); };
+  function npcPower(n) {
+    if (!D.tough || !n.exp) return '';
+    const top = Object.entries(n.sk || {}).filter(([k]) => D.skills[k] && D.skills[k].type === 'martial').sort((a, b) => b[1] - a[1]).slice(0, 3);
+    const rank = Object.values(D.npcs).filter((x) => x.exp > n.exp).length + 1;
+    return kv([['游戏里看他', '<b>' + esc(toughOf(n.exp)) + '</b>（look 他时显示的评价，第 ' + (toughIdx(n.exp) + 1) + ' / ' + D.tough.desc.length + ' 档）'],
+      ['经验排名', '全部 ' + Object.keys(D.npcs).length + ' 个 NPC 里第 ' + rank + ' · <a href="#/power?b=' + toughIdx(n.exp) + '">同档的人</a>'],
+      ['最拿手', top.map(([k, v]) => skLink(k) + ' ' + v).join('、')]]);
+  }
+  function powerPage(b) {
+    const T = D.tough;
+    if (!T) return '<h2>强弱</h2><p class="muted">这版数据里没读到评价表。</p>';
+    const all = Object.entries(D.npcs).filter(([, n]) => n.exp > 0);
+    const buckets = T.desc.map(() => []);
+    for (const e of all) buckets[toughIdx(e[1].exp)].push(e);
+    const bi = b === '' || b == null ? -1 : +b;
+    const head = '<h2>NPC 强弱</h2><div class="muted">按游戏里 look 一个人时给的评价分档（cmds/std/look.c 的表，只看经验），一共 ' + T.desc.length + ' 档。经验区间是游戏代码里写死的，看人前心里有个数。</div>';
+    if (bi < 0) {
+      return head + '<table><thead><tr><th class="n">档</th><th>评价</th><th class="n">经验从</th><th class="n">人数</th><th>代表人物</th></tr></thead><tbody>' +
+        T.desc.map((d, i) => {
+          const list = buckets[i].sort((x, y) => y[1].exp - x[1].exp);
+          return '<tr><td class="n">' + (i + 1) + '</td><td><a href="#/power?b=' + i + '">' + esc(d) + '</a></td><td class="n">' + (i ? (T.exp[i - 1] || 0).toLocaleString() : '0') + '</td><td class="n">' + list.length + '</td><td>' +
+            list.slice(0, 4).map(([f]) => npcLink(f)).join('、') + '</td></tr>';
+        }).join('') + '</tbody></table>' +
+        (() => {
+          // 源码表里有笔误（某一档经验比下一档还大），游戏照着这张表判，于是有些档永远没人；把这个说清楚
+          const bad = [];
+          for (let i = 0; i + 1 < T.exp.length; i++) if (T.exp[i] > T.exp[i + 1]) bad.push(i);
+          return '<p class="muted">人数为 0 的档不是没收录：游戏代码里的经验表有笔误' + (bad.length ? '（' + bad.map((i) => '第 ' + (i + 1) + ' 项写成 ' + T.exp[i].toLocaleString()).join('、') + '）' : '') +
+            '，按顺序判的时候前面的档把后面的范围吞掉了。游戏里 look 出来就是这个结果，百科照实写。</p>';
+        })();
+    }
+    const list = (buckets[bi] || []).sort((x, y) => y[1].exp - x[1].exp);
+    return head + '<h3>' + esc(T.desc[bi] || '') + '（' + list.length + ' 人）</h3><table><thead><tr><th>人物</th><th>门派</th><th class="n">经验</th><th class="n">气血</th><th class="n">内力</th><th>在哪</th></tr></thead><tbody>' +
+      list.slice(0, 200).map(([f, n]) => '<tr><td>' + npcLink(f) + '</td><td>' + (n.fam ? esc(n.fam.n) : '') + '</td><td class="n">' + n.exp.toLocaleString() + '</td><td class="n">' + (n.qi || '') + '</td><td class="n">' + (n.neili || '') + '</td><td>' + (n.at[0] ? roomLink(n.at[0]) : '<span class="muted">不固定</span>') + '</td></tr>').join('') +
+      '</tbody></table><p><a class="btn" href="#/power">← 全部分档</a></p>';
+  }
+
+  // ---------- 装备：同部位对比 ----------
+  const SLOT = { head: '头', neck: '颈', cloth: '衣服', armor: '护甲', surcoat: '披风', waist: '腰', wrists: '腕', shield: '盾', finger: '戒指', hands: '手', boots: '鞋', feet: '鞋', pants: '裤', leg: '腿', bandage: '绷带' };
+  function slotPage(slot) {
+    const isW = slot && slot.startsWith('w:');
+    const key = isW ? slot.slice(2) : slot;
+    const all = Object.entries(D.items).filter(([, i]) => isW ? (i.skt === key && i.dmg && (i.dmg[0] || i.dmg[1])) : (i.at === key || (key === 'boots' && i.at === 'feet')));
+    const slots = {};
+    for (const i of Object.values(D.items)) { if (i.at && i.arm != null) { const k = i.at === 'feet' ? 'boots' : i.at; slots[k] = (slots[k] || 0) + 1; } }
+    const wts = {};
+    for (const i of Object.values(D.items)) if (i.skt && i.dmg && (i.dmg[0] || i.dmg[1])) wts[i.skt] = (wts[i.skt] || 0) + 1;
+    const nav = '<div class="chips">' + Object.entries(slots).sort((a, b) => b[1] - a[1]).map(([k, n]) => '<a class="' + (!isW && k === key ? 'on' : '') + '" href="#/slot/' + k + '">' + esc(SLOT[k] || k) + ' ' + n + '</a>').join('') + '</div>' +
+      '<div class="chips">' + Object.entries(wts).sort((a, b) => b[1] - a[1]).map(([k, n]) => '<a class="' + (isW && k === key ? 'on' : '') + '" href="#/slot/w:' + k + '">' + esc(D.skills[k] ? skName(k) : PROP[k] || k) + ' ' + n + '</a>').join('') + '</div>';
+    const head = '<h2>装备对比</h2><div class="muted">同一个部位/同一类兵器放一起比。数值直接来自物品文件里的 armor_prop / weapon_prop；「从哪来」先看商店、身上、掉落，没有的再看源码反查。</div>' + nav;
+    if (!slot) return head + '<p class="muted">先选一个部位或兵器类别。</p>';
+    const props = new Set();
+    for (const [, i] of all) for (const [k, v] of Object.entries(Object.assign({}, i.ap || {}, i.wp || {}))) if (typeof v === 'number' && v && k !== 'armor' && k !== 'damage') props.add(k);
+    const pc = [...props].slice(0, 6);
+    const score = (i) => (isW ? Math.max(i.dmg[0] || 0, i.dmg[1] || 0) : (i.arm || 0));
+    all.sort((a, b) => score(b[1]) - score(a[1]) || (a[1].w || 0) - (b[1].w || 0));
+    const from = (i) => (i.sold.length ? npcName(i.sold[0]) + ' 卖' : i.drop.length ? npcName(i.drop[0]) + ' 掉' : i.carried.length ? npcName(i.carried[0]) + ' 身上' : i.found.length ? '地上能捡' : i.orig ? origWord(i.orig) : '没写来源');
+    return head + '<div class="tw"><table class="slot"><thead><tr><th>名字</th><th class="n">' + (isW ? '伤害' : '防御') + '</th>' + pc.map((k) => '<th class="n">' + esc(D.skills[k] ? skName(k) : PROP[k] || k) + '</th>').join('') +
+      '<th class="n">重</th><th class="n">值</th><th>从哪来</th></tr></thead><tbody>' +
+      all.map(([f, i], idx) => '<tr' + (idx === 0 ? ' class="top"' : '') + '><td>' + itemLink(f) + '</td><td class="n">' + score(i) + '</td>' +
+        pc.map((k) => { const v = (i.ap || {})[k] || (i.wp || {})[k]; return '<td class="n">' + (typeof v === 'number' && v ? (v > 0 ? '+' : '') + v : '') + '</td>'; }).join('') +
+        '<td class="n">' + (i.w || 0) + '</td><td class="n">' + (i.value || 0) + '</td><td>' + esc(from(i)) + '</td></tr>').join('') + '</tbody></table></div>';
+  }
+
+  // ---------- 规则（rules.json，源码读出来的公式） ----------
+  function rulesPage() {
+    const R = D.rules;
+    if (!R || !R.sections) return '<h2>规则</h2><p class="muted">这版数据里还没有规则页。</p>';
+    const CONF = { '源码直读': 'ok', '推导': 'mid', '不全': 'low' };
+    return '<h2>规则与公式</h2><div class="muted">战斗、成长、属性、内力、死亡这些「游戏里看不到但一直在算」的规则，从源码里读出来的。每条后面写了出处（文件:行号）和可信度：<b>源码直读</b>＝照抄代码；<b>推导</b>＝从几处代码拼出来；<b>不全</b>＝只看到一部分。</div>' +
+      R.sections.map((sec) => '<h3 id="r-' + esc(sec.id) + '">' + esc(sec.title) + '</h3>' + sec.items.map((it) =>
+        '<div class="rule"><div class="rh"><b>' + esc(it.t) + '</b><span class="conf ' + (CONF[it.conf] || 'mid') + '">' + esc(it.conf || '推导') + '</span></div>' +
+        '<div class="rt">' + esc(it.text).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\n/g, '<br>') + '</div>' +
+        ((it.src || []).length ? '<div class="rs">出处：' + it.src.map((x) => '<code>' + esc(x) + '</code>').join(' ') + '</div>' : '') + '</div>').join('')).join('');
+  }
+
   // ---------- 装备 ----------
   function gearPage(f, page) {
     const W = [], A = [];
@@ -1010,10 +1182,10 @@
     const bestW = W.slice().sort((a, b) => b.v - a.v)[0], bestA = A.slice().sort((a, b) => b.v - a.v)[0];
     return chips(kinds, f, '#/gear') +
       '<div class="muted">' + W.length + ' 件兵器、' + A.length + ' 件防具。伤害最高的兵器：' + (bestW ? itemLink(bestW.k) + '（' + bestW.v + '）' : '—') +
-      '；防御最高的防具：' + (bestA ? itemLink(bestA.k) + '（' + bestA.v + '）' : '—') + '。</div>' +
+      '；防御最高的防具：' + (bestA ? itemLink(bestA.k) + '（' + bestA.v + '）' : '—') + '。<a href="#/slot/cloth">按部位对比 →</a></div>' +
       listPage(es, '#/gear' + (f ? '?f=' + f : ''), page, (e) => {
         const i = e.i;
-        const from = (i.sold && i.sold.length) ? npcName(i.sold[0]) + ' 卖' : (i.drop && i.drop.length) ? npcName(i.drop[0]) + ' 掉' : (i.found && i.found.length) ? '地上能捡' : '没写来源';
+        const from = (i.sold && i.sold.length) ? npcName(i.sold[0]) + ' 卖' : (i.drop && i.drop.length) ? npcName(i.drop[0]) + ' 掉' : (i.found && i.found.length) ? '地上能捡' : i.orig ? origWord(i.orig) : '没写来源';
         return row('#/item/' + enc(e.k), i.name, e.t + ' ' + e.v + (i.skt ? ' · ' + skName(i.skt) : ''),
           '重 ' + (i.w || 0) + ' · 值 ' + (i.value || 0) + ' · ' + from);
       });
@@ -2997,17 +3169,17 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', stats: '统计' };
+    story: 1, line: 1, mark: 1, walk: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['me', '我的角色']] },
     { label: '江湖', items: [['atlas', '全景图'], ['place', '哪一带'], ['rooms', '地点'], ['check', '地图纠错'], ['gates', '进不去的地方']] },
-    { label: '人物', items: [['npcs', '人物'], ['fams', '门派'], ['tree', '师承'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
-    { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['gear', '装备'], ['make', '配药']] },
+    { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['tree', '师承'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
+    { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['gear', '装备'], ['slot', '装备对比'], ['make', '配药']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给']] },
     { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['fuben', '副本'], ['stats', '统计']] },
-    { label: '资料', items: [['start', '新手指引'], ['help', '帮助'], ['about', '关于']] },
+    { label: '资料', items: [['start', '新手指引'], ['rules', '规则'], ['help', '帮助'], ['about', '关于']] },
   ];
   let TABS_CUR = '';
   const TAB_OF = { skill: 'skills', fam: 'fams', npc: 'npcs', item: 'items', room: 'rooms', region: 'rooms' };
@@ -3041,6 +3213,9 @@
       case 'stats': html = statsPage(); break;
       case 'pfm': html = pfmPage(f, page); break;
       case 'gear': html = gearPage(f, page); break;
+      case 'slot': html = slotPage(key); break;
+      case 'power': html = powerPage(prm.get('b')); break;
+      case 'rules': html = rulesPage(); break;
       case 'shops': html = key ? shopsPage(key, page) : shopsPage('', page); break;
       case 'learn': html = key ? learnFam(key) : learnPage(''); break;
       case 'learnskill': html = learnPage(key); break;

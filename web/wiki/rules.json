@@ -1,0 +1,595 @@
+{
+  "sections": [
+    {
+      "id": "combat",
+      "title": "战斗",
+      "items": [
+        {
+          "t": "攻防值 AP / DP / PP 是怎么算出来的",
+          "text": "战斗不直接比技能等级，而是先换算成一个「力」值：\n\n【技能力】敌方技能等级记 L（若你 enable 了特殊武功，L 会等于特殊武功等级，见 query_skill 的叠加）\nL <= 500 时： 力 = L*L*L / 10000\nL > 500 时：  力 = L*L/10000*L（同样的三次方，写法不同）\n再加上「经验带来的力」valid_power(combat_exp)：\n经验 < 200万： 经验/1000\n200万~300万： 2000 + (经验-200万)/10000\n> 300万：     2100 + (经验-300万)/2000\n\n【AP 攻击力】 = (技能力 + 经验力) / 30 * 膂力\n【DP 闪避力】 = (技能力 + 经验力) / 30 * 身法\n【PP 招架力】 = (技能力 + 经验力) / 30 * 身法（同 DP 的算法，只是用招架技能）\n\n所以「膂力」直接乘在 AP 上，「身法」直接乘在 DP/PP 上，技能等级是三次方增长、经验是线性增长。举例：轻功 200 级、经验 100 万、身法 30 —— 技能力 = 200^3/10000 = 800，经验力 = 1000，合计 1800，DP = 1800/30*30 = 1800。",
+          "src": [
+            "adm/daemons/combatd.c:253",
+            "adm/daemons/combatd.c:295",
+            "adm/daemons/combatd.c:300",
+            "adm/daemons/combatd.c:304",
+            "adm/daemons/combatd.c:309",
+            "adm/daemons/combatd.c:240"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "命不命中：先掷闪避，再掷招架",
+          "text": "每一招按顺序判两次：\n1) 闪避：random(AP + DP) 落在 DP 那一侧 -> 被闪开，伤害 -1，这一招彻底落空。也就是说闪避概率 = DP / (AP + DP)，双方力值相等时正好一半。\n2) 闪不掉才判招架：random(AP + PP) 落在 PP 那一侧 -> 被招架，伤害 -2。概率同样是 PP / (AP + PP)。\n3) 都失败才算打中。\n\n两个隐藏修正：\n- 被攻击者处于 busy（忙乱）时，DP 和 PP 都直接除以 3，所以「打busy的人」几乎必中。\n- 双方兵器不匹配时招架值有 ±10 的技能等级修正：对方拿着兵器而你没拿 -> +10 级；你拿着兵器而对方空手 -> -10 级。\n- 装备了特殊轻功/招架武功，会再乘上该武功自己的 query_effect_dodge / query_effect_parry 百分比加成。",
+          "src": [
+            "adm/daemons/combatd.c:461",
+            "adm/daemons/combatd.c:451",
+            "adm/daemons/combatd.c:527",
+            "adm/daemons/combatd.c:535",
+            "adm/daemons/combatd.c:529",
+            "adm/daemons/combatd.c:520",
+            "adm/daemons/combatd.c:524"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "一次命中的伤害怎么堆出来",
+          "text": "打中之后按这个顺序加：\n\n1) 基础伤害 = 兵器伤害（空手则是 apply/unarmed_damage）。兵器上的 weapon_prop/damage 在 wield 时会加到人物临时属性上。\n2) 随机波动：伤害 = (伤害 + random(伤害)) / 2，平均只剩原来的 3/4。\n3) 招式本身：若该招式写了 damage 百分比，伤害 += 招式damage% × 伤害。\n4) 力量：伤害加成（damage_bonus）初始 = 你的膂力 query_str()。\n5) 加力（jiali）：见下一条。\n6) 招式 force 百分比：伤害加成 += 招式force% × 伤害加成。\n7) 合成：伤害 += (伤害加成 + random(伤害加成)) / 3 —— 膂力大约每 3 点折算 1 点伤害。\n\n之后还有武功的 hit_ob、兵器特技、护甲 valid_damage 依次改写伤害，最后才落到气血上。所以「兵器 damage」和「膂力」是两个独立的伤害来源，而已学招式的 damage/force 百分比是全局乘数。",
+          "src": [
+            "adm/daemons/combatd.c:584",
+            "adm/daemons/combatd.c:589",
+            "adm/daemons/combatd.c:590",
+            "adm/daemons/combatd.c:593",
+            "adm/daemons/combatd.c:639",
+            "adm/daemons/combatd.c:643",
+            "inherit/weapon/sword.c:15",
+            "feature/equip.c:166"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "伤害和创伤有软上限（超过 200 / 400 就大幅缩水）",
+          "text": "算完的伤害在落地前会被「压缩」两次，这是很多人觉得「练到后面涨不动」的原因：\n\n伤害 > 400： 伤害 = (伤害 - 400) / 4 + 300\n伤害 200~400：伤害 = (伤害 - 200) / 2 + 200\n创伤（wounded，砍上限的伤）用同一套公式。\n\n意思是：一刀 400 点以内是原样，400~800 只能再多吃 1/4，超过 800 的部分每 4 点才换 1 点。举例：算出来 1000 点伤害，实际 = (1000-400)/4+300 = 450。\n\n之后还会减去护甲：PVP 时 damage = (damage - 对方护甲/4 - 对方护体) × 70%；PVE 时 damage -= 护甲/4 + 护体。创伤在 PVP 时 × 60%。最低保留 1 点。\n\n另外：外伤（wounded）只有在你拿着兵器、或者 1/3 概率时才会造成，所以空手打人很难砍对方上限。",
+          "src": [
+            "adm/daemons/combatd.c:781",
+            "adm/daemons/combatd.c:789",
+            "adm/daemons/combatd.c:809",
+            "adm/daemons/combatd.c:2173",
+            "adm/daemons/combatd.c:2174",
+            "adm/daemons/combatd.c:2184",
+            "adm/daemons/combatd.c:2201"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "加力 jiali 到底加多少伤害",
+          "text": "jiali 不是「每点加一点伤害」，它走的是一个内力对撞公式：\n\n额外伤害 = 己方内力/20 + jiali - 对方内力/24\n（己方内力、对方内力都先截断到各自 max_neili 以内）\n\n然后：\n- 再减去对方的 apply/armor_vs_force（抗内力）。\n- 最后被「内功等级」随机封顶：若 random(你的内功等级) < 伤害，就只取这个随机值。\n\n结论：jiali 的实际收益大约在「内功等级」这个量级上下浮动，且对方内力越高你越吃亏；如果算出来是负数，还可能被对方「内力反震」反伤（空手且你的内功等级低于对方时，你会吃到 4 倍反震伤害）。\n\njiali 上限 = 内功等级 / 2（enforce max 就是取这个值）。设 jiali 时还会先判断 你的内力 > jiali，内力不够就这一招不加成。",
+          "src": [
+            "adm/daemons/combatd.c:615",
+            "inherit/skill/force.c:45",
+            "inherit/skill/force.c:79",
+            "inherit/skill/force.c:82",
+            "inherit/skill/force.c:47",
+            "cmds/skill/enforce.c:23",
+            "cmds/skill/enforce.c:29"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "暴击和性格加成",
+          "text": "【暴击】己方 gain/2ap（暴击）减对方 gain/2dp（抗暴），差值为正时，若差值 > random(150) 就打出「会心一击」，伤害直接 ×2。所以暴击差 150 以上基本必暴。\n\n【性格】先天性格在战斗里有真实数值影响：\n- 阴险奸诈：AP × 1.2（伤害前先加 20% 攻击力）\n- 心狠手辣：造成的伤害 +20%\n- 光明磊落：受到的创伤 -20%（PVP 和 do_respond 里都算了）\n- 狡黠多变：busy 值有 40% 概率 -1（random(10)<4）\n\n另外战斗中有「怒气」值（craze），挨打会累积，怒时额外伤害会加进来；光明磊落怒气上限 7000、心狠手辣 5000，其它性格没有怒气。",
+          "src": [
+            "adm/daemons/combatd.c:799",
+            "adm/daemons/combatd.c:439",
+            "adm/daemons/combatd.c:776",
+            "adm/daemons/combatd.c:794",
+            "feature/action.c:11",
+            "clone/user/user.c:991",
+            "clone/user/user.c:998"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "busy（忙乱）是战斗的核心资源",
+          "text": "busy 是一个整数计数器，每过一次心跳（heart_beat）减 1，减到 0 才能再动。\n\n关键规则：\n- 目标处于 busy 或已经倒地时，你这一回合必定出手（TYPE_QUICK），不需要掷膂力。\n- 目标不 busy 时，要先掷：你的膂力 > random(对方膂力 × 3/4) 才主动进攻；掷不过就进入「守势」白白过一回合。这是很多人发现「明明等级高却不还手」的原因——膂力不够。\n- 打中一个正在 busy 的人，会 interrupt_me(2+random(2))，也就是把对方的 busy 削掉 2~3 点。\n- busy 中的人 DP / PP 都只算三分之一，等于挨打。\n- 招式（perform）自己设置的 busy 动辄 10 点以上，所以放完大招期间非常危险。\n\n心跳间隔 2 秒（config 的 heartbeat interval msec : 2000），所以 1 点 busy ≈ 2 秒。",
+          "src": [
+            "feature/action.c:18",
+            "feature/action.c:51",
+            "adm/daemons/combatd.c:1217",
+            "adm/daemons/combatd.c:1232",
+            "adm/daemons/combatd.c:851",
+            "adm/daemons/combatd.c:451",
+            "config.zj:35"
+          ],
+          "conf": "源码直读"
+        }
+      ]
+    },
+    {
+      "id": "growth",
+      "title": "成长",
+      "items": [
+        {
+          "t": "打架能拿到的经验和潜能是「一点一点」的",
+          "text": "打斗本身只给很小的即时奖励，大头来自任务：\n\n- 闪开比你强的对手：random(int) > 14 时 +1 经验（combat_exp），并 +1 点该轻功熟练度；条件是对方经验 < 2000万 且 对方经验 < 你的经验。\n- 打中比你强的对手：random(int) > 12 且 你的潜能未满 时，+1 潜能、+1 熟练度；对方的额外奖励计数 += 你的 mud_age/86400（也就是按你的角色天数加权）。\n- 招架成功：同上，+1 经验、+1 熟练度。\n\n注意第一、三条要求「对手经验比你低」才加经验——打比自己强的才吃经验，打弱者只能练熟练度。经验硬上限 2000 万（EXP_LIMIT），到顶后躲闪/招架不再给经验。",
+          "src": [
+            "adm/daemons/combatd.c:35",
+            "adm/daemons/combatd.c:478",
+            "adm/daemons/combatd.c:502",
+            "adm/daemons/combatd.c:565"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "技能等级的硬上限：等级三次方 / 10 不能超过经验",
+          "text": "这是全游戏最重要的一条公式，决定了「多少经验能练到多少级」：\n\n技能等级 L 的升级条件： L*L*L / 10 <= combat_exp（经验）\n\n反过来说，经验 E 最多能支持的技能等级约为 (10E)^(1/3)：\n- 10 万经验 -> 100 级\n- 80 万经验 -> 200 级\n- 270 万经验 -> 300 级\n- 800 万经验 -> 430 级\n- 2700 万经验 -> 646 级\n\n不满足这条时，learn / practice / study / derive 全都会提示「缺乏实战经验」。另外登录时 update 还会主动把你的技能等级往下削，直到满足这条公式为止。\n\n只有 martial 和 poison 类技能受这条限制，知识类（knowledge）、技术类（technic）不受限。",
+          "src": [
+            "feature/skill.c:277",
+            "feature/skill.c:281",
+            "adm/daemons/updated.c:102",
+            "adm/daemons/updated.c:105"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "每级要多少「熟练度」，以及为什么不建议越级练",
+          "text": "所有学习手段最终都折算成「熟练度（learned）」的一个数，满了才升 1 级：\n\n每次投入的点数先被折算： 熟练度 += 1 + 投入 × 100 / (当前等级 + 100)\n升级门槛： 熟练度 > (当前等级 + 1) × (当前等级 + 1)\n\n所以等级 0 时投 100 点能拿 101 熟练度，而等级 500 时投 100 点只能拿 17 点。\n换句话说：等级越高，同样的学习次数收益越低，这是设计上的软上限。\n\n另外「武学修养 martial-cognize」会给所有 martial 技能按 修养等级/500 的百分比加熟练度（修养 400 就是 +80%），文化修养、技术修养同理。",
+          "src": [
+            "feature/skill.c:332",
+            "feature/skill.c:336",
+            "feature/skill.c:309",
+            "feature/skill.c:316",
+            "feature/skill.c:323"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "向师父学（learn）：消耗精和潜能，受师父等级压制",
+          "text": "每次请教的消耗：\n\n消耗精 = (100 + 你该技能等级 × 2) / 你的悟性\n（第一次学，即等级 0 时，这个数再 ×2）\n每次消耗 1 点「已用潜能（learned_points）」，也就是潜能必须 > 已用潜能。\n\n每次得到的熟练度： 5 + random((你的悟性 + 该技能等级/4) / 2)\n\n三条硬限制：\n- 你的该技能等级不能 >= 师父的该技能等级（学不到比师父高）。\n- 每叛师一次，能学的上限再降 2 级。\n- 师徒关系 / 同门派辈分不够，师父会拒绝。\n\n单次指令最多 9999 次，一次循环最多走 800 次。",
+          "src": [
+            "cmds/skill/learn.c:162",
+            "cmds/skill/learn.c:218",
+            "cmds/skill/learn.c:222",
+            "cmds/skill/learn.c:224",
+            "cmds/skill/learn.c:150",
+            "cmds/skill/learn.c:153",
+            "cmds/skill/learn.c:95"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "练习（practice）：只看基本技能，消耗气与内力",
+          "text": "练习是「青出于蓝」的唯一途径，收益只跟基本技能有关：\n\n每次熟练度 = 基本技能等级 / 5 + 1\n在 practice_room（练功房）里：再 × 6/5；有天灵丹状态（db_exp）时 ×2。\n\n硬限制：\n- 必须 enable 了特殊武功才能练。\n- 基本技能必须 > 特殊技能（否则提示「火候不够」）。\n- 消耗由各武功自己定，典型是一门武功一次 50 点气 + 60 点内力（例如百花的练习），具体看武功源码。\n- 不能在 no_learn / no_fight 的房间练；战斗中也练不了。\n\n所以：基本技能是练习的天花板，基本技能又只能靠打架（熟练度）和向师父学来涨。",
+          "src": [
+            "cmds/skill/practice.c:115",
+            "cmds/skill/practice.c:116",
+            "cmds/skill/practice.c:97",
+            "cmds/skill/practice.c:124",
+            "kungfu/skill/baihua-quan.c:183"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "读书（study）：条件、消耗与收益",
+          "text": "读书的门槛（缺一不可）：\n- 身上必须有这本书，书里要有 skill 映射。\n- 必须已经会一点「读书写字 literate」，文盲不能读。\n- 经验必须 >= 书的 skill/exp_required。\n- 书的 skill/need 里列的技能要达标（比如要求内功 100 级）。\n- 你的该技能等级必须落在书的 min_skill ~ max_skill 之间，超出就是「太浅了，毫无收获」。\n\n每次消耗精 = (书的 jing_cost × 20 + 书的 difficulty - 你的悟性) / 20，最低 10 点。\n每次收益 = 你的 literate 等级 / 10 + 1 点熟练度。\n\n也就是说：读书的收益几乎完全由「读书写字」等级决定，而不是书的难度；难度只影响消耗。单次最多读 100 次循环，指令上限 9999。",
+          "src": [
+            "cmds/skill/study.c:103",
+            "cmds/skill/study.c:107",
+            "cmds/skill/study.c:113",
+            "cmds/skill/study.c:114",
+            "cmds/skill/study.c:143",
+            "cmds/skill/study.c:146",
+            "cmds/skill/study.c:176",
+            "clone/book/18muou.c:18"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "杀任务 NPC 的经验是怎么算的",
+          "text": "师门/任务杀 NPC 的奖励基数是「NPC 的等级 lvl」（由 NPC 的经验查表得到，见 npcd 的等级表）：\n\n经验 = 15 + random(10) + lvl\n潜能 = 9 + random(5) + lvl\n威望 = 8 + random(6) + lvl/2\n阅历 = 9 + random(6) + lvl/2\n\n再乘三层修正：\n- 任务等级 0：全部减半；等级 2：+1/4；等级 3：翻倍。\n- NPC 叫过帮手 / 逃走过，每点再 +50%。\n- 同房间所有参与者均分：除以 (人数 + 2)。真正打晕 NPC 的那个人额外拿 1+random(经验) 的奖励；他若经验不到 NPC 的一半则这份再 ×2，超过两倍则 ÷2。\n\n最后过 QUEST_D->bonus 时还有一次百分比：percent 默认 100，代码里 percent = percent×15/6，即 250%，再按转世次数加成；而 经验那一项还要额外除以 110，潜能/阅历/神是除以 100。",
+          "src": [
+            "kungfu/class/generate/killed.c:501",
+            "kungfu/class/generate/killed.c:502",
+            "kungfu/class/generate/killed.c:520",
+            "kungfu/class/generate/killed.c:530",
+            "kungfu/class/generate/killed.c:565",
+            "adm/daemons/questd.c:217",
+            "adm/daemons/questd.c:222",
+            "adm/daemons/questd.c:228",
+            "adm/daemons/questd.c:229"
+          ],
+          "conf": "源码直读"
+        }
+      ]
+    },
+    {
+      "id": "attribute",
+      "title": "属性",
+      "items": [
+        {
+          "t": "先天四项怎么来：投胎时自己分配",
+          "text": "新建角色要跳「忘忧池」洗点，四项先天属性自己填：\n\n格式： washto 膂力 悟性 根骨 身法\n每条范围 13 ~ 30，四项之和必须正好 = 80。\n\n所以这是纯取舍：13/13/27/27、20/20/20/20、30/13/24/13 之类都是合法方案。\n另外「福缘 kar」和「容貌 per」是随机 10+random(21)，不能自己选，而且每长一岁 kar 会重新随机一次（每年运气的由来）。\nNPC 如果没有指定属性，默认也是 10+random(21)。",
+          "src": [
+            "d/register/yanluodian.c:261",
+            "d/register/yanluodian.c:273",
+            "d/register/yanluodian.c:277",
+            "adm/daemons/race/human.c:51",
+            "clone/user/user.c:258"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "膂力（str）影响什么：攻击力、负重、伤害",
+          "text": "膂力是攻击侧的核心，它出现在四个地方：\n1) AP：攻击力 = 技能力 / 30 × 膂力，膂力直接是线性乘数。\n2) 伤害加成：damage_bonus 的初始值就是 query_str()，合成时 /3 折算成伤害。\n3) 负重上限：20000 + str×2000 + query_str()×300（后者含武功加成）。\n4) 饥饿上限：食物/饮水上限 = str×10 + 100。\n5) 主动进攻的判定：你的 query_str() > random(对方 query_str()×3/4) 才主动出招。\n\n注意 query_str() 不等于面板上的先天膂力，见下一条「后天加成」。",
+          "src": [
+            "adm/daemons/combatd.c:304",
+            "adm/daemons/combatd.c:593",
+            "adm/daemons/chard.c:60",
+            "feature/damage.c:511",
+            "adm/daemons/combatd.c:1232"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "后天属性怎么算：技能和装备会加上去",
+          "text": "面板上的四项都有「先天 + 后天」两层，query_str() 之类的函数返回的是合值：\n\n膂力 query_str() = 先天str + (拳脚/拳法/指法/掌法/手法/爪法 六项各 ÷30 之和) + 龙象等级/30（超过 13 级按 15 算） + 套装加成 + 装备 apply/str\n\n悟性 query_int() = 先天int + 读书写字等级 ÷ 10 + 装备 apply/int + 套装\n根骨 query_con() = 先天con + 内功(force)等级 ÷ 10 + 装备 apply/con + 套装\n身法 query_dex() = 先天dex + 轻功(dodge)等级 ÷ 10 + 装备 apply/dex + 套装\n\n含义：练基本拳脚会涨膂力，练读书会涨悟性，练内功会涨根骨，练轻功会涨身法——这四项又反过来影响气血、攻击、潜能上限。所以「基本技能」不是废技能。",
+          "src": [
+            "feature/attribute.c:9",
+            "feature/attribute.c:20",
+            "feature/attribute.c:32",
+            "feature/attribute.c:39",
+            "feature/attribute.c:49",
+            "feature/attribute.c:55",
+            "feature/attribute.c:66",
+            "feature/attribute.c:72",
+            "feature/attribute.c:83"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "气血上限 max_qi 的完整公式",
+          "text": "max_qi 是随年龄长起来的，不是一个固定公式算一次：\n\n初始 100\n年龄 < 14： max_qi = 60 + 年龄 × 根骨 / 2\n年龄 14~27： max_qi += (年龄 - 14) × (根骨 + 膂力) × 2/3\n年龄 >= 27： max_qi += 13 × (根骨 + 膂力) × 2/3（封顶）\n\n再加上：\n+ 内力上限 / 4\n+ 武当：太极神功 40 级以上且道学 40 级以上 -> (道学+100)×(太极+100)/100\n+ 全真：先天功 40 级以上且道学 40 级以上 -> (道学+100)×(先天+100)/100\n+ 根骨超过 30 的部分：每点 +200\n+ 破解（breakup）状态：直接翻倍\n最后封顶 1000 万；有 special_skill/ghost 时再 ×0.7。\n\n注意「根骨」是唯一同时进 max_qi 和内力上限的属性，所以根骨是最硬的属性。",
+          "src": [
+            "adm/daemons/race/human.c:86",
+            "adm/daemons/race/human.c:87",
+            "adm/daemons/race/human.c:91",
+            "adm/daemons/race/human.c:94",
+            "adm/daemons/race/human.c:96",
+            "adm/daemons/race/human.c:99",
+            "adm/daemons/race/human.c:110",
+            "adm/daemons/race/human.c:122",
+            "adm/daemons/race/human.c:130",
+            "adm/daemons/race/human.c:134"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "精神上限 max_jing 的公式（和气血不一样）",
+          "text": "max_jing 用的是「悟性」，并且成长曲线更早封顶：\n\n初始 100\n年龄 < 14： max_jing = 50 + 年龄 × 悟性 × 2/3\n年龄 14~24： max_jing += (年龄 - 14) × 悟性 × 2/3\n年龄 >= 24： max_jing += 10 × 悟性 × 2/3（24 岁封顶，比气血的 27 岁早）\n\n再加上：\n+ 精力上限 / 3\n+ 破解（breakup）：翻倍\n+ 出窍（animaout）：再翻倍\n封顶 1000 万。\n\n所以：想血厚练根骨+膂力，想精多练悟性。24 岁以后精神上限就不随年龄长了，只能靠精力上限和悟性补。",
+          "src": [
+            "adm/daemons/race/human.c:59",
+            "adm/daemons/race/human.c:60",
+            "adm/daemons/race/human.c:64",
+            "adm/daemons/race/human.c:67",
+            "adm/daemons/race/human.c:69",
+            "adm/daemons/race/human.c:72",
+            "adm/daemons/race/human.c:75",
+            "adm/daemons/race/human.c:78",
+            "adm/daemons/race/human.c:81"
+          ],
+          "conf": "源码直读"
+        }
+      ]
+    },
+    {
+      "id": "neili",
+      "title": "内力",
+      "items": [
+        {
+          "t": "内力上限 max_neili 由内功等级决定",
+          "text": "上限不是一个固定值，而是「基本内功」和「所有特殊内功」里取最大的那个：\n\n基准： 上限 = (基本内功force等级 / 2) × 10\n然后遍历你会的每一种能作为 force 的内功：\n    候选 = (基本内功/2 + 该内功等级) × 10 + 该内功的 query_neili_improve(你)\n    上限 = max(上限, 候选)\n\n其中 query_neili_improve 每门内功都不一样，高手的通常是「等级² × 系数」，例如太极神功 = 等级²×15×18/100/200（约 等级²×0.0135）。\n\n再叠加：\n+ improve/neili 百分比（闭关/丹药提升，每点 +1%）\n+ 破解 breakup：再 +30%\n+ 神秘 special_skill/mystery：+ 根骨 × 15\n+ 少林/雪山/峨嵋/血刀 的和尚（class=bonze）：+500\n\n举例：基本内功 300、太极神功 300 -> max(1500, (150+300)×10 + 300²×0.0135) = max(1500, 4500+1215) = 5715。",
+          "src": [
+            "clone/user/user.c:379",
+            "clone/user/user.c:395",
+            "clone/user/user.c:409",
+            "clone/user/user.c:410",
+            "clone/user/user.c:414",
+            "clone/user/user.c:415",
+            "clone/user/user.c:418",
+            "kungfu/skill/taiji-shengong.c:17",
+            "clone/user/user.c:376"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "打坐 dazuo（exercise）：用气换内力，顺带涨上限",
+          "text": "指令： dazuo [耗气点数]\n不给数字时自动取 max_neili/3，但不超过当前气的一半，最少 10。\n\n每次成功打坐：\n获得内力 = 内功等级/5 + random(9) + 你投入的气\nexp 熟练度 = random(8) + 8（给该内功）\n消耗气 = 你投入的气\n\n涨上限的条件（每次打坐结束检查）：\n- 内力 >= 内力上限 × 2 时，才会继续判定\n- 若 max_neili 已达上限 -> 提示「瓶颈」\n- 否则 max_neili + 1（每次只 +1，非常慢）\n\n前置要求：基本内功 >= 10 级且必须 enable 了一门内功；打坐中不能战斗；房间不能 no_dazuo。精低于 60% 不能开始。\n\n结论：dazuo 主要是「把内力刷满」，涨上限靠的是长期积累 + 闭关（闭关每次有 1/200 概率 improve/neili +1）。",
+          "src": [
+            "cmds/skill/exercise.c:46",
+            "cmds/skill/exercise.c:47",
+            "cmds/skill/exercise.c:146",
+            "cmds/skill/exercise.c:148",
+            "cmds/skill/exercise.c:170",
+            "cmds/skill/exercise.c:192",
+            "cmds/skill/closed.c:136"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "吐纳 tuna（respirate）：用精换精力",
+          "text": "指令： tuna [耗精点数]\n不给数字时取 max_jing × 2/5，最少 10。\n\n每次获得精力：\n基数 = 内功等级 / 10\n精力 = 1 + 基数/2 + random(基数)\n消耗精 = 同样的点数\n\n涨上限：精力 >= max_jingli × 2 时，max_jingli + 1（若已达精力上限就提示瓶颈）。\n\n前置要求（源码为准）：\n- 年龄 >= 14（帮助文字写的是 24 岁，但代码判定是 14 岁，以代码为准）\n- 基本内功 >= 10\n- 气必须 >= 70%\n- 不能在 no_dazuo 的房间、不能战斗\n\n精力上限 = 魔法点/30 + 悟性×20，再乘 improve/jingli 百分比、出窍再 +30%。",
+          "src": [
+            "cmds/skill/respirate.c:48",
+            "cmds/skill/respirate.c:65",
+            "cmds/skill/respirate.c:96",
+            "cmds/skill/respirate.c:97",
+            "cmds/skill/respirate.c:141",
+            "clone/user/user.c:490",
+            "clone/user/user.c:494"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "内力的自然恢复速度",
+          "text": "每 9~11 秒（心跳里 next_beat = 现在 + 9 + random(3)）回复一次：\n\n内力： += 根骨×2 + 基本内功等级/3（不超过 max_neili）\n精力： += 根骨 + 基本内功等级/6（不超过 max_jingli）\n气：   += (根骨×2 + max_neili/20) / 系数（busy 时不回气！）\n精：   += (根骨 + max_jingli/10) / 系数\n\n系数：活着时 1，倒地时玩家 4 / NPC 8。\n\n另外 eff_qi / eff_jing（上限本身）在气血回满后每次 +1 慢慢修回，所以重伤后要等很久才回满上限。\n\n注意：busy 状态不回气，这是战斗里最容易被忽略的一条——被连招压制时血不回。",
+          "src": [
+            "feature/damage.c:612",
+            "feature/damage.c:614",
+            "feature/damage.c:604",
+            "feature/damage.c:589",
+            "feature/damage.c:577",
+            "feature/damage.c:537",
+            "inherit/char/char.c:165"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "内力可以「超蓄」到两倍",
+          "text": "max_neili 是「修为上限」，但当前内力 neili 允许存到 2 倍：\n\n打坐/吃药/吸内力都可以把 neili 顶到 max_neili × 2，超过 2 倍的部分会被截断（halt 打坐时 set neili = max_neili×2）。\n登录检查时也会把 neili 截到 max_neili × 2。\n\n所以实战里常见「先打坐把内力攒到 200%」，因为加力（jiali）每一击都要扣内力，内力池越深能撑越久。\n不过注意 force_hit_ob 里计算伤害时用的是 min(neili, max_neili)，超蓄的那部分不增加伤害，只是续航。",
+          "src": [
+            "cmds/skill/exercise.c:204",
+            "cmds/skill/respirate.c:158",
+            "adm/daemons/updated.c:85",
+            "inherit/skill/force.c:34",
+            "inherit/skill/force.c:36"
+          ],
+          "conf": "源码直读"
+        }
+      ]
+    },
+    {
+      "id": "death",
+      "title": "死亡",
+      "items": [
+        {
+          "t": "死亡要掉什么：经验、神、威望、阅历、潜能",
+          "text": "玩家真正死亡（不是晕倒）时的固定惩罚：\n\ncombat_exp（经验） -= 经验的 2%\nshen（正/负神）   -= 神的 10%\nweiwang（威望）   -= 威望的 10%\nscore（江湖阅历） -= 阅历的 10%\n\n潜能还有一条更狠的：如果 潜能 > 已用潜能 且 经验 > 337500，则把「没用掉的潜能」全部清零（潜能直接等于已用潜能）。实战体会（experience）同理，未消耗的部分全部清空。\n\n注意 337500 这个门槛：经验不到 33.75 万的新手，死亡不扣潜能、也不掉技能等级（见下条）。所以新手期基本是「白死」。",
+          "src": [
+            "adm/daemons/combatd.c:1861",
+            "adm/daemons/combatd.c:1864",
+            "adm/daemons/combatd.c:1867",
+            "adm/daemons/combatd.c:1870",
+            "adm/daemons/combatd.c:1876",
+            "adm/daemons/combatd.c:1880"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "死亡会掉技能等级（每项掉 1/5 的进度）",
+          "text": "死亡时对「每一个技能」都执行：\n\nj = 技能等级 + 1\n熟练度 -= (j*j + 1) / 5\n如果熟练度变成负数：\n    等级 -= 1\n    熟练度 += (旧等级² + 1)   （补回一级的量）\n    如果等级 <= 1 就直接删掉这门技能\n\n也就是每次死亡，每门技能都损失「升下一级所需进度的 20%」。技能等级越高，j² 越大，掉一次损失的绝对点数越多——但相对进度恒为 1/5。\n\n经验不到 337500 的角色完全免疫这条。巫师（wizard）也免疫。\n\n这条是「死亡真的疼」的来源：一次死掉 = 五项技能各白练一段时间。",
+          "src": [
+            "feature/skill.c:188",
+            "feature/skill.c:194",
+            "feature/skill.c:202",
+            "feature/skill.c:203",
+            "feature/skill.c:206",
+            "feature/skill.c:209"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "死亡基本不掉装备和物品",
+          "text": "很多人以为死了会掉一地东西，源码里其实不是：\n\n尸体（corpse）会把死者身上的东西搬进尸体——但代码里有一个明确的例外：\n\n    if (base_name(victim) != \"/clone/user/user\")\n        （才把物品搬进尸体）\n\n玩家的 base_name 正好就是 /clone/user/user，所以玩家死亡时身上的装备、物品、钱都留在自己身上，尸体是空的。掉东西的是 NPC。\n\n真正会掉的是「自己打造的装备（item_make）」：死亡会调用 owner_death_penalty，把该装备的持久 consistence 直接 -20，掉到 0 就彻底损坏、自动脱下。\n\n另外：尸体 120 秒后开始腐烂。",
+          "src": [
+            "clone/misc/corpse.c:221",
+            "clone/misc/corpse.c:232",
+            "feature/itemmake.c:601",
+            "feature/itemmake.c:605",
+            "clone/misc/corpse.c:106"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "死后去哪：先去鬼门关，再由白无常送回武庙",
+          "text": "死亡流程是固定的：\n\n1) 玩家死亡 -> 变成 ghost（鬼魂状态），被 move 到 DEATH_ROOM = /d/death/gate（鬼门关），触发白无常的 death_stage。\n2) 白无常念完 5 段台词（每段间隔 5 秒）后调用 reincarnate()，取消鬼魂状态。\n3) 然后玩家被 move 到 /d/city/wumiao（扬州的武庙），startroom 也设成武庙。\n4) reincarnate 会把 eff_qi / eff_jing 全部恢复到上限（相当于满状态复活），但 qi / jing 是 1 点，要自己回。\n\n所以复活点是固定的「扬州武庙」，不是出生地，也不是门派。\n\n如果晕倒被玩家救走（见下条），目的地是侠客岛而不是武庙。",
+          "src": [
+            "feature/damage.c:478",
+            "include/login.h:24",
+            "d/death/npc/wgargoyle.c:63",
+            "d/death/npc/wgargoyle.c:65",
+            "feature/damage.c:504",
+            "feature/damage.c:506"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "死亡保护：源码里有字段，但判定其实不成立",
+          "text": "死亡时会写入两个字段：\n    die_protect/last_dead = 当前时间\n    die_protect/duration  = 2 × 60 × 60（7200 秒，即 2 小时）\n\n判定写在 die_protect() 里：\n\n    if (last_dead + duration > time() + 7200)  -> 处于保护期，禁止攻击\n\n问题在于这个不等式等价于 last_dead > now，永远不可能成立（last_dead 是过去的时间）。\n\n所以从代码看：字段存了，但「被保护时不能被打」这条实际不会触发，也就是玩家之间没有真正的死亡保护期。这可能是有意的（PK 服），也可能是笔误——按现有源码，结论就是「没有保护」。若之后看到有人能打到刚死过的人，不必意外。\n\n（该判定用在 accept_hit / accept_kill / accept_ansuan / accept_touxi 四处，即命中、杀、暗算、偷袭。）",
+          "src": [
+            "feature/damage.c:485",
+            "feature/damage.c:486",
+            "clone/user/user.c:676",
+            "clone/user/user.c:693",
+            "clone/user/user.c:623",
+            "clone/user/user.c:636"
+          ],
+          "conf": "推导"
+        },
+        {
+          "t": "低经验玩家被打「晕」而不是死（侠客岛救人）",
+          "text": "经验不到 15 万的玩家，被玩家杀死时会被判定为「晕倒」而不是死亡，条件是：\n- 凶手是玩家，且凶手确实 want_kill（主动 kill 过）\n- 当天还没被救过（每天一次）\n- 你的 combat_exp < 150000\n\n结果：\n- 你被送到 /d/xiakedao/shiroom24（侠客岛），气精 1 点，eff 恢复满，busy 30 点。\n- 凶手被官府通缉：apply_condition(\"killer\", 900)，再犯累加 900 + 原有值。\n- 你会看到「你要想离岛不妨和我说一声(ask long about 离岛)」。\n\n所以新手 PK 不会死人，凶手反而惹上通缉。\n\n另外系统对「杀同一个人 / 一天杀多少玩家」也有限制：一天内打晕同一人超过 pk_perman（配置为 1）、或一天内打晕超过 pk_perday（配置为 3）人，会被标记 need_punish 等惩罚处理。",
+          "src": [
+            "adm/daemons/combatd.c:1399",
+            "adm/daemons/combatd.c:1409",
+            "adm/daemons/combatd.c:1497",
+            "adm/daemons/combatd.c:1505",
+            "adm/daemons/combatd.c:1514",
+            "adm/daemons/combatd.c:1605",
+            "adm/daemons/combatd.c:1618",
+            "adm/etc/config:37",
+            "adm/etc/config:38"
+          ],
+          "conf": "源码直读"
+        }
+      ]
+    },
+    {
+      "id": "faction",
+      "title": "门派与神",
+      "items": [
+        {
+          "t": "师门任务的接取条件",
+          "text": "找本派掌门「ask <师父> about 历练（或 历炼、锻炼）」之后才能接任务。硬条件：\n\n经验 < 3 万：只能接「送信」任务，没有别的选择。\n经验 3 万 ~ 5 万：掌门会说「等你的实战经验达到了五万再说」。\n经验 >= 5 万，且：\n    - 已完成历练（out_family 标记）\n    - score（江湖阅历）>= 2000\n    - weiwang（江湖威望）>= 20\n    - 你自己的气或精不到一半，掌门不理你\n    - 立场要相容：好人不能找邪派掌门，坏人不能找正派掌门\n    - 已经在协助别人做任务时不能接\n\n任务时限：普通目的地是「今天 +4 天」，西域是「+8 天」，超时奖励按超时比例打折（经验 ÷2、潜能 ÷3、阅历/威望 ÷4）。",
+          "src": [
+            "adm/daemons/questd.c:406",
+            "adm/daemons/questd.c:429",
+            "adm/daemons/questd.c:435",
+            "adm/daemons/questd.c:441",
+            "adm/daemons/questd.c:447",
+            "adm/daemons/questd.c:455",
+            "adm/daemons/questd.c:585"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "师门任务的奖励会随「连续完成次数」滚雪球",
+          "text": "完成师门任务的基数是：\n\n经验 = 10 + random(5) + lvl\n潜能 = 5 + random(3) + lvl\n威望 = 2 + random(3) + lvl/2\n阅历 = 2 + random(3) + lvl/2\n\n然后按连续完成次数 quest_count 加码：\n- >= 10 次：经验 +45+random，潜能 +25+random\n- >= 100 次：经验 +70+random，潜能 +30+random\n- >= 200 次：经验 +80+random，潜能 +40+random，实战体会 +20+random\n- >= 500 次：经验 +90+random，潜能 +50+random，实战体会 +40+random\n\n任务难度等级再调整：level 0 减半、level 2 +25%、level 3 翻倍。\n\n每 50 次连续完成额外给奖励，每 1000 次连续完成直接清空 quest_count 并给一颗九转丹（/clone/vip/dan_jiuzhuan）。",
+          "src": [
+            "adm/daemons/questd.c:733",
+            "adm/daemons/questd.c:734",
+            "adm/daemons/questd.c:738",
+            "adm/daemons/questd.c:786",
+            "adm/daemons/questd.c:810",
+            "adm/daemons/questd.c:812"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "师门任务每周上限 3500 次",
+          "text": "计数写在 shimen/today，用 same_week 判断是否跨周；跨周了就清零重来。\n\n    if (!last || !same_week(last, now)) -> shimen/today = 0\n    if (shimen/today >= 3500) -> 掌门说「注意身体呀，等下周再来领取新的任务吧」\n\n注意变量名虽然叫 today，实际按周（周一到周日）结算。same_week 用的是本地时间、按周一为界。\n\n特例：如果你的账号带 shimen99 标记，则每次完成只有 664/666 的概率计数（random(666)>2 才 +1），等于变相多刷一点。",
+          "src": [
+            "adm/daemons/questd.c:466",
+            "adm/daemons/questd.c:471",
+            "adm/daemons/questd.c:474",
+            "adm/daemons/questd.c:277",
+            "adm/simul_efun/atoi.c:42"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "神（正/负）怎么涨、怎么掉",
+          "text": "shen 是一个带符号的数：\n\n判定线（char.c）：\n    shen > 500   -> is_good（大侠）\n    shen < -500  -> is_bad（恶人）\n    其余         -> 中立\n\n涨跌途径：\n1) 杀 NPC：凶手获得 shen 变化 = -受害者shen/10，并做非线性压缩（超过 ±100/200/300 的部分改成 1/3）。所以杀恶人涨神、杀好人掉神。\n2) 专门的「神」任务 NPC（shennpc）：正派目标被杀 -> 杀手 shen -（100+random(100)）；邪派目标被杀 -> shen +（100+random(100)）。\n3) 死亡：shen -= shen/10（直接砍 10%）。\n4) 师门任务：奖励里的 shen 项同样走 percent 计算后加到 shen 上。\n\n注意第一条是「按百分比」而非固定值，所以杀一个 shen=-50000 的大恶人，你能拿到约 5000 点正神（压缩后）。",
+          "src": [
+            "inherit/char/char.c:50",
+            "adm/daemons/combatd.c:1691",
+            "adm/daemons/combatd.c:1695",
+            "adm/daemons/combatd.c:1715",
+            "kungfu/class/generate/shennpc.c:105",
+            "kungfu/class/generate/shennpc.c:108",
+            "kungfu/class/generate/shennpc.c:118",
+            "adm/daemons/combatd.c:1861"
+          ],
+          "conf": "源码直读"
+        }
+      ]
+    },
+    {
+      "id": "misc",
+      "title": "其它硬规则",
+      "items": [
+        {
+          "t": "负重上限和自身体重",
+          "text": "负重上限（能背多重）：\n\n    max_encumbrance = 20000 + 先天str × 2000 + query_str() × 300\n\n先天膂力 30、后天 query_str 40 的角色：20000 + 60000 + 12000 = 92000。超重时移动会提示「你的负荷过重了」，有些房间/动作会拒绝。\n\n自身体重：\n\n    体重 = (40000 + (先天str - 10) × 2000) × 7 / 10\n\n乘 0.7 是因为「背人只需要 70% 负重」这条设计（注释里写明了）。\n\n另外 get / drop / hand 对单件物品有 20000 的重量门槛，超过就不能徒手拿。",
+          "src": [
+            "adm/daemons/chard.c:60",
+            "adm/daemons/race/human.c:140",
+            "adm/daemons/race/human.c:139",
+            "feature/move.c:19",
+            "cmds/std/get.c:188"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "饥渴：饱食/饮水上限、消耗速度和饿到掉血",
+          "text": "上限：\n    食物上限 = 饮水上限 = str × 10 + 100\n（str 是先天膂力，所以膂力高的角色能存更多）\n\n消耗：每次 heal_up（约 9~11 秒一次）食物和饮水各 -1；只要饮水归零，就停止一切自然回复（很关键：渴着不回血不回内力）。\n\n饥饿状态（hunger condition）流程：\n- 只要 food<=0 或 water<=0，就挂上 hunger。\n- duration >= 2：自动从背包里找吃的喝的。\n- duration >= 13：每跳造成 5 点气伤害 + 5 点创伤。\n- 年龄 < 16 的角色，以及 VIP（zjvip/times>0），会直接被系统喂满，不会饿死。\n\n所以在聊天房里（chat_room）不消耗食物，挂机不会饿死。",
+          "src": [
+            "feature/damage.c:511",
+            "feature/damage.c:513",
+            "feature/damage.c:543",
+            "feature/damage.c:546",
+            "inherit/char/char.c:226",
+            "inherit/char/char.c:230",
+            "kungfu/condition/hunger.c:54",
+            "kungfu/condition/hunger.c:73"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "年龄：3 天现实时间 = 1 岁",
+          "text": "年龄完全由累计在线时间决定：\n\n    年龄 = 14 + mud_age / 259200\n    月份 = (mud_age % 259200) / 21600\n\n259200 秒 = 3 天，所以现实里挂 3 天才长 1 岁；21600 秒 = 6 小时算 1 个月。默认出生 14 岁。\n\n会影响什么：\n- max_qi / max_jing 的成长曲线（27 岁 / 24 岁封顶，见属性一节）。\n- 年龄 < 18 不能 kill / hit 玩家、不能投票、不能 swear。\n- 年龄 < 16 不能结婚。\n- 年龄 < 14 不能吐纳。\n- 每长 1 岁，福缘 kar 重新随机 10+random(21)（「今年的运气」）。\n\n在聊天房或开了 env/halt_age 时不累计年龄。存档写盘时按 60 秒一次自动保存。",
+          "src": [
+            "clone/user/user.c:252",
+            "clone/user/user.c:254",
+            "clone/user/user.c:256",
+            "clone/user/user.c:258",
+            "adm/daemons/race/human.c:93",
+            "cmds/std/kill.c:34",
+            "cmds/skill/respirate.c:48"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "NPC 和房间的刷新时间",
+          "text": "几个不同的计时，别混为一谈：\n\n- 房间重置（config）：time to reset = 1800 秒（30 分钟）。\n- 房间里的 objects 只刷一次：reset() 里有 `if (query(\"reset_times\")) return;`，也就是一个房间的对象表基本只补充一次，之后不再靠 reset 补。\n- NPC 死亡后重生：死亡时调 room->load_npc(文件, 时间)，时间取该 NPC 的 load_time，没设就默认 900 秒（15 分钟）。\n- 尸体腐烂：120 秒后开始 decay。\n- 心跳：heartbeat interval = 2000 毫秒（2 秒）。\n- 玩家自动存档：60 秒一次。\n\n所以「怪多久刷」看的是这一只 NPC 自己的 load_time，不是统一的 30 分钟。",
+          "src": [
+            "config.zj:19",
+            "inherit/room/room.c:69",
+            "inherit/room/room.c:36",
+            "feature/damage.c:492",
+            "feature/damage.c:496",
+            "clone/misc/corpse.c:106",
+            "config.zj:35",
+            "inherit/char/char.c:212"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "断线与发呆会被踢下线",
+          "text": "两个不同的超时：\n\n- 断线（net_dead）：NET_DEAD_TIMEOUT = 900 秒（15 分钟）。断线后人物会留在原地，超过 15 分钟自动退出。重连会取消这个计时。\n- 发呆（idle）：IDLE_TIMEOUT = 1200 秒（20 分钟）。发呆超时会被 user_dump(DUMP_IDLE) 踢掉，除非开了 env keep_idle。\n\n另外有指令频率限制：同一秒内命令过多会被拒绝（MAX_COMMAND_ONE_SECTION），发言刷屏会被禁言（BAN_SAY_PERIOD）。\n\n如果你在 close_room（闭关/托管类房间）里，断线不会停心跳，人物继续运算。",
+          "src": [
+            "include/user.h:10",
+            "include/user.h:13",
+            "clone/user/user.c:354",
+            "inherit/char/char.c:233",
+            "clone/user/user.c:741",
+            "clone/user/user.c:352"
+          ],
+          "conf": "源码直读"
+        },
+        {
+          "t": "签到与在线时长奖励的数值",
+          "text": "两个「白拿经验」的途径，数值都写在源码里：\n\n【签到】每天一次（按 time()/86400 判日），连续签到会加码：\n    获得 = random(1000) + 1000 + 连续天数 × 500 点，经验和潜能各加这么多\n连续天数最高计到 6 天（第 7 天起按 6 算），中断一天就归零重来。\n\n【在线奖励】getreward -online：\n    在线满 30 分钟才能领；单次结算上限 12 小时。\n    经验 += 在线秒数，潜能 += 在线秒数/2，钱 += 在线秒数\n在线时间由心跳累计（每次 +2 秒）。\n\n另外闭关闭满一次（PERIOD = 864 秒一轮）也给经验：\n    exp_inc = (50+random(100)) × (100+武学修养等级)/500 × (100+悟性)/100",
+          "src": [
+            "cmds/usr/daysign.c:36",
+            "cmds/usr/daysign.c:37",
+            "cmds/usr/getreward.c:29",
+            "cmds/usr/getreward.c:35",
+            "cmds/usr/getreward.c:36",
+            "cmds/skill/closed.c:7",
+            "cmds/skill/closed.c:149"
+          ],
+          "conf": "源码直读"
+        }
+      ]
+    }
+  ]
+}

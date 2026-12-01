@@ -488,3 +488,18 @@ ol.walk .wrow { font-size: 13.5px; line-height: 1.75; color: var(--fg-soft); }
 ol.walk .wrow code { background: var(--bg-field); padding: 1px 5px; border-radius: 4px; }
 ol.walk .wrow .btn { padding: 0 7px; min-height: 0; line-height: 21px; font-size: 12px; }
 ol.walk .wwhy { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line2); color: var(--fg-dim); font-size: 12.5px; }
+
+/* 出处（源码反查）、招式数值、绝招、装备对比、规则 */
+table.orig td.n { color: var(--gold); white-space: nowrap; width: 8em; }
+table.moves td.hi { color: var(--gold); font-weight: 600; }
+table.pfm td:first-child { white-space: nowrap; vertical-align: top; width: 9em; }
+table.pfm td { line-height: 1.7; }
+table.slot tr.top td { background: rgba(214, 176, 92, .07); }
+.rule { margin: 0 0 12px; padding: 10px 12px; background: var(--bg-card); border: 1px solid var(--line2); border-radius: var(--r-sm); }
+.rule .rh { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; margin-bottom: 4px; }
+.rule .rt { font-size: 14px; line-height: 1.75; color: var(--fg-soft); }
+.rule .rs { margin-top: 6px; font-size: 12px; color: var(--fg-dim); word-break: break-all; }
+.conf { font-size: 12px; padding: 0 6px; border-radius: 4px; border: 1px solid var(--line2); white-space: nowrap; }
+.conf.ok { color: #7fbf8a; border-color: #3d6a47; }
+.conf.mid { color: var(--gold); border-color: #6b5a33; }
+.conf.low { color: #c98a7a; border-color: #6b3f36; }

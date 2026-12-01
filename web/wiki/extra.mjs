@@ -1,0 +1,303 @@
+// 百科的第二轮静态扫描：只读 mudlib 源码，不进游戏。
+//   refIndex   全库「谁提到了哪个文件」反查表（引号路径、__DIR__ 相对路径、#define、"/clone/book/" + 名字 这类拼接）
+//   itemOrigin 没有固定出处的物品：按反查表归类（任务奖励 / 宝箱礼包 / 奇遇 / NPC 给 / 房间里刷 …），一个都没有的标「残留」
+//   npcOrigin  不站在固定房间里的 NPC：谁把它 new 出来
+//   skillOrigin 没人教、没秘籍的武功：分「NPC 专用」「奇遇/任务给」「玩家能自创」「拿不到」
+//   skillStats 每门武功的招式数值（force/attack/dodge/parry/damage/lvl）、学/练门槛
+//   pfmStats   每个绝招的使用门槛、耗内力、忙乱、伤害写法
+import fs from 'node:fs';
+import path from 'node:path';
+
+const rd = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch (e) { return ''; } };
+function walkC(dir, out = []) {
+  let ents = [];
+  try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return out; }
+  for (const e of ents) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) walkC(p, out);
+    else if (/\.[ch]$/.test(e.name)) out.push(p);
+  }
+  return out;
+}
+const SKIP_TOP = new Set(['data', 'log', 'binaries', 'u', 'help', 'doc', 'backup']);
+const stripCmt = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:"])\/\/[^\n]*/g, '$1');
+
+// ---------- 反查表 ----------
+export function refIndex(mudlibDir) {
+  const files = [];
+  for (const e of fs.readdirSync(mudlibDir, { withFileTypes: true })) {
+    if (!e.isDirectory() || SKIP_TOP.has(e.name)) continue;
+    walkC(path.join(mudlibDir, e.name), files);
+  }
+  const refs = new Map();   // target(无 .c) -> Set(引用者 rel)
+  const add = (t, r) => {
+    t = path.posix.normalize(t.replace(/\.c$/, ''));
+    if (t === r) return;
+    let s = refs.get(t);
+    if (!s) refs.set(t, (s = new Set()));
+    s.add(r);
+  };
+  for (const p of files) {
+    const rel = '/' + path.relative(mudlibDir, p).split(path.sep).join('/').replace(/\.[ch]$/, '');
+    const dir = path.posix.dirname(rel) + '/';
+    const s = stripCmt(rd(p));
+    for (const m of s.matchAll(/"(\/?(?:clone|d|kungfu|adm|quest|obj)\/[\w\/.-]+)"/g)) add(m[1].startsWith('/') ? m[1] : '/' + m[1], rel);
+    for (const m of s.matchAll(/__DIR__\s*"([\w\/.-]+)"/g)) add(dir + m[1], rel);
+    // "/clone/book/" + books[random(..)]：同文件里的短字符串都当成这个目录下的候选文件名
+    const pre = [...s.matchAll(/"(\/(?:clone|d|kungfu)\/[\w\/-]*\/)"\s*\+/g)].map((m) => m[1]);
+    if (pre.length) {
+      const lits = [...new Set([...s.matchAll(/"([\w-]{2,40})"/g)].map((m) => m[1]))];
+      for (const pf of pre) for (const l of lits) add(pf + l, rel);
+    }
+  }
+  return refs;
+}
+
+// 引用者是什么：给玩家看的大类
+const STORY = /^\/adm\/daemons\/story\//;
+export function refKind(r) {
+  if (STORY.test(r)) return 'story';
+  if (/^\/adm\/daemons\/(quest|questd|autoquestd|pigd)/.test(r) || /^\/clone\/questob\//.test(r) || /^\/quest\//.test(r)) return 'quest';
+  if (/^\/adm\/daemons\/(giftd|eventd|event\/|vipd|pkd|bossd|boss\/|warsd|leagued|fubend|topd)/.test(r)) return 'event';
+  if (/^\/adm\/daemons\/autonpc/.test(r) || /^\/adm\/daemons\/npcd/.test(r)) return 'spawn';
+  if (/^\/clone\/(shizhe|vip|box)\//.test(r) || /box/.test(r.split('/').pop())) return 'box';
+  if (/^\/d\/fuben\//.test(r) || /^\/clone\/fuben\//.test(r)) return 'fuben';
+  if (/^\/adm\/npc\//.test(r)) return 'sysnpc';
+  if (/\/npc\//.test(r) || /^\/kungfu\/class\//.test(r) || /^\/clone\/(npc|beast)\//.test(r)) return 'npc';
+  if (/^\/cmds\//.test(r)) return 'cmd';
+  if (/^\/(inherit|include|feature|std)\//.test(r)) return 'base';
+  if (/^\/d\//.test(r) && !/\/obj\//.test(r)) return 'room';
+  if (/^\/(clone|d)\//.test(r)) return 'item';
+  if (/^\/adm\//.test(r)) return 'sys';
+  return 'other';
+}
+export const KIND_ORDER = ['quest', 'story', 'event', 'box', 'fuben', 'npc', 'sysnpc', 'room', 'item', 'spawn', 'cmd', 'sys', 'base', 'other'];
+
+function storyTitle(mudlibDir, r) {
+  const m = /^\/\/\s*story:\w+\s+(.+)$/m.exec(rd(path.join(mudlibDir, r.slice(1) + '.c')));
+  return m ? m[1].trim().slice(0, 30) : '';
+}
+
+// 一个目标的出处：[{k: kind, r: 引用者, t?: 标题}]，按 KIND_ORDER 排，最多 8 条
+function originOf(refs, mudlibDir, f, skip) {
+  const set = refs.get(f);
+  if (!set) return [];
+  const out = [];
+  for (const r of set) {
+    if (skip && skip(r)) continue;
+    const k = refKind(r);
+    if (k === 'base') continue;
+    const e = { k, r };
+    if (k === 'story') e.t = storyTitle(mudlibDir, r);
+    out.push(e);
+  }
+  out.sort((a, b) => KIND_ORDER.indexOf(a.k) - KIND_ORDER.indexOf(b.k) || a.r.localeCompare(b.r));
+  return out.slice(0, 8);
+}
+
+export function itemOrigin(mudlibDir, refs, items, hasPlainSource) {
+  const out = {};
+  let traced = 0, orphan = 0;
+  for (const [f, it] of Object.entries(items)) {
+    if (hasPlainSource(it)) continue;
+    // 自己目录下的同名文件（obj/xxx 被 npc/obj/xxx 引用）照样算；只排除自身
+    const o = originOf(refs, mudlibDir, f);
+    if (o.length) { out[f] = o; traced++; } else { out[f] = []; orphan++; }
+  }
+  return { origin: out, traced, orphan };
+}
+
+export function npcOrigin(mudlibDir, refs, npcs) {
+  const out = {};
+  for (const [f, n] of Object.entries(npcs)) {
+    if ((n.at || []).length) continue;
+    out[f] = originOf(refs, mudlibDir, f);
+  }
+  return out;
+}
+
+// ---------- 武功 ----------
+function numField(block, k) {
+  const m = new RegExp('"' + k + '"\\s*:\\s*(-?\\d+)').exec(block);
+  return m ? +m[1] : null;
+}
+function actionsOf(src) {
+  const m = /mapping\s*\*\s*action\s*=\s*\(\{([\s\S]*?)\n\}\);/.exec(src);
+  if (!m) return [];
+  const out = [];
+  for (const b of m[1].split(/\(\[/).slice(1)) {
+    const nm = /"skill_name"\s*:\s*"([^"]+)"/.exec(b) || /「([^」]{1,12})」/.exec(b);
+    const a = { n: nm ? nm[1] : '' };
+    for (const k of ['force', 'attack', 'dodge', 'parry', 'damage', 'lvl']) { const v = numField(b, k); if (v !== null) a[k] = v; }
+    const dt = /"damage_type"\s*:\s*"([^"]+)"/.exec(b);
+    if (dt) a.t = dt[1];
+    out.push(a);
+  }
+  return out;
+}
+// 函数体（到第一个顶格的 }）
+function fnBody(src, name) {
+  const m = new RegExp('\\b' + name + '\\s*\\([^)]*\\)\\s*\\{').exec(src);
+  if (!m) return '';
+  const rest = src.slice(m.index + m[0].length);
+  const end = rest.search(/\n\}/);
+  return end < 0 ? rest : rest.slice(0, end);
+}
+const STAT = { max_neili: '内力上限', neili: '内力', max_jingli: '精力上限', jingli: '精力', qi: '气血', jing: '精', combat_exp: '经验',
+  str: '膂力', int: '悟性', con: '根骨', dex: '身法', shen: '神', age: '年龄', potential: '潜能' };
+// 从一段函数体里抽「< 数字 就拒绝」的门槛
+function gates(body, skName) {
+  const out = [];
+  const seen = new Set();
+  const push = (t) => { if (!seen.has(t)) { seen.add(t); out.push(t); } };
+  for (const m of body.matchAll(/query_skill\(\s*"([\w-]+)"\s*(,\s*1\s*)?\)\s*<\s*(\d+)/g)) push(skName(m[1]) + (m[2] ? '' : '（有效）') + ' ≥ ' + m[3]);
+  for (const m of body.matchAll(/query\(\s*"(max_neili|neili|max_jingli|jingli|qi|jing|combat_exp|str|int|con|dex|age)"\s*\)\s*<\s*(\d+)/g)) push(STAT[m[1]] + ' ≥ ' + m[2]);
+  for (const m of body.matchAll(/query_(str|int|con|dex)\(\s*\)\s*<\s*(\d+)/g)) push('后天' + STAT[m[1]] + ' ≥ ' + m[2]);
+  for (const m of body.matchAll(/query_skill\(\s*"([\w-]+)"\s*,\s*1\s*\)\s*<\s*(?:\(int\))?\s*me->query_skill\(\s*"([\w-]+)"\s*,\s*1\s*\)/g)) push(skName(m[1]) + ' 不低于 ' + skName(m[2]));
+  for (const m of body.matchAll(/query_skill\(\s*"([\w-]+)"\s*,\s*1\s*\)\s*>\s*(?:\(int\))?\s*me->query_skill\(\s*"([\w-]+)"\s*,\s*1\s*\)\s*\+\s*(\d+)/g)) push(skName(m[1]) + ' 不能比 ' + skName(m[2]) + ' 高 ' + m[3] + ' 级以上');
+  if (/query\(\s*"gender"\s*\)\s*!=\s*"女性"/.test(body) || /"gender"\)\s*==\s*"男性"[\s\S]{0,40}notify_fail/.test(body)) push('只有女性能学');
+  if (/query\(\s*"gender"\s*\)\s*!=\s*"男性"/.test(body)) push('只有男性能学');
+  if (/query\(\s*"gender"\s*\)\s*==\s*"无性"/.test(body)) push('太监不能学');
+  const fam = /family\/family_name"\)\s*!=\s*"([^"]+)"/.exec(body);
+  if (fam) push('必须是' + fam[1] + '弟子');
+  if (/query_temp\(\s*"weapon"\s*\)/.test(body)) {
+    const sk = /skill_type"\)\s*!=\s*"(\w+)"/.exec(body);
+    if (sk) push('手里要拿' + skName(sk[1]) + '类兵器');
+    else if (/notify_fail\("[^"]*(空手|徒手|赤手)/.test(body)) push('必须空手');
+  }
+  return out.slice(0, 8);
+}
+function costs(body) {
+  const out = {};
+  for (const m of body.matchAll(/receive_damage\(\s*"(qi|jing)"\s*,\s*(\d+)/g)) out[m[1]] = +m[2];
+  for (const m of body.matchAll(/add\(\s*"(neili|jingli)"\s*,\s*-\s*(\d+)/g)) out[m[1]] = +m[2];
+  return out;
+}
+
+export function skillStats(mudlibDir, skillIds, skName) {
+  const out = {};
+  const base = path.join(mudlibDir, 'kungfu/skill');
+  for (const id of skillIds) {
+    const src = stripCmt(rd(path.join(base, id + '.c')));
+    if (!src) continue;
+    const e = {};
+    const acts = actionsOf(src);
+    if (acts.length) e.act = acts.slice(0, 24);
+    const vl = fnBody(src, 'valid_learn');
+    if (vl) { const g = gates(vl, skName); if (g.length) e.learn = g; }
+    const ps = fnBody(src, 'practice_skill');
+    if (ps) {
+      const g = gates(ps, skName);
+      if (g.length) e.prac = g;
+      const c = costs(ps);
+      if (Object.keys(c).length) e.cost = c;
+      if (/return\s+notify_fail\([^)]*(只能|不能|无法)[^)]*练/.test(ps) && !/receive_damage|add\(/.test(ps)) e.noprac = 1;
+    }
+    if (/int\s+hit_ob\s*\(|mixed\s+hit_ob\s*\(/.test(src)) e.hit = 1;
+    if (/int\s+valid_learn[^{]*\{\s*return\s+0\s*;/.test(src) || /valid_learn[^{]*\{\s*return\s+notify_fail/.test(src)) e.nolearn = 1;
+    if (Object.keys(e).length) out[id] = e;
+  }
+  return out;
+}
+
+// 绝招：kungfu/skill/<id>/[perform|exert/]xxx.c
+export function pfmStats(mudlibDir, skills, skName) {
+  const out = {};
+  const base = path.join(mudlibDir, 'kungfu/skill');
+  for (const [id, s] of Object.entries(skills)) {
+    for (const p of s.pfm || []) {
+      const cands = [id + '/' + p.id, id + '/perform/' + p.id, id + '/exert/' + p.id];
+      let src = '', rel = '';
+      for (const c of cands) { src = rd(path.join(base, c + '.c')); if (src) { rel = '/kungfu/skill/' + c; break; } }
+      if (!src) continue;
+      src = stripCmt(src);
+      const body = fnBody(src, p.k === 'exert' ? 'exert' : 'perform') || src;
+      const e = { f: rel };
+      const g = gates(body, skName);
+      if (g.length) e.req = g;
+      if (/can_perform\//.test(body)) e.need = 1;   // 要先学会（师父教或者奇遇）
+      const ne = [...body.matchAll(/add\(\s*"neili"\s*,\s*-\s*(\d+)\s*\)/g)].map((m) => +m[1]);
+      if (ne.length) e.neili = Math.max(...ne);
+      const bz = [...body.matchAll(/me->start_busy\(\s*(\d+)\s*\)/g)].map((m) => +m[1]);
+      if (bz.length) e.busy = Math.max(...bz);
+      const tb = /target->start_busy\(\s*([^;]{1,30})\)\s*;/.exec(body);
+      if (tb) e.tbusy = tb[1].trim();
+      const dm = /damage\s*=\s*([^;]{2,80});/.exec(body);
+      if (dm && !/^\s*0\s*$/.test(dm[1])) e.dmg = dm[1].replace(/\(int\)\s*/g, '').replace(/\s+/g, ' ').trim();
+      const hit = /if\s*\(\s*(ap\s*[^)]{2,60}dp[^)]{0,40})\)/.exec(body);
+      if (hit) e.hit = hit[1].replace(/\s+/g, ' ').trim();
+      const tm = /query_temp\(\s*"[\w\/]*"\s*\)[\s\S]{0,30}notify_fail\("([^"]{4,40})/.exec(body);
+      if (tm && /已经|正在/.test(tm[1])) e.once = tm[1].replace(/\\n$/, '');
+      out[id + '/' + p.id] = e;
+    }
+  }
+  return out;
+}
+
+// 没人教、没秘籍的武功：从哪儿来
+//   story 奇遇给   gift 物品/任务/房间里 set_skill   part 是另一门武功里的一路（降龙十八掌的一掌、六脉神剑的一脉）
+//   base 自创武功的基本功   know 知识类   npc 只有 NPC 会   none 源码里找不到给玩家的地方
+export function skillOrigin(mudlibDir, skills, skillsSrc, npcs, sstats) {
+  const out = {};
+  const createSrc = rd(path.join(mudlibDir, 'cmds/skill/create.c')) + rd(path.join(mudlibDir, 'cmds/skill/invent.c'));
+  const knownBy = {};
+  for (const [f, n] of Object.entries(npcs)) for (const k of Object.keys(n.sk || {})) (knownBy[k] ||= []).push(f);
+  const storyGives = {};
+  const sdir = path.join(mudlibDir, 'adm/daemons/story');
+  let sfiles = [];
+  try { sfiles = fs.readdirSync(sdir).filter((x) => x.endsWith('.c')); } catch (e) { /* none */ }
+  for (const sf of sfiles) {
+    const src = rd(path.join(sdir, sf));
+    const t = (/^\/\/\s*story:\w+\s+(.+)$/m.exec(src) || [])[1] || sf.replace(/\.c$/, '');
+    for (const m of src.matchAll(/set_skill\(\s*"([\w-]+)"/g)) (storyGives[m[1]] ||= []).push({ r: '/adm/daemons/story/' + sf.replace(/\.c$/, ''), t: t.trim() });
+  }
+  // 「另一门武功里提到它」：skill 文件里出现 "<id>"（排除自己）
+  const parentOf = {};
+  const kdir = path.join(mudlibDir, 'kungfu/skill');
+  let kfiles = [];
+  try { kfiles = fs.readdirSync(kdir).filter((x) => x.endsWith('.c')); } catch (e) { /* none */ }
+  const ids = new Set(Object.keys(skills));
+  for (const kf of kfiles) {
+    const me = kf.replace(/\.c$/, '');
+    const src = stripCmt(rd(path.join(kdir, kf)));
+    for (const m of src.matchAll(/"([\w-]+)"/g)) if (m[1] !== me && ids.has(m[1]) && !(skills[m[1]].teach || []).length) (parentOf[m[1]] ||= new Set()).add(me);
+  }
+  // 物品里 set_skill / improve_skill（读了就会的书、吃了就会的丹）
+  const itemGives = {};
+  for (const top of ['clone', 'd']) for (const p of walkC(path.join(mudlibDir, top))) {
+    if (!/\/obj\/|^.*\/clone\//.test(p)) continue;
+    const s = rd(p);
+    if (!/(set_skill|improve_skill)\(/.test(s)) continue;
+    const rel = '/' + path.relative(mudlibDir, p).split(path.sep).join('/').replace(/\.c$/, '');
+    for (const m of s.matchAll(/(?:set_skill|improve_skill)\(\s*"([\w-]+)"/g)) (itemGives[m[1]] ||= new Set()).add(rel);
+  }
+  for (const [id, s] of Object.entries(skills)) {
+    if ((s.teach || []).length || (s.books || []).length) continue;
+    const e = { why: '' };
+    const st = storyGives[id];
+    const ig = [...(itemGives[id] || [])];
+    const src = (skillsSrc[id] || []).filter((r) => !/\/npc\/|^\/kungfu\/class\//.test(r));
+    const kb = knownBy[id] || [];
+    const par = [...(parentOf[id] || [])].filter((p) => p !== id && skills[p]);
+    if (st) { e.why = 'story'; e.from = st.slice(0, 4); }
+    else if (ig.length) { e.why = 'item'; e.from = ig.slice(0, 4).map((r) => ({ r })); }
+    else if (src.length) { e.why = 'gift'; e.from = src.slice(0, 4).map((r) => ({ r, k: refKind(r) })); }
+    else if (par.length) { e.why = 'part'; e.par = par.slice(0, 4); }
+    else if (createSrc.includes('"' + id + '"')) e.why = 'base';
+    else if (s.type === 'knowledge') e.why = 'know';
+    else if (kb.length) e.why = 'npc';
+    else e.why = 'none';
+    if (kb.length) e.npc = kb.slice(0, 6);
+    if (sstats[id] && sstats[id].nolearn) e.nolearn = 1;
+    out[id] = e;
+  }
+  return out;
+}
+
+// NPC 强度：游戏里 look 给的评价（cmds/std/look.c 的 tough_level_desc / look_exp 表）
+export function toughTable(mudlibDir) {
+  const src = rd(path.join(mudlibDir, 'cmds/std/look.c'));
+  const desc = [...(/tough_level_desc\s*=\s*\(\{([\s\S]*?)\}\);/.exec(src) || ['', ''])[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  const exp = ((/look_exp\s*=\s*\(\{([\s\S]*?)\}\);/.exec(src) || ['', ''])[1].match(/\d+/g) || []).map(Number);
+  return desc.length && exp.length ? { desc, exp } : null;
+}

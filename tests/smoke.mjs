@@ -442,12 +442,43 @@ async function zjmudExtras(page, ctx) {
 
   // 来源不明物品：筛选 + 说明
   await p2.evaluate(() => { location.hash = '#/items?f=nosrc'; });
-  const nsOk = await until(p2, () => /查不到固定出处/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const nsOk = await until(p2, () => /全库反查后/.test(document.querySelector('main')?.innerText || ''), 8000);
   const nsTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
   check('zjmud: wiki 物品 can filter the ones with no source', nsOk && (await p2.evaluate(() => document.querySelectorAll('main a.row').length)) > 40, nsTxt.replace(/\s+/g, ' ').slice(0, 120));
   await p2.evaluate(() => { location.hash = '#/item/%2Fclone%2Fbox%2Fchaoji_box'; });
   const boxTxt = await until(p2, () => /超级宝箱|宝箱/.test(document.querySelector('main')?.innerText || ''), 8000).then(() => p2.evaluate(() => document.querySelector('main').innerText));
   check('zjmud: wiki 描述里没有残留的指令标记', boxTxt && !/:[a-z]+:[^\]]*\]/.test(boxTxt), '');
+
+  // A/B 组：出处反查、武功数值、强弱、装备对比、规则
+  await p2.evaluate(() => { location.hash = '#/item/%2Fclone%2Fgift%2Fagate'; });
+  const orOk = await until(p2, () => /从哪来（源码反查）/.test(document.querySelector('main')?.innerText || ''), 8000);
+  check('zjmud: wiki 物品 shows where a no-shop item comes from', orOk && (await p2.evaluate(() => document.querySelectorAll('main table.orig tr').length)) >= 1, '');
+  await p2.evaluate(() => { location.hash = '#/items?f=orphan'; });
+  const orphOk = await until(p2, () => /没有任何文件会产生/.test(document.querySelector('main')?.innerText || ''), 8000);
+  check('zjmud: wiki 物品 lists leftover items nobody spawns', orphOk && (await p2.evaluate(() => document.querySelectorAll('main a.row').length)) > 20, '');
+
+  await p2.evaluate(() => { location.hash = '#/skill/huashan-sword'; });
+  const mvOk = await until(p2, () => /招式数值/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const mvTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
+  check('zjmud: wiki 武功 shows move numbers and learn gates', mvOk && (await p2.evaluate(() => document.querySelectorAll('main table.moves tbody tr').length)) >= 5 && /学的门槛/.test(mvTxt) && /耗内力 \d+/.test(mvTxt), mvTxt.replace(/\s+/g, ' ').slice(0, 160));
+  await p2.evaluate(() => { location.hash = '#/skill/kanglong-youhui'; });
+  const ptOk = await until(p2, () => /怎么学到/.test(document.querySelector('main')?.innerText || ''), 8000);
+  check('zjmud: wiki 武功 explains skills nobody teaches', ptOk && /降龙十八掌/.test(await p2.evaluate(() => document.querySelector('main').innerText)), '');
+
+  await p2.evaluate(() => { location.hash = '#/power'; });
+  const pwOk = await until(p2, () => /NPC 强弱/.test(document.querySelector('main')?.innerText || ''), 8000);
+  check('zjmud: wiki 强弱 buckets npcs by the look table', pwOk && (await p2.evaluate(() => document.querySelectorAll('main table tbody tr').length)) >= 30, '');
+  await p2.evaluate(() => { location.hash = '#/npc/' + encodeURIComponent('/kungfu/class/wudang/zhang'); });
+  const tgOk = await until(p2, () => /游戏里看他/.test(document.querySelector('main')?.innerText || ''), 8000);
+  check('zjmud: wiki 人物 shows how tough he looks', tgOk, '');
+
+  await p2.evaluate(() => { location.hash = '#/slot/w:sword'; });
+  const slOk = await until(p2, () => /装备对比/.test(document.querySelector('main')?.innerText || ''), 8000);
+  check('zjmud: wiki 装备对比 lines up one weapon type', slOk && (await p2.evaluate(() => document.querySelectorAll('main table.slot tbody tr').length)) > 20, '');
+
+  await p2.evaluate(() => { location.hash = '#/rules'; });
+  const ruOk = await until(p2, () => /规则与公式/.test(document.querySelector('main')?.innerText || ''), 8000);
+  check('zjmud: wiki 规则 page lists formulas with sources', ruOk && (await p2.evaluate(() => document.querySelectorAll('main .rule').length)) >= 15 && (await p2.evaluate(() => document.querySelectorAll('main .rule .rs code').length)) >= 15, '');
 
   // 全景图：全屏 + 走不到图例
   await p2.evaluate(() => { location.hash = '#/atlas/city'; });
