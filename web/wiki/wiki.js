@@ -243,8 +243,8 @@
     if (!q) return [];
     const res = [];
     for (const e of IDX) {
-      const hay = hayOf(e[0], e[1], e[4]).toLowerCase(), name = e[2].toLowerCase();
-      const i = hay.indexOf(q);
+      const hay = searchKey(hayOf(e[0], e[1], e[4])), name = searchKey(e[2]);
+      const i = hay.indexOf(searchKey(q));
       if (i < 0) continue;
       res.push([name === q ? 0 : name.startsWith(q) ? 1 : name.includes(q) ? 2 : 3, e]);
     }
@@ -2377,6 +2377,9 @@
   }
 
   const SEARCH_EG = ['门派 少林', '教 独孤九剑', '卖 刀', '掉 秘籍', '身上有 药', '经验>=500000 教 内功'];
+  // 不引入大词库：常见中文名的拼音首字母，覆盖搜索框最常用的短名；全拼仍用原文/别名查。
+  const PY = { '少林':'sl', '武当':'wd', '华山':'hs', '峨眉':'em', '丐帮':'gb', '古墓':'gm', '明教':'mj', '桃花岛':'thd', '白驼山':'bts', '张三丰':'zsf', '独孤求败':'dgqb', '东方不败':'dfbb', '令狐冲':'lhc', '杨过':'yg', '小龙女':'xln', '郭靖':'gj', '黄蓉':'hr', '倚天剑':'ytj', '屠龙刀':'tld' };
+  const searchKey = (s) => { s = String(s || '').toLowerCase(); const hit = Object.entries(PY).find(([k]) => s.includes(k)); return hit ? s + ' ' + hit[1] : s; };
 
   // ---------- 全文检索：在描述、台词、问答原文里找 ----------
   let TIDX = null;
@@ -3440,6 +3443,10 @@
       setTimeout(() => { sb.textContent = '复制链接'; }, 1600);
     };
     let t = 0;
+    document.addEventListener('keydown', (e) => {
+      const tag = (e.target && e.target.tagName) || '';
+      if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) { e.preventDefault(); $('#q').focus(); }
+    });
     $('#q').addEventListener('input', (e) => {
       clearTimeout(t);
       const v = e.target.value.trim();
