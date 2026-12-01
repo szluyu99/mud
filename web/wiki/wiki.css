@@ -517,3 +517,5 @@ table.verify code { white-space: pre-wrap; }
 .routeform input { width:22em; padding:7px 9px; border:1px solid var(--line2); border-radius:4px; background:var(--bg-card); color:var(--fg); }
 .route { line-height:2; padding-left:2em; }
 .routecmd { display:flex; gap:10px; align-items:center; padding:9px 12px; background:var(--bg-card); border:1px solid var(--line2); }
+.sorts { font-size:13px; color:var(--fg-dim); margin:7px 0; }
+.sorts a { color:var(--accent); }

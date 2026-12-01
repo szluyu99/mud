@@ -358,17 +358,19 @@
 
   // 列表页顶部的小结：现在筛出来多少、按什么排的
   function pline(txt) { return txt ? '<div class="pline">' + txt + '</div>' : ''; }
-  function skills(f, page) {
+  function skills(f, page, sort) {
     const types = [['', '全部'], ['martial', '武功'], ['knowledge', '知识'], ['basic', '基本功夫'], ['pfm', '有绝招'], ['noteach', '没师父没秘籍']];
     let es = Object.entries(D.skills);
     if (f === 'noteach') es = es.filter(([, s]) => s.orig);
     else if (f === 'basic') es = es.filter(([, s]) => !s.enable.length && s.type === 'martial');
     else if (f === 'pfm') es = es.filter(([, s]) => s.pfm.length);
     else if (f) es = es.filter(([, s]) => s.type === f);
-    es.sort(byName);
+    if (sort === 'count') es.sort((a, b) => b[1].teach.length - a[1].teach.length || byName(a, b));
+    else if (sort === 'pfm') es.sort((a, b) => b[1].pfm.length - a[1].pfm.length || byName(a, b));
+    else es.sort(byName);
     const pfmN = es.filter(([, s]) => s.pfm.length).length, teachN = es.filter(([, s]) => s.teach.length).length;
     return '<div class="phead"><h2>武功</h2><div class="muted">武功、知识、基本功夫都在这里；能当兵器技能用的会标出来。</div></div>' +
-      chips(types, f, '#/skills') + pline('筛出 <b>' + es.length + '</b> 门（有师父教 <b>' + teachN + '</b> · 有绝招 <b>' + pfmN + '</b>），按名字排。') + listPage(es, '#/skills' + (f ? '?f=' + f : ''), page, ([k, s]) =>
+      chips(types, f, '#/skills') + '<div class="sorts">排序：<a href="#/skills?f=' + enc(f) + '&s=count">师父数</a> · <a href="#/skills?f=' + enc(f) + '&s=pfm">绝招数</a></div>' + pline('筛出 <b>' + es.length + '</b> 门（有师父教 <b>' + teachN + '</b> · 有绝招 <b>' + pfmN + '</b>），按名字排。') + listPage(es, '#/skills' + (f ? '?f=' + f : ''), page, ([k, s]) =>
       row('#/skill/' + enc(k), s.name, s.teach.length ? s.teach.length + ' 位师父' : s.orig ? (SK_WHY[s.orig.why] || [''])[0] : '', (TYPE[s.type] || s.type) + (s.enable.length ? ' · 可当 ' + s.enable.map(skName).join('、') : '')));
   }
   function skill(id) {
@@ -411,17 +413,19 @@
       '<p class="muted">会这门功夫的人物共 ' + s.know + ' 个。</p>';
   }
 
-  function npcs(f, page) {
+  function npcs(f, page, sort) {
     const opts = [['', '全部'], ['teach', '能拜师'], ['sell', '卖东西'], ['fam', '有门派'], ['noat', '没有固定位置']];
     let es = Object.entries(D.npcs);
     if (f === 'noat') es = es.filter(([, n]) => !n.at.length);
     if (f === 'teach') es = es.filter(([, n]) => n.teach && n.fam);
     else if (f === 'sell') es = es.filter(([, n]) => n.sell.length);
     else if (f === 'fam') es = es.filter(([, n]) => n.fam);
-    es.sort((a, b) => b[1].exp - a[1].exp);
+    if (sort === 'qi') es.sort((a, b) => b[1].qi - a[1].qi || b[1].exp - a[1].exp);
+    else if (sort === 'neili') es.sort((a, b) => b[1].neili - a[1].neili || b[1].exp - a[1].exp);
+    else es.sort((a, b) => b[1].exp - a[1].exp);
     const teachN = es.filter(([, n]) => n.teach && n.fam).length, sellN = es.filter(([, n]) => n.sell.length).length;
     return '<div class="phead"><h2>人物</h2><div class="muted">资料里能查到的都是站在固定房间里的 NPC；随机的、只在剧情里出现的查不到。</div></div>' +
-      chips(opts, f, '#/npcs') + pline('筛出 <b>' + es.length + '</b> 个（可拜师 <b>' + teachN + '</b> · 卖东西 <b>' + sellN + '</b>），按经验从高到低。') + listPage(es, '#/npcs' + (f ? '?f=' + f : ''), page, ([k, n]) =>
+      chips(opts, f, '#/npcs') + '<div class="sorts">排序：<a href="#/npcs?f=' + enc(f) + '&s=exp">经验</a> · <a href="#/npcs?f=' + enc(f) + '&s=qi">气血</a> · <a href="#/npcs?f=' + enc(f) + '&s=neili">内力</a></div>' + pline('筛出 <b>' + es.length + '</b> 个（可拜师 <b>' + teachN + '</b> · 卖东西 <b>' + sellN + '</b>），按经验从高到低。') + listPage(es, '#/npcs' + (f ? '?f=' + f : ''), page, ([k, n]) =>
       row('#/npc/' + enc(k), n.name + (n.nick ? '「' + n.nick + '」' : ''), n.fam ? n.fam.n : '', n.at[0] ? roomLabel(n.at[0]) : n.orig ? (n.orig.length ? '由「' + (ORIG_KIND[n.orig[0][0]] || '其它') + '」叫出来' : '查不到怎么出现') : n.title));
   }
   // 拜师条件逐条比对。c = [键, 运算, 值]，含义是「玩家的这项 运算 值 时师父拒绝」。
@@ -721,7 +725,7 @@
   }
   const hasSource = (i) => !!((i.sold || []).length || (i.carried || []).length || (i.found || []).length ||
     (i.drop || []).length || (i.inner || []).length || i.recipe);
-  function items(f, page) {
+  function items(f, page, sort) {
     const opts = [['', '全部'], ['秘籍', '秘籍'], ['武器', '武器'], ['防具', '防具'], ['食物', '食物'], ['材料', '药材'], ['sold', '有卖'], ['nosrc', '来源不明'], ['traced', '反查到出处'], ['orphan', '残留·拿不到']];
     let es = Object.entries(D.items);
     if (f === 'sold') es = es.filter(([, i]) => (i.sold || []).length);
@@ -730,7 +734,11 @@
     else if (f === 'traced') es = es.filter(([, i]) => i.orig && i.orig.length);
     else if (f === 'orphan') es = es.filter(([, i]) => i.orig && !i.orig.length);
     else if (f) es = es.filter(([, i]) => itemKind(i) === f);
-    es.sort(byName);
+    if (sort === 'value') es.sort((a, b) => b[1].value - a[1].value || byName(a, b));
+    else if (sort === 'weight') es.sort((a, b) => a[1].w - b[1].w || byName(a, b));
+    else if (sort === 'damage') es.sort((a, b) => Math.max(...(b[1].dmg || [0, 0])) - Math.max(...(a[1].dmg || [0, 0])) || byName(a, b));
+    else if (sort === 'armor') es.sort((a, b) => (b[1].arm || 0) - (a[1].arm || 0) || byName(a, b));
+    else es.sort(byName);
     const oT = Object.values(D.items).filter((i) => i.orig && i.orig.length).length, oO = Object.values(D.items).filter((i) => i.orig && !i.orig.length).length;
     const note = f === 'nosrc'
       ? '<p class="muted">这 ' + es.length + ' 样东西没有商店、没人带、地上也捡不到。全库反查后：<a href="#/items?f=traced">' + oT + ' 件找到了出处</a>（任务奖励、宝箱、奇遇、副本…），<a href="#/items?f=orphan">' + oO + ' 件没有任何地方产生</a>（改版残留，游戏里拿不到）。</p>'
@@ -741,7 +749,7 @@
     for (const [, i] of Object.entries(D.items)) dup[i.name] = (dup[i.name] || 0) + 1;
     const solN = es.filter(([, i]) => (i.sold || []).length).length;
     return '<div class="phead"><h2>物品</h2><div class="muted">从武器、秘籍到一块干粮都在这里；点进去能看到谁卖、谁身上带着、谁倒下会掉。</div></div>' +
-      chips(opts, f, '#/items') + pline('筛出 <b>' + es.length + '</b> 件（有人卖 <b>' + solN + '</b> 件），按名字排。') + note + listPage(es, '#/items' + (f ? '?f=' + enc(f) : ''), page, ([k, i]) =>
+      chips(opts, f, '#/items') + '<div class="sorts">排序：<a href="#/items?f=' + enc(f) + '&s=value">价值</a> · <a href="#/items?f=' + enc(f) + '&s=weight">重量</a> · <a href="#/items?f=' + enc(f) + '&s=damage">伤害</a> · <a href="#/items?f=' + enc(f) + '&s=armor">防御</a></div>' + pline('筛出 <b>' + es.length + '</b> 件（有人卖 <b>' + solN + '</b> 件），按名字排。') + note + listPage(es, '#/items' + (f ? '?f=' + enc(f) : ''), page, ([k, i]) =>
       row('#/item/' + enc(k), i.name + (dup[i.name] > 1 ? ' ×' + dup[i.name] : ''), itemKind(i) + (i.use && i.use.length ? ' · 药材' : ''),
         (i.value ? money(i.value) : '') + (WHERE_OF(i) ? ' · ' + WHERE_OF(i) : (i.orig ? ' · ' + origWord(i.orig) : !hasSource(i) ? ' · 来源不明' : ''))));
   }
@@ -3284,11 +3292,11 @@
     }
     let html;
     switch (kind) {
-      case 'skills': html = skills(f, page); break;
+      case 'skills': html = skills(f, page, prm.get('s') || ''); break;
       case 'skill': html = skill(key); break;
-      case 'npcs': html = npcs(f, page); break;
+      case 'npcs': html = npcs(f, page, prm.get('s') || ''); break;
       case 'npc': html = npc(key); { const n = D.npcs[key]; if (n && n.teach && n.fam) setTimeout(() => refreshRecruit(key), 0); } break;
-      case 'items': html = items(f, page); break;
+      case 'items': html = items(f, page, prm.get('s') || ''); break;
       case 'item': html = item(key); break;
       case 'rooms': html = roomsPage(); break;
       case 'check': html = checkPage(); break;
