@@ -2265,6 +2265,71 @@
       ((st.learn || []).length ? '<div>教你：' + st.learn.map((x) => '<span class="tag">' + esc(x) + '</span>').join(' ') + '</div>' : '') +
       ((st.marks || []).length ? '<div>记下：' + st.marks.map((k) => '<a href="#/mark/' + enc(k) + '"><code>' + esc(k) + '</code></a>').join('、') + '</div>' : '');
   }
+  // 关系网：一个人打上的记号，正好是另一个人要看的 —— 这就是一条线索的传递。
+  let LINKS = null;
+  function netLinks() {
+    if (LINKS) return LINKS;
+    LINKS = [];
+    const MS = D.markSrc || {}, MU = D.markUse || {};
+    // 买卖记账类的记号（goods/…）人人都有，接起来没有意义，先剔掉
+    const NOISE = /^(goods|item|money|trade|shop|sell|buy|store|bank|apply)\//;
+    const isNpc = (x) => !!(D.npcs || {})[x];
+    for (const [k, from] of Object.entries(MS)) {
+      const to = MU[k] || [];
+      if (!to.length || NOISE.test(k)) continue;
+      if (from.length > 40 || to.length > 40) continue;
+      for (const a of from) for (const b of to) if (a !== b && isNpc(a) && isNpc(b)) LINKS.push({ k, a, b });
+    }
+    return LINKS;
+  }
+  function netPage(key) {
+    const links = netLinks();
+    if (key) {
+      const f = key, out = links.filter((x) => x.a === f), inc = links.filter((x) => x.b === f);
+      const nm = (g) => (D.npcs[g] ? npcLink(g) : roomLink(g)) || esc(g);
+      return '<h2>' + (D.npcs[f] ? esc(D.npcs[f].name) : esc(f)) + ' 的线索</h2>' +
+        '<div class="muted">按记号接起来：他打上的记号，谁在看；他看的记号，又是谁打上的。</div>' +
+        section('他把线索递给（' + new Set(out.map((x) => x.b)).size + '）', out.length ? '<table><tr><th>看这个记号的人</th><th>靠哪个记号</th></tr>' +
+          [...new Map(out.map((x) => [x.b + '|' + x.k, x])).values()].map((x) => '<tr><td>' + nm(x.b) + '</td><td><a href="#/mark/' + enc(x.k) + '"><code>' + esc(x.k) + '</code></a></td></tr>').join('') + '</table>'
+          : '<p class="muted">他打上的记号没有人要看。</p>') +
+        section('线索从谁来（' + new Set(inc.map((x) => x.a)).size + '）', inc.length ? '<table><tr><th>打这个记号的人</th><th>靠哪个记号</th></tr>' +
+          [...new Map(inc.map((x) => [x.a + '|' + x.k, x])).values()].map((x) => '<tr><td>' + nm(x.a) + '</td><td><a href="#/mark/' + enc(x.k) + '"><code>' + esc(x.k) + '</code></a></td></tr>').join('') + '</table>'
+          : '<p class="muted">他看的记号没有人写。</p>') +
+        '<p><a class="btn" href="#/net">看整张关系网 →</a></p>';
+    }
+    // 全图：按人名的「谁 → 谁」合并（同名的多个文件算一个人），最多 120 条
+    const nmOf = (g) => ((D.npcs[g] || {}).name || g);
+    const key2 = (x) => nmOf(x.a) + '>' + nmOf(x.b);
+    const agg = new Map();
+    for (const x of links) {
+      if (nmOf(x.a) === nmOf(x.b)) continue;
+      const k = key2(x);
+      if (!agg.has(k)) agg.set(k, { a: x.a, b: x.b, marks: [] });
+      const g = agg.get(k);
+      if (g.marks.indexOf(x.k) < 0) g.marks.push(x.k);
+    }
+    const rows = [...agg.values()].sort((p1, p2) => p2.marks.length - p1.marks.length);
+    const nm = (g) => (D.npcs[g] ? npcLink(g) : roomLink(g)) || esc(g);
+    const seen = new Set(rows.flatMap((r) => [r.a, r.b]));
+    return '<h2>线索关系网</h2><div class="muted">游戏里传线索的方式很土：有人在你身上打个记号，另一个看到这个记号才肯往下讲。下面就是「谁 → 谁」的连法，' +
+      agg.size + ' 条边、' + seen.size + ' 个人。点一个人看他自己的上下游。</div>' +
+      '<table><tr><th>从谁</th><th>到谁</th><th>靠哪些记号</th></tr>' + rows.slice(0, 120).map((r) => '<tr><td><a href="#/net/' + enc(r.a) + '">' + nm(r.a) + '</a></td><td><a href="#/net/' + enc(r.b) + '">' + nm(r.b) + '</a></td><td>' +
+        r.marks.slice(0, 3).map((k) => '<a href="#/mark/' + enc(k) + '"><code>' + esc(k) + '</code></a>').join('、') + (r.marks.length > 3 ? ' 等 ' + r.marks.length + ' 个' : '') + '</td></tr>').join('') + '</table>' +
+      (rows.length > 120 ? '<p class="muted">另有 ' + (rows.length - 120) + ' 条</p>' : '') +
+      '<div class="note">只统计「一个人打上、另一个人要看」的记号；NPC 之间没有真正的任务表，这条边是从源码推出来的。</div>';
+  }
+  // 剧情缺口：只有问话、没有动作的人
+  function lineGapPage() {
+    const rows = Object.entries(D.npcs || {}).filter(([, n]) => (n.qa || []).length && !(n.story || []).length)
+      .map(([f, n]) => ({ f, n, q: n.qa.length, cond: n.qa.filter((x) => (x.cond || []).length).length }))
+      .sort((a, b) => b.q - a.q);
+    return '<h2>只有问话、没有动作的人</h2><div class="muted">' + rows.length + ' 个 NPC 能被问，但源码里没有交物/给东西的动作。他们的回答通常只是线索 —— 真正的下一步在别人身上。</div>' +
+      '<table><tr><th>谁</th><th>在哪</th><th>能问</th><th>要条件的</th></tr>' + rows.slice(0, 150).map((x) => '<tr><td><a href="#/line/' + enc(x.f) + '">' + esc(x.n.name) + '</a>' +
+        (x.n.title ? ' <span class="muted">' + esc(x.n.title) + '</span>' : '') + '</td><td class="n">' + esc(((x.n.at || [])[0] || '').split('/')[2] || '') + '</td><td>' + x.q + '</td><td>' + x.cond + '</td></tr>').join('') + '</table>' +
+      (rows.length > 150 ? '<p class="muted">另有 ' + (rows.length - 150) + ' 个</p>' : '') +
+      '<p><a class="btn" href="#/line">回到有动作的那些人 →</a></p>';
+  }
+
   function linePage(f) {
     const n = D.npcs[f];
     if (!n) return notFound();
@@ -2282,14 +2347,35 @@
         '</td><td>' + goBtn(p, '去') + '</td></tr>').join('') + '</table>' : '')) +
       (given.length ? section('他打上的记号（' + given.length + '）', '<div class="tags">' + given.map((k) => '<a class="tag" href="#/mark/' + enc(k) + '">' + esc(k) + '</a>').join('') + '</div>') : '') +
       (read.length ? section('他要看的记号（' + read.length + '）', '<div class="tags">' + read.map((k) => '<a class="tag" href="#/mark/' + enc(k) + '">' + esc(k) + '</a>').join('') + '</div>') : '') +
+      section('他的线索递给谁', (() => {
+        const outs = netLinks().filter((x) => x.a === f);
+        if (!outs.length) return '<p class="muted">他打上的记号，没有别人要看。</p>';
+        const uniq = [...new Map(outs.map((x) => [x.b + '|' + x.k, x])).values()];
+        return '<table><tr><th>看这个记号的人</th><th>靠哪个记号</th></tr>' + uniq.map((x) => '<tr><td>' + (D.npcs[x.b] ? npcLink(x.b) : roomLink(x.b)) + '</td><td><a href="#/mark/' + enc(x.k) + '"><code>' + esc(x.k) + '</code></a></td></tr>').join('') + '</table>' +
+          '<p><a class="btn" href="#/net/' + enc(f) + '">看这个人上下游的整条线 →</a></p>';
+      })()) +
       section('他这个人', '<p><a class="btn" href="#/npc/' + enc(f) + '">看完整的人物卡（问话、买卖、身上有什么）→</a></p>');
   }
-  function linesIndex() {
+  function linesIndex(gap) {
+    if (gap) return lineGapPage();
     const rows = Object.entries(D.npcs || {})
       .map(([f, n]) => ({ f, n, steps: (n.story || []).length + (n.qa || []).length }))
       .filter((x) => x.n.story && x.n.story.length)
       .sort((a, b) => b.steps - a.steps);
     return '<h2>人物剧情线</h2><div class="muted">' + rows.length + ' 个人身上有自己的小剧情：问什么、给什么、记什么记号。点进去看成一条线。</div>' +
+      (section('按门派看', (() => {
+        const byFam = {};
+        for (const x of rows) {
+          const fk = x.n.fam ? x.n.fam.n : '';
+          if (!fk) continue;
+          (byFam[fk] = byFam[fk] || []).push(x);
+        }
+        const ks = Object.keys(byFam).sort((a, b) => byFam[b].length - byFam[a].length);
+        if (!ks.length) return '';
+        return '<table><tr><th>门派</th><th>有剧情的人</th><th>是谁</th></tr>' + ks.slice(0, 30).map((fk) => '<tr><td><a href="#/fam/' + enc(fk) + '">' + esc(fk) + '</a></td><td>' + byFam[fk].length + '</td><td>' +
+          byFam[fk].slice(0, 6).map((x) => '<a href="#/line/' + enc(x.f) + '">' + esc(x.n.name) + '</a>').join('、') + (byFam[fk].length > 6 ? '…' : '') + '</td></tr>').join('') + '</table>';
+      })())) +
+      (section('别的看法', '<p><a class="btn" href="#/net">整张线索关系网 →</a> <a class="btn" href="#/line?f=gap">只有问话、没有动作的人 →</a></p>')) +
       (rows.length ? '<table><tr><th>谁</th><th>在哪</th><th>情节</th><th>能问</th></tr>' + rows.map((x) => '<tr><td><a href="#/line/' + enc(x.f) + '">' + esc(x.n.name) + '</a>' +
         (x.n.title ? ' <span class="muted">' + esc(x.n.title) + '</span>' : '') + '</td><td class="n">' + esc(((x.n.at || [])[0] || '').split('/')[2] || '') + '</td><td>' + (x.n.story || []).length +
         '</td><td>' + (x.n.qa || []).length + '</td></tr>').join('') + '</table>' : '<p class="muted">没有。</p>');
@@ -2517,7 +2603,7 @@
         return es.length ? '<h3>' + esc(name) + '</h3><div class="muted">' + esc(desc) + '</div>' +
           '<div class="cards2">' + es.map((e) => '<a class="isl" href="#/help/' + enc(e.k) + '"><b>' + esc(e.t) + '</b><span>' + esc(e.k) + '</span></a>').join('') + '</div>' : '';
       }).join('');
-      const rel = [['#/start', '第一天怎么走'], ['#/quest', '任务'], ['#/pfm', '绝招'], ['#/learn', '收徒'], ['#/events', '按时间来的事'], ['#/shops', '补给'], ['#/fuben', '副本'], ['#/place', '哪一带有什么'], ['#/gates', '进不去的地方'], ['#/story', '情节'], ['#/line', '人物剧情线'], ['#/mark', '记号']];
+      const rel = [['#/start', '第一天怎么走'], ['#/quest', '任务'], ['#/pfm', '绝招'], ['#/learn', '收徒'], ['#/events', '按时间来的事'], ['#/shops', '补给'], ['#/fuben', '副本'], ['#/place', '哪一带有什么'], ['#/gates', '进不去的地方'], ['#/story', '情节'], ['#/line', '人物剧情线'], ['#/net', '线索关系网'], ['#/mark', '记号']];
       const relBox = '<div class="muted">看完说明还想查具体的东西：' + rel.map(([h, t]) => '<a class="tag" href="' + h + '">' + t + '</a>').join(' ') + '</div>';
       return relBox + '<h2>游戏里的帮助</h2><div class="muted">从游戏目录里原样搬过来的说明，共 ' + H.length + ' 篇。保持原来的换行和对齐，城市图、天下概貌就是游戏里 help 打出来的样子。</div>' +
         secs + (rest.length ? '<h3>其它</h3><div class="cards2">' + rest.map((e) => '<a class="isl" href="#/help/' + enc(e.k) + '"><b>' + esc(e.t) + '</b><span>' + esc(e.k) + '</span></a>').join('') + '</div>' : '');
@@ -2620,7 +2706,7 @@
     return h + '<p class="muted">数据在你打开这一页时从游戏里读出；<a href="#/me" data-reload="1">刷新</a>。</p>';
   }
 
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', stats: '统计' };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', stats: '统计' };
   const TAB_OF = { skill: 'skills', fam: 'fams', npc: 'npcs', item: 'items', room: 'rooms', region: 'rooms' };
   function route() {
     if (!D) return;
@@ -2645,7 +2731,8 @@
       case 'story': html = storyPage(); break;
       case 'place': html = placesPage(key); break;
       case 'mark': html = markPage(key); break;
-      case 'line': html = key ? linePage(key) : linesIndex(); break;
+      case 'line': html = key ? linePage(key) : linesIndex(prm.get('f') === 'gap'); break;
+      case 'net': html = netPage(key); break;
     case 'gates': html = gatesPage(); break;
       case 'stats': html = statsPage(); break;
       case 'pfm': html = pfmPage(f, page); break;

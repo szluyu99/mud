@@ -561,6 +561,20 @@ async function zjmudExtras(page, ctx) {
   const npOk = await until(p2, () => /他的剧情线/.test(document.querySelector('main')?.innerText || ''), 9000);
   check('zjmud: wiki 人物 links to his own storyline', npOk, '');
 
+  await p2.evaluate(() => { location.hash = '#/net'; });
+  const netOk = await until(p2, () => /线索关系网/.test(document.querySelector('main')?.innerText || ''), 9000);
+  const netN = await p2.evaluate(() => document.querySelectorAll('main table tr').length);
+  check('zjmud: wiki 线索网 links giver to reader', netOk && netN > 20, netN + ' 行');
+
+  await p2.evaluate(() => { location.hash = '#/line?f=gap'; });
+  const gapOk = await until(p2, () => /只有问话、没有动作的人/.test(document.querySelector('main')?.innerText || ''), 9000);
+  const gapTxt = await p2.evaluate(() => document.querySelector('main').innerText);
+  check('zjmud: wiki 剧情线 has a gap list', gapOk && /个 NPC 能被问/.test(gapTxt), (gapTxt.match(/(\d+) 个 NPC 能被问/) || ['', ''])[1]);
+
+  await p2.evaluate(() => { location.hash = '#/line'; });
+  const rollOk = await until(p2, () => /按门派看/.test(document.querySelector('main')?.innerText || ''), 9000);
+  check('zjmud: wiki 剧情线 rolls up by family', rollOk, '');
+
   await p2.evaluate(() => { location.hash = '#/atlas/city?r=' + encodeURIComponent('/d/city/beidajie1'); });
   const apOk = await until(p2, () => (document.querySelectorAll('#atlaspanel .famtag').length > 0), 12000);
   const apAsk = await p2.evaluate(() => /能问什么/.test(document.getElementById('atlaspanel').innerText));
