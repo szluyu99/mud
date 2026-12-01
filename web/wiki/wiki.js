@@ -2964,6 +2964,39 @@
     const e = near(at);
     return roomLink(at) + ' <span class="muted">' + esc(nearText(e)) + '</span> ' + goBtn(at, '去');
   }
+  // ---------- 路线规划：在当前房间图上找最短可走路线 ----------
+  function routePage(from, to) {
+    const R = D.rooms || {};
+    const names = Object.entries(R).map(([f, r]) => [f, r.s || f]).sort((a, b) => a[1].localeCompare(b[1], 'zh'));
+    const chooser = (id, val, label) => '<label>' + label + ' <input id="route-' + id + '" list="route-rooms" value="' + esc(val || '') + '" placeholder="输入房间名或路径"></label>';
+    const datalist = '<datalist id="route-rooms">' + names.slice(0, 1000).map(([f, n]) => '<option value="' + esc(f) + '">' + esc(n) + '</option>').join('') + '</datalist>';
+    const resolve = (v) => { if (!v) return ''; if (R[v]) return v; const low = v.toLowerCase(); return names.find(([f, n]) => n.toLowerCase() === low || f.toLowerCase().includes(low))?.[0] || ''; };
+    const a = resolve(from), b = resolve(to);
+    let result = '';
+    if (from && to) {
+      if (!a || !b) result = '<div class="note">起点或终点没有匹配到房间。可以输入完整路径（例如 <code>/d/city/guangchang</code>），或者输入房间短名。</div>';
+      else if (a === b) result = '<div class="note">起点和终点是同一个房间。</div>';
+      else {
+        const q = [a], prev = new Map([[a, null]]), via = new Map();
+        for (let qi = 0; qi < q.length && !prev.has(b); qi++) {
+          const cur = q[qi];
+          for (const [dir, next] of Object.entries(R[cur]?.e || {})) if (R[next] && !prev.has(next)) { prev.set(next, cur); via.set(next, dir); q.push(next); }
+          for (const x of R[cur]?.x || []) if (R[x.t] && !prev.has(x.t)) { prev.set(x.t, cur); via.set(x.t, x.d || '特殊动作'); q.push(x.t); }
+          if (q.length > 12000) break;
+        }
+        if (!prev.has(b)) result = '<div class="note">这两个房间在当前地图数据里走不到。可能需要飞行、任务机关或特殊条件门；先分别打开两边的房间页看「怎么去」。</div>';
+        else {
+          const path = [], cmds = []; for (let x = b; x; x = prev.get(x)) path.push(x); path.reverse();
+          for (let i = 1; i < path.length; i++) cmds.push(via.get(path[i]));
+          result = '<h3>路线（' + (path.length - 1) + ' 步）</h3><div class="routecmd"><code>' + esc(cmds.join(' ')) + '</code><button class="mini" data-copy="' + esc(cmds.join(' ')) + '">复制指令</button></div>' +
+            '<ol class="route">' + path.map((f, i) => '<li>' + roomLink(f) + (i ? ' <code>' + esc(cmds[i - 1]) + '</code>' : ' <span class="muted">起点</span>') + '</li>').join('') + '</ol>';
+        }
+      }
+    }
+    return '<h2>路线规划</h2><div class="muted">输入两个房间，百科会在已知出口和机关连接里找最短路线。不会假装穿过条件门；找不到时说明要先飞或做任务。</div>' +
+      '<form id="route-form" class="routeform">' + chooser('from', from, '从') + chooser('to', to, '到') + '<button class="btn">规划</button></form>' + datalist + result;
+  }
+
   function walkPage(key) {
     const chains = walkChains();
     if (!key) {
@@ -3218,12 +3251,12 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['me', '我的角色']] },
-    { label: '江湖', items: [['atlas', '全景图'], ['place', '哪一带'], ['rooms', '地点'], ['check', '地图纠错'], ['gates', '进不去的地方']] },
+    { label: '江湖', items: [['atlas', '全景图'], ['route', '路线规划'], ['place', '哪一带'], ['rooms', '地点'], ['check', '地图纠错'], ['gates', '进不去的地方']] },
     { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['tree', '师承'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
     { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['gear', '装备'], ['slot', '装备对比'], ['make', '配药']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给']] },
@@ -3267,6 +3300,7 @@
       case 'line': html = key ? linePage(key) : linesIndex(prm.get('f') === 'gap'); break;
       case 'net': html = netPage(key); break;
       case 'walk': html = walkPage(key); break;
+      case 'route': html = routePage(prm.get('from') || '', prm.get('to') || ''); break;
     case 'gates': html = gatesPage(); break;
       case 'stats': html = statsPage(); break;
       case 'pfm': html = pfmPage(f, page); break;
@@ -3462,6 +3496,12 @@
       t = setTimeout(() => { location.hash = v ? '#/search/' + enc(v) : '#/'; }, 250);
     });
     if (EMBED) document.body.classList.add('embed');
+    main.addEventListener('submit', (e) => {
+      const form = e.target.closest('#route-form');
+      if (!form) return;
+      e.preventDefault(); const a = form.querySelector('#route-from')?.value || '', b = form.querySelector('#route-to')?.value || '';
+      location.hash = '#/route?from=' + enc(a) + '&to=' + enc(b);
+    });
     main.addEventListener('click', (e) => {
       const g = e.target.closest('button[data-go]');
       if (g) { sendGo(g); return; }

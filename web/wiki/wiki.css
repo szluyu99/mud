@@ -512,3 +512,8 @@ table.verify td:first-child { white-space: nowrap; color: var(--gold); }
 table.verify code { white-space: pre-wrap; }
 .ask-sim { display:flex; gap:8px; align-items:center; margin:8px 0; font-size:13px; color:var(--fg-soft); }
 .ask-sim input { width:14em; padding:5px 8px; border:1px solid var(--line2); border-radius:4px; background:var(--bg-card); color:var(--fg); }
+.routeform { display:flex; flex-wrap:wrap; gap:10px; align-items:end; margin:12px 0; }
+.routeform label { display:grid; gap:4px; color:var(--fg-soft); font-size:13px; }
+.routeform input { width:22em; padding:7px 9px; border:1px solid var(--line2); border-radius:4px; background:var(--bg-card); color:var(--fg); }
+.route { line-height:2; padding-left:2em; }
+.routecmd { display:flex; gap:10px; align-items:center; padding:9px 12px; background:var(--bg-card); border:1px solid var(--line2); }
