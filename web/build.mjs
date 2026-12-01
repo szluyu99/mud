@@ -192,7 +192,15 @@ for (const g of GAMES) {
   for (const g of GAMES.filter((x) => x.wiki)) {
     const t0 = Date.now();
     const data = await genWiki({ driverDir, mudlibDir: gameDir(g, 'mudlib'), config: g.config, title: g.title });
+    // 保留单包给下载/旧版 minimap；百科首屏改用 index + 按需 pack。
     fs.writeFileSync(path.join(wdir, g.id + '.json'), JSON.stringify(data));
+    const catalog = { skills: data.skills, npcs: data.npcs, items: data.items };
+    const meta = Object.fromEntries(Object.entries(data).filter(([k]) => !['skills', 'npcs', 'items', 'rooms', 'title', 'made'].includes(k)));
+    const counts = Object.fromEntries(Object.entries(data).filter(([, v]) => v && typeof v === 'object' && !Array.isArray(v)).map(([k, v]) => [k, Object.keys(v).length]));
+    fs.writeFileSync(path.join(wdir, g.id + '.index.json'), JSON.stringify({ title: data.title, made: data.made, counts, sizes: { catalog: JSON.stringify(catalog).length, meta: JSON.stringify(meta).length } }));
+    fs.writeFileSync(path.join(wdir, g.id + '.catalog.json'), JSON.stringify(catalog));
+    fs.writeFileSync(path.join(wdir, g.id + '.rooms.json'), JSON.stringify(data.rooms));
+    fs.writeFileSync(path.join(wdir, g.id + '.meta.json'), JSON.stringify(meta));
     // 全景图的布局离线算好，页面只当图片画（几 KB，手机上也不卡）
     fs.writeFileSync(path.join(wdir, g.id + '.atlas.json'), JSON.stringify({ ...buildAtlas(data), fam: buildFamPins(data) }));
     list.push({ id: g.id, title: g.title });

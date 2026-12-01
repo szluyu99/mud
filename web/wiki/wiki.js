@@ -327,11 +327,11 @@
 
   function home() {
     const c = (h, t, n) => '<a href="' + h + '"><b>' + t + '</b><span>' + n + '</span></a>';
-    const cnt = (n) => Object.keys(n || {}).length.toLocaleString();
+    const cnt = (n, key) => key && D.counts ? (D.counts[key] || 0).toLocaleString() : Object.keys(n || {}).length.toLocaleString();
     return '<div class="home phead"><h2>' + esc(D.title) + ' 百科</h2><p>数据直接从游戏文件里读出来，离线也能查。点人物、物品、地点之间的链接可以互相跳转；地点页给出从最近的飞行点走过去的路线，可以一键复制成指令。</p>' +
       '<div class="homebar">' +
-      '<a href="#/rooms"><b>' + cnt(D.rooms) + '</b>间房</a><a href="#/npcs"><b>' + cnt(D.npcs) + '</b>个人</a>' +
-      '<a href="#/items"><b>' + cnt(D.items) + '</b>件东西</a><a href="#/skills"><b>' + cnt(D.skills) + '</b>门武功</a>' +
+      '<a href="#/rooms"><b>' + cnt(D.rooms, 'rooms') + '</b>间房</a><a href="#/npcs"><b>' + cnt(D.npcs, 'npcs') + '</b>个人</a>' +
+      '<a href="#/items"><b>' + cnt(D.items, 'items') + '</b>件东西</a><a href="#/skills"><b>' + cnt(D.skills, 'skills') + '</b>门武功</a>' +
       '<a href="#/fams"><b>' + cnt(D.fams) + '</b>个门派</a><a href="#/help"><b>' + cnt(D.help) + '</b>篇 help</a>' +
       '<a href="#/stats">更多数字 →</a></div>' +
       '<h3>先看这三张图</h3><div class="cards">' +
@@ -351,9 +351,9 @@
       c('#/events', '限时', '按钟点开的门和活动') +
       c('#/fuben', '副本', '有哪些副本、boss 是谁') +
       c('#/stats', '统计', '一共多少东西、哪些连不上') + '</div>' +
-      '<h3>按类别查</h3><div class="cards">' + c('#/skills', '武功', Object.keys(D.skills).length + ' 种') +
-      c('#/npcs', '人物', Object.keys(D.npcs).length + ' 个') + c('#/items', '物品', Object.keys(D.items).length + ' 件') +
-      c('#/rooms', '地点', Object.keys(D.rooms).length + ' 处') + '</div><p class="muted">数据生成于 ' + esc(D.made) + '</p></div>';
+      '<h3>按类别查</h3><div class="cards">' + c('#/skills', '武功', cnt(D.skills, 'skills') + ' 种') +
+      c('#/npcs', '人物', cnt(D.npcs, 'npcs') + ' 个') + c('#/items', '物品', cnt(D.items, 'items') + ' 件') +
+      c('#/rooms', '地点', cnt(D.rooms, 'rooms') + ' 处') + '</div><p class="muted">数据生成于 ' + esc(D.made) + '</p></div>';
   }
 
   // 列表页顶部的小结：现在筛出来多少、按什么排的
@@ -3227,7 +3227,13 @@
   ];
   let TABS_CUR = '';
   const TAB_OF = { skill: 'skills', fam: 'fams', npc: 'npcs', item: 'items', room: 'rooms', region: 'rooms' };
-  function route() {
+  let roomsLoading = null;
+  function ensureRooms() {
+    if (D.rooms && Object.keys(D.rooms).length) return Promise.resolve();
+    if (!roomsLoading) roomsLoading = fetch(enc(game) + '.rooms.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((rooms) => { D.rooms = rooms; IDX = null; RD = null; GR = null; GROUND = null; GOUT = null; buildIndex(); });
+    return roomsLoading;
+  }
+  async function route() {
     if (!D) return;
     const h = location.hash.replace(/^#\/?/, '');
     const [p, query] = h.split('?');
@@ -3235,6 +3241,9 @@
     const f = prm.get('f') || '', page = +prm.get('p') || 0;
     const slash = p.indexOf('/');
     const kind = slash < 0 ? p : p.slice(0, slash), key = slash < 0 ? '' : decodeURIComponent(p.slice(slash + 1));
+    if (['rooms', 'room', 'region', 'atlas', 'place', 'check', 'gates', 'stats', 'find', 'walk', 'net', 'search'].includes(kind)) {
+      try { await ensureRooms(); } catch (e) { main.innerHTML = '<p class=\"muted\">地点数据载入失败（' + esc(e.message) + '）。</p>'; return; }
+    }
     let html;
     switch (kind) {
       case 'skills': html = skills(f, page); break;
@@ -3454,7 +3463,8 @@
   setup();
   if (!game) { main.innerHTML = '<p class="muted">没有可用的百科数据。</p>'; return; }
   main.innerHTML = '<p class="muted">正在载入…</p>';
-  fetch(enc(game) + '.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((d) => {
-    D = d; buildIndex(); route();
+  fetch(enc(game) + '.index.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((idx) => {
+    D = { title: idx.title, made: idx.made, counts: idx.counts, rooms: {} };
+    return Promise.all([fetch(enc(game) + '.catalog.json').then((r) => r.json()), fetch(enc(game) + '.meta.json').then((r) => r.json())]).then(([catalog, meta]) => { Object.assign(D, catalog, meta); buildIndex(); return route(); });
   }).catch((e) => { console.error('WIKI_LOAD', e.stack || e.message); main.innerHTML = '<p class="muted">载入失败（' + esc(e.message) + '）。离线时需要先在联网状态下打开过一次百科。</p>'; });
 })();

@@ -63,7 +63,8 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('message', (event) => {
   const d = event.data || {};
   if (d.type !== 'cache-game' || typeof d.game !== 'string' || !/^[a-z0-9_-]+$/i.test(d.game)) return;
-  const files = Object.keys(MANIFEST).filter((p) => p.startsWith(d.game + '/'));
+  const wanted = Array.isArray(d.files) ? new Set(d.files.filter((p) => typeof p === 'string')) : null;
+  const files = wanted ? [...wanted].filter((p) => Object.prototype.hasOwnProperty.call(MANIFEST, p)) : Object.keys(MANIFEST).filter((p) => p.startsWith(d.game + '/'));
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     for (const rel of files) {

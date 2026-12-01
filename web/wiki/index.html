@@ -37,7 +37,7 @@
 <script>
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').then(function () {
   return navigator.serviceWorker.ready;
-}).then(function (r) { if (r.active) r.active.postMessage({ type: 'cache-game', game: 'wiki' }); }).catch(function () {});
+}).then(function (r) { if (r.active) r.active.postMessage({ type: 'cache-game', game: 'wiki', files: ['wiki/index.html', 'wiki/wiki.js', 'wiki/wiki.css', 'wiki/og.png'] }); }).catch(function () {});
 </script>
 </body>
 </html>
