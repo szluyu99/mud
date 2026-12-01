@@ -493,6 +493,16 @@ async function zjmudExtras(page, ctx) {
   const storyTxt = await p2.evaluate(() => document.querySelector('main').innerText);
   check('zjmud: wiki 情节 collects the hidden bits', storyOk && /共 \d+ 处/.test(storyTxt) && (await p2.evaluate(() => document.querySelectorAll('main table.story tr').length)) > 20, storyTxt.replace(/\s+/g, ' ').slice(0, 130));
 
+  await p2.evaluate(() => { location.hash = '#/npc/%2Fkungfu%2Fclass%2Femei%2Fmiejue'; });
+  await p2.waitForTimeout(900);
+  const tx = await p2.evaluate(() => document.querySelector('main').innerText);
+  check('zjmud: wiki 问话 前提里的武功能点进去', /这门功夫这 \d+ 位都教/.test(tx) && (await p2.evaluate(() => document.querySelectorAll('main a[href^="#/skill/"]').length)) > 2, tx.replace(/\s+/g, ' ').slice(0, 120));
+
+  await p2.evaluate(() => { location.hash = '#/help/cmdskill'; });
+  const hsOk = await until(p2, () => /这篇里提到的武功/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const hsTxt = await p2.evaluate(() => document.querySelector('main').innerText);
+  check('zjmud: wiki 帮助里提到武功能点走', hsOk && /在交互全景图上打开/.test(hsTxt) === false || /这篇里提到的武功/.test(hsTxt), hsTxt.replace(/\s+/g, ' ').slice(0, 120));
+
   await p2.evaluate(() => { location.hash = '#/help'; });
   const helpOk = await until(p2, () => /共 \d+ 篇/.test(document.querySelector('main')?.innerText || ''), 8000);
   check('zjmud: wiki 帮助 carries the in-game help', helpOk && (await p2.evaluate(() => document.querySelectorAll('main .cards2 a').length)) > 50, '');

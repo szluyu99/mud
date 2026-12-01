@@ -926,9 +926,38 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     return { ask: out, stories };
   }
   // 游戏里的 help 文本（mudlib/help 下按主题分文件，含 $HIG$ 这类颜色标记）
+  // 标记的来龙去脉：谁 set 了 "job/step" 这类 query_temp 标记（隐藏剧情的暗线）
+  const MARKSET = new Map();   // "job/step" → [{f, fn}]
+  const walk2 = (root) => { const o = []; if (!fs.existsSync(root)) return o; for (const [p2, dir] of walk(root)) { if (!dir && p2.endsWith('.c')) o.push(p2); } return o; };
+  for (const p2 of walk2(mudlibDir)) {
+    let src = '';
+    try { src = fs.readFileSync(p2, 'utf8'); } catch (e) { continue; }
+    const rel = p2.slice(mudlibDir.length).replace(/\.c$/, '');
+    for (const m of src.matchAll(/(?:\w+)->(?:set_temp|add_temp)\(\s*"([\w\/]+)"/g)) {
+      const key = m[1];
+      if (!MARKSET.has(key)) MARKSET.set(key, []);
+      const list = MARKSET.get(key);
+      if (list.length < 6 && !list.some((x) => x.f === rel)) list.push({ f: rel });
+    }
+  }
+  const markSrc = {};
+  for (const [k, v] of MARKSET) markSrc[k] = v.map((x) => x.f);
+
   const qlogic = askLogic(mudlibDir, Object.keys(npcs), items);
   for (const [f, list] of Object.entries(qlogic.ask)) if (npcs[f]) npcs[f].qa = list.map((e) => ({ k: e.k, a: e.a || '', fn: e.fn || '', ans: e.ans || [], cond: e.cond || [], give: e.gives || [] }));
   for (const [f, list] of Object.entries(qlogic.stories)) if (npcs[f]) npcs[f].story = list;
+  // 每条情节里提到的标记 → 谁给的
+  for (const [f, list] of Object.entries(qlogic.stories)) {
+    for (const st of list) {
+      const from = [];
+      for (const c of st.cond || []) {
+        const mk = /「([\w\/]+)」的标记/.exec(c);
+        if (mk && MARKSET.has(mk[1])) for (const x of MARKSET.get(mk[1])) from.push(x.f);
+      }
+      if (from.length) st.from = [...new Set(from)].slice(0, 4);
+    }
+  }
+
   const help = [];
   const helpRoot = path.join(mudlibDir, 'help');
   if (fs.existsSync(helpRoot)) for (const [p2, dir] of walk(helpRoot)) {
@@ -945,5 +974,5 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   }
   help.sort((a, b) => a.k.localeCompare(b.k));
 
-  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help };
+  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, markSrc, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help };
 }

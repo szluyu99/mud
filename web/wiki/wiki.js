@@ -595,6 +595,33 @@
   }
 
   // 问话：写死的直接给原文，写在函数里的把条件与几种回答都摊开
+
+  // 从一句话里认出武功名，换成链接（「临济十二庄 100 级以上」→ 可点）
+  let SKBYNAME = null;
+  function skillByName(nm) {
+    if (!SKBYNAME) { SKBYNAME = new Map(); for (const [k, v] of Object.entries(D.skills || {})) if (v.name) SKBYNAME.set(v.name, k); }
+    return SKBYNAME.get(nm) || '';
+  }
+  let SKNAMES = null;
+  function condHtml(x) {
+    let h = esc(x);
+    if (!SKNAMES) { console.log(''); }
+    skillByName('x');
+    if (!SKNAMES) SKNAMES = [...SKBYNAME.keys()].sort((a, b) => b.length - a.length);
+    for (const nm of SKNAMES) {
+      if (nm.length < 2 || h.indexOf(nm) < 0) continue;
+      h = h.split(nm).join('<a href="#/skill/' + encodeURIComponent(SKBYNAME.get(nm)) + '">' + nm + '</a>');
+    }
+    if (/经验 |神 /.test(x)) h += ' <a class="mini" href="#/start">怎么攒</a>';
+    return h;
+  }
+  // 「谁教这门」：从 npcs 的 map 反查
+  let TASMAP = null;
+  function teachersForSkill(sid) {
+    if (!TASMAP) { TASMAP = new Map(); for (const [f, n] of Object.entries(D.npcs || {})) for (const v of Object.values(n.map || {})) { if (!TASMAP.has(v)) TASMAP.set(v, []); if (TASMAP.get(v).indexOf(f) < 0) TASMAP.get(v).push(f); } }
+    return TASMAP.get(sid) || [];
+  }
+
   function askTable(n) {
     const qa = (n.qa || []).filter((e) => e && e.k);
     if (!qa.length && !(n.ask || []).length) return '';
@@ -605,8 +632,16 @@
         body += '<div class="sayline">「' + esc(ans[0]) + '」</div>';
         if (ans.length > 1) body += '<div class="alt">' + ans.slice(1, 4).map((x) => '或「' + esc(x) + '」').join('<br>') + '</div>';
       }
-      if ((e.cond || []).length) body += '<div class="need">前提：' + e.cond.map((x) => esc(x)).join('、') + '</div>';
+      if ((e.cond || []).length) body += '<div class="need">前提：' + e.cond.map((x) => condHtml(x)).join('、') + '</div>';
       if ((e.give || []).length) body += '<div class="tags">' + e.give.map((x) => '<span class="tag">' + esc(x) + '</span>').join('') + '</div>';
+      if ((e.cond || []).some((x) => /以上/.test(x))) {
+        const sk = (e.cond.find((x) => /\d+ 级以上/.test(x)) || '').replace(/\s*\d+ 级以上$/, '');
+        const sid = sk && skillByName(sk);
+        const ts = sid ? teachersForSkill(sid) : [];
+        if (ts.length) body += '<div class="from">这门功夫这 ' + ts.length + ' 位都教：' + ts.slice(0, 6).map((f) => npcLink(f)).join('、') + (ts.length > 6 ? ' 等' : '') + '</div>';
+        if (!ts.length && sk) body += '<div class="from">「' + esc(sk) + '」资料里没有固定教它的师父，多半要靠秘籍或奇遇。</div>';
+        if (/经验 /.test(e.cond.join(''))) body += '<div class="from">经验和神靠打怪、交任务攒：<a href="#/npcs">找个好打的对手</a> · <a href="#/quest">任务在哪里接</a></div>';
+      }
       if (!ans.length && !(e.cond || []).length) body = '<span class="muted">这一问由源码里的 ' + (e.fn ? '<code>ask_' + esc(e.fn.replace(/^ask_/, '')) + '</code> ' : '函数') + '回答，答案要看他当时的情形（多半跟你的任务进度有关）。</span>';
       return '<tr><td class="kw">' + esc(e.k) + '</td><td>' + body + '</td></tr>';
     }).join('');
@@ -628,7 +663,7 @@
       (n.long ? '<h3>描述</h3><div class="long">' + esc(n.long) + '</div>' : '') +
       section('问他的话', askTable(n)) +
       section('能引出的事', (n.story || []).length ? '<table class="story">' + n.story.map((st) => '<tr><td>' +
-        ((st.cond || []).length ? '要' + st.cond.join('、') : '不限条件') + '</td><td>' +
+        ((st.cond || []).length ? '要' + st.cond.map((x) => condHtml(x)).join('、') : '不限条件') + '</td><td>' +
         ((st.say || []).length ? '「' + esc(st.say[0].replace(/\$N|\$n/g, '你')) + '」' : '') +
         ((st.gifts || []).length ? '　给' + st.gifts.map((g) => (D.items[g] ? itemLink(g) : esc(g))).join('、') : '') +
         ((st.learn || []).length ? '　' + st.learn.join('、') : '') + '</td></tr>').join('') + '</table>' : '') +
@@ -2132,11 +2167,12 @@
       section(rg + '（' + es.length + ' 处）', '<table class="story">' + es.map(({ f, n, st }) => {
         const parts = [];
         if (st.kind === 'give' && st.ob) parts.push('把' + (D.items[st.ob] ? itemLink(st.ob) : esc(st.ob)) + '交给他');
-        if ((st.cond || []).length) parts.push('要' + st.cond.join('、'));
+        if ((st.cond || []).length) parts.push('要' + st.cond.map((x) => condHtml(x)).join('、'));
         if ((st.say || []).length) parts.push('他说「' + esc(st.say[0].replace(/\$N|\$n/g, '你')) + '」');
         if ((st.gifts || []).length) parts.push('给你' + st.gifts.slice(0, 4).map((g) => (D.items[g] ? itemLink(g) : esc(g))).join('、'));
         if ((st.learn || []).length) parts.push(st.learn.join('、'));
         if ((st.marks || []).length) parts.push(st.marks.join('、'));
+        if ((st.from || []).length) parts.push('（这步前面的记号：' + st.from.map((x) => npcLink(x)).join('、') + ' 也给过）');
         return '<tr><td>' + npcLink(f) + '</td><td class="n">' + esc(n.fam ? n.fam.n : '') + '</td><td>' + parts.join('；') + '</td></tr>';
       }).join('') + '</table>'));
     // 问话要满足条件才肯说的
@@ -2148,7 +2184,7 @@
     }
     const gateSec = gateQ.length ? section('要满足条件才肯说的（' + gateQ.length + ' 条）',
       '<div class="muted">同一句话，条件不同答得不一样。下面只列「有前提」的那些。</div><table class="story">' +
-      gateQ.slice(0, 120).map(({ f, n, e }) => '<tr><td>' + npcLink(f) + '</td><td class="n">' + esc(e.k) + '</td><td>要' + e.cond.map((x) => esc(x)).join('、') +
+      gateQ.slice(0, 120).map(({ f, n, e }) => '<tr><td>' + npcLink(f) + '</td><td class="n">' + esc(e.k) + '</td><td>要' + e.cond.map((x) => condHtml(x)).join('、') +
         '　→「' + esc((e.ans[e.ans.length - 1] || e.ans[0] || '').slice(0, 60)) + '」</td></tr>').join('') + '</table>') : '';
     return '<h2>情节</h2><div class="muted">这些东西在游戏里没有菜单可点：要跟对的人说对的话，或者在某个时候做某件事。' +
       '下面都是从源码函数里读出来的——条件、台词、给的东西。共 ' + all.length + ' 处，分布在 ' + Object.keys(groups).length + ' 个地方。</div>' +
@@ -2226,11 +2262,21 @@
       const rk = fl ? fl.room.split('/')[2] : '';
       if (rk && D.regions[rk]) jump = '<p><a class="btn" href="#/atlas/' + enc(rk) + '">在交互全景图上打开「' + esc(D.regions[rk].name) + '」→</a></p>';
     }
+    const inText = helpSkills(e.x || '');
     return '<h2>' + esc(e.t) + '</h2><div class="muted">help/' + esc(e.k) + '　游戏里输入「help ' + esc(e.k) + '」也是这篇</div>' + jump +
+      (inText.length ? '<div class="muted">这篇里提到的武功：' + inText.slice(0, 40).map(([nm, id]) => '<a class="tag" href="#/skill/' + enc(id) + '">' + esc(nm) + '</a>').join(' ') + (inText.length > 40 ? ' 等 ' + inText.length + ' 门' : '') + '</div>' : '') +
       '<pre class="helptext">' + esc(e.x) + '</pre>' +
       (near.length ? '<div class="muted">同类：' + near.map((x) => '<a class="tag" href="#/help/' + enc(x.k) + '">' + esc(x.t) + '</a>').join(' ') + '</div>' : '');
   }
 
+  // help 正文里点到的武功名 → 链接
+  let HELPNAMES = null;
+  function helpSkills(txt) {
+    if (!HELPNAMES) { HELPNAMES = Object.entries(D.skills || {}).filter(([, v]) => v.name && v.name.length >= 3).map(([k, v]) => [v.name, k]).sort((a, b) => b[0].length - a[0].length); }
+    const out = [];
+    for (const [nm, id] of HELPNAMES) if (txt.indexOf(nm) >= 0 && !out.some((x) => x[0] === nm)) out.push([nm, id]);
+    return out;
+  }
   const notFound = () => '<p class="muted">没有这个条目。</p>';
 
   // ---------- router ----------
