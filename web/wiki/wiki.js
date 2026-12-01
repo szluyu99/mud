@@ -1803,7 +1803,7 @@
   function famPins() {
     if (FAMP) return FAMP;
     FAMP = new Map();
-    const F = (window.__atlas && window.__atlas.fam) || {};
+    const F = (AT && AT.fam) || (window.__atlas && window.__atlas.fam) || {};
     for (const [fk, rooms] of Object.entries(F)) {
       for (const [fam, list] of Object.entries(rooms)) {
         for (const r of list) {
@@ -1977,6 +1977,22 @@
     const region = f.split('/')[2];
     p.innerHTML = '<h3>' + esc(r.s) + '</h3><div class="muted">' + esc(regionName(region)) + ' · ' + esc(f) + '</div>' +
       (r.n && r.n.length ? '<div class="apn">' + r.n.filter((o) => D.npcs[o]).slice(0, 8).map((o) => npcLink(o)).join('、') + '</div>' : '') +
+      (() => {
+        const pins = (famPins().get(f) || []);
+        if (!pins.length) return '';
+        return '<div class="apfams"><b>门派</b> ' + pins.slice(0, 6).map(([nm]) => '<span class="famtag" style="border-color:' + famColor(nm) + '">' + esc(nm) + '</span>').join('') + '</div>';
+      })() +
+      (() => {
+        const asks = new Set();
+        for (const o of (r.n || [])) {
+          const nn = D.npcs[o];
+          if (!nn) continue;
+          for (const e of (nn.qa || [])) asks.add(e.k);
+          for (const [k2] of (nn.ask || [])) asks.add(k2);
+        }
+        if (!asks.size) return '';
+        return '<div class="apask"><b>能问什么</b> ' + [...asks].slice(0, 10).map((k2) => '<span class="tag">' + esc(k2) + '</span>').join('') + '</div>';
+      })() +
       (() => {
         const goods = new Map();
         for (const o of (r.n || [])) {
@@ -2215,9 +2231,23 @@
         (rows.length > 120 ? '<p class="muted">另有 ' + (rows.length - 120) + ' 个</p>' : '');
     }
     const set = MS[key] || [], use = MU[key] || [];
+    const stepOf = (f) => { const arr = (D.markStep && D.markStep[key]) || []; const hit = arr.find((x) => x[0] === f); return hit ? hit[1] : 0; };
+    const nextOf = (f, i) => {
+      if (!i) return null;
+      let best = null;
+      for (const [k2, arr] of Object.entries(D.markStep || {})) {
+        if (k2 === key) continue;
+        for (const [f2, i2] of arr) if (f2 === f && i2 > i && (!best || i2 < best.i)) best = { k: k2, i: i2 };
+      }
+      return best;
+    };
     const npcOf = (f) => (D.npcs[f] ? npcLink(f) : roomLink(f) || '<span class="muted">' + esc(f) + '</span>');
     return '<h2><code>' + esc(key) + '</code></h2><div class="muted">一个隐藏剧情里的记号。</div>' +
-      section('谁打上这个记号（' + set.length + '）', set.length ? '<table>' + set.map((f) => '<tr><td>' + npcOf(f) + '</td><td class="n">' + esc(sceneOf(f)) + '</td></tr>').join('') + '</table>' : '<p class="muted">源码里没找到写它的地方。</p>') +
+      section('谁打上这个记号（' + set.length + '）', set.length ? '<table><tr><th>谁</th><th>在哪</th><th>这是他给的第几步</th><th>他之后还会给</th></tr>' + set.map((f) => {
+        const i = stepOf(f), nx = nextOf(f, i);
+        return '<tr><td>' + npcOf(f) + '</td><td class="n">' + esc(sceneOf(f)) + '</td><td>' + (i ? '第 ' + i + ' 步' : '—') +
+          '</td><td>' + (nx ? '<a href="#/mark/' + enc(nx.k) + '"><code>' + esc(nx.k) + '</code></a>' : '—') + '</td></tr>';
+      }).join('') + '</table>' : '<p class="muted">源码里没找到写它的地方。</p>') +
       section('谁会看这个记号（' + use.length + '）', use.length ? '<table>' + use.map((f) => '<tr><td>' + npcOf(f) + '</td><td class="n">' + esc(sceneOf(f)) + '</td></tr>').join('') + '</table>' : '<p class="muted">源码里没找到读它的地方。</p>') +
       (set.length && use.length ? '<div class="note">顺着读：先找上面列的第一个，再去找「谁会看」里那个。</div>' : '');
   }
@@ -2268,6 +2298,22 @@
         if ((st.from || []).length) parts.push('（这步前面的记号：' + st.from.map((x) => npcLink(x)).join('、') + ' 也给过）');
         return '<tr><td>' + npcLink(f) + '</td><td class="n">' + esc(n.fam ? n.fam.n : '') + '</td><td>' + parts.join('；') + '</td></tr>';
       }).join('') + '</table>'));
+    // 房间里的机关：add_action 的处理函数做了什么
+    const acts = [];
+    for (const [f, list] of Object.entries(D.roomActs || {})) {
+      for (const a of list) acts.push({ f, a });
+    }
+    const actSec = acts.length ? section('房间里的机关（' + acts.length + ' 处）',
+      '<div class="muted">有些房间里，做某件事才会有反应：砍树、推开、翻找、上船……这些不在任何菜单里，只能自己试。下面是源码里 do_ 函数真正会改东西的那几条。</div><table class="story">' +
+      acts.slice(0, 90).map(({ f, a }) => {
+        const parts = [];
+        if ((a.cond || []).length) parts.push('要' + a.cond.join('、'));
+        if ((a.say || []).length) parts.push('说「' + esc(a.say[0]) + '」');
+        if ((a.give || []).length) parts.push('给' + a.give.map((g) => (D.items[g] ? itemLink(g) : esc(g))).join('、'));
+        if ((a.mark || []).length) parts.push('记下「' + a.mark.map((x) => esc(x)).join('、') + '」');
+        if ((a.to || []).length) parts.push('把人送到' + a.to.map((t) => (D.rooms[t] ? roomLink(t) : esc(t))).join('、'));
+        return '<tr><td>' + roomLink(f) + '</td><td class="n"><code>' + esc(a.v) + '</code></td><td>' + parts.join('；') + '</td></tr>';
+      }).join('') + '</table>' + (acts.length > 90 ? '<p class="muted">另有 ' + (acts.length - 90) + ' 处</p>' : '')) : '';
     // 问话要满足条件才肯说的
     const gateQ = [];
     for (const [f, n] of Object.entries(D.npcs || {})) {
@@ -2282,7 +2328,7 @@
     return '<h2>情节</h2><div class="muted">这些东西在游戏里没有菜单可点：要跟对的人说对的话，或者在某个时候做某件事。' +
       '下面都是从源码函数里读出来的——条件、台词、给的东西。共 ' + all.length + ' 处，分布在 ' + Object.keys(groups).length + ' 个地方。</div>' +
       '<div class="note">只收录「改变状态或给东西」的函数；纯台词的不算。写死成字符串的问话不在这里，去人物页看「问他的话」。</div>' +
-      secs.join('') + gateSec;
+      secs.join('') + actSec + gateSec;
   }
 
   function aboutPage() {

@@ -382,3 +382,7 @@ ul.tips { margin: 0; padding-left: 20px; line-height: 1.9; color: var(--fg-soft)
 ul.tips li { margin-bottom: 2px }
 
 .legend i.mf { background: none; border: 2px solid #c98fd6; }
+
+.apfams,.apask { margin: 6px 0; font-size: 12px; }
+.apfams b,.apask b { color: var(--fg-dim); font-weight: 500; margin-right: 4px; }
+.famtag { display: inline-block; border: 1px solid #555; border-radius: 10px; padding: 0 7px; margin: 2px 4px 2px 0; font-size: 11px; color: var(--fg-soft); }

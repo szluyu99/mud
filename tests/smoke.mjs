@@ -523,6 +523,20 @@ async function zjmudExtras(page, ctx) {
   const mk2Txt = await p2.evaluate(() => document.querySelector('main').innerText);
   check('zjmud: wiki 记号 detail shows both sides', mk2 && /谁会看这个记号/.test(mk2Txt) && (await p2.evaluate(() => document.querySelectorAll('main table tr').length)) > 3, mk2Txt.replace(/\s+/g, ' ').slice(0, 130));
 
+  await p2.evaluate(() => { location.hash = '#/story'; });
+  const actOk = await until(p2, () => /房间里的机关/.test(document.querySelector('main')?.innerText || ''), 9000);
+  const actTxt = await p2.evaluate(() => document.querySelector('main').innerText);
+  check('zjmud: wiki 情节 also lists what rooms react to', actOk && /房间里的机关（\d+ 处）/.test(actTxt), (actTxt.match(/房间里的机关（\d+ 处）/) || [''])[0]);
+
+  await p2.evaluate(() => { location.hash = '#/mark/' + encodeURIComponent('job/step'); });
+  const stepOk = await until(p2, () => /这是他给的第几步/.test(document.querySelector('main')?.innerText || ''), 9000);
+  check('zjmud: wiki 记号 tells which step it is', stepOk && /他之后还会给/.test(await p2.evaluate(() => document.querySelector('main').innerText)), '');
+
+  await p2.evaluate(() => { location.hash = '#/atlas/city?r=' + encodeURIComponent('/d/city/beidajie1'); });
+  const apOk = await until(p2, () => (document.querySelectorAll('#atlaspanel .famtag').length > 0), 12000);
+  const apAsk = await p2.evaluate(() => /能问什么/.test(document.getElementById('atlaspanel').innerText));
+  check('zjmud: wiki 全景图 sidebar names the faction and what can be asked', apOk && apAsk, '');
+
   await p2.evaluate(() => { location.hash = '#/help'; });
   const hlOk = await p2.evaluate(() => [...document.querySelectorAll('main a')].some((a) => /第一天怎么走/.test(a.textContent)));
   check('zjmud: wiki 帮助 index links to the other lookups', hlOk, '');

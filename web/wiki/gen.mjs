@@ -939,11 +939,14 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     try { src = fs.readFileSync(p2, 'utf8'); } catch (e) { continue; }
     const rel = p2.slice(mudlibDir.length).replace(/\.c$/, '');
     const dm = /^(\/d\/([^\/]+))?/.exec(rel) && rel.startsWith('/d/') ? rel.split('/')[2] : '';
+    let seq = 0;
     for (const m of src.matchAll(/(?:\w+)->(?:set_temp|add_temp)\(\s*"([\w\/]+)"/g)) {
       const key = m[1];
+      seq += 1;
       if (!MARKSET.has(key)) MARKSET.set(key, []);
       const list = MARKSET.get(key);
-      if (list.length < 6 && !list.some((x) => x.f === rel)) list.push({ f: rel, r: dm || '' });
+      if (list.length < 6 && !list.some((x) => x.f === rel)) list.push({ f: rel, r: dm || '', i: seq, next: '' });
+      else { const hit = list.find((x) => x.f === rel); if (hit && !hit.i) hit.i = seq; }
     }
     // 谁需要这个记号（query_temp 的读取方，按函数记录）
     for (const m of src.matchAll(/query_temp\(\s*"([\w\/]+)"/g)) {
@@ -956,8 +959,50 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   // 场景记事：谁跟谁有旧账、门徒谁常在这一带走动（给「哪一带」页用）
   const scenes = {};
   const roomScene = (f) => { const m = /^\/d\/([^\/]+)/.exec(f || ''); return m ? m[1] : 'other'; };
+  // 房间里的小机关：add_action("do_x", "命令") 的处理函数做了什么
+  const walk3 = (root) => { const o = []; if (!fs.existsSync(root)) return o; for (const [p2, dir] of walk(root)) { if (!dir && p2.endsWith('.c')) o.push(p2); } return o; };
+  const roomActs = {};
+  for (const p2 of walk3(mudlibDir)) {
+    const rel = p2.slice(mudlibDir.length).replace(/\.c$/, '');
+    if (!rel.startsWith('/d/')) continue;
+    let src = '';
+    try { src = fs.readFileSync(p2, 'utf8'); } catch (e) { continue; }
+    if (src.indexOf('add_action') < 0) continue;
+    const pairs = new Map();
+    for (const m of src.matchAll(/add_action\s*\(\s*"([\w]+)"\s*,\s*"([^"]+)"/g)) pairs.set(m[1], m[2]);
+    if (!pairs.size) continue;
+    const list = [];
+    for (const [fn, verb] of pairs) {
+      const def = new RegExp('\\b(?:mixed|int|void|string|object|mapping|varargs\\s+\\w+)\\s+' + fn + '\\s*\\([^)]*\\)\\s*\\{');
+      const dm2 = def.exec(src);
+      if (!dm2) continue;
+      let i2 = src.indexOf('{', dm2.index), depth2 = 0, j2 = i2;
+      for (; j2 < src.length; j2++) { if (src[j2] === '{') depth2++; else if (src[j2] === '}') { depth2--; if (!depth2) break; } }
+      const body = src.slice(i2, j2 + 1);
+      if (body.length > 4000) continue;
+      const say = [...body.matchAll(/(?:command\("say\s+|tell_object\([^,]+,\s*)([^"]{2,})"/g)].map((x) => x[1]).filter((x) => !/[\$]/.test(x));
+      const gifts = [...body.matchAll(/new\((__DIR__\s*"[^"]+"|"\/[^"]+")\)/g)].map((x) => x[1].replace(/__DIR__\s*"?/, '/d/').replace(/"/g, ''))
+        .map((x) => (items[x] ? items[x].name : x.split('/').pop()));
+      const marks = [...body.matchAll(/(?:set_temp|add_temp)\(\s*"([\w\/]+)"/g)].map((x) => x[1]);
+      const to = [...body.matchAll(/(?:this_player\(\)|me|who)->move\(\s*"([^"]+)"/g)].map((x) => x[1]);
+      const cond = [];
+      for (const m2 of body.matchAll(/query\("([\w\/]+)"\)\s*(?:<|<=|>|>=)\s*(-?\d+)/g)) {
+        if (/combat_exp/.test(m2[1])) cond.push('经验 ' + Number(m2[2]).toLocaleString() + ' 以上');
+        else if (/^(per|int|con|str|dex)$/.test(m2[1])) cond.push(m2[1] + ' ' + m2[2]);
+      }
+      for (const m2 of body.matchAll(/query_skill\("([\w-]+)",\s*1?\)\s*(?:<|<=)\s*(\d+)/g)) cond.push(m2[1] + ' ' + m2[2] + ' 级以上');
+      if (!say.length && !gifts.length && !marks.length && !to.length) continue;
+      list.push({ v: verb, fn, cond: cond.slice(0, 3), say: say.slice(0, 2).map((x) => x.trim()), give: gifts.slice(0, 4), mark: marks.slice(0, 3), to: to.slice(0, 2) });
+    }
+    if (list.length) roomActs[rel] = list.slice(0, 6);
+  }
+
   const markSrc = {};
-  for (const [k, v] of MARKSET) markSrc[k] = v.map((x) => x.f);
+  const markStep = {};   // 记号 → [[文件, 这是他第几次给]]，方便看出先后
+  for (const [k, v] of MARKSET) {
+    markSrc[k] = v.map((x) => x.f);
+    markStep[k] = v.map((x) => [x.f, x.i || 0]);
+  }
   const markUse = {};
   for (const [k, v] of MARKUSE) markUse[k] = v.map((x) => x.f);
 
@@ -1001,5 +1046,5 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   }
   help.sort((a, b) => a.k.localeCompare(b.k));
 
-  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, markSrc, markUse, scenes, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help };
+  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, markSrc, markUse, markStep, roomActs, scenes, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help };
 }
