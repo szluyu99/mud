@@ -1319,6 +1319,7 @@
       section('可以看的', (r.d || []).length ? (r.d || []).map(([k, v]) =>
         '<div class="look"><b>' + esc(k) + '</b><div>' + esc(v) + '</div></div>').join('') : '') +
       section('能做的事', (r.al || []).length ? '<div class="tags">' + r.al.map((a) => '<span class="tag">' + esc(a) + '</span>').join('') + '</div>' : '') +
+      section('在这儿能做什么', ((D.roomActs || {})[f] || []).length ? actRows(((D.roomActs || {})[f] || []).map((a) => ({ f, a }))) : '') +
       section('怎么去', goBox(f)) +
       section('出口', ex.length ? '<div class="exits">' + ex.map(([d, to]) => {
         const gs = (r.lv || []).filter((g) => g.d.indexOf(d) >= 0);
@@ -2249,8 +2250,36 @@
           '</td><td>' + (nx ? '<a href="#/mark/' + enc(nx.k) + '"><code>' + esc(nx.k) + '</code></a>' : '—') + '</td></tr>';
       }).join('') + '</table>' : '<p class="muted">源码里没找到写它的地方。</p>') +
       section('谁会看这个记号（' + use.length + '）', use.length ? '<table>' + use.map((f) => '<tr><td>' + npcOf(f) + '</td><td class="n">' + esc(sceneOf(f)) + '</td></tr>').join('') + '</table>' : '<p class="muted">源码里没找到读它的地方。</p>') +
+      section('往后走', (() => {
+        const ch = markChain(key, 4);
+        if (ch.length < 2) return '<p class="muted">看不出来下一步。看这个记号的人，没有再给别的记号。</p>';
+        return '<ol class="chain">' + ch.map((k, i) => '<li>' + (i === 0 ? '<b>现在</b> ' : '接着 ') +
+          '<a href="#/mark/' + enc(k) + '"><code>' + esc(k) + '</code></a>' +
+          (i > 0 ? ' <span class="muted">（上一个的持有人也会给这个）</span>' : '') + '</li>').join('') + '</ol>' +
+          '<div class="note">这条线是从源码推的：看了前一个记号的人，刚好也是给后一个记号的人。游戏里不一定非要按这个顺序。</div>';
+      })()) +
       (set.length && use.length ? '<div class="note">顺着读：先找上面列的第一个，再去找「谁会看」里那个。</div>' : '');
   }
+  // 记号链：有人「看了 A 才肯给你 B」，顺着这条线就能看出先后。
+  function markChain(key, max) {
+    const MS = D.markSrc || {}, MU = D.markUse || {};
+    const out = [key], seen = new Set([key]);
+    let cur = key;
+    for (let i = 0; i < (max || 4); i++) {
+      let nxt = null;
+      for (const f of (MU[cur] || [])) {
+        for (const [k2, arr] of Object.entries(MS)) {
+          if (seen.has(k2)) continue;
+          if (arr.indexOf(f) >= 0) { nxt = k2; break; }
+        }
+        if (nxt) break;
+      }
+      if (!nxt) break;
+      out.push(nxt); seen.add(nxt); cur = nxt;
+    }
+    return out;
+  }
+
   function atLink(f, scene) {
     return (D.npcs[f] ? npcLink(f) : roomLink(f)) || ('<span class="muted">' + esc(f) + '</span>');
   }
@@ -2275,6 +2304,34 @@
       (fams.length ? section('出没的门派', '<table>' + fams.map(([f, n]) => '<tr><td><a href="#/fams">' + esc(f) + '</a></td><td>' + n + ' 人</td></tr>').join('') + '</table>') : '') +
       section('这里有谁', ppl.length ? '<table>' + ppl.slice(0, 200).map(([f, n]) => '<tr><td>' + npcLink(f) + '</td><td class="n">' + esc(n.fam ? n.fam.n : '') + '</td><td>' + esc(n.title || '') + '</td><td>' + roomLink((n.at || [])[0] || '') + '</td></tr>').join('') + '</table>' + (ppl.length > 200 ? '<p class="muted">另有 ' + (ppl.length - 200) + ' 人</p>' : '') : '') +
       (section('图上看看', '<p><a class="btn" href="#/atlas/' + enc((D.fly || []).find((x) => (x.room || '').split('/')[2] === key) ? key : key) + '">在交互全景图上打开「' + esc(nm) + '」→</a></p>'));
+  }
+
+  // 房间机关：一条的说明。情节页和房间页共用同一份数据（D.roomActs）。
+  // 源码里只写了文件名（chai），顺手对上物品页
+  let ITEMBASE = null;
+  function itemByBase(name) {
+    if (!ITEMBASE) {
+      ITEMBASE = new Map();
+      for (const k of Object.keys(D.items)) {
+        const b = k.split('/').pop();
+        if (!ITEMBASE.has(b)) ITEMBASE.set(b, k);
+      }
+    }
+    return ITEMBASE.get(name) || (D.items[name] ? name : '');
+  }
+  function actParts(a) {
+    const parts = [];
+    if ((a.cond || []).length) parts.push('要' + a.cond.join('、'));
+    if ((a.say || []).length) parts.push('说「' + esc(a.say[0]) + '」');
+    if ((a.give || []).length) parts.push('给' + a.give.map((g) => { const it = itemByBase(g); return it ? itemLink(it) : '<span class="muted">' + esc(g) + '</span>'; }).join('、'));
+    if ((a.mark || []).length) parts.push('记下「' + a.mark.map((x) => esc(x)).join('、') + '」');
+    if ((a.to || []).length) parts.push('把人送到' + a.to.map((t) => (D.rooms[t] ? roomLink(t) : esc(t))).join('、'));
+    return parts.length ? parts.join('；') : '<span class="muted">只是句台词</span>';
+  }
+  function actRows(list) {
+    return '<table class="story"><tr><th>在哪</th><th>敲什么</th><th>会发生什么</th><th></th></tr>' + list.map(({ f, a }) =>
+      '<tr><td>' + roomLink(f) + '</td><td class="n"><code>' + esc(a.v) + '</code></td><td>' + actParts(a) + '</td><td>' +
+      goBtn(f, '去') + '</td></tr>').join('') + '</table>';
   }
 
   function storyPage() {
@@ -2304,16 +2361,8 @@
       for (const a of list) acts.push({ f, a });
     }
     const actSec = acts.length ? section('房间里的机关（' + acts.length + ' 处）',
-      '<div class="muted">有些房间里，做某件事才会有反应：砍树、推开、翻找、上船……这些不在任何菜单里，只能自己试。下面是源码里 do_ 函数真正会改东西的那几条。</div><table class="story">' +
-      acts.slice(0, 90).map(({ f, a }) => {
-        const parts = [];
-        if ((a.cond || []).length) parts.push('要' + a.cond.join('、'));
-        if ((a.say || []).length) parts.push('说「' + esc(a.say[0]) + '」');
-        if ((a.give || []).length) parts.push('给' + a.give.map((g) => (D.items[g] ? itemLink(g) : esc(g))).join('、'));
-        if ((a.mark || []).length) parts.push('记下「' + a.mark.map((x) => esc(x)).join('、') + '」');
-        if ((a.to || []).length) parts.push('把人送到' + a.to.map((t) => (D.rooms[t] ? roomLink(t) : esc(t))).join('、'));
-        return '<tr><td>' + roomLink(f) + '</td><td class="n"><code>' + esc(a.v) + '</code></td><td>' + parts.join('；') + '</td></tr>';
-      }).join('') + '</table>' + (acts.length > 90 ? '<p class="muted">另有 ' + (acts.length - 90) + ' 处</p>' : '')) : '';
+      '<div class="muted">有些房间里，做某件事才会有反应：砍树、推开、翻找、上船……这些不在任何菜单里，只能自己试。下面是源码里 do_ 函数真正会改东西的那几条，点「去」能直接带路。</div>' +
+      actRows(acts.slice(0, 90)) + (acts.length > 90 ? '<p class="muted">另有 ' + (acts.length - 90) + ' 处</p>' : '')) : '';
     // 问话要满足条件才肯说的
     const gateQ = [];
     for (const [f, n] of Object.entries(D.npcs || {})) {

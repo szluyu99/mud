@@ -532,6 +532,21 @@ async function zjmudExtras(page, ctx) {
   const stepOk = await until(p2, () => /这是他给的第几步/.test(document.querySelector('main')?.innerText || ''), 9000);
   check('zjmud: wiki 记号 tells which step it is', stepOk && /他之后还会给/.test(await p2.evaluate(() => document.querySelector('main').innerText)), '');
 
+  await p2.evaluate(() => { location.hash = '#/story'; });
+  await until(p2, () => document.querySelectorAll('main table.story button[data-go]').length > 0, 9000);
+  const goBtns = await p2.evaluate(() => document.querySelectorAll('main table.story button[data-go]').length);
+  check('zjmud: wiki 情节 的机关能直接带路', goBtns > 5, goBtns + ' 处可带路');
+
+  await p2.evaluate(() => { location.hash = '#/mark/' + encodeURIComponent('job/step'); });
+  const chOk = await until(p2, () => /往后走/.test(document.querySelector('main')?.innerText || ''), 9000);
+  const chN = await p2.evaluate(() => document.querySelectorAll('main ol.chain a[href^="#/mark/"]').length);
+  check('zjmud: wiki 记号 chain points to the next marks', chOk && chN >= 1, chN + ' 个后续');
+
+  await p2.evaluate(() => { location.hash = '#/room/' + encodeURIComponent('/d/baituo/shulin'); });
+  const raOk = await until(p2, () => /在这儿能做什么/.test(document.querySelector('main')?.innerText || ''), 9000);
+  const raTxt = await p2.evaluate(() => document.querySelector('main').innerText);
+  check('zjmud: wiki 房间 lists the local rooms actions', raOk && /cut/.test(raTxt) && /给柴/.test(raTxt), '');
+
   await p2.evaluate(() => { location.hash = '#/atlas/city?r=' + encodeURIComponent('/d/city/beidajie1'); });
   const apOk = await until(p2, () => (document.querySelectorAll('#atlaspanel .famtag').length > 0), 12000);
   const apAsk = await p2.evaluate(() => /能问什么/.test(document.getElementById('atlaspanel').innerText));

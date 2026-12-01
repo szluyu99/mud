@@ -386,3 +386,7 @@ ul.tips li { margin-bottom: 2px }
 .apfams,.apask { margin: 6px 0; font-size: 12px; }
 .apfams b,.apask b { color: var(--fg-dim); font-weight: 500; margin-right: 4px; }
 .famtag { display: inline-block; border: 1px solid #555; border-radius: 10px; padding: 0 7px; margin: 2px 4px 2px 0; font-size: 11px; color: var(--fg-soft); }
+ol.chain { margin: 10px 0 4px; padding-left: 22px; }
+ol.chain li { margin: 4px 0; line-height: 1.6; }
+ol.chain li code { background: var(--bg-field); padding: 1px 5px; border-radius: 4px; }
+table.story td.n code { background: var(--bg-field); padding: 1px 5px; border-radius: 4px; }
