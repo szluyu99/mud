@@ -673,7 +673,9 @@
       section('出售', n.sell.length ? '<table>' + n.sell.map((i) => '<tr><td>' + itemLink(i) + '</td><td class="n">' + money(D.items[i] ? D.items[i].value : 0) + '</td></tr>').join('') + '</table>' : '') +
       section('身上带着', n.inv.length ? '<div class="tags">' + [...new Set(n.inv)].map((i) => itemLink(i).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
       section('倒下会掉', n.drop.length ? '<div class="tags">' + n.drop.map((i) => itemLink(i).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
-      ((n.story || []).length ? section('他的剧情线', '<p><a class="btn" href="#/line/' + enc(f) + '">把问话、交物、给的东西串成一条线 →</a></p>') : '');
+      ((n.story || []).length ? section('他的剧情线', '<p><a class="btn" href="#/line/' + enc(f) + '">把问话、交物、给的东西串成一条线 →</a></p>') : '') +
+      (mentionsOf(f).length ? section('谁的话里提到他（' + mentionsOf(f).length + '）', '<div class="tags">' + mentionsOf(f).slice(0, 20).map((x) =>
+        '<a class="tag" href="#/npc/' + enc(x.from) + '">' + esc((D.npcs[x.from] || {}).name || x.from) + '</a>').join('') + '</div>') : '');
   }
 
   function itemKind(i) {
@@ -2282,6 +2284,51 @@
     }
     return LINKS;
   }
+  // 「他说话时提到了谁」：把问话的回答、对白里的别人的名字找出来。
+  let MENTION = null, MENTION_F = null;
+  function mentionIndex() {
+    if (MENTION) return MENTION;
+    MENTION = new Map(); MENTION_F = new Map();
+    const names = [];
+    for (const [f, n] of Object.entries(D.npcs || {})) {
+      const nm = String((n && n.name) || '').trim();
+      if (nm.length >= 2 && nm.length <= 5) names.push([nm, f]);
+    }
+    // 长名字优先：「张三丰」不该被「张三」抢走
+    names.sort((a, b) => b[0].length - a[0].length);
+    const textsOf = (n) => {
+      const out = [];
+      for (const q of n.qa || []) {
+        const ans = (q.ans && q.ans.length ? q.ans : [q.a]).filter(Boolean).map(String);
+        out.push([q.k, String(q.k || '') + ' ' + ans.join(' ')]);
+      }
+      for (const st of n.story || []) for (const t of (st.lines || st.say || [])) if (t) out.push([st.fn || '剧情', String(t)]);
+      return out;
+    };
+    for (const [f, n] of Object.entries(D.npcs || {})) {
+      for (const [k, t] of textsOf(n)) {
+        for (const [nm, tf] of names) {
+          if (tf === f || t.indexOf(nm) < 0) continue;
+          if (!MENTION.has(tf)) MENTION.set(tf, []);
+          const arr = MENTION.get(tf);
+          if (!arr.some((x) => x.from === f)) arr.push({ from: f, k });
+          if (!MENTION_F.has(f)) MENTION_F.set(f, []);
+          const brr = MENTION_F.get(f);
+          if (!brr.some((x) => x.to === tf)) brr.push({ to: tf, k });
+        }
+      }
+    }
+    return MENTION;
+  }
+  function mentionsIn(f) {
+    mentionIndex();
+    return (MENTION_F && MENTION_F.get(f)) || [];
+  }
+  function mentionsOf(f) {
+    mentionIndex();
+    return MENTION.get(f) || [];
+  }
+
   function netPage(key) {
     const links = netLinks();
     if (key) {
@@ -2316,7 +2363,90 @@
       '<table><tr><th>从谁</th><th>到谁</th><th>靠哪些记号</th></tr>' + rows.slice(0, 120).map((r) => '<tr><td><a href="#/net/' + enc(r.a) + '">' + nm(r.a) + '</a></td><td><a href="#/net/' + enc(r.b) + '">' + nm(r.b) + '</a></td><td>' +
         r.marks.slice(0, 3).map((k) => '<a href="#/mark/' + enc(k) + '"><code>' + esc(k) + '</code></a>').join('、') + (r.marks.length > 3 ? ' 等 ' + r.marks.length + ' 个' : '') + '</td></tr>').join('') + '</table>' +
       (rows.length > 120 ? '<p class="muted">另有 ' + (rows.length - 120) + ' 条</p>' : '') +
-      '<div class="note">只统计「一个人打上、另一个人要看」的记号；NPC 之间没有真正的任务表，这条边是从源码推出来的。</div>';
+      '<div class="note">只统计「一个人打上、另一个人要看」的记号；NPC 之间没有真正的任务表，这条边是从源码推出来的。</div>' +
+      section('画成图', '<div class="netwrap"><canvas id="netcanvas" width="1040" height="620"></canvas></div>' +
+        '<p class="muted">同一条线的结点挨在一起；点圆点看那个人的上下游。</p>') +
+      section('断掉的地方', (() => {
+        const broken = Object.entries(D.markSrc || {}).filter(([k, v]) => v.length && !((D.markUse || {})[k] || []).length && !/^(goods|item|money|trade|shop|apply)\//.test(k));
+        const ghost = Object.entries(D.markUse || {}).filter(([k, v]) => v.length && !((D.markSrc || {})[k] || []).length && !/^(goods|item|money|trade|shop|apply)\//.test(k));
+        return '<div class="muted">这些记号有人打上，但源码里没有人看（' + broken.length + ' 个）；反过来的「有人要看、没人写」有 ' + ghost.length + ' 个。它们多半是计数、仇恨、临时标记，不一定是断掉的剧情。</div>' +
+          '<div class="cards2">' +
+          '<div><h4>打上了却没人看</h4><table><tr><th>记号</th><th>谁打上</th></tr>' + broken.slice(0, 40).map(([k, v]) => '<tr><td><a href="#/mark/' + enc(k) + '"><code>' + esc(k) + '</code></a></td><td>' +
+            v.slice(0, 3).map((f) => (D.npcs[f] ? npcLink(f) : esc(f))).join('、') + (v.length > 3 ? ' 等 ' + v.length + ' 处' : '') + '</td></tr>').join('') + '</table></div>' +
+          '<div><h4>有人在等，却没人写</h4><table><tr><th>记号</th><th>谁在看</th></tr>' + ghost.slice(0, 40).map(([k, v]) => '<tr><td><a href="#/mark/' + enc(k) + '"><code>' + esc(k) + '</code></a></td><td>' +
+            v.slice(0, 3).map((f) => (D.npcs[f] ? npcLink(f) : esc(f))).join('、') + (v.length > 3 ? ' 等 ' + v.length + ' 处' : '') + '</td></tr>').join('') + '</table></div>' +
+          '</div>';
+      })());
+  }
+  // 画关系图：按「连通块」分簇，每簇一个圆心，簇内按圆周排
+  function bindNetGraph() {
+    const cv = document.getElementById('netcanvas');
+    if (!cv) return;
+    const links = netLinks();
+    const nmOf = (g) => ((D.npcs[g] || {}).name || g);
+    const edges = [];
+    const seenE = new Set();
+    for (const x of links) {
+      if (nmOf(x.a) === nmOf(x.b)) continue;
+      const k = x.a + '>' + x.b;
+      if (seenE.has(k)) continue;
+      seenE.add(k); edges.push(x);
+    }
+    // 连通块
+    const adj = new Map();
+    const add = (u, v) => { if (!adj.has(u)) adj.set(u, new Set()); if (!adj.has(v)) adj.set(v, new Set()); adj.get(u).add(v); adj.get(v).add(u); };
+    for (const e of edges) add(e.a, e.b);
+    const nodes = [...adj.keys()];
+    const comp = new Map();
+    let ci = 0;
+    for (const n of nodes) {
+      if (comp.has(n)) continue;
+      const q = [n]; comp.set(n, ci);
+      while (q.length) { const u = q.pop(); for (const v of adj.get(u) || []) if (!comp.has(v)) { comp.set(v, ci); q.push(v); } }
+      ci++;
+    }
+    const groups = [...new Set(comp.values())].map((c) => nodes.filter((n) => comp.get(n) === c))
+      .sort((a, b) => b.length - a.length);
+    const W = cv.width, H = cv.height;
+    const pos = new Map();
+    const cols = Math.min(4, groups.length) || 1;
+    const cellW = W / cols, cellH = H / Math.ceil(groups.length / cols);
+    groups.forEach((g, gi) => {
+      const cx = cellW * (gi % cols) + cellW / 2, cy = cellH * Math.floor(gi / cols) + cellH / 2;
+      const R = Math.max(18, Math.min(cellW, cellH) / 2 - 26);
+      g.forEach((n, i) => pos.set(n, { x: cx + Math.cos(i / g.length * Math.PI * 2) * R, y: cy + Math.sin(i / g.length * Math.PI * 2) * R }));
+    });
+    const ctx = cv.getContext('2d');
+    const light = document.documentElement.dataset.theme === 'light';
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = light ? 'rgba(60,110,160,0.35)' : 'rgba(140,190,235,0.30)';
+    ctx.lineWidth = 1;
+    for (const e of edges) {
+      const a = pos.get(e.a), b = pos.get(e.b);
+      if (!a || !b) continue;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    }
+    cv.__nodes = [];
+    for (const n of nodes) {
+      const p = pos.get(n);
+      if (!p) continue;
+      const name = nmOf(n);
+      ctx.beginPath(); ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = light ? '#2b6cb0' : '#8cf'; ctx.fill();
+      ctx.fillStyle = light ? '#333' : '#ddd';
+      ctx.font = '11px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(name.length > 5 ? name.slice(0, 5) : name, p.x, p.y - 7);
+      cv.__nodes.push({ x: p.x, y: p.y, f: n });
+    }
+    cv.onclick = (ev) => {
+      const r = cv.getBoundingClientRect();
+      const mx = (ev.clientX - r.left) * (cv.width / r.width), my = (ev.clientY - r.top) * (cv.height / r.height);
+      let best = null;
+      for (const nd of cv.__nodes) { const d = (nd.x - mx) ** 2 + (nd.y - my) ** 2; if (!best || d < best.d) best = { d, f: nd.f }; }
+      if (best && best.d < 400) location.hash = '#/net/' + enc(best.f);
+    };
+    cv.style.cursor = 'pointer';
   }
   // 剧情缺口：只有问话、没有动作的人
   function lineGapPage() {
@@ -2324,8 +2454,9 @@
       .map(([f, n]) => ({ f, n, q: n.qa.length, cond: n.qa.filter((x) => (x.cond || []).length).length }))
       .sort((a, b) => b.q - a.q);
     return '<h2>只有问话、没有动作的人</h2><div class="muted">' + rows.length + ' 个 NPC 能被问，但源码里没有交物/给东西的动作。他们的回答通常只是线索 —— 真正的下一步在别人身上。</div>' +
-      '<table><tr><th>谁</th><th>在哪</th><th>能问</th><th>要条件的</th></tr>' + rows.slice(0, 150).map((x) => '<tr><td><a href="#/line/' + enc(x.f) + '">' + esc(x.n.name) + '</a>' +
-        (x.n.title ? ' <span class="muted">' + esc(x.n.title) + '</span>' : '') + '</td><td class="n">' + esc(((x.n.at || [])[0] || '').split('/')[2] || '') + '</td><td>' + x.q + '</td><td>' + x.cond + '</td></tr>').join('') + '</table>' +
+      '<table><tr><th>谁</th><th>在哪</th><th>能问</th><th>要条件的</th><th>提到他的人数</th></tr>' + rows.slice(0, 150).map((x) => '<tr><td><a href="#/line/' + enc(x.f) + '">' + esc(x.n.name) + '</a>' +
+        (x.n.title ? ' <span class="muted">' + esc(x.n.title) + '</span>' : '') + '</td><td class="n">' + esc(((x.n.at || [])[0] || '').split('/')[2] || '') + '</td><td>' + x.q + '</td><td>' + x.cond +
+        '</td><td>' + (mentionsOf(x.f).length || '') + '</td></tr>').join('') + '</table>' +
       (rows.length > 150 ? '<p class="muted">另有 ' + (rows.length - 150) + ' 个</p>' : '') +
       '<p><a class="btn" href="#/line">回到有动作的那些人 →</a></p>';
   }
@@ -2354,6 +2485,8 @@
         return '<table><tr><th>看这个记号的人</th><th>靠哪个记号</th></tr>' + uniq.map((x) => '<tr><td>' + (D.npcs[x.b] ? npcLink(x.b) : roomLink(x.b)) + '</td><td><a href="#/mark/' + enc(x.k) + '"><code>' + esc(x.k) + '</code></a></td></tr>').join('') + '</table>' +
           '<p><a class="btn" href="#/net/' + enc(f) + '">看这个人上下游的整条线 →</a></p>';
       })()) +
+      (mentionsIn(f).length ? section('他说的话里提到（' + mentionsIn(f).length + '）', '<div class="tags">' + mentionsIn(f).map((x) =>
+        '<a class="tag" href="#/line/' + enc(x.to) + '">' + esc((D.npcs[x.to] || {}).name || x.to) + '</a>').join('') + '</div>') : '') +
       section('他这个人', '<p><a class="btn" href="#/npc/' + enc(f) + '">看完整的人物卡（问话、买卖、身上有什么）→</a></p>');
   }
   function linesIndex(gap) {
@@ -2769,6 +2902,7 @@
     for (const a of document.querySelectorAll('nav a')) a.classList.toggle('on', a.dataset.t === tab);
     main.innerHTML = html;
     if (kind === 'atlas' && key) atlasBind();
+    if (kind === 'net' && !key) bindNetGraph();
     if (kind === 'about') bindAbout();
     if (!page) window.scrollTo(0, 0);
     document.title = (D.title || '') + ' 百科';

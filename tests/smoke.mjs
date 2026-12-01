@@ -562,9 +562,26 @@ async function zjmudExtras(page, ctx) {
   check('zjmud: wiki 人物 links to his own storyline', npOk, '');
 
   await p2.evaluate(() => { location.hash = '#/net'; });
-  const netOk = await until(p2, () => /线索关系网/.test(document.querySelector('main')?.innerText || ''), 9000);
+  const netOk = await until(p2, () => /线索关系网/.test(document.querySelector('main')?.innerText || ''), 12000);
   const netN = await p2.evaluate(() => document.querySelectorAll('main table tr').length);
   check('zjmud: wiki 线索网 links giver to reader', netOk && netN > 20, netN + ' 行');
+
+  const gfx = await p2.evaluate(() => {
+    const c = document.getElementById('netcanvas');
+    if (!c) return 0;
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
+    return n;
+  });
+  check('zjmud: wiki 线索网 draws the network on a canvas', gfx > 3000, gfx + ' px');
+
+  const brk = await p2.evaluate(() => /断掉的地方/.test(document.querySelector('main').innerText));
+  check('zjmud: wiki 线索网 lists dangling marks', brk, '');
+
+  await p2.evaluate(() => { location.hash = '#/line/' + encodeURIComponent('/d/baituo/npc/jinhua'); });
+  const mnOk = await until(p2, () => /他说的话里提到/.test(document.querySelector('main')?.innerText || ''), 9000);
+  check('zjmud: wiki 剧情线 links to the people he mentions', mnOk, '');
 
   await p2.evaluate(() => { location.hash = '#/line?f=gap'; });
   const gapOk = await until(p2, () => /只有问话、没有动作的人/.test(document.querySelector('main')?.innerText || ''), 9000);

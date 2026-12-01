@@ -390,3 +390,5 @@ ol.chain { margin: 10px 0 4px; padding-left: 22px; }
 ol.chain li { margin: 4px 0; line-height: 1.6; }
 ol.chain li code { background: var(--bg-field); padding: 1px 5px; border-radius: 4px; }
 table.story td.n code { background: var(--bg-field); padding: 1px 5px; border-radius: 4px; }
+.netwrap { overflow: auto; background: var(--bg-card); border: 1px solid var(--line); border-radius: var(--r); padding: 6px; }
+.netwrap canvas { display: block; max-width: 100%; height: auto; }
