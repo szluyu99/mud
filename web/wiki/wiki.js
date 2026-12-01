@@ -676,7 +676,9 @@
       return '<tr><td class="kw">' + esc(e.k) + '</td><td>' + body + '</td></tr>';
     }).join('');
     const id = n.id || (n.id ? n.id : '');
-    return '<table class="ask">' + rows + '</table><p class="muted">游戏里直接说「ask ' + esc(Array.isArray(id) ? id[0] : id || '…') + ' ' + esc(qa[0] ? qa[0].k : n.ask[0][0]) + '」。</p>';
+    const first = qa[0] ? qa[0].k : (n.ask && n.ask[0] ? n.ask[0][0] : '…');
+    return '<div class="ask-sim"><label>问话模拟 <input data-ask-filter type="search" placeholder="输入关键词筛问法" autocomplete="off"></label><span class="muted">输入关键词后只显示匹配的话题；下面是源码中可能的回答和前提。</span></div>' +
+      '<table class="ask">' + rows + '</table><p class="muted">游戏里直接说「ask ' + esc(Array.isArray(id) ? id[0] : id || '…') + ' ' + esc(first) + '」。</p>';
   }
 
   function npc(f) {
@@ -3344,6 +3346,13 @@
       box.className = 'tw';
       par.insertBefore(box, t);
       box.appendChild(t);
+    }
+    if (kind === 'npc') {
+      const af = main.querySelector('[data-ask-filter]');
+      if (af) af.addEventListener('input', () => {
+        const q2 = af.value.trim().toLowerCase();
+        for (const tr of main.querySelectorAll('table.ask tr')) tr.hidden = !!q2 && !tr.textContent.toLowerCase().includes(q2);
+      });
     }
     if (kind === 'atlas' && key) atlasBind();
     if (kind === 'net' && !key) bindNetGraph();
