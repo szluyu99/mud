@@ -51,7 +51,7 @@ header { position: sticky; top: 0; z-index: 5; background: rgba(22,22,22,.96); b
 #q:focus { outline: none; border-color: #4a6f92; background: #1e2429; }
 #play { flex: none; font-size: 13px; padding: 6px 10px; border: 1px solid #2f3d4d; border-radius: var(--r-sm); color: #cfe6ff; }
 #play:hover { background: #1d2a38; color: #fff; }
-nav { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; margin-top: 4px; padding: 0 6px; }
+nav { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; margin-top: 4px; padding: 0 6px; scroll-behavior: smooth; }
 nav::-webkit-scrollbar { display: none; }
 nav a { flex: none; padding: 8px 11px; color: #9aa3ac; border-bottom: 2px solid transparent; font-size: 14px;
   transition: color .12s, border-color .12s; }
@@ -61,6 +61,29 @@ nav a.on { color: #fff; border-color: #6af; }
 /* ---------- 版心 ---------- */
 main { max-width: 760px; margin: 0 auto; padding: 12px 12px 64px; }
 @media (min-width: 1100px) { main { max-width: 1080px; } }
+/* 分栏：左边正文、右边目录（PC 才分，窄屏目录收进正文顶部） */
+main.cols { max-width: 1080px; display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 22px; align-items: start; }
+main.cols > .colmain { min-width: 0; }
+main.cols > .colside { float: none; margin: 0; }
+.colside { position: sticky; top: 86px; max-height: calc(100vh - 104px); overflow: auto; padding: 2px 2px 2px 13px;
+  border-left: 1px solid var(--line); font-size: 13px; }
+.colside b.t { display: block; color: var(--fg-dim); font-weight: 500; font-size: 12px; letter-spacing: .04em; margin-bottom: 5px; }
+.colside a { display: block; color: #9aa8b6; padding: 3px 0 3px 8px; border-left: 2px solid transparent; line-height: 1.45; }
+.colside a:hover { color: #e3f1fd; border-left-color: #3f6c96; }
+.colside a.s { color: #8296a8; font-size: 12.5px; padding-left: 16px; }
+.colside .backtop { display: block; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line2); color: #8296a8; }
+html[data-theme="light"] .colside a { color: #5d6b78; }
+html[data-theme="light"] .colside a:hover { color: #1f6699; }
+@media (max-width: 1099px) { main.cols { display: block; max-width: 760px; } .colside { position: static; max-height: none; overflow: visible;
+  border-left: 0; padding: 0; margin: 0 0 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg-card); padding: 9px 11px; }
+  .colside a { display: inline-block; margin: 2px 12px 2px 0; padding: 2px 0; border-left: 0; } .colside a.s { padding-left: 0; } }
+
+/* 页面头：标题 + 一句说明 + 关键数字 */
+.phead { margin: 2px 0 12px; }
+.phead h2 { margin: 0 0 2px; }
+.phead .muted { display: block; line-height: 1.65; }
+.chips.outline a { background: transparent; border-color: #2d2d2d; color: #8fa0af; }
+.chips.outline a.on { background: #24384c; color: #fff; border-color: #3f6c96; }
 .muted { color: var(--fg-dim); font-size: 13px; }
 h2 { font-size: 21px; margin: 4px 0 3px; color: var(--fg-strong); line-height: 1.35; letter-spacing: .01em; font-weight: 600; }
 h2 + .muted { display: block; margin-bottom: 10px; line-height: 1.65; }
@@ -392,3 +415,49 @@ ol.chain li code { background: var(--bg-field); padding: 1px 5px; border-radius:
 table.story td.n code { background: var(--bg-field); padding: 1px 5px; border-radius: 4px; }
 .netwrap { overflow: auto; background: var(--bg-card); border: 1px solid var(--line); border-radius: var(--r); padding: 6px; }
 .netwrap canvas { display: block; max-width: 100%; height: auto; }
+
+/* ---------- 房间页：左边正文（描述/可看的/能做的），右边出口与带路 ---------- */
+.roomtop { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 18px; align-items: start; margin-top: 4px; }
+.roomtop > .rtext { min-width: 0; }
+.roomtop > .rright { min-width: 0; }
+.roomtop > .rright h3:first-child { margin-top: 0; }
+.roomtop > .rtext > h3:first-child { margin-top: 0; }
+div.roomlong { margin: 0 0 10px; font-size: 15px; line-height: 1.85; }
+.exits .exline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; padding: 4px 0; border-bottom: 1px dashed var(--line); }
+.exits .exline .greq { flex-basis: 100%; }
+.exits .exline .lreq { flex-basis: 100%; margin-left: 0; }
+@media (max-width: 860px) {
+  .roomtop { display: block; }
+  .roomtop > .rright { margin-top: 6px; }
+}
+/* 列表页顶部的多条小字（统计） */
+.pline { color: var(--fg-dim); font-size: 13px; line-height: 1.7; margin: -4px 0 10px; }
+.pline b { color: var(--fg-soft); font-weight: 500; }
+
+/* 窄屏的目录：收成一行，点开再展开 */
+details.colsidetoc { border: 1px solid var(--line); border-radius: var(--r); background: var(--bg-card); margin: 0 0 12px; padding: 0 11px; }
+details.colsidetoc summary { cursor: pointer; padding: 8px 0; color: var(--fg-dim); font-size: 13px; }
+details.colsidetoc[open] { padding-bottom: 8px; }
+details.colsidetoc a { display: inline-block; margin: 2px 12px 2px 0; color: #9aa8b6; font-size: 13px; }
+details.colsidetoc .backtop { display: block; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line2); color: #8296a8; }
+
+/* 首页那条数字带 */
+.homebar { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: baseline; padding: 9px 0 12px; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
+.homebar a { color: var(--fg-dim); font-size: 13px; }
+.homebar a b { color: var(--fg-strong); font-size: 16px; font-weight: 600; margin-right: 3px; font-variant-numeric: tabular-nums; }
+.homebar a:hover { color: var(--accent); }
+.home p { line-height: 1.8; max-width: 62ch; }
+
+/* 表格横向滚动容器（窄屏用，桌面看不出差别） */
+.tw { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 2px 0; min-width: 0; max-width: 100%; }
+/* 栅格里的块要允许被压窄，否则长路径会把整列顶宽 */
+.cards2 > div, .cards2 > a, .twocol > div, .famgrid > *, .homebar > * { min-width: 0; }
+.tw > table { min-width: 0; }
+/* 标签里塞了长名字/长路径时别撑破 */
+.tag { max-width: 100%; overflow-wrap: anywhere; }
+/* 剧情表在窄屏上换行，别挤成一条 */
+table.story td { word-break: break-word; }
+@media (max-width: 560px) {
+  table.story tr { display: block; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  table.story td { display: block; border: 0; padding: 1px 0; }
+}

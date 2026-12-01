@@ -206,6 +206,38 @@ async function zjmudExtras(page, ctx) {
   const meOk = await until(p2, () => /龙飞/.test(document.querySelector('main h2')?.textContent || '') && /条件都满足的师父/.test(document.querySelector('main').innerText) && /丐帮/.test(document.querySelector('main').innerText), 8000);
   check('zjmud: wiki 我的角色 shows the character and masters', meOk, await p2.evaluate(() => document.querySelector('main').innerText.slice(0, 80)));
   // 三个新面板：寻物（反向索引）、门派树/对比、江湖全景图
+  // 版面：宽屏是「正文 + 右侧目录」两栏，房间页描述与出口分左右；窄屏收成一栏、目录折叠
+  await p2.setViewportSize({ width: 1440, height: 1000 });
+  await p2.evaluate(() => { location.hash = '#/room/' + encodeURIComponent('/d/city/guangchang'); });
+  const layWide = await until(p2, () => {
+    const m = document.querySelector('main'), rt = document.querySelector('.roomtop');
+    return !!document.querySelector('.colside') && getComputedStyle(m).display === 'grid' &&
+      !!rt && getComputedStyle(rt).display === 'grid';
+  }, 9000);
+  const layWideInfo = await p2.evaluate(() => {
+    const m = document.querySelector('main'), rt = document.querySelector('.roomtop');
+    return String(m.getBoundingClientRect().width) + 'w roomtop:' + getComputedStyle(rt).gridTemplateColumns;
+  });
+  check('zjmud: wiki 宽屏是正文 + 目录两栏，房间页左右分栏', layWide, layWideInfo);
+
+  await p2.evaluate(() => { location.hash = '#/npc/' + encodeURIComponent('/d/baituo/npc/zhangma'); });
+  const tocOk = await until(p2, () => document.querySelectorAll('.colside a').length >= 4, 8000);
+  check('zjmud: wiki 详情页右侧有本页目录', tocOk, await p2.evaluate(() => String(document.querySelectorAll('.colside a').length)));
+
+  await p2.setViewportSize({ width: 390, height: 844 });
+  await p2.evaluate(() => { location.hash = '#/npcs'; });
+  await p2.waitForTimeout(600);
+  const thin = await p2.evaluate(() => {
+    const nav = document.querySelector('main');
+    return { docW: document.documentElement.scrollWidth, vw: innerWidth, cols: getComputedStyle(nav).display };
+  });
+  check('zjmud: wiki 窄屏不横向溢出', thin.docW <= thin.vw + 1 && thin.cols !== 'grid', JSON.stringify(thin));
+
+  await p2.evaluate(() => { location.hash = '#/room/' + encodeURIComponent('/d/city/guangchang'); });
+  const detOk = await until(p2, () => !!document.querySelector('details.colsidetoc'), 8000);
+  check('zjmud: wiki 窄屏目录收成可折叠的一条', detOk, '');
+  await p2.setViewportSize({ width: 900, height: 900 });
+
   await p2.evaluate(() => { location.hash = '#/find/weapon'; });
   const fw = await until(p2, () => /武器：按伤害排（\d+ 件）/.test(document.querySelector('main')?.innerText || ''), 8000);
   check('zjmud: wiki 寻物 lists weapons by damage', fw && /伤害 \d+/.test(await p2.evaluate(() => document.querySelector('main').innerText)), await p2.evaluate(() => document.querySelector('main').innerText.slice(0, 60)));

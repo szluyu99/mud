@@ -309,7 +309,13 @@
 
   function home() {
     const c = (h, t, n) => '<a href="' + h + '"><b>' + t + '</b><span>' + n + '</span></a>';
-    return '<div class="home"><h2>' + esc(D.title) + ' 百科</h2><p>数据直接从游戏文件里读出来，离线也能查。点人物、物品、地点之间的链接可以互相跳转；地点页给出从最近的飞行点走过去的路线，可以一键复制成指令。</p>' +
+    const cnt = (n) => Object.keys(n || {}).length.toLocaleString();
+    return '<div class="home phead"><h2>' + esc(D.title) + ' 百科</h2><p>数据直接从游戏文件里读出来，离线也能查。点人物、物品、地点之间的链接可以互相跳转；地点页给出从最近的飞行点走过去的路线，可以一键复制成指令。</p>' +
+      '<div class="homebar">' +
+      '<a href="#/rooms"><b>' + cnt(D.rooms) + '</b>间房</a><a href="#/npcs"><b>' + cnt(D.npcs) + '</b>个人</a>' +
+      '<a href="#/items"><b>' + cnt(D.items) + '</b>件东西</a><a href="#/skills"><b>' + cnt(D.skills) + '</b>门武功</a>' +
+      '<a href="#/fams"><b>' + cnt(D.fams) + '</b>个门派</a><a href="#/help"><b>' + cnt(D.help) + '</b>篇 help</a>' +
+      '<a href="#/stats">更多数字 →</a></div>' +
       '<h3>先看这三张图</h3><div class="cards">' +
       c('#/atlas', '江湖全景图', '每个房间一格，挨着的就能走过去') +
       c('#/find', '寻物', '我要用的东西，去哪儿弄') +
@@ -332,6 +338,8 @@
       c('#/rooms', '地点', Object.keys(D.rooms).length + ' 处') + '</div><p class="muted">数据生成于 ' + esc(D.made) + '</p></div>';
   }
 
+  // 列表页顶部的小结：现在筛出来多少、按什么排的
+  function pline(txt) { return txt ? '<div class="pline">' + txt + '</div>' : ''; }
   function skills(f, page) {
     const types = [['', '全部'], ['martial', '武功'], ['knowledge', '知识'], ['basic', '基本功夫'], ['pfm', '有绝招']];
     let es = Object.entries(D.skills);
@@ -339,7 +347,9 @@
     else if (f === 'pfm') es = es.filter(([, s]) => s.pfm.length);
     else if (f) es = es.filter(([, s]) => s.type === f);
     es.sort(byName);
-    return chips(types, f, '#/skills') + listPage(es, '#/skills' + (f ? '?f=' + f : ''), page, ([k, s]) =>
+    const pfmN = es.filter(([, s]) => s.pfm.length).length, teachN = es.filter(([, s]) => s.teach.length).length;
+    return '<div class="phead"><h2>武功</h2><div class="muted">武功、知识、基本功夫都在这里；能当兵器技能用的会标出来。</div></div>' +
+      chips(types, f, '#/skills') + pline('筛出 <b>' + es.length + '</b> 门（有师父教 <b>' + teachN + '</b> · 有绝招 <b>' + pfmN + '</b>），按名字排。') + listPage(es, '#/skills' + (f ? '?f=' + f : ''), page, ([k, s]) =>
       row('#/skill/' + enc(k), s.name, s.teach.length ? s.teach.length + ' 位师父' : '', (TYPE[s.type] || s.type) + (s.enable.length ? ' · 可当 ' + s.enable.map(skName).join('、') : '')));
   }
   function skill(id) {
@@ -391,7 +401,9 @@
     else if (f === 'sell') es = es.filter(([, n]) => n.sell.length);
     else if (f === 'fam') es = es.filter(([, n]) => n.fam);
     es.sort((a, b) => b[1].exp - a[1].exp);
-    return chips(opts, f, '#/npcs') + '<div class="muted">按经验从高到低</div>' + listPage(es, '#/npcs' + (f ? '?f=' + f : ''), page, ([k, n]) =>
+    const teachN = es.filter(([, n]) => n.teach && n.fam).length, sellN = es.filter(([, n]) => n.sell.length).length;
+    return '<div class="phead"><h2>人物</h2><div class="muted">资料里能查到的都是站在固定房间里的 NPC；随机的、只在剧情里出现的查不到。</div></div>' +
+      chips(opts, f, '#/npcs') + pline('筛出 <b>' + es.length + '</b> 个（可拜师 <b>' + teachN + '</b> · 卖东西 <b>' + sellN + '</b>），按经验从高到低。') + listPage(es, '#/npcs' + (f ? '?f=' + f : ''), page, ([k, n]) =>
       row('#/npc/' + enc(k), n.name + (n.nick ? '「' + n.nick + '」' : ''), n.fam ? n.fam.n : '', n.at[0] ? roomLabel(n.at[0]) : n.title));
   }
   // 拜师条件逐条比对。c = [键, 运算, 值]，含义是「玩家的这项 运算 值 时师父拒绝」。
@@ -668,7 +680,7 @@
         ((st.gifts || []).length ? '　给' + st.gifts.map((g) => (D.items[g] ? itemLink(g) : esc(g))).join('、') : '') +
         ((st.learn || []).length ? '　' + st.learn.join('、') : '') + '</td></tr>').join('') + '</table>' : '') +
       section('他会念叨的话', (n.chat || []).length ? '<div class="chats">' + n.chat.map((c) => '<div>「' + esc(c) + '」</div>').join('') + '</div>' : '') +
-      section('在哪', (n.at.length ? '' : '<div class="note">资料里查不到他站在哪：可能是随机生成的 NPC，或者只在特定条件下出现。</div>') + showWhere(n.at) + atlasHint(n.at[0])) +
+      section('他常待的地方', (n.at.length ? '' : '<div class="note">资料里查不到他站在哪：可能是随机生成的 NPC，或者只在特定条件下出现。</div>') + showWhere(n.at) + atlasHint(n.at[0])) +
       section('武功', skillTable(n.sk, n.map)) +
       section('出售', n.sell.length ? '<table>' + n.sell.map((i) => '<tr><td>' + itemLink(i) + '</td><td class="n">' + money(D.items[i] ? D.items[i].value : 0) + '</td></tr>').join('') + '</table>' : '') +
       section('身上带着', n.inv.length ? '<div class="tags">' + [...new Set(n.inv)].map((i) => itemLink(i).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
@@ -700,7 +712,9 @@
       : '';
     const dup = {};
     for (const [, i] of Object.entries(D.items)) dup[i.name] = (dup[i.name] || 0) + 1;
-    return chips(opts, f, '#/items') + note + listPage(es, '#/items' + (f ? '?f=' + enc(f) : ''), page, ([k, i]) =>
+    const solN = es.filter(([, i]) => (i.sold || []).length).length;
+    return '<div class="phead"><h2>物品</h2><div class="muted">从武器、秘籍到一块干粮都在这里；点进去能看到谁卖、谁身上带着、谁倒下会掉。</div></div>' +
+      chips(opts, f, '#/items') + pline('筛出 <b>' + es.length + '</b> 件（有人卖 <b>' + solN + '</b> 件），按名字排。') + note + listPage(es, '#/items' + (f ? '?f=' + enc(f) : ''), page, ([k, i]) =>
       row('#/item/' + enc(k), i.name + (dup[i.name] > 1 ? ' <span class="muted">×' + dup[i.name] + '</span>' : ''), itemKind(i) + (i.use && i.use.length ? ' · 药材' : ''),
         (i.value ? money(i.value) : '') + (WHERE_OF(i) ? ' · ' + WHERE_OF(i) : (!hasSource(i) ? ' · 来源不明' : ''))));
   }
@@ -1314,21 +1328,24 @@
     const rest = ((D.howIn || {})[f] || [])
       .filter((e) => !inSrc.has(e.f) && !gt.some((g) => g.f === e.f))
       .map(howOf).concat(arrIn(f)).concat(gateIn(f)).concat(arenaIn(f));
-    return '<h2>' + esc(r.s) + '</h2><div class="muted">' + link('region', rg, regionName(rg)) + (r.nf ? ' · 禁止战斗' : '') +
-      (near(f) ? '' : ' · <span title="资料里没有一条能走过来的路">走不到</span>') +
-      (inAtlas ? ' · <a href="#/atlas/' + enc(rg) + '?r=' + enc(f) + '">在全景图上看看</a>' : '') + '</div>' +
-      (r.lg ? '<div class="long roomlong">' + esc(r.lg) + '</div>' : '') +
-      safeRow(f) +
+    const gobx = goBox(f);
+    const exitHtml = ex.length ? '<div class="exits">' + ex.map(([d, to]) => {
+        const gs = (r.lv || []).filter((g) => g.d.indexOf(d) >= 0);
+        const note = gs.length ? '<div class="lreq">过去会被拦下：' + gs.map((g) => esc(g.m) + (g.r && g.r.length ? '（需要 ' + esc(g.r.join('、')) + '）' : '')).join('<br>') + '</div>' : '';
+        return '<div class="exline">' + esc(DIRS[d] || d) + ' ' + roomLink(to) + note + '</div>';
+      }).join('') + '</div>' : '';
+    // 左：这里的文字与可做的事；右：出口与带路（手机上自动叠成一栏）
+    const left = ((r.lg ? '<div class="long roomlong">' + esc(r.lg) + '</div>' : '') +
       section('可以看的', (r.d || []).length ? (r.d || []).map(([k, v]) =>
         '<div class="look"><b>' + esc(k) + '</b><div>' + esc(v) + '</div></div>').join('') : '') +
       section('能做的事', (r.al || []).length ? '<div class="tags">' + r.al.map((a) => '<span class="tag">' + esc(a) + '</span>').join('') + '</div>' : '') +
       section('在这儿能做什么', ((D.roomActs || {})[f] || []).length ? actRows(((D.roomActs || {})[f] || []).map((a) => ({ f, a }))) : '') +
-      section('怎么去', goBox(f)) +
-      section('出口', ex.length ? '<div class="exits">' + ex.map(([d, to]) => {
-        const gs = (r.lv || []).filter((g) => g.d.indexOf(d) >= 0);
-        const note = gs.length ? '<div class="lreq">过去会被拦下：' + gs.map((g) => esc(g.m) + (g.r && g.r.length ? '（需要 ' + esc(g.r.join('、')) + '）' : '')).join('<br>') + '</div>' : '';
-        return '<div class="exline">' + esc(DIRS[d] || d) + ' ' + roomLink(to) + note + '</div>';
-      }).join('') + '</div>' : '') +
+      (ex.length ? '' : section('出口', '')));
+    const right = (gobx ? section('怎么去', gobx) : '') + section('出口', exitHtml);
+    return '<div class="phead"><h2>' + esc(r.s) + '</h2><div class="muted">' + link('region', rg, regionName(rg)) + (r.nf ? ' · 禁止战斗' : '') +
+      (near(f) ? '' : ' · <span title="资料里没有一条能走过来的路">走不到</span>') +
+      (inAtlas ? ' · <a href="#/atlas/' + enc(rg) + '?r=' + enc(f) + '">在全景图上看看</a>' : '') + '</div>' + safeRow(f) + '</div>' +
+      '<div class="roomtop"><div class="rtext">' + left + '</div><div class="rright">' + right + '</div></div>' +
       section('怎么进来的', (inX.length || rest.length) ? '<div class="exits">' +
         inX.map((x) => '从 ' + roomLink(x.from) + ' 用 <code>' + esc(x.cmd) + '</code>').join('<br>') +
         (inX.length && rest.length ? '<br>' : '') + rest.join('<br>') + '</div>' : '') +
@@ -2839,6 +2856,9 @@
     return h + '<p class="muted">数据在你打开这一页时从游戏里读出；<a href="#/me" data-reload="1">刷新</a>。</p>';
   }
 
+  // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
+  const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
+    story: 1, line: 1, mark: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1 };
   const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', stats: '统计' };
   const TAB_OF = { skill: 'skills', fam: 'fams', npc: 'npcs', item: 'items', room: 'rooms', region: 'rooms' };
   function route() {
@@ -2899,8 +2919,46 @@
       default: html = home();
     }
     const tab = TABS[kind] !== undefined ? kind : TAB_OF[kind] || (kind === 'search' ? 'x' : '');
-    for (const a of document.querySelectorAll('nav a')) a.classList.toggle('on', a.dataset.t === tab);
-    main.innerHTML = html;
+    for (const a of document.querySelectorAll('nav a')) {
+      const on = a.dataset.t === tab;
+      a.classList.toggle('on', on);
+      // 标签多到要横滑时，把当前这一页的标签滚进视野
+      if (on && a.scrollIntoView) { try { a.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) { /* 老浏览器忽略 */ } }
+    }
+    // 页面目录：把正文里的 <h3> 收成右上角的一条索引（PC 常驻、窄屏当卡片放在正文上方）
+    let content = html, side = null;
+    if (PAGENAV[kind] && kind !== 'atlas') {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = html;
+      const hs = [...tmp.querySelectorAll('h3')].filter((x) => (x.textContent || '').trim());
+      if (hs.length >= 3) {
+        const list = hs.map((x, i) => {
+          const id = 'sec' + i;
+          x.id = id;
+          const label = (x.textContent || '').trim().replace(/（\d+）$/, '');
+          const sub = (x.textContent || '').match(/（(\d+)）$/);
+          return '<a href="#' + id + '"' + (sub ? ' class="s"' : '') + ' onclick="event.preventDefault();var e=document.getElementById(\'' + id + '\');if(e)window.scrollTo({top:e.getBoundingClientRect().top+scrollY-78,behavior:\'smooth\'})">' +
+            esc(label) + '</a>';
+        });
+        const inner = list.join('') + '<a class="backtop" href="#" onclick="event.preventDefault();window.scrollTo({top:0,behavior:\'smooth\'})">回到顶部 ↑</a>';
+        side = window.innerWidth >= 1100
+          ? '<div class="colside"><b class="t">本页目录</b>' + inner + '</div>'
+          : '<details class="colsidetoc"><summary>本页目录 · ' + hs.length + ' 节</summary>' + inner + '</details>';
+        content = tmp.innerHTML;
+      }
+    }
+    main.classList.toggle('cols', !!side);
+    main.classList.toggle('colmain', false);
+    main.innerHTML = side ? '<div class="colmain">' + content + '</div>' + side : content;
+    // 宽表格在窄屏里自己横向滚，别把整个页面撑宽
+    for (const t of main.querySelectorAll('table')) {
+      const par = t.parentElement;
+      if (par && par.classList.contains('tw')) continue;
+      const box = document.createElement('div');
+      box.className = 'tw';
+      par.insertBefore(box, t);
+      box.appendChild(t);
+    }
     if (kind === 'atlas' && key) atlasBind();
     if (kind === 'net' && !key) bindNetGraph();
     if (kind === 'about') bindAbout();
