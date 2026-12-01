@@ -484,8 +484,10 @@ void heart_beat()
 			{
 				if (base_name(env) == s["escort"]["room"]) spawn_escort(me);
 			}
-			else if (environment(npc) == env)
+			else
 			{
+				// 玩家坐 fly、走得快时镖师会落在后头：直接补到玩家身边，不然永远到不了城门
+				if (environment(npc) != env) npc->move(env);
 				if (base_name(env) == s["escort"]["dest"]) { escort_won(me); continue; }
 				if (time() >= (s["escort"]["next_at"] || 0)) spawn_escort_foe(me);
 			}

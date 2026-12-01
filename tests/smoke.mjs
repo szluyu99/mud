@@ -977,7 +977,7 @@ async function zjrogueExtras(page) {
     check('zjrogue: 押镖能选、说清起终点', /镖局托你押一趟/.test(t) && /自动带路：去 \/d\//.test(t), t.slice(-220));
   }
   await send(page, 'goto /d/city/beimen'); await page.waitForTimeout(3500);
-  check('zjrogue: 走到起点镖师就跟上来', await until(page, () => /劫道的|镖师/.test(document.body.innerText), 15000), (await text()).slice(-200));
+  check('zjrogue: 走到起点镖师就跟上来', await until(page, () => /镖师抱着夹板走过来/.test(document.body.innerText), 20000), (await text()).slice(-200));
   check('zjrogue: 顶栏记着这趟押镖', /押镖（送到/.test(await page.evaluate(() => document.getElementById('yzbar')?.textContent || '')), await page.evaluate(() => document.getElementById('yzbar')?.textContent || ''));
   await send(page, 'goto /d/city/guangchang'); await page.waitForTimeout(3000);
   check('zjrogue: 送到城门就算押完', await until(page, () => /这一趟镖送到了/.test(document.body.innerText), 25000), (await text()).slice(-220));
