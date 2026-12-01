@@ -656,6 +656,35 @@ async function zjmudExtras(page, ctx) {
   check('zjmud: wiki has a light theme', themeOn === 'light', themeOn);
   await p2.evaluate(() => { document.getElementById('theme').click(); });
 
+  // 顶栏：一级少、其余分组，点开能进
+  await p2.evaluate(() => { location.hash = '#/'; });
+  await p2.waitForTimeout(300);
+  const navShape = await p2.evaluate(() => {
+    const nav = document.querySelector('nav');
+    return {
+      tops: nav.querySelectorAll(':scope > a.navtop').length,
+      groups: nav.querySelectorAll(':scope > .navg').length,
+      links: [...nav.querySelectorAll('.navmenu a')].map((a) => a.textContent),
+      openNow: nav.querySelectorAll('.navg.open').length,
+    };
+  });
+  check('zjmud: wiki 顶栏收成分组下拉', navShape.tops >= 2 && navShape.groups >= 4 && navShape.openNow === 0 && navShape.links.length >= 20, JSON.stringify({ t: navShape.tops, g: navShape.groups, l: navShape.links.length }));
+
+  const drop = await p2.evaluate(() => {
+    const g = [...document.querySelectorAll('nav .navg')].find((x) => /人物/.test(x.querySelector('.navbtn').textContent));
+    g.querySelector('.navbtn').click();
+    const m = g.querySelector('.navmenu');
+    const r = m.getBoundingClientRect();
+    const inside = getComputedStyle(m).display !== 'none' && r.left >= -1 && r.right <= innerWidth + 1;
+    const a = [...m.querySelectorAll('a')].find((x) => /师承/.test(x.textContent));
+    const href = a ? a.getAttribute('href') : '';
+    if (a) a.click();
+    return { inside, href, openNow: document.querySelectorAll('nav .navg.open').length };
+  });
+  await p2.waitForTimeout(600);
+  const dropped = await p2.evaluate(() => ({ hash: location.hash, on: [...document.querySelectorAll('nav .navg.on .navbtn')].map((b) => b.textContent.replace('▾', '')) }));
+  check('zjmud: wiki 下拉点开不会出屏幕，且能进到那一页', drop.inside && drop.href === '#/tree' && drop.openNow === 0 && dropped.hash === '#/tree' && dropped.on.includes('人物'), JSON.stringify({ ...drop, ...dropped }));
+
   check('zjmud: wiki tab has no page errors', !e2.length, e2);
   await p2.close();
   // 「去 名字」：按人物找房间，走到药铺

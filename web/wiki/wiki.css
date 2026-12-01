@@ -57,6 +57,33 @@ nav a { flex: none; padding: 8px 11px; color: #9aa3ac; border-bottom: 2px solid 
   transition: color .12s, border-color .12s; }
 nav a:hover { color: #dbe7f0; background: linear-gradient(180deg, transparent, rgba(90,150,210,.07)); }
 nav a.on { color: #fff; border-color: #6af; }
+/* 顶栏分组：一级直接点，其余收进下拉 */
+.navg { position: relative; flex: none; }
+.navbtn { position: relative; display: inline-flex; align-items: center; gap: 3px; padding: 8px 11px; margin: 0; border: 0; border-bottom: 2px solid transparent;
+  background: none; color: #9aa3ac; font: inherit; font-size: 14px; line-height: inherit; cursor: pointer; }
+.navbtn i { font-style: normal; font-size: 10px; opacity: .55; transition: transform .15s; }
+.navbtn:hover { color: #dbe7f0; background: linear-gradient(180deg, transparent, rgba(90,150,210,.07)); }
+.navg.on > .navbtn { color: #fff; border-color: #6af; }
+.navg.open > .navbtn { color: #fff; background: var(--bg-card); border-radius: 6px 6px 0 0; }
+.navg.open > .navbtn i { transform: rotate(180deg); }
+.navmenu { display: none; position: absolute; top: 100%; left: 0; z-index: 40; min-width: 132px; padding: 6px;
+  background: var(--bg-card); border: 1px solid var(--line2); border-radius: 0 8px 8px 8px; box-shadow: 0 12px 28px rgba(0,0,0,.45); }
+.navg.open > .navmenu { display: block; }
+.navmenu a { display: block; padding: 7px 10px; border: 0; border-radius: 5px; white-space: nowrap; }
+.navmenu a:hover { background: var(--bg-field); }
+.navmenu a.on { color: #fff; background: rgba(90,150,210,.16); }
+@media (hover: hover) {
+  .navg:hover > .navmenu { display: block; }
+  .navg:hover > .navbtn i { transform: rotate(180deg); }
+}
+@media (max-width: 640px) {
+  nav { flex-wrap: wrap; overflow: visible; row-gap: 4px; padding-bottom: 4px; }
+  .navmenu { position: static; display: none; min-width: 0; padding: 6px 4px 2px; border: 0; border-radius: 0; box-shadow: none; background: none;
+    width: 100%; flex-basis: 100%; }
+  .navmenu a { display: inline-block; margin: 0 4px 4px 0; padding: 5px 9px; background: var(--bg-field); border-radius: 999px; font-size: 13px; }
+  .navg.open > .navmenu { display: flex; flex-wrap: wrap; position: absolute; top: 100%; width: 240px; padding: 8px;
+    background: var(--bg-card); border: 1px solid var(--line2); border-radius: 0 8px 8px 8px; box-shadow: 0 12px 28px rgba(0,0,0,.45); }
+}
 
 /* ---------- 版心 ---------- */
 main { max-width: 760px; margin: 0 auto; padding: 12px 12px 64px; }
