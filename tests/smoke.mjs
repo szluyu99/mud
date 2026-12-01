@@ -456,6 +456,12 @@ async function zjmudExtras(page, ctx) {
   check('zjmud: wiki 实测 page separates pass and partial evidence', vrOk && /实测通过/.test(vrTxt) && /部分核对/.test(vrTxt) &&
     (await p2.evaluate(() => document.querySelectorAll('main table.verify tbody tr').length)) >= 8, vrTxt.replace(/\s+/g, ' ').slice(0, 160));
 
+  // D1：任务向导聚合问话、前提和下一步
+  await p2.evaluate(() => { location.hash = '#/ask/易经'; });
+  const askGuideOk = await until(p2, () => /任务向导/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const askGuideTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
+  check('zjmud: wiki 任务向导 aggregates NPC questions and next steps', askGuideOk && /目标关键词/.test(askGuideTxt) && (await p2.evaluate(() => document.querySelectorAll('main table.decision tbody tr').length)) >= 1, askGuideTxt.replace(/\s+/g, ' ').slice(0, 140));
+
   // C3：统计页的完整度看板
   await p2.evaluate(() => { location.hash = '#/stats'; });
   const bdOk = await until(p2, () => /完整度/.test(document.querySelector('main')?.innerText || ''), 8000);
