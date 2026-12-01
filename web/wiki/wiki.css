@@ -503,3 +503,7 @@ table.slot tr.top td { background: rgba(214, 176, 92, .07); }
 .conf.ok { color: #7fbf8a; border-color: #3d6a47; }
 .conf.mid { color: var(--gold); border-color: #6b5a33; }
 .conf.low { color: #c98a7a; border-color: #6b3f36; }
+table.board td.bar { width: 34%; min-width: 80px; }
+table.board td.bar span { display: block; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #4d82ad, var(--accent)); }
+table.board td.bar { background: none; }
+table.board td.bar::before { content: none; }

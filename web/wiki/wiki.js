@@ -359,16 +359,17 @@
   // 列表页顶部的小结：现在筛出来多少、按什么排的
   function pline(txt) { return txt ? '<div class="pline">' + txt + '</div>' : ''; }
   function skills(f, page) {
-    const types = [['', '全部'], ['martial', '武功'], ['knowledge', '知识'], ['basic', '基本功夫'], ['pfm', '有绝招']];
+    const types = [['', '全部'], ['martial', '武功'], ['knowledge', '知识'], ['basic', '基本功夫'], ['pfm', '有绝招'], ['noteach', '没师父没秘籍']];
     let es = Object.entries(D.skills);
-    if (f === 'basic') es = es.filter(([, s]) => !s.enable.length && s.type === 'martial');
+    if (f === 'noteach') es = es.filter(([, s]) => s.orig);
+    else if (f === 'basic') es = es.filter(([, s]) => !s.enable.length && s.type === 'martial');
     else if (f === 'pfm') es = es.filter(([, s]) => s.pfm.length);
     else if (f) es = es.filter(([, s]) => s.type === f);
     es.sort(byName);
     const pfmN = es.filter(([, s]) => s.pfm.length).length, teachN = es.filter(([, s]) => s.teach.length).length;
     return '<div class="phead"><h2>武功</h2><div class="muted">武功、知识、基本功夫都在这里；能当兵器技能用的会标出来。</div></div>' +
       chips(types, f, '#/skills') + pline('筛出 <b>' + es.length + '</b> 门（有师父教 <b>' + teachN + '</b> · 有绝招 <b>' + pfmN + '</b>），按名字排。') + listPage(es, '#/skills' + (f ? '?f=' + f : ''), page, ([k, s]) =>
-      row('#/skill/' + enc(k), s.name, s.teach.length ? s.teach.length + ' 位师父' : '', (TYPE[s.type] || s.type) + (s.enable.length ? ' · 可当 ' + s.enable.map(skName).join('、') : '')));
+      row('#/skill/' + enc(k), s.name, s.teach.length ? s.teach.length + ' 位师父' : s.orig ? (SK_WHY[s.orig.why] || [''])[0] : '', (TYPE[s.type] || s.type) + (s.enable.length ? ' · 可当 ' + s.enable.map(skName).join('、') : '')));
   }
   function skill(id) {
     const s = D.skills[id];
@@ -411,8 +412,9 @@
   }
 
   function npcs(f, page) {
-    const opts = [['', '全部'], ['teach', '能拜师'], ['sell', '卖东西'], ['fam', '有门派']];
+    const opts = [['', '全部'], ['teach', '能拜师'], ['sell', '卖东西'], ['fam', '有门派'], ['noat', '没有固定位置']];
     let es = Object.entries(D.npcs);
+    if (f === 'noat') es = es.filter(([, n]) => !n.at.length);
     if (f === 'teach') es = es.filter(([, n]) => n.teach && n.fam);
     else if (f === 'sell') es = es.filter(([, n]) => n.sell.length);
     else if (f === 'fam') es = es.filter(([, n]) => n.fam);
@@ -420,7 +422,7 @@
     const teachN = es.filter(([, n]) => n.teach && n.fam).length, sellN = es.filter(([, n]) => n.sell.length).length;
     return '<div class="phead"><h2>人物</h2><div class="muted">资料里能查到的都是站在固定房间里的 NPC；随机的、只在剧情里出现的查不到。</div></div>' +
       chips(opts, f, '#/npcs') + pline('筛出 <b>' + es.length + '</b> 个（可拜师 <b>' + teachN + '</b> · 卖东西 <b>' + sellN + '</b>），按经验从高到低。') + listPage(es, '#/npcs' + (f ? '?f=' + f : ''), page, ([k, n]) =>
-      row('#/npc/' + enc(k), n.name + (n.nick ? '「' + n.nick + '」' : ''), n.fam ? n.fam.n : '', n.at[0] ? roomLabel(n.at[0]) : n.title));
+      row('#/npc/' + enc(k), n.name + (n.nick ? '「' + n.nick + '」' : ''), n.fam ? n.fam.n : '', n.at[0] ? roomLabel(n.at[0]) : n.orig ? (n.orig.length ? '由「' + (ORIG_KIND[n.orig[0][0]] || '其它') + '」叫出来' : '查不到怎么出现') : n.title));
   }
   // 拜师条件逐条比对。c = [键, 运算, 值]，含义是「玩家的这项 运算 值 时师父拒绝」。
   function statOf(st, k) {
@@ -908,8 +910,38 @@
     const tbl = (rows, head) => '<table>' + (head ? '<tr>' + head.map((h) => '<th>' + esc(h) + '</th>').join('') + '</tr>' : '') + rows.join('') + '</table>';
     const num = (n) => (+n || 0).toLocaleString('zh-CN');
     const npcRow = (f) => '<tr><td>' + npcLink(f) + '</td><td class="n">' + esc((mine(f).at || []).map(roomName).join('、') || '没有固定位置') + '</td><td class="r">' + num(mine(f).qi) + '</td><td class="r">' + num(mine(f).exp) + '</td></tr>';
+    // 完整度看板：每一类「该有的东西」有多少已经写清楚了；缺口可以点进去看是哪些
+    const pct = (a, b) => (b ? Math.round(a * 1000 / b) / 10 : 0);
+    const itOrigT = itf.filter((f) => I[f].orig && I[f].orig.length).length, itOrph = itf.filter((f) => I[f].orig && !I[f].orig.length).length;
+    const sOrig = sf.filter((f) => S[f].orig);
+    const sKnown = sOrig.filter((f) => S[f].orig.why !== 'none').length;
+    const nNo = nf.filter((f) => !(N[f].at || []).length);
+    const nOrig = nNo.filter((f) => N[f].orig && N[f].orig.length).length;
+    const sMoves = sf.filter((f) => S[f].st && S[f].st.act).length, sMartial = sf.filter((f) => S[f].type === 'martial').length;
+    const pAll = sf.reduce((a, f) => a + (S[f].pfm || []).length, 0), pReq = sf.reduce((a, f) => a + (S[f].pfm || []).filter((p) => p.req || p.neili).length, 0);
+    const nAsk = nf.filter((f) => (N[f].qa || []).length || (N[f].ask || []).length).length;
+    const tNpc = nf.filter((f) => N[f].teach && N[f].fam), tRc = tNpc.filter((f) => N[f].rc).length;
+    const ver = D.verify || null;
+    const bar = (label, ok, total, gapHref, gapText, note) => {
+      const v = pct(ok, total);
+      return '<tr><td>' + esc(label) + '</td><td class="bar"><span style="width:' + Math.min(100, v) + '%"></span></td><td class="r">' + v + '%</td>' +
+        '<td class="r">' + num(ok) + ' / ' + num(total) + '</td><td>' + (gapHref && total - ok > 0 ? '<a class="mini" href="' + gapHref + '">' + esc(gapText || ('缺 ' + num(total - ok))) + '</a>' : '') +
+        (note ? ' <span class="muted">' + note + '</span>' : '') + '</td></tr>';
+    };
+    const board = section('完整度', '<div class="muted">百科「该写清楚的」写清楚了多少。缺口点进去就是具体名单；「写清楚」包括写明「拿不到 / 残留」，那也是答案。</div>' +
+      '<table class="board"><thead><tr><th>哪一类</th><th></th><th class="r">完成</th><th class="r">条数</th><th>缺口</th></tr></thead><tbody>' +
+      bar('物品：知道从哪来', itSrc + itOrigT + itOrph, itf.length, '#/items?f=nosrc', '看来源不明的', '其中 ' + num(itOrph) + ' 件写明「残留·拿不到」') +
+      bar('武功：知道怎么学', sTeach + sf.filter((f) => !(S[f].teach || []).length && (S[f].books || []).length).length + sKnown, sf.length, '#/skills?f=noteach', '没师父没秘籍的', num(sOrig.length - sKnown) + ' 门源码里也找不到来路') +
+      bar('人物：知道在哪/怎么出现', nReach + nOrig, nf.length, '#/npcs?f=noat', '没有固定位置的') +
+      bar('房间：能走到', reach, rf.length, '#/check', '走不到的') +
+      bar('武功招式：有数值', sMoves, sMartial, '#/skills?f=martial', '', '基本功夫和内功一般没有招式表') +
+      bar('绝招：有门槛/消耗', pReq, pAll, '#/pfm', '') +
+      bar('师父：有拜师条件', tRc, tNpc.length, '#/npcs?f=teach', '', '没写条件的多半是谁都收') +
+      bar('人物：能问话', nAsk, nf.length, '', '', '大部分 NPC 本来就没有话头') +
+      (ver ? bar('实测：抽样进游戏核对', ver.pass, ver.total, '#/verify', '看实测结果') : '') +
+      '</tbody></table>');
     return '<h2>统计</h2>' +
-      '<div class="muted">这一份数据一共多少、连得起来的有多少。点数字进去看具体是哪些。</div>' +
+      '<div class="muted">这一份数据一共多少、连得起来的有多少。点数字进去看具体是哪些。</div>' + board +
       '<div class="stats">' +
       cell('#/rooms', num(rf.length), '房间 · 能走到 ' + num(reach)) +
       cell('#/npcs', num(nf.length), '人物 · 有落脚处 ' + num(nReach)) +

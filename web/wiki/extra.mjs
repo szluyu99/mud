@@ -21,6 +21,14 @@ function walkC(dir, out = []) {
 }
 const SKIP_TOP = new Set(['data', 'log', 'binaries', 'u', 'help', 'doc', 'backup']);
 const stripCmt = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:"])\/\/[^\n]*/g, '$1');
+// include/globals.h 里的路径宏：CLASS_D("misc/sun") → "/kungfu/class/misc/sun"；CLASS_D("x") + "/y" → "/kungfu/class/x" + "/y" → 合并
+const MACROS = { CLASS_D: '/kungfu/class/', SKILL_D: '/kungfu/skill/', CONDITION_D: '/kungfu/condition/', SPECIAL_D: '/kungfu/special/', HERB: '/clone/herb/', MEDICINE: '/clone/medicine/' };
+function expandMacros(s) {
+  s = s.replace(/\b(CLASS_D|SKILL_D|CONDITION_D|SPECIAL_D|HERB|MEDICINE)\s*\(\s*"([^"]*)"\s*\)/g, (_, k, a) => '"' + MACROS[k] + a + '"');
+  // "a" + "b" 两段字面量拼接合成一段
+  for (let i = 0; i < 3; i++) s = s.replace(/"([^"\n]*)"\s*\+\s*"([^"\n]*)"/g, '"$1$2"');
+  return s.replace(/"\/\//g, '"/').replace(/([a-z])\/\/([a-z])/g, '$1/$2');
+}
 
 // ---------- 反查表 ----------
 export function refIndex(mudlibDir) {
@@ -40,11 +48,12 @@ export function refIndex(mudlibDir) {
   for (const p of files) {
     const rel = '/' + path.relative(mudlibDir, p).split(path.sep).join('/').replace(/\.[ch]$/, '');
     const dir = path.posix.dirname(rel) + '/';
-    const s = stripCmt(rd(p));
+    const s = expandMacros(stripCmt(rd(p)));
     for (const m of s.matchAll(/"(\/?(?:clone|d|kungfu|adm|quest|obj)\/[\w\/.-]+)"/g)) add(m[1].startsWith('/') ? m[1] : '/' + m[1], rel);
     for (const m of s.matchAll(/__DIR__\s*"([\w\/.-]+)"/g)) add(dir + m[1], rel);
-    // "/clone/book/" + books[random(..)]：同文件里的短字符串都当成这个目录下的候选文件名
+    // "/clone/book/" + books[random(..)]、CLASS_D("misc/") + name：同文件里的短字符串都当成这个目录下的候选文件名
     const pre = [...s.matchAll(/"(\/(?:clone|d|kungfu)\/[\w\/-]*\/)"\s*\+/g)].map((m) => m[1]);
+    for (const m of s.matchAll(/__DIR__\s*"([\w\/-]*\/)"\s*\+/g)) pre.push(path.posix.normalize(dir + m[1]) + '/');
     if (pre.length) {
       const lits = [...new Set([...s.matchAll(/"([\w-]{2,40})"/g)].map((m) => m[1]))];
       for (const pf of pre) for (const l of lits) add(pf + l, rel);

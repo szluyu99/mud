@@ -449,6 +449,16 @@ async function zjmudExtras(page, ctx) {
   const boxTxt = await until(p2, () => /超级宝箱|宝箱/.test(document.querySelector('main')?.innerText || ''), 8000).then(() => p2.evaluate(() => document.querySelector('main').innerText));
   check('zjmud: wiki 描述里没有残留的指令标记', boxTxt && !/:[a-z]+:[^\]]*\]/.test(boxTxt), '');
 
+  // C3：统计页的完整度看板
+  await p2.evaluate(() => { location.hash = '#/stats'; });
+  const bdOk = await until(p2, () => /完整度/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const bdRows = await p2.evaluate(() => [...document.querySelectorAll('main table.board tbody tr')].map((tr) => tr.innerText.replace(/\s+/g, ' ')));
+  check('zjmud: wiki 统计 has a completeness board with % and gap links', bdOk && bdRows.length >= 7 && bdRows.every((r) => /\d+(\.\d)?%/.test(r)) &&
+    (await p2.evaluate(() => document.querySelectorAll('main table.board a.mini').length)) >= 3, bdRows.slice(0, 3));
+  await p2.evaluate(() => { location.hash = '#/npcs?f=noat'; });
+  const naOk = await until(p2, () => /没有固定位置/.test(document.querySelector('main .chips a.on')?.innerText || ''), 8000);
+  check('zjmud: wiki 人物 can list the ones with no fixed room', naOk && (await p2.evaluate(() => document.querySelectorAll('main a.row').length)) > 20, '');
+
   // A/B 组：出处反查、武功数值、强弱、装备对比、规则
   await p2.evaluate(() => { location.hash = '#/item/%2Fclone%2Fgift%2Fagate'; });
   const orOk = await until(p2, () => /从哪来（源码反查）/.test(document.querySelector('main')?.innerText || ''), 8000);
