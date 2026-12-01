@@ -338,6 +338,7 @@
       c('#/atlas', '江湖全景图', '每个房间一格，挨着的就能走过去') +
       c('#/find', '寻物', '我要用的东西，去哪儿弄') +
       c('#/fams', '门派', '谁收徒、谁教得最高') + '</div>' +
+      '<h3>想完成一件事</h3><div class="cards">' + c('#/ask', '任务向导', '问谁、说什么、下一步带什么') + '</div>' +
       '<h3>还有这些</h3><div class="cards">' +
       c('#/start', '新手指引', '第一天该干哪几件事') +
       c('#/quest', '任务', '师门任务谁发、跑腿任务送给谁') +
@@ -683,6 +684,36 @@
     const first = qa[0] ? qa[0].k : (n.ask && n.ask[0] ? n.ask[0][0] : '…');
     return '<div class="ask-sim"><label>问话模拟 <input data-ask-filter type="search" placeholder="输入关键词筛问法" autocomplete="off"></label><span class="muted">输入关键词后只显示匹配的话题；下面是源码中可能的回答和前提。</span></div>' +
       '<table class="ask">' + rows + '</table><p class="muted">游戏里直接说「ask ' + esc(Array.isArray(id) ? id[0] : id || '…') + ' ' + esc(first) + '」。</p>';
+  }
+
+  // ---------- 问话/任务决策：把所有 NPC 的话头、前提和奖励聚合成下一步 ----------
+  function askDecisionPage(query) {
+    const q = String(query || '').trim().toLowerCase();
+    const hits = [];
+    for (const [f, n] of Object.entries(D.npcs || {})) {
+      for (const e of (n.qa || []).filter((x) => x && x.k)) {
+        const hay = [n.name, e.k, e.a, ...(e.ans || []), ...(e.cond || []), ...(e.give || [])].join(' ').toLowerCase();
+        if (!q || hay.includes(q)) hits.push({ f, n, e, kind: 'ask' });
+      }
+      for (const st of (n.story || [])) {
+        const hay = [n.name, st.say, st.fn, st.ob, ...(st.cond || []), ...(st.gifts || []), ...(st.learn || [])].join(' ').toLowerCase();
+        if (q && hay.includes(q)) hits.push({ f, n, e: st, kind: 'story' });
+      }
+    }
+    const rows = hits.slice(0, 160).map(({ f, n, e, kind }) => {
+      const topic = kind === 'ask' ? e.k : (e.ob ? '交 ' + String(e.ob).split('/').pop() : '剧情动作');
+      const ans = (e.ans && e.ans.length ? e.ans[0] : e.a || (e.say && e.say[0]) || '').replace(/\$[Nn]/g, '你');
+      const cond = (e.cond || []).slice(0, 4).map((x) => condHtml(x)).join('、');
+      const give = (e.give || e.gifts || []).slice(0, 4).map((x) => D.items[x] ? itemLink(x) : '<span class="tag">' + esc(String(x).split('/').pop()) + '</span>').join('、');
+      const learn = (e.learn || []).slice(0, 3).map((x) => D.skills[x] ? skLink(x) : esc(x)).join('、');
+      return '<tr><td>' + npcLink(f) + '<br><span class="muted">' + (n.at[0] ? roomLink(n.at[0]) : '不固定位置') + '</span></td><td><code>' + esc(topic) + '</code><br>' + (ans ? '「' + esc(ans) + '」' : '<span class="muted">源码函数回答，取决于当前进度</span>') + '</td><td>' +
+        (cond ? '<div class="need">前提：' + cond + '</div>' : '<span class="muted">无静态前提</span>') + (give ? '<div>得到：' + give + '</div>' : '') + (learn ? '<div>学到：' + learn + '</div>' : '') +
+        '</td><td><a class="mini" href="#/npc/' + enc(f) + '">看人物</a></td></tr>';
+    }).join('');
+    return '<h2>任务向导：问谁、说什么、下一步</h2><div class="muted">把 NPC 的问话和剧情动作集中查。输入物品、武功、任务关键词，会同时搜话题、回答、前提和奖励；点人物页看完整剧情线。</div>' +
+      '<form id="ask-go-form" class="routeform"><label>目标关键词 <input id="ask-go-q" type="search" value="' + esc(query || '') + '" placeholder="例如：易经、拜师、九阴" autofocus></label><button class="btn">查下一步</button></form>' +
+      (q ? '<p class="pline">找到 <b>' + hits.length + '</b> 条相关线索' + (hits.length > 160 ? '（只显示前 160 条）' : '') + '</p>' : '<div class="note">先输入你想完成的目标或物品名。也可以直接从 NPC 页的「问话模拟」进入。</div>') +
+      (rows ? '<div class="tw"><table class="decision"><thead><tr><th>谁</th><th>问什么/做什么</th><th>前提与结果</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '');
   }
 
   function npc(f) {
@@ -3259,11 +3290,11 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
-    { label: '常用', items: [['', '首页'], ['find', '寻物'], ['me', '我的角色']] },
+    { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['me', '我的角色']] },
     { label: '江湖', items: [['atlas', '全景图'], ['route', '路线规划'], ['place', '哪一带'], ['rooms', '地点'], ['check', '地图纠错'], ['gates', '进不去的地方']] },
     { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['tree', '师承'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
     { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['gear', '装备'], ['slot', '装备对比'], ['make', '配药']] },
@@ -3317,6 +3348,7 @@
       case 'power': html = powerPage(prm.get('b')); break;
       case 'rules': html = rulesPage(); break;
       case 'verify': html = verifyPage(prm.get('f') || ''); break;
+      case 'ask': html = askDecisionPage(key); break;
       case 'shops': html = key ? shopsPage(key, page) : shopsPage('', page); break;
       case 'learn': html = key ? learnFam(key) : learnPage(''); break;
       case 'learnskill': html = learnPage(key); break;
@@ -3505,6 +3537,8 @@
     });
     if (EMBED) document.body.classList.add('embed');
     main.addEventListener('submit', (e) => {
+      const ask = e.target.closest('#ask-go-form');
+      if (ask) { e.preventDefault(); location.hash = '#/ask/' + enc(ask.querySelector('#ask-go-q')?.value || ''); return; }
       const form = e.target.closest('#route-form');
       if (!form) return;
       e.preventDefault(); const a = form.querySelector('#route-from')?.value || '', b = form.querySelector('#route-to')?.value || '';
