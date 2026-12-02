@@ -80,6 +80,14 @@ self.addEventListener('fetch', (event) => {
   if (!rel) return; // not one of our files: let the network handle it
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
+    // 页面骨架网络优先：新 HTML 必须和新的 css/js 配对，否则会出现
+    // 「样式已经把导航收起、页面里却还没有那个按钮」的半新半旧页面。
+    if (rel.endsWith('.html') || req.mode === 'navigate') {
+      try { return await fetchAndStore(cache, rel); } catch (e) {
+        const old = await cache.match(keyFor(rel));
+        if (old) return old;
+      }
+    }
     const hit = await cache.match(keyFor(rel));
     if (hit) return hit;
     try {

@@ -68,24 +68,24 @@ header { isolation: isolate; }
   .top { flex-wrap:wrap; gap:6px; padding:8px 10px; }
   .top h1 { font-size:17px; }
   #q { order:2; flex:1 1 88px; min-width:0; }
-  #navtoggle { order:3; display:inline-flex; align-items:center; gap:4px; }
-  .top .brk { display:block; order:4; flex:0 0 100%; height:0; margin:-3px 0 0; }
-  #game { order:5; flex:0 1 auto; min-width:0; max-width:46%; }
-  #play, #theme, #share { order:6; }
-  nav { display:none; }
+  html.hasdrawer #navtoggle { order:3; display:inline-flex; align-items:center; gap:4px; }
+  .top .brk { display:none; }
+  #play { order:4; }
+  #theme { order:5; }
+  html.hasdrawer nav { display:none; }
   body.nav-open { overflow:hidden; }
   body.nav-open::after { content:''; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:4; }
-  nav.open {
+  html.hasdrawer nav.open {
     display:block; position:absolute; left:0; right:0; top:100%; margin:0; padding:6px 10px 12px;
     max-height:min(72vh, 560px); overflow-y:auto; overscroll-behavior:contain;
     background:var(--bg-head, #161616); border-bottom:1px solid var(--line2);
     box-shadow:0 14px 30px rgba(0,0,0,.45); -webkit-overflow-scrolling:touch;
   }
-  nav.open .navrow { display:block; }
-  nav.open .navlabel { display:block; margin:7px 0 3px; padding:0; background:none; border:none; font-size:11px; }
-  nav.open .navlinks { display:flex; flex-wrap:wrap; gap:3px; }
-  nav.open .navlinks a { min-height:34px; padding:6px 10px; font-size:13px; background:rgba(140,170,200,.06); border-color:var(--line); }
-  nav.open .navlinks a.on { background:rgba(90,150,210,.18); }
+  html.hasdrawer nav.open .navrow { display:block; }
+  html.hasdrawer nav.open .navlabel { display:block; margin:7px 0 3px; padding:0; background:none; border:none; font-size:11px; }
+  html.hasdrawer nav.open .navlinks { display:flex; flex-wrap:wrap; gap:3px; }
+  html.hasdrawer nav.open .navlinks a { min-height:34px; padding:6px 10px; font-size:13px; background:rgba(140,170,200,.06); border-color:var(--line); }
+  html.hasdrawer nav.open .navlinks a.on { background:rgba(90,150,210,.18); }
 }
 
 @media (max-width:700px) {

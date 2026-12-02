@@ -26,21 +26,28 @@
     <h1><a href="#/" id="home">百科</a></h1>
     <button id="navtoggle" class="mini navtoggle" aria-controls="nav" aria-expanded="false" aria-label="打开目录">目录</button>
     <span class="brk" aria-hidden="true"></span>
-    <select id="game" aria-label="游戏"></select>
     <input id="q" type="search" placeholder="搜武功、人物、物品、地点" autocomplete="off">
     <a id="play" href="../">进游戏</a>
     <button id="theme" class="mini" title="切换深色/浅色">浅色</button>
-    <button id="share" class="mini" title="复制这一页的链接">复制链接</button>
   </div>
   <nav id="nav"></nav>
+  <script>document.documentElement.className += ' hasdrawer';</script>
 </header>
 <main></main>
 <!--__GAMES__-->
 <script src="wiki.js"></script>
 <script>
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').then(function () {
-  return navigator.serviceWorker.ready;
-}).then(function (r) { if (r.active) r.active.postMessage({ type: 'cache-game', game: 'wiki', files: ['wiki/index.html', 'wiki/wiki.js', 'wiki/wiki.css', 'wiki/og.png'].concat(['index','catalog','meta','rooms','skills','npcs','items'].map(function (k) { return 'wiki/' + WIKI_GAMES[0].id + '.' + k + '.json'; })) }); }).catch(function () {});
+if ('serviceWorker' in navigator) {
+  // 新版本上线后换掉旧 worker：整页重载一次，避免 csv/js/html 半新半旧
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (sessionStorage.getItem('sw-reloaded')) return;
+    sessionStorage.setItem('sw-reloaded', '1');
+    location.reload();
+  });
+  navigator.serviceWorker.register('../sw.js').then(function () {
+    return navigator.serviceWorker.ready;
+  }).then(function (r) { if (r.active) r.active.postMessage({ type: 'cache-game', game: 'wiki', files: ['wiki/index.html', 'wiki/wiki.js', 'wiki/wiki.css', 'wiki/og.png'].concat(['index','catalog','meta','rooms','skills','npcs','items'].map(function (k) { return 'wiki/' + WIKI_GAMES[0].id + '.' + k + '.json'; })) }); }).catch(function () {});
+}
 </script>
 </body>
 </html>

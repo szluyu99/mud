@@ -4,7 +4,8 @@
   'use strict';
   const GAMES = window.WIKI_GAMES || [];
   const qs = new URLSearchParams(location.search);
-  let game = qs.get('g') || (GAMES[0] && GAMES[0].id);
+  let game = qs.get('g') || 'zjmud';
+  if (GAMES.length && !GAMES.some((g) => g.id === game)) game = GAMES[0].id;
   let D = null;
   const $ = (s) => document.querySelector(s);
   const main = $('main');
@@ -4390,10 +4391,12 @@
   }
 
   function aboutPage() {
-    const n = { r: Object.keys(D.rooms).length, n: Object.keys(D.npcs).length, i: Object.keys(D.items).length, s: Object.keys(D.skills).length };
+    const cc = (k, o) => (D.counts && D.counts[k]) || Object.keys(o || {}).length;
+    const n = { r: cc('rooms', D.rooms), n: cc('npcs', D.npcs), i: cc('items', D.items), s: cc('skills', D.skills) };
+    const fmt = (x) => Number(x).toLocaleString('en-US');
     return '<h2>这是什么</h2>' +
       '<div class="long roomlong">这是《书剑江湖》——一个二十多年前的中文 MUD，现在用 FluffOS 编译成 WebAssembly 跑在浏览器里。<br><br>' +
-      '这个百科不是手写的词条，而是<b>从游戏源码里抽出来的</b>：' + n.r + ' 个房间、' + n.n + ' 个人物、' + n.i + ' 件物品、' + n.s + ' 门武功，' +
+      '这个百科不是手写的词条，而是<b>从游戏源码里抽出来的</b>：' + fmt(n.r) + ' 个房间、' + fmt(n.n) + ' 个人物、' + fmt(n.i) + ' 件物品、' + n.s + ' 门武功，' +
       '连房间描述、NPC 的对话和念叨的话、师父的收徒条件、商店的价目都直接从代码里读出来。资料哪天变了，百科跟着变。</div>' +
       section('怎么用', '<ul class="tips">' +
         '<li>顶上那个框可以直接搜名字，也能按条件搜——试试「门派 少林」「教 独孤九剑」「经验>=500000 教 内功」。</li>' +
@@ -4797,10 +4800,6 @@
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setNav(false); });
     addEventListener('resize', () => { if (innerWidth > 860) setNav(false); });
     addEventListener('hashchange', () => setNav(false));
-    const sel = $('#game');
-    sel.innerHTML = GAMES.map((g) => '<option value="' + g.id + '"' + (g.id === game ? ' selected' : '') + '>' + esc(g.title) + '</option>').join('');
-    sel.style.display = GAMES.length > 1 ? '' : 'none';
-    sel.onchange = () => { location.href = '?g=' + enc(sel.value); };
     const play = $('#play');
     if (play) play.href = '../' + enc(game) + '/';
     // 深色 / 浅色
@@ -4814,17 +4813,6 @@
       if (root.dataset.theme === 'light') delete root.dataset.theme; else root.dataset.theme = 'light';
       try { localStorage.setItem('wiki-theme', root.dataset.theme === 'light' ? 'light' : 'dark') } catch (e) {}
       syncTheme();
-    };
-    // 复制当前页链接
-    const sb = $('#share');
-    if (sb) sb.onclick = async () => {
-      const url = location.href;
-      try { await navigator.clipboard.writeText(url); sb.textContent = '已复制'; } catch (e) {
-        const ta = document.createElement('textarea'); ta.value = url; document.body.appendChild(ta); ta.select();
-        try { document.execCommand('copy'); sb.textContent = '已复制'; } catch (e2) { sb.textContent = '复制失败'; }
-        ta.remove();
-      }
-      setTimeout(() => { sb.textContent = '复制链接'; }, 1600);
     };
     let t = 0;
     document.addEventListener('keydown', (e) => {

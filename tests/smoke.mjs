@@ -742,11 +742,25 @@ async function zjmudExtras(page, ctx) {
     const nOk = await until(pgn, () => document.querySelectorAll('main a').length > 20, 12000);
     const n1 = await pgn.evaluate(() => {
       const h = document.querySelector('header'), n = document.querySelector('nav'), t = document.querySelector('#navtoggle');
-      return { hh: h.offsetHeight, vh: innerHeight, nav: getComputedStyle(n).display, btn: t ? getComputedStyle(t).display : 'none', aria: t && t.getAttribute('aria-expanded') };
+      return {
+        hh: h.offsetHeight, vh: innerHeight, nav: getComputedStyle(n).display, btn: t ? getComputedStyle(t).display : 'none',
+        aria: t && t.getAttribute('aria-expanded'),
+        share: !!document.querySelector('#share'), game: !!document.querySelector('#game'),
+        games: (window.WIKI_GAMES || []).length,
+      };
     });
-    check('zjmud: 窄屏顶栏收成两行、导航默认收起',
-      nOk && n1.hh < 130 && n1.nav === 'none' && n1.btn !== 'none' && n1.aria === 'false' && !nErr.length,
+    check('zjmud: 窄屏顶栏只占一行、导航默认收起',
+      nOk && n1.hh < 60 && n1.nav === 'none' && n1.btn !== 'none' && n1.aria === 'false' && !nErr.length,
       'header=' + n1.hh + ' nav=' + n1.nav + ' btn=' + n1.btn + ' errs=' + nErr.join('|').slice(0, 80));
+    check('zjmud: 顶栏没有复制链接、也没有游戏切换',
+      !n1.share && !n1.game && n1.games >= 1, JSON.stringify(n1));
+    const nfb = await pgn.evaluate(() => {
+      document.documentElement.classList.remove('hasdrawer');
+      const d = getComputedStyle(document.querySelector('nav')).display;
+      document.documentElement.classList.add('hasdrawer');
+      return d;
+    });
+    check('zjmud: 拿不到「目录」按钮时导航仍然可见（不会两头都消失）', nfb !== 'none', 'nav=' + nfb);
     await pgn.click('#navtoggle');
     const n2 = await pgn.evaluate(() => ({
       nav: getComputedStyle(document.querySelector('nav')).display,
@@ -778,6 +792,16 @@ async function zjmudExtras(page, ctx) {
     }));
     check('zjmud: 桌面宽屏导航常驻、不显示目录按钮', w1.nav === 'flex' && w1.btn === 'none' && w1.links >= 40, JSON.stringify(w1));
     await ctxW.close();
+  }
+
+  // 关于页的数字不能因为「房间包还没拉」就显示 0
+  {
+    const ctxA = await phone(), pga = await ctxA.newPage();
+    await pga.goto(BASE + 'wiki/?g=zjmud#/about', { waitUntil: 'domcontentloaded' });
+    const aOk = await until(pga, () => /个房间/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const aTxt = await pga.evaluate(() => document.querySelector('main')?.innerText || '');
+    check('zjmud: wiki 关于页的房间数不是 0', aOk && /3,35\d 个房间/.test(aTxt) && !/\b0 个房间/.test(aTxt), aTxt.slice(0, 80).replace(/\n/g, ' '));
+    await ctxA.close();
   }
 
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
