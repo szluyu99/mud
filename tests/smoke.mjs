@@ -845,6 +845,27 @@ async function zjmudExtras(page, ctx) {
     await ctxGp.close();
   }
 
+  // 武功对比与同类排名
+  {
+    const ctxC = await phone(), pgc = await ctxC.newPage();
+    const cpErr = [];
+    pgc.on('pageerror', (e) => cpErr.push(e.message));
+    await pgc.goto(BASE + 'wiki/?g=zjmud#/cmp/huashan-sword', { waitUntil: 'domcontentloaded' });
+    const cpOk = await until(pgc, () => /武功对比：华山剑法/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const cpTxt = await pgc.evaluate(() => document.querySelector('main')?.innerText || '');
+    const cpRows = await pgc.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 武功对比页只排同类、写清数值出处',
+      cpOk && cpRows >= 20 && /基本剑法/.test(cpTxt) && /最高伤害/.test(cpTxt) && /不是战斗中实测/.test(cpTxt) && !cpErr.length, cpErr[0] || 'rows=' + cpRows);
+    await pgc.goto(BASE + 'wiki/?g=zjmud#/skill/huashan-sword', { waitUntil: 'domcontentloaded' });
+    const skOk = await until(pgc, () => /同类 40 门排一排/.test(document.querySelector('main')?.innerText || ''), 12000);
+    check('zjmud: wiki 武功页能跳到同类对比', skOk, '');
+    await pgc.goto(BASE + 'wiki/?g=zjmud#/item/%2Fclone%2Fbook%2Fling1', { waitUntil: 'domcontentloaded' });
+    const itOk = await until(pgc, () => /里的位置/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const itTxt = await pgc.evaluate(() => document.querySelector('main')?.innerText || '');
+    check('zjmud: wiki 物品页写着它在同类里排第几', itOk && /排第/.test(itTxt) && /看全部 \d+ 件/.test(itTxt), '');
+    await ctxC.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

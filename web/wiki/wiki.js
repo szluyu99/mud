@@ -429,6 +429,7 @@
       section('游戏里的说法', helpSkillArts(id, s)) +
       section('门派', Object.keys(fams).length ? '<div class="tags">' + Object.keys(fams).map((n) => link('fam', n, n).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
       section('可以激发为', s.enable.length ? '<div class="tags">' + s.enable.map((e) => skLink(e).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
+      (cmpCands(s).length > 1 ? section('和同类武功比', '<div class="tags"><a class="tag" href="#/cmp/' + enc(id) + '">同类 ' + cmpCands(s).length + ' 门排一排</a></div>') : '') +
       section('学和练', skillGates(s)) +
       section('招式数值（随等级解锁）', skillMoves(s)) +
       section('绝招', s.pfm.length ? pfmTable(s) : '') +
@@ -998,6 +999,24 @@
       kv([['价格', i.value ? money(i.value) : ''], ['重量', i.w ? i.w + '' : ''], ['食物', i.food ? '可吃 ' + i.food : ''], ['饮水', i.water ? '可以喝' : '']]) +
       (i.book ? section('秘籍', kv([['武功', skLink(i.book.s)], ['等级', i.book.min + ' → ' + i.book.max], ['需要经验', i.book.exp ? i.book.exp.toLocaleString() : '']])) : '') +
       section('属性', (i.wp || i.ap) ? '<div class="tags">' + propList(i.wp) + propList(i.ap) + '</div>' : '') +
+      (() => {
+        const isW = !!(i.skt && i.dmg && (i.dmg[0] || i.dmg[1]));
+        const slotKey = isW ? 'w:' + i.skt : (i.at && i.arm != null ? i.at : '');
+        if (!slotKey) return '';
+        const sc = (x) => (isW ? Math.max(x.dmg[0] || 0, x.dmg[1] || 0) : (x.arm || 0));
+        const list = Object.entries(D.items).filter(([, x]) => (isW ? (x.skt === i.skt && x.dmg && (x.dmg[0] || x.dmg[1])) : (x.at === i.at && x.arm != null)));
+        if (list.length < 3) return '';
+        list.sort((a, b) => sc(b[1]) - sc(a[1]) || (a[1].w || 0) - (b[1].w || 0));
+        const rank = list.findIndex(([k]) => k === f);
+        if (rank < 0) return '';
+        const pick = new Set([0, 1, 2, rank - 1, rank, rank + 1]);
+        const rows = list.filter((_, n) => pick.has(n) && n >= 0).map(([k, x]) => '<tr' + (k === f ? ' class="top"' : '') + '><td>' + (k === f ? '<b>' + esc(x.name) + '</b>' : itemLink(k)) +
+          '</td><td class="n">' + sc(x) + '</td><td class="n">' + (x.w || 0) + '</td></tr>').join('');
+        const what = isW ? '同类兵器（' + esc(skName(i.skt)) + '）' : '同部位（' + esc(SLOT[i.at] || i.at) + '）';
+        return section(what + '里的位置', '<div class="muted">按' + (isW ? '伤害' : '防御') + '从高到低：这一件在 ' + list.length + ' 件里排第 <b>' + (rank + 1) + '</b>。</div>' +
+          '<table class="slot"><thead><tr><th>名字</th><th class="n">' + (isW ? '伤害' : '防御') + '</th><th class="n">重</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+          '<p class="muted"><a href="#/slot/' + enc(slotKey) + '">看全部 ' + list.length + ' 件</a></p>');
+      })() +
       (i.long ? '<h3>描述</h3><div class="long">' + esc(i.long) + '</div>' : '') +
       section('谁在卖', i.sold.length ? (() => {
         const rows = i.sold.map((n) => ({ n, at: atOf(n), e: atOf(n) ? near(atOf(n)) : null })).sort(nearSort);
@@ -1407,6 +1426,41 @@
 
   // ---------- 装备：同部位对比 ----------
   const SLOT = { head: '头', neck: '颈', cloth: '衣服', armor: '护甲', surcoat: '披风', waist: '腰', wrists: '腕', shield: '盾', finger: '戒指', hands: '手', boots: '鞋', feet: '鞋', pants: '裤', leg: '腿', bandage: '绷带' };
+  // ---------- 武功对比：同一类激发位置（剑法/掌法/内功…）的武功排一排 ----------
+  function cmpStat(s) {
+    const acts = (s.st && s.st.act) || [];
+    let dmg = 0, force = 0;
+    for (const a of acts) { dmg = Math.max(dmg, a.damage || 0); force = Math.max(force, a.force || 0); }
+    return { dmg, force, acts: acts.length, pfm: (s.pfm || []).length, lv: acts.reduce((m, a) => Math.max(m, a.lvl || 0), 0) };
+  }
+  // 几乎每门功夫都能激发成「基本招架」，拿它当同类会把剑法和掌法混在一起，所以只比其它激发位置
+  const CMP_SKIP = new Set(['parry']);
+  const cmpBasis = (s) => (s.enable || []).filter((e) => !CMP_SKIP.has(e));
+  function cmpCands(s) {
+    const en = new Set(cmpBasis(s));
+    if (!en.size) return [];
+    return Object.entries(D.skills).filter(([, x]) => x.type === 'martial' && (x.st && (x.st.act || []).length) && cmpBasis(x).some((e) => en.has(e)));
+  }
+  function skillComparePage(id) {
+    const s = D.skills[id];
+    if (!s) return notFound();
+    const cands = cmpCands(s);
+    if (!cands.length) return '<h2>武功对比</h2><p class="muted">「' + esc(s.name) + '」没有可比的同类（源码里没有同类武功的招式表）。</p>';
+    cands.sort((a, b) => cmpStat(b[1]).dmg - cmpStat(a[1]).dmg || cmpStat(b[1]).force - cmpStat(a[1]).force);
+    const rows = cands.map(([k, x]) => {
+      const t = cmpStat(x);
+      const me = k === id;
+      return '<tr' + (me ? ' class="top"' : '') + '><td>' + (me ? '<b>' + esc(x.name) + '</b> <span class="muted">本门</span>' : skLink(k)) + '</td>' +
+        '<td class="n">' + (t.dmg || '') + '</td><td class="n">' + (t.force || '') + '</td><td class="n">' + t.acts + '</td>' +
+        '<td class="n">' + (t.pfm || '') + '</td><td class="n">' + (t.lv || '') + '</td><td class="n">' + (x.know || '') + '</td></tr>';
+    }).join('');
+    const en = cmpBasis(s).map((e) => D.skills[e] ? skName(e) : e).join('、');
+    return '<h2>武功对比：' + esc(s.name) + '</h2>' +
+      '<div class="muted">同一类（可激发为 <b>' + esc(en || '—') + '</b>）的武功一共 ' + cands.length + ' 门，按招式里的最高伤害排。数值是源码 <code>action</code> 表里写的，不是战斗中实测的伤害。</div>' +
+      '<div class="tw"><table class="slot"><thead><tr><th>武功</th><th class="n">最高伤害</th><th class="n">最高 force</th><th class="n">招式</th><th class="n">绝招</th><th class="n">最晚招式等级</th><th class="n">会的人</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<p class="muted">「会的人」是源码里把这门功夫写进 <code>skills</code> 的 NPC 数量（不含玩家）。要看每招要多少级、多少内力，点进武功页的「招式数值」。<a href="#/skills">全部武功</a> · <a href="#/pfm">绝招</a></p>';
+  }
+
   function slotPage(slot) {
     const isW = slot && slot.startsWith('w:');
     const key = isW ? slot.slice(2) : slot;
@@ -3777,7 +3831,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -4679,14 +4733,14 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, gap: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', gap: '缺口说明', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
     { label: '江湖', items: [['atlas', '全景图'], ['mount', '车马坐骑'], ['route', '路线规划'], ['place', '哪一带'], ['rooms', '地点'], ['check', '地图纠错'], ['gates', '进不去的地方']] },
     { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['org', '帮会'], ['tree', '师承'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
-    { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['meridian', '经脉'], ['gear', '装备'], ['slot', '装备对比'], ['gem', '宝石'], ['make', '配药']] },
+    { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['cmp', '武功对比'], ['meridian', '经脉'], ['gear', '装备'], ['slot', '装备对比'], ['gem', '宝石'], ['make', '配药']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给'], ['trade', '买卖']] },
     { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['auto', '挂机'], ['penalty', '通缉悬赏'], ['fuben', '副本'], ['stats', '统计']] },
     { label: '资料', items: [['start', '新手指引'], ['rules', '规则'], ['verify', '实测'], ['changes', '版本变化'], ['help', '帮助'], ['cmd', '指令'], ['gap', '缺口说明'], ['about', '关于']] },
@@ -4762,6 +4816,7 @@
       case 'penalty': html = penaltyPage(); break;
       case 'auto': html = autoPage(); break;
       case 'gap': html = gapPage(); break;
+      case 'cmp': html = skillComparePage(key); break;
       case 'changes': html = changesPage(); break;
       case 'jj': html = jjPage(); break;
       case 'tree': html = key ? treePage(key) : treeIndex(); break;
