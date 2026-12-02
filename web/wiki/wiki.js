@@ -2422,6 +2422,30 @@
       section('出处', '<p class="muted"><code>' + esc(F.files.combat) + '</code>（躲闪/招架/伤害/经验奖励、PVP ' + F.pvpDamage + '%）、<code>' + esc(F.files.damage) + '</code>（死亡、尸体、鬼魂与 ' + F.dieProtect + ' 小时保护）、<code>' + esc(F.files.attribute) + '</code>（臂力/身法进到攻击与防御）。</p>');
   }
 
+  function mallPage() {
+    const M = D.mall;
+    if (! M) return notFound();
+    const n = (x) => Number(x).toLocaleString('en-US');
+    const rows = M.items.map((x) => '<tr><td><a href="#/item/' + encodeURIComponent(x.id) + '">' + esc(x.name) + '</a></td><td class="n">' + n(x.yuanbao) + '</td><td>' + esc(x.cat) + '</td><td>' + (x.noShop ? '<span class="muted">不摆出来</span>' : '能买') + '</td></tr>').join('');
+    const cheap = M.items[0], dear = M.items[M.items.length - 1];
+    return '<h2>元宝商城</h2><div class="muted">游戏里花钱的地方分两套货币：<b>银子/黄金</b>（打怪、任务、买卖）和<b>元宝</b>（充值或活动）。这一页是元宝商城（<code>myshop</code>，也叫随身商城）里所有标了元宝价的东西。</div>' +
+      section('怎么用', '<ul class="plainlist">' +
+        '<li>随时输入 <code>myshop</code> 就能打开，不用走到哪个店铺；<code>myshop type &lt;类别&gt;</code> 按类筛。</li>' +
+        '<li>一共 ' + M.cats.length + ' 个类别：' + M.cats.join('、') + '。</li>' +
+        '<li>每月 <b>' + M.discount.days[0] + '–' + M.discount.days[1] + ' 号</b>全场打 <b>' + M.discount.fix + '%</b>（原价 ×' + M.discount.fix + ' ÷ 100，最低 1 元宝）。</li>' +
+        '<li>标了 <code>no_shop</code> 的东西不摆出来，见下表最后一列。</li>' +
+        '<li>限时特价类的道具是<b>绑定</b>的，不能交易给别人。</li>' +
+        '</ul>') +
+      section('价格一览（' + M.listed + ' 件能买，' + M.hidden + ' 件不摆）', '<p>最便宜 ' + esc(cheap.name) + ' ' + n(cheap.yuanbao) + ' 元宝，最贵 ' + esc(dear.name) + ' ' + n(dear.yuanbao) + ' 元宝。按下表从上到下就是价格顺序。</p>' +
+        '<div class="tw"><table class="verify"><thead><tr><th>东西</th><th>元宝</th><th>分类</th><th>状态</th></tr></thead><tbody>' + rows + '</tbody></table></div>') +
+      section('要留意的地方', '<ul class="plainlist">' +
+        '<li>元宝价是<b>写死的</b>，不随行情浮动；打折也只按月份那三天。</li>' +
+        '<li>有些元宝商品在 VIP 页（<code>clone/vip</code>）之外还有一份同名物品，价格不同——以商城这一份为准。</li>' +
+        '<li>商城买的东西多数<b>不能卖回给 NPC</b>，买之前想清楚。</li>' +
+        '</ul>') +
+      section('出处', '<p class="muted"><code>' + esc(M.files.shop) + '</code>（商城指令、类别表、每月折扣）、<code>' + esc(M.files.dir) + '</code>（每件商品的 <code>yuanbao</code> 标价、<code>no_shop</code> 标记）。</p>');
+  }
+
   function attrPage() {
     const A = D.attr;
     if (! A) return notFound();
@@ -4247,7 +4271,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -5149,13 +5173,13 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
     { label: '江湖', items: [['atlas', '全景图'], ['mount', '车马坐骑'], ['route', '路线规划'], ['place', '哪一带'], ['rooms', '地点'], ['check', '地图纠错'], ['gates', '进不去的地方']] },
-    { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['org', '帮会'], ['tree', '师承'], ['school', '师徒'], ['attr', '属性'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
+    { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['org', '帮会'], ['tree', '师承'], ['school', '师徒'], ['attr', '属性'], ['mall', '元宝商城'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
     { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['cmp', '武功对比'], ['meridian', '经脉'], ['gear', '装备'], ['slot', '装备对比'], ['gem', '宝石'], ['make', '配药']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给'], ['sale', '黑市寄售'], ['trade', '买卖']] },
     { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['auto', '挂机'], ['penalty', '通缉悬赏'], ['fuben', '副本'], ['stats', '统计']] },
@@ -5245,6 +5269,7 @@
       case 'heal': html = healPage(); break;
       case 'school': html = schoolPage(); break;
       case 'attr': html = attrPage(); break;
+      case 'mall': html = mallPage(); break;
       case 'cmp': html = skillComparePage(key); break;
       case 'changes': html = changesPage(); break;
       case 'jj': html = jjPage(); break;

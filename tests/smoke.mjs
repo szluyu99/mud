@@ -1060,6 +1060,20 @@ async function zjmudExtras(page, ctx) {
     await ctxAt.close();
   }
 
+  // 元宝商城
+  {
+    const ctxM = await phone(), pgm = await ctxM.newPage();
+    const mErr = [];
+    pgm.on('pageerror', (e) => mErr.push(e.message));
+    await pgm.goto(BASE + 'wiki/?g=zjmud#/mall', { waitUntil: 'domcontentloaded' });
+    const mOk = await until(pgm, () => /元宝商城/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const mTxt = await pgm.evaluate(() => document.querySelector('main')?.innerText || '');
+    const mRows = await pgm.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 元宝商城页列出标价与折扣',
+      mOk && mRows >= 40 && /80%/.test(mTxt) && /1–3 号/.test(mTxt) && /不摆出来/.test(mTxt) && /限时特价/.test(mTxt) && !mErr.length, mErr[0] || 'rows=' + mRows);
+    await ctxM.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

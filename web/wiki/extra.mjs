@@ -1791,3 +1791,36 @@ export function attrTable(mudlibDir) {
     files: { attribute: '/feature/attribute.c', level: '/feature/level.c' },
   };
 }
+
+// 元宝商城（随身商城）：卖什么、多少元宝、每月 1–3 号打折。
+export function mallTable(mudlibDir) {
+  const dir = path.join(mudlibDir, 'clone/vip');
+  const COLOR = /\b(HI?[A-Z]{2}|NOR|BLK|RED|GRN|YEL|BLU|MAG|CYN|WHT)\b/g;
+  const plain = (s) => String(s || '').replace(COLOR, '').replace(/\s+/g, ' ').trim();
+  const items = [];
+  for (const f of walkC(dir)) {
+    const src = rd(f);
+    const yb = Number((src.match(/set\("yuanbao"\s*,\s*(\d+)/) || [])[1] || 0);
+    if (!yb) continue;
+    const nm = /set_name\(\s*(?:"([^"]*)"|([A-Z]+)\s*"([^"]*)"\s*[A-Z]*)\s*,\s*\(\{([^}]*)\}/.exec(src);
+    const rel = '/' + path.relative(mudlibDir, f).split(path.sep).join('/');
+    items.push({
+      id: rel,
+      name: plain(nm ? (nm[1] || nm[3] || '') : path.basename(f)),
+      yuanbao: yb,
+      noShop: /set\("no_shop"/.test(src),
+      bind: /绑定/.test((src.match(/set\("long"\s*,\s*"([^"]*)"/) || [])[1] || ''),
+      cat: path.relative(dir, f).split(path.sep)[0].includes('.c') ? '其它' : path.relative(dir, f).split(path.sep)[0],
+    });
+  }
+  items.sort((a, b) => a.yuanbao - b.yuanbao || a.name.localeCompare(b.name));
+  const cmd = rd(path.join(mudlibDir, 'cmds/usr/myshop.c'));
+  return {
+    items,
+    listed: items.filter((x) => !x.noShop).length,
+    hidden: items.filter((x) => x.noShop).length,
+    discount: { days: [1, 3], fix: Number((cmd.match(/fix = (\d+);/) || [])[1] || 80) },
+    cats: ['宝石类', '属性类', '装备类', '技能类', '丹药类', '任务类', '特殊类', '限时特价'],
+    files: { shop: '/cmds/usr/myshop.c', dir: '/clone/vip' },
+  };
+}
