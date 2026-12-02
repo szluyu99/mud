@@ -935,3 +935,106 @@ export function tradeTable(mudlibDir) {
 
   return { money, conv, bank, shop, sell, pawn, market, auction, mall };
 }
+
+// ---------- 宝石与神器：一颗宝石怎么变强、怎么镶到自制兵器上、怎么摘下来 ----------
+export function gemTable(mudlibDir) {
+  const giftDir = path.join(mudlibDir, 'clone', 'gift');
+  const TYPE_CN = { lighting: '光', fire: '火', cold: '寒', magic: '魔法', all: '全属性' };
+  const quote = (s) => [...String(s).matchAll(/"([^"]*)"/g)].map((m) => stripAnsi(m[1])).filter(Boolean);
+  function parse(b) {
+    const src = rd(path.join(giftDir, b + '.c'));
+    if (!src) return null;
+    const sn = /set_name\(([\s\S]*?)\)\s*;/.exec(src);
+    const raw = sn ? sn[1] : '';
+    const arrAt = raw.search(/\(\{/);
+    const head = arrAt >= 0 ? raw.slice(0, arrAt) : raw;
+    const nm = quote(head).join('');
+    const qs = [nm].concat(arrAt >= 0 ? quote(raw.slice(arrAt)) : []);
+    const needBlock = /set\("enchased_need",\s*([\s\S]*?)\)\s*;/.exec(src);
+    let need = null;
+    let needList = [];
+    if (needBlock) {
+      const body = needBlock[1];
+      if (/^\(\{/.test(body.trim())) {
+        for (const m of body.matchAll(/"id"\s*:\s*"([^"]*)"\s*,\s*"name"\s*:\s*"([^"]*)"/g)) needList.push({ id: m[1], name: m[2] });
+        need = needList.length ? needList.length : null;
+      } else {
+        const n = parseInt(body, 10);
+        if (n > 0) need = n;
+      }
+    }
+    const nxt = /set\("can_be_enchased",\s*(?:__DIR__"([A-Za-z_]+)"|"([^"]*)"|(\d+))/.exec(src);
+    return {
+      id: b,
+      name: qs[0] || b,
+      alias: qs.slice(1).join(' / '),
+      power: parseInt((/set\("magic\/power",\s*(\d+)/.exec(src) || [0, 0])[1], 10),
+      type: (/set\("magic\/type",\s*"([^"]*)"/.exec(src) || [0, ''])[1],
+      value: parseInt((/set\("(?:base_value|value)",\s*(\d+)/.exec(src) || [0, 0])[1], 10),
+      unit: (/set\("(?:base_unit|unit)",\s*"([^"]*)"/.exec(src) || [0, ''])[1],
+      next: nxt && nxt[1] ? nxt[1] : null,
+      nextLiteral: nxt && nxt[2] ? nxt[2] : null,
+      need,
+      needList,
+      combined: /inherit\s+COMBINED_ITEM/.test(src),
+      wear: /inherit\s+(HEAD|ARMOR|CLOTH|WRISTS|BOOTS|FINGER|NECK|WAIST|HANDS|SHIELD)/.test(src),
+    };
+  }
+  const gems = [];
+  for (const b of ['cdiamond', 'diamond', 'fdiamond', 'mdiamond', 'cagate', 'agate', 'fagate', 'magate', 'ccrystal', 'crystal', 'fcrystal', 'mcrystal', 'cjade', 'jade', 'fjade', 'mjade', 'god_eyes', 'udiamond']) {
+    const g = parse(b);
+    if (!g) continue;
+    const vipSrc = rd(path.join(mudlibDir, 'clone', 'vip', 'baoshi', b + '.c'));
+    g.yuanbao = vipSrc ? parseInt((/set\("yuanbao",\s*(\d+)/.exec(vipSrc) || [0, 0])[1], 10) : 0;
+    g.nextName = '';
+    const nx = g.next || (g.nextLiteral ? path.basename(g.nextLiteral, '.c') : '');
+    if (nx) { const t = parse(nx); if (t) { g.nextName = t.name; g.nextId = nx; } }
+    g.sources = [];
+    for (const f of walkC(path.join(mudlibDir, 'kungfu'))) {
+      const s = rd(f);
+      if (!s.includes('"/clone/gift/' + b + '"')) continue;
+      const nm = quote((/set_name\(\s*([^\n]*)/.exec(s) || [0, ''])[1])[0] || '';
+      g.sources.push({ who: nm, file: '/' + path.relative(mudlibDir, f).split(path.sep).join('/') });
+    }
+    g.wizOnly = walkC(path.join(mudlibDir, 'cmds', 'arch')).some((f) => rd(f).includes('"/clone/gift/' + b + '"'));
+    const box = rd(path.join(mudlibDir, 'clone', 'shizhe', 'box_vip.c'));
+    if (box.includes('"/clone/gift/' + b + '"')) g.sources.push({ who: '礼品盒（box_vip）', file: '/clone/shizhe/box_vip.c' });
+    gems.push(g);
+  }
+  // 彩色宝石：另一套死代码，35 种，全库没有任何地方 new 它
+  const itemdSrc = rd(path.join(mudlibDir, 'adm', 'daemons', 'itemd.c'));
+  const imbueNames = [...(function () {
+    const m = /mapping\s+imbue_list\s*=\s*\(\[([\s\S]*?)\]\);/.exec(itemdSrc);
+    if (!m) return [];
+    return [...m[1].matchAll(/:\s*"([^"]*)"/g)].map((x) => stripAnsi(x[1]));
+  })()];
+  const miscBaoshi = rd(path.join(mudlibDir, 'clone', 'misc', 'baoshi.c'));
+  const COLORED = { red: '红', blue: '蓝', green: '绿', yellow: '黄', purple: '紫', white: '白', black: '黑' };
+  const colored = Object.keys(COLORED).map((c) => COLORED[c]);
+  return {
+    gems,
+    colored: { count: Object.keys(COLORED).length * 5, colors: colored,
+      refs: walkC(mudlibDir).filter((f) => rd(f).includes('clone/misc/baoshi')).length,
+      has: !!miscBaoshi },
+    combine: { perJingli: 200, perMaxJingli: 100, minJingli: 300, minMaxJingli: 300, godEyesMaxJingli: 6000, godEyesCost: 5000, channel: 'rumor' },
+    san: { neiliPct: 90, jingliPct: 90, force: 100, maxNeili: 5000, maxJingli: 1000, busy: 1, imbueList: imbueNames.length, imbueNames, sanPerImbue: 5 },
+    imbue: { maxNeili: 6000, neili: 4000, maxJingli: 1000, jingli: 500, costNeiliAll: 1, costMaxJingli: 100, costJingli: 500, okAt: 80, willOk: 1 },
+    enchase: {
+      minSkill: 30, perLevel: 30, minMaxJingli: 5000, money: 'power*10000',
+      bands: [
+        { power: 30, from: 1, span: 30, needLevel: 0 },
+        { power: 60, from: 31, span: 30, needLevel: 3 },
+        { power: 100, from: 61, span: 40, needLevel: 5 },
+        { power: 150, from: 101, span: 50, needLevel: 7 },
+        { power: 200, from: 151, span: 150, needLevel: 9 },
+      ],
+      resetJingli: 90000,
+    },
+    enhance: { exp: 2500, cap: 8, ownerCap: 12, jinsha: ['/clone/vip/jinsha', '/clone/shizhe/jinsha'] },
+    magic: {
+      types: Object.keys(TYPE_CN).map((k) => ({ k, cn: TYPE_CN[k] })),
+      formula: '(威力 + 真气加成) × 100 / (100 + 抗性)',
+      allDivide: 4, allExtra: 'power*3 + random(power)', trigger: '每次命中都算',
+    },
+  };
+}

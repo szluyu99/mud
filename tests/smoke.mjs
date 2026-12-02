@@ -602,6 +602,22 @@ async function zjmudExtras(page, ctx) {
     await ctxT.close();
   }
 
+  // 宝石与神器：五档链、浸入的机率、镶嵌门槛、摘除会碎
+  {
+    const ctxG = await phone(), pgm = await ctxG.newPage();
+    const gmErr = [];
+    pgm.on('pageerror', (e) => gmErr.push(e.message));
+    await pgm.goto(BASE + 'wiki/?g=zjmud#/gem', { waitUntil: 'domcontentloaded' });
+    const gmOk = await until(pgm, () => /宝石与神器/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const gmTxt = await pgm.evaluate(() => document.querySelector('main')?.innerText || '');
+    const gmRows = await pgm.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 宝石页列出五档宝石链',
+      gmOk && gmRows >= 25 && /上帝之眼/.test(gmTxt) && /钻石碎粒/.test(gmTxt) && /神之钻石/.test(gmTxt) && /永恒之钻石/.test(gmTxt) && !gmErr.length, gmErr[0] || 'rows=' + gmRows);
+    check('zjmud: wiki 宝石页写清浸入机率与镶嵌门槛',
+      /random\(n\) ≥ 80/.test(gmTxt) && /92 次/.test(gmTxt) && /certosina ≥ 30/.test(gmTxt) && /5,000/.test(gmTxt) && /化作粉末/.test(gmTxt) && /全库 0 处引用/.test(gmTxt), '');
+    await ctxG.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

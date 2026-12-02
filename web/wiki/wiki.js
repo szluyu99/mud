@@ -1978,6 +1978,132 @@
   // ---------- 买卖与货币：钱怎么换、东西卖给谁 ----------
   // 当铺那条线在源码里是断的（每间当铺的 set("objects") 都被注释掉，F_DEALER 的五个函数又是空壳），
   // 所以这一页的重点是「别去当铺」：把三条真能换钱的路和它们各自的手续费写清楚。
+  // ---------- 宝石与神器：宝石只镶在自制兵器上，先圣化、再浸入、最后才镶 ----------
+  function gemPage() {
+    const G = D.gem;
+    if (!G) return '<h2>宝石与神器</h2><p class="muted">这版数据里没解析到宝石的规则。</p>';
+    const w = (v) => (+v || 0).toLocaleString();
+    const TYPE_CN = { lighting: '光', fire: '火', cold: '寒', magic: '魔法', all: '全属性' };
+    const byColor = (t) => G.gems.filter((g) => g.type === t && g.power > 0).sort((a, b) => a.power - b.power);
+    const TIER = { 30: '残片', 60: '普通', 100: '精美', 150: '神之', 200: '神品', 220: '永恒' };
+    let h = '<h2>宝石与神器</h2><div class="muted">宝石没法镶在普通装备上：只有自己造的兵器（<code>is_item_make()</code>）能镶，' +
+      '而且要先<b>圣化</b>、再<b>浸入</b>，最后一步才是镶。镶上去再从兵器上摘下来，宝石就碎了。' +
+      '下面的数字都从 <code>clone/gift/*.c</code>、<code>adm/daemons/itemd.c</code>、<code>cmds/skill/combine.c</code> 里读。</div>';
+
+    // ---- 四级宝石 + 上帝之眼 ----
+    h += section('五种属性，五档品级', '<table class="verify"><thead><tr><th>品级</th><th>宝石</th><th>属性</th><th class="n">威力</th><th>合成</th><th>现在谁给</th><th class="n">元宝</th></tr></thead><tbody>' +
+      ['lighting', 'fire', 'magic', 'cold'].map((t) => byColor(t).map((g, i) => '<tr>' +
+        '<td>' + (i === 0 ? '<b>' + TYPE_CN[t] + '</b>' : '') + '</td>' +
+        '<td><b>' + esc(g.name) + '</b><br><span class="muted">' + esc(g.alias.split(' / ')[0] || '') + '</span></td>' +
+        '<td>' + (i === 0 ? TYPE_CN[t] : '') + '</td>' +
+        '<td class="n">' + g.power + '</td>' +
+        '<td>' + (g.need && g.needList.length === 0 ? '×' + g.need + ' → ' + esc(g.nextName) : g.needList.length ? g.needList.map((x) => esc(x.name)).join('+') + ' 各一 → ' + esc(g.nextName) : '—') + '</td>' +
+        '<td>' + (g.sources.length ? g.sources.map((s) => esc(s.who)).join('、') : (g.wizOnly ? '<span class="muted">只有巫师命令能造</span>' : '<span class="muted">没找到出处</span>')) + '</td>' +
+        '<td class="n">' + (g.yuanbao ? String(g.yuanbao) : '—') + '</td></tr>').join('')).join('') +
+      (() => {
+        const ge = G.gems.find((g) => g.id === 'god_eyes');
+        const ud = G.gems.find((g) => g.id === 'udiamond');
+        let r = '';
+        if (ge) r += '<tr><td><b>神品</b></td><td><b>' + esc(ge.name) + '</b></td><td>全属性</td><td class="n">' + ge.power + '</td><td>它自己 + 神之玛瑙/水晶/翡翠 各一 → 没有更上面了</td><td>' + (ge.sources.map((s) => esc(s.who)).join('、') || '—') + '</td><td class="n">—</td></tr>';
+        if (ud) r += '<tr><td>永恒</td><td>' + esc(ud.name) + '</td><td>光</td><td class="n">' + ud.power + '</td><td>—（本身就是一件头饰，戴上 <code>armor_prop/per +12</code>）</td><td>—</td><td class="n">—</td></tr>';
+        return r;
+      })() + '</tbody></table>' +
+      '<p class="muted">出处：<code>clone/gift/</code> 下 18 个文件；<code>clone/vip/baoshi/</code> 只卖最低一档（元宝 ' + (G.gems[0].yuanbao || 10) + '），' +
+      '其余靠打 NPC 掉、开礼品盒。威力（<code>magic/power</code>）决定镶上去以后每一下多打多少，见下。</p>');
+
+    // ---- 合成 ----
+    h += section('合成：三颗换一颗，代价是你的精力上限', '<table class="verify"><tbody>' +
+      '<tr><td class="n">命令</td><td><code>combine &lt;宝石id&gt;</code>（先确认，再输入数量）</td></tr>' +
+      '<tr><td class="n">要几颗</td><td>同档 <b>' + (G.gems.find((g) => g.need) || { need: 3 }).need + ' 颗</b>换上一档一颗；上帝之眼要 ' + (G.gems.find((g) => g.id === 'mdiamond') || { needList: [] }).needList.map((x) => x.name).join(' + ') + ' 各一颗</td></tr>' +
+      '<tr><td class="n">精力代价</td><td>合成 n 颗：<code>max_jingli ≥ ' + G.combine.perMaxJingli + '×n + ' + G.combine.minMaxJingli + '</code>，<code>jingli ≥ ' + G.combine.perJingli + '×n + ' + G.combine.minJingli + '</code>；合完 <code>jingli −' + G.combine.perJingli + '×n</code>、<code>max_jingli −' + G.combine.perMaxJingli + '×n</code></td></tr>' +
+      '<tr><td class="n">合上帝之眼</td><td>要 <code>max_jingli ≥ ' + w(G.combine.godEyesMaxJingli) + '</code>，合完 <b><code>max_jingli −' + w(G.combine.godEyesCost) + '</code> 永久不还</b>，还会在 <code>' + G.combine.channel + '</code> 频道喊一句「创造了无上宝石」</td></tr>' +
+      '</tbody></table><p class="muted">出处：<code>cmds/skill/combine.c</code>。精力上限是往下掉的——合得越多，能合的越少。</p>');
+
+    // ---- 圣化 ----
+    const san = G.san;
+    h += section('第一步 圣化 san：先让兵器有灵性', '<table class="verify"><tbody>' +
+      '<tr><td class="n">门槛</td><td>内功 <b>' + san.force + ' 级</b>；<code>max_neili ≥ ' + w(san.maxNeili) + '</code>、<code>max_jingli ≥ ' + w(san.maxJingli) + '</code>；' +
+        '当下内力、精力都要在九成以上（<code>neili ≥ max_neili×' + san.neiliPct + '%</code>、<code>jingli ≥ max_jingli×' + san.jingliPct + '%</code>）</td></tr>' +
+      '<tr><td class="n">每次消耗</td><td>按<b>已经浸入过几次</b>算：<code>neili −(次×10+100)</code>、<code>max_jingli −次×5</code>、<code>jingli −(次×5+50)</code>、<code>magic_points −(次×5+50)</code></td></tr>' +
+      '<tr><td class="n">结果</td><td>随机指定一样材料要你「浸入」，列表里共 <b>' + san.imbueList + ' 种</b></td></tr>' +
+      '<tr><td class="n">内力没满</td><td>有一半机率<code>force −10~14</code>，这件兵器这次白干</td></tr>' +
+      '</tbody></table>');
+
+    // ---- 浸入 ----
+    const im = G.imbue;
+    const curve = (() => {
+      let p = 1;
+      const rows = [];
+      for (let n = 1; n <= 160; n++) {
+        const q = n > im.okAt ? (n - im.okAt) / n : 0;
+        p *= (1 - q);
+        if ([85, 90, 95, 100, 110, 130].includes(n)) rows.push([n, ((1 - p) * 100).toFixed(1), (q * 100).toFixed(1)]);
+      }
+      return rows;
+    })();
+    h += section('第二步 浸入 imbue：拿珍稀材料喂它', '<table class="verify"><tbody>' +
+      '<tr><td class="n">命令</td><td><code>imbue &lt;材料id&gt; in &lt;兵器id&gt;</code>（材料由圣化指定）</td></tr>' +
+      '<tr><td class="n">门槛</td><td><code>max_neili ≥ ' + w(im.maxNeili) + '</code>、<code>neili ≥ ' + w(im.neili) + '</code>、<code>max_jingli ≥ ' + w(im.maxJingli) + '</code>、<code>jingli ≥ ' + w(im.jingli) + '</code></td></tr>' +
+      '<tr><td class="n">每次消耗</td><td>材料吃掉一份，<b>内力清零</b>，<code>max_jingli −' + im.costMaxJingli + '</code>、<code>jingli −' + im.costJingli + '</code></td></tr>' +
+      '<tr><td class="n">什么时候成</td><td>第 n 次浸入时按 <code>random(n) ≥ ' + im.okAt + '</code> 判定：<b>前 ' + im.okAt + ' 次一次都不可能成</b>，' +
+        '之后每次机率是 <code>(n−' + im.okAt + ')/n</code></td></tr>' +
+      '</tbody></table>' +
+      '<table><thead><tr><th class="n">第几次浸入</th><th class="n">这一次成的机率</th><th class="n">到这里已经成了的机率</th></tr></thead><tbody>' +
+      curve.map((r) => '<tr><td class="n">' + r[0] + '</td><td class="n">' + r[2] + '%</td><td class="n">' + r[1] + '%</td></tr>').join('') +
+      '</tbody></table>' +
+      '<p class="muted">按源码公式推算，平均要浸 <b>92 次</b>、中位数 91 次才成一次——一次一份材料，而且每次都要先圣化一遍。' +
+      '材料列表：' + G.san.imbueNames.join('、') + '。</p>');
+
+    // ---- 镶嵌 ----
+    const en = G.enchase;
+    h += section('第三步 镶嵌 enchase：这步才把宝石放上去', '<table class="verify"><tbody>' +
+      '<tr><td class="n">命令</td><td><code>enchase &lt;兵器id&gt; with &lt;宝石id&gt;</code></td></tr>' +
+      '<tr><td class="n">兵器得先</td><td>浸透过（<code>magic/imbue_ok</code>）、还没镶过（<code>magic/power</code> 为 0）、主人是你</td></tr>' +
+      '<tr><td class="n">镶嵌技艺</td><td><code>certosina ≥ ' + en.minSkill + ' + 兵器等级×' + en.perLevel + '</code>（等级 9 的兵器要 ' + (en.minSkill + 9 * en.perLevel) + ' 级）</td></tr>' +
+      '<tr><td class="n">精力</td><td><code>max_jingli ≥ ' + w(en.minMaxJingli) + '</code>；<code>magic_points &lt; ' + w(en.resetJingli) + '</code> 时还会顺手把你 <code>max_jingli</code> 重置成上限值</td></tr>' +
+      '<tr><td class="n">钱</td><td>扣钱庄存款 <b>威力 × 1 万文</b>（残片 30 = 30 两金，上帝之眼 200 = 200 两金）</td></tr>' +
+      '</tbody></table>' +
+      '<table><thead><tr><th>宝石威力</th><th class="n">兵器至少要几级</th><th class="n">镶上的 magic/power</th></tr></thead><tbody>' +
+      en.bands.map((b) => '<tr><td class="n">' + b.power + '</td><td class="n">' + (b.needLevel || '不限') + '</td><td class="n">' + b.from + ' ~ ' + (b.from + b.span - 1) + '</td></tr>').join('') +
+      '</tbody></table>' +
+      '<p class="muted">兵器等级是把 <code>owner</code> 里所有人贡献的经验加起来除以 100 得来的（<code>feature/itemmake.c</code>），到 ' +
+      '5 万就 3 级、10 万 4 级、30 万 5 级、100 万 7 级、200 万 9 级。所以「上帝之眼」得先把兵器喂到 9 级。</p>');
+
+    // ---- 镶上之后 ----
+    h += section('镶上之后：每一下都带魔法伤害', '<table class="verify"><tbody>' +
+      '<tr><td class="n">触发</td><td>你的兵器打中对手时，<code>weapon_hit_ob</code> 直接调 <code>itemd.c</code> 的 <code>weapon10lv_hit_ob</code>，<b>打中就调</b>，不另掷骰子</td></tr>' +
+      '<tr><td class="n">伤害</td><td><code>' + esc(G.magic.formula) + '</code>，直接扣对手气血；「真气加成」是 <code>jiajing</code></td></tr>' +
+      '<tr><td class="n">四种属性</td><td>' + G.magic.types.filter((t) => t.k !== 'all').map((t) => t.cn).join('、') + '——各算各的抗性（<code>apply/resistance/光|寒|火|魔法</code>）</td></tr>' +
+      '<tr><td class="n">上帝之眼</td><td>威力先除以 ' + G.magic.allDivide + '，然后光、寒、火、魔法<b>四种各打一次</b>；另有 1/3 机率追加 <code>' + esc(G.magic.allExtra) + '</code>（气血与伤口一起扣）</td></tr>' +
+      '</tbody></table><p class="muted">出处：<code>adm/daemons/itemd.c:734 weapon10lv_hit_ob</code>。兵器等级到 9 级、没镶宝石的，走另一套 ' +
+      '<code>weapon_hit_ob</code>（50% 触发、按 <code>apply/damage</code> 的四分之一打伤口）。</p>');
+
+    // ---- 摘除 ----
+    h += section('摘下来 zhaichu：宝石会碎', '<table class="verify"><tbody>' +
+      '<tr><td class="n">命令</td><td><code>zhaichu &lt;兵器id&gt;</code>，再按一次 <code>zhaichu &lt;兵器id&gt; yes</code> 确认</td></tr>' +
+      '<tr><td class="n">花费</td><td>钱庄存款 <code>magic/power × 1 万文</code>（跟你镶上去时一样多）</td></tr>' +
+      '<tr><td class="n">结果</td><td><b>宝石化作粉末</b>，<code>magic/power|type|tessera</code> 全清空，兵器回到「浸透好了、还没镶」的状态，可以重镶一颗</td></tr>' +
+      '</tbody></table><p class="muted">出处：<code>cmds/skill/zhaichu.c</code>。想换属性基本等于重新买一颗宝石。</p>');
+
+    // ---- 强化 ----
+    h += section('强化 enhance：拿金砂把等级堆上去', '<table class="verify"><tbody>' +
+      '<tr><td class="n">材料</td><td>金砂（<code>' + G.enhance.jinsha.join('</code> / <code>') + '</code>，元宝 10 一颗，每颗 <code>item_exp ' + w(G.enhance.exp) + '</code>）</td></tr>' +
+      '<tr><td class="n">命令</td><td><code>enhance &lt;金砂id&gt; with &lt;兵器id&gt;</code></td></tr>' +
+      '<tr><td class="n">上限</td><td>兵器等级到 <b>' + G.enhance.cap + '</b> 就不让强化了；一件兵器最多记 ' + G.enhance.ownerCap + ' 个人的贡献，满了会踢掉贡献最低的那个</td></tr>' +
+      '<tr><td class="n">只算金砂</td><td>' + [2, 3, 4, 5, 6, 7, 8].map((lv) => lv + ' 级 ' + w(Math.ceil([0, 5000, 50000, 100000, 300000, 600000, 1000000, 1500000][lv - 1] / G.enhance.exp)) + ' 颗').join('　') + '</td></tr>' +
+      '<tr><td class="n">8 级以后</td><td>强化到 8 级就不给用了，<b>9 级只能靠自己打怪</b>攒 <code>owner</code>（要 200 万，差不多 800 颗金砂的量）</td></tr>' +
+      '</tbody></table><p class="muted">出处：<code>adm/daemons/itemd.c:678 do_enhance</code>、<code>feature/itemmake.c</code>。' +
+      '亲手打的怪也会给 <code>owner</code> 加分（<code>killer_reward</code>），所以上表的金砂数是「只靠买金砂」的最贵算法。</p>');
+
+    // ---- 对不上的地方 ----
+    h += section('源码里对不上的两处', '<table class="verify"><thead><tr><th>现象</th><th>说明</th></tr></thead><tbody>' +
+      '<tr><td><code>clone/misc/baoshi.c</code> 那套彩色宝石</td><td>' + G.colored.count + ' 种（' + G.colored.colors.join('/') + ' × 细碎/粗糙/标准/精致/完美），规则写得很全（3 合 1、掉落概率、镶嵌上限 5 颗），' +
+        '但<b>全库 ' + G.colored.refs + ' 处引用</b>——没有任何东西 new 它。掉不出来，也买不到，等于不存在</td></tr>' +
+      '<tr><td><code>SAN_PER_IMBUE ' + G.san.sanPerImbue + '</code></td><td><code>itemd.c</code> 里定义了「每次浸入要圣化 ' + G.san.sanPerImbue + ' 次」，但整个文件里没有一处用它，实际是圣化一次就能浸一次</td></tr>' +
+      '</tbody></table>');
+    return h;
+  }
+
   function tradePage() {
     const T = D.trade;
     if (!T) return '<h2>买卖与货币</h2><p class="muted">这版数据里没解析到买卖的规则。</p>';
@@ -3148,7 +3274,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade'];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem'];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -4033,14 +4159,14 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
     { label: '江湖', items: [['atlas', '全景图'], ['route', '路线规划'], ['place', '哪一带'], ['rooms', '地点'], ['check', '地图纠错'], ['gates', '进不去的地方']] },
     { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['org', '帮会'], ['tree', '师承'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
-    { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['meridian', '经脉'], ['gear', '装备'], ['slot', '装备对比'], ['make', '配药']] },
+    { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['meridian', '经脉'], ['gear', '装备'], ['slot', '装备对比'], ['gem', '宝石'], ['make', '配药']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给'], ['trade', '买卖']] },
     { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['fuben', '副本'], ['stats', '统计']] },
     { label: '资料', items: [['start', '新手指引'], ['rules', '规则'], ['verify', '实测'], ['help', '帮助'], ['about', '关于']] },
@@ -4109,6 +4235,7 @@
       case 'meridian': html = meridianPage(key); break;
       case 'org': html = orgPage(); break;
       case 'trade': html = tradePage(); break;
+      case 'gem': html = gemPage(); break;
       case 'jj': html = jjPage(); break;
       case 'tree': html = key ? treePage(key) : treeIndex(); break;
       case 'quest': html = questPage(); break;
