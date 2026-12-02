@@ -1186,6 +1186,23 @@ async function zjmudExtras(page, ctx) {
     await ctxR.close();
   }
 
+  // 成长路线
+  {
+    const ctxG = await phone(), pgg = await ctxG.newPage();
+    const gErr = [];
+    pgg.on('pageerror', (e) => gErr.push(e.message));
+    await pgg.goto(BASE + 'wiki/?g=zjmud#/roadmap', { waitUntil: 'domcontentloaded' });
+    const gOk = await until(pgg, () => /成长路线/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const gTxt = await pgg.evaluate(() => document.querySelector('main')?.innerText || '');
+    const gRows = await pgg.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 成长路线页按经验分段并点出空窗期',
+      gOk && gRows >= 8 && /3 – 5 万/.test(gTxt) && /不派活/.test(gTxt) && /EXP_LIMIT/.test(gTxt) && /转世重修/ && !gErr.length, gErr[0] || 'rows=' + gRows);
+    await pgg.goto(BASE + 'wiki/?g=zjmud#/', { waitUntil: 'domcontentloaded' });
+    const homeLink = await until(pgg, () => !!document.querySelector('main a[href$="#/roadmap"]'), 12000);
+    check('zjmud: wiki 首页有成长路线入口', homeLink, '');
+    await ctxG.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

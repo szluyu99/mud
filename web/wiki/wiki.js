@@ -423,6 +423,7 @@
       c('#/casino', '赌场', '两处赌局的赔率与庄家抽水') +
       c('#/escort', '护镖', '2–4 人押镖车、劫匪与真实奖励') +
       c('#/reborn', '转世重修', '五道门槛、重置到什么程度、永久加什么') +
+      c('#/roadmap', '成长路线', '这个经验现在该干什么、哪一段会卡住') +
       c('#/title', '称号', '称号与绰号怎么改') +
       c('#/jj', '门派竞技', '周末什么时候开打') +
       c('#/auto', '挂机', '自动修炼与自动师门') +
@@ -2555,6 +2556,35 @@
       section('出处', '<p class="muted"><code>' + esc(P.files.daemon) + '</code>（两场时间表、准备时长、积分规则、冠军奖励）、<code>' + esc(P.files.npc) + '</code>（报名与兑换）、<code>' + esc(P.files.entry) + '</code>（入口与那扇被堵住的门）。</p>');
   }
 
+  function roadmapPage() {
+    const n = (x) => (+x || 0).toLocaleString('en-US');
+    const S = D.shimen || {}, E = D.escort || {}, P = D.pk || {}, R = D.reborn;
+    const jjGate = (D.jj && D.jj.arenas && D.jj.arenas[0]) || { age: 18, exp: 200000 };
+    const cap = D.fight ? D.fight.expLimit : 20000000;
+    const A = (k, t) => '<a href="#/' + k + '">' + t + '</a>';
+    const stages = [
+      ['0 – 1 万', '出生、拜师入门、把一门内功和一门兵器武功学到能激发（<code>enable</code>），认路', '潜能少、门派还没拜，问师父也只能拿最基础的活', A('start', '新手指引') + '、' + A('school', '师徒') + '、' + A('train', '修炼')],
+      ['1 – 3 万', '师门任务从「送信」开始派；打坐涨内力上限；顺手挖矿攒材料', '这个档位的经验只够送信，杀不了人', A('shimen', '师门任务') + '、' + A('auto', '挂机')],
+      ['3 – 5 万', '师父这一段<b>不派活</b>（源码写死），只能自己练：请教、读书、打坐、打怪', '这是全游戏最明显的空窗期，别死磕任务', A('train', '修炼') + '、' + A('heal', '恢复')],
+      ['5 – 20 万', '师门任务换成「追杀」，奖励翻倍；开始能报名门派竞技场（' + jjGate.age + ' 岁、' + n(jjGate.exp) + ' 经验）', '追杀目标的实力跟你的经验挂钩，先补一门像样的武功', A('shimen', '师门任务') + '、' + A('jj', '门派竞技')],
+      ['20 – 50 万', '竞技场、门派比武、屠人赛都能玩；装备和宝石开始有投入价值', '护镖要 ' + n(E.perPlayer ? E.perPlayer.expMin : 500000) + ' 经验 + 存款 ' + n(E.perPlayer ? E.perPlayer.balanceMin : 1000000) + ' 文，还差一口气', A('jj', '门派竞技') + '、' + A('pk', '屠人赛') + '、' + A('gem', '宝石')],
+      ['50 – 2000 万', '护镖（2–4 人组队）和屠人赛是主要收入；经脉、套装、铸造都在这段投', '护镖要押金 ' + n(E.depositWen || 500000) + ' 文，还得凑齐队伍；屠人赛报名要 ' + n(P.signExp || 1000) + ' 经验', A('escort', '护镖') + '、' + A('meridian', '经脉') + '、' + A('suit', '套装')],
+      [n(cap) + ' 以上', '技能<b>不再自然成长</b>（源码 ' + esc('EXP_LIMIT = ' + cap) + '），只能靠丹药、秘籍和请教继续往上', '想再涨得堆丹药或换路子', A('train', '修炼') + '、' + A('daily', '每日')],
+      ['5000 万（以后）', R ? '转世重修：经验回 ' + n(R.cost.resetExp) + '、年龄回 ' + R.cost.resetAge + ' 岁，换一份永久加成' : '转世重修', R ? '四门宗师内功要有一门 ' + R.gates.masterSkill + ' 级，内力 ' + n(R.gates.maxNeili) + '、灵慧 ' + n(R.gates.magicPoints) : '', A('reborn', '转世')],
+    ];
+    const stageRows = stages.map((r) => '<tr><td><b>' + r[0] + '</b></td><td>' + r[1] + '</td><td class="muted">' + r[2] + '</td><td>' + r[3] + '</td></tr>').join('');
+    return '<h2>成长路线</h2>' +
+      '<p class="muted">「我这个经验现在该干什么」的答案：游戏把不同的活按经验分了档，有的档位是空的、有的档位会突然不给你派任务。下面按经验从低到高排，数字都出自源码。</p>' +
+      section('按经验分段', '<table class="verify"><thead><tr><th>经验</th><th>这一段能做的事</th><th>卡在哪</th><th>看哪页</th></tr></thead><tbody>' + stageRows + '</tbody></table>') +
+      section('几个容易踩的坑', '<ul class="plainlist">' +
+        '<li>经验到 <b>3 万到 5 万</b>之间，师门任务会停：师父会说「先去练功吧」，这不是 bug。</li>' +
+        '<li>技能自然成长的上限是 <b>' + esc('EXP_LIMIT ' + n(cap)) + '</b>，过了这条线打怪不再涨功夫，只能靠丹药/秘籍/请教。</li>' +
+        '<li>护镖不是随时能接：要 ' + n(E.perPlayer ? E.perPlayer.expMin : 500000) + ' 经验、存款 ' + n(E.perPlayer ? E.perPlayer.balanceMin : 1000000) + ' 文、队伍 2–4 人、每人一天 5 次。</li>' +
+        '<li>转世重修不是「重开」：武功、门派、装备、存款都不动，只有经验回到 ' + n(R ? R.cost.resetExp : 2000000) + '、年龄回到 18 岁。</li>' +
+        '</ul>') +
+      section('出处', '<p class="muted"><code>adm/daemons/questd.c</code>（师门任务的经验分段）、<code>d/fuzhou/hubiao/hubiao.h</code>（护镖门槛）、<code>adm/daemons/combatd.c</code>（技能成长上限）、<code>d/huashan/shandian.c</code>（转世门槛与结算）。每一档的具体数字都能点进对应页看。</p>');
+  }
+
   function rebornPage() {
     const R = D.reborn;
     if (!R) return '<h2>转世重修</h2><p class="muted">这一版数据里没有转世修的配置。</p>';
@@ -4531,7 +4561,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -5433,8 +5463,8 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, reborn: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', reborn: '转世', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, reborn: 1, roadmap: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', reborn: '转世', roadmap: '成长路线', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
@@ -5442,7 +5472,7 @@
     { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['org', '帮会'], ['tree', '师承'], ['school', '师徒'], ['attr', '属性'], ['mall', '元宝商城'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
     { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['cmp', '武功对比'], ['meridian', '经脉'], ['gear', '装备'], ['slot', '装备对比'], ['gem', '宝石'], ['make', '配药']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给'], ['sale', '黑市寄售'], ['trade', '买卖']] },
-    { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['pk', '屠人赛'], ['shimen', '师门任务'], ['casino', '赌场'], ['escort', '护镖'], ['reborn', '转世'], ['auto', '挂机'], ['penalty', '通缉悬赏'], ['fuben', '副本'], ['stats', '统计']] },
+    { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['pk', '屠人赛'], ['shimen', '师门任务'], ['casino', '赌场'], ['escort', '护镖'], ['reborn', '转世'], ['roadmap', '成长路线'], ['auto', '挂机'], ['penalty', '通缉悬赏'], ['fuben', '副本'], ['stats', '统计']] },
     { label: '资料', items: [['start', '新手指引'], ['rules', '规则'], ['verify', '实测'], ['changes', '版本变化'], ['help', '帮助'], ['cmd', '指令'], ['gap', '缺口说明'], ['about', '关于']] },
   ];
   let TABS_CUR = '';
@@ -5535,6 +5565,7 @@
       case 'casino': html = casinoPage(); break;
       case 'escort': html = escortPage(); break;
       case 'reborn': html = rebornPage(); break;
+      case 'roadmap': html = roadmapPage(); break;
       case 'cmp': html = skillComparePage(key); break;
       case 'changes': html = changesPage(); break;
       case 'jj': html = jjPage(); break;
