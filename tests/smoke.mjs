@@ -1154,6 +1154,22 @@ async function zjmudExtras(page, ctx) {
     await ctxE.close();
   }
 
+  // 搜索能搜到系统页
+  {
+    const ctxS2 = await phone(), pgs = await ctxS2.newPage();
+    const sErrs = [];
+    pgs.on('pageerror', (e) => sErrs.push(e.message));
+    const probes = [];
+    for (const [q, kind] of [['赌场', 'casino'], ['经脉', 'meridian'], ['护镖', 'escort']]) {
+      await pgs.goto(BASE + 'wiki/?g=zjmud#/search/' + encodeURIComponent(q), { waitUntil: 'domcontentloaded' });
+      const rok = await until(pgs, () => /讲这个的页面/.test(document.querySelector('main')?.innerText || ''), 12000);
+      const hrefOk = await pgs.evaluate((k) => !!document.querySelector('main a[href$="#/' + k + '"]'), kind);
+      probes.push(rok && hrefOk);
+    }
+    check('zjmud: wiki 搜索「赌场」「经脉」「护镖」直接给系统页入口', probes.every(Boolean) && !sErrs.length, sErrs[0] || JSON.stringify(probes));
+    await ctxS2.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);
