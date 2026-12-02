@@ -586,6 +586,22 @@ async function zjmudExtras(page, ctx) {
     await ctxM.close();
   }
 
+  // 买卖与货币：三条换钱的路 + 当铺为什么卖不掉
+  {
+    const ctxT = await phone(), pt = await ctxT.newPage();
+    const tErr = [];
+    pt.on('pageerror', (e) => tErr.push(e.message));
+    await pt.goto(BASE + 'wiki/?g=zjmud#/trade', { waitUntil: 'domcontentloaded' });
+    const tOk = await until(pt, () => /买卖与货币/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const tTxt = await pt.evaluate(() => document.querySelector('main')?.innerText || '');
+    const tRows = await pt.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 买卖页列出四种货币与钱庄规矩',
+      tOk && tRows >= 30 && /壹仟两金票/.test(tTxt) && /10,000,000/.test(tTxt) && /钱庄/.test(tTxt) && /100 两银/.test(tTxt) && !tErr.length, tErr[0] || 'rows=' + tRows);
+    check('zjmud: wiki 买卖页点明当铺断了、三条换钱路各抽多少',
+      /一个老板都没有/.test(tTxt) && /当铺/.test(tTxt) && /五成/.test(tTxt) && /托管费/.test(tTxt) && /中介费/.test(tTxt) && /10%/.test(tTxt), '');
+    await ctxT.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

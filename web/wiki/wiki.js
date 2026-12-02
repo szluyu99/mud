@@ -1975,6 +1975,152 @@
     return h;
   }
 
+  // ---------- 买卖与货币：钱怎么换、东西卖给谁 ----------
+  // 当铺那条线在源码里是断的（每间当铺的 set("objects") 都被注释掉，F_DEALER 的五个函数又是空壳），
+  // 所以这一页的重点是「别去当铺」：把三条真能换钱的路和它们各自的手续费写清楚。
+  function tradePage() {
+    const T = D.trade;
+    if (!T) return '<h2>买卖与货币</h2><p class="muted">这版数据里没解析到买卖的规则。</p>';
+    const RM = (id, label) => '<a href="#/room/' + enc(id) + '">' + esc(label || id) + '</a>';
+    const NPC = (id, name) => '<a href="#/npc/' + enc(id) + '">' + esc(name || id.split('/').pop()) + '</a>';
+    const w = (v) => (+v || 0).toLocaleString();
+    let h = '<h2>买卖与货币</h2><div class="muted">这游戏里的「钱」有四层（文、两银、两金、银票），换钱的路子有三条（随身卖、黑市寄售、拍卖），' +
+      '而<b>当铺是坏的</b>——六个当铺没有一个老板，命令也全是空壳。下面的数字都从源码里读，出处写在每一节末尾。</div>';
+
+    // ---- 货币 ----
+    const silver = T.money.find((m) => m.id === 'silver') || { value: 100 };
+    h += section('四种钱，一直换到「文」', '<table class="verify"><thead><tr><th>名称</th><th class="n">单位</th><th class="n">合多少文</th><th>命令里怎么写</th><th>说明</th></tr></thead><tbody>' +
+      T.money.map((m) => {
+        const ratio = m.value / silver.value;
+        const ratioTxt = ratio >= 100 ? w(ratio / 100) + ' 两金' : w(ratio) + ' 两银';
+        const desc = m.id === 'coin' ? '最小单位，玩家身上最常见'
+          : m.id === 'silver' ? '1 两银子 = 100 文；日常买卖基本按两算'
+          : m.id === 'gold' ? '1 两黄金 = 100 两白银 = 10,000 文'
+          : m.id === 'cash' ? '1 张 = 10 两黄金 = 100,000 文，带着比堆金子轻'
+          : '1 张 = 1,000 两黄金；源码里 <code>money_id</code> 写成了 <code>' + esc(m.moneyId) + '</code>，和一千两银票重名，取钱的地方也不发这种票';
+        return '<tr><td><b>' + esc(m.name) + '</b></td><td class="n">' + esc(m.unit) + '</td><td class="n">' + w(m.value) + '</td>' +
+          '<td><code>' + esc(m.key) + '</code>' + (ratio > 1 ? '<br><span class="muted">= ' + ratioTxt + '</span>' : '') + '</td>' +
+          '<td>' + desc + '</td></tr>';
+      }).join('') + '</tbody></table>' +
+      '<p class="muted">换算写在 <code>adm/daemons/moneyd.c</code> 的 <code>player_pay()</code> 里：' +
+      '<code>v = 铜钱 + 银×' + w(T.conv[0]) + ' + 金×' + w(T.conv[1]) + ' + 银票×' + w(T.conv[2]) + '</code>。' +
+      '付钱时系统自己从身上各币种凑，所以给 NPC 的价码不用指定用哪种钱；找零也按这个比例往下拆。</p>');
+
+    // ---- 钱庄 ----
+    h += section('钱庄：不收利息，也不收手续费', '<table class="verify"><tbody>' +
+      '<tr><td class="n">能干什么</td><td>' + T.bank.cmds.filter((c) => c.ok).map((c) => '<code>' + esc(c.cmd) + '</code> ' + esc(c.what)).join('　') + '</td></tr>' +
+      '<tr><td class="n">存款上限</td><td>' + w(T.bank.cap) + ' 文（约 ' + w(Math.round(T.bank.cap / 10000)) + ' 两黄金），到顶就存不进去了</td></tr>' +
+      '<tr><td class="n">一次取多少</td><td>最多 <b>' + w(T.bank.withdrawMax) + ' 文</b>（' + w(Math.round(T.bank.withdrawMax / (silver.value || 100))) + ' 两银），多了柜台上没零钱，要分几次取</td></tr>' +
+      '<tr><td class="n">换零钱</td><td><code>duihuan &lt;数量&gt; &lt;货币&gt; to &lt;货币&gt;</code>，一次最多 ' + w(T.bank.convertMax) + ' 文</td></tr>' +
+      '<tr><td class="n">利息 / 手续费</td><td>' + (T.bank.noInterest ? '<b>都没有</b>（源码里 <code>d/city/npc/qian.c</code> 的招呼就是这么说的），存着纯粹是防被人抢' : '源码里没写') + '</td></tr>' +
+      '</tbody></table>' +
+      '<table><thead><tr><th>城市</th><th>掌柜</th><th>能用的命令</th></tr></thead><tbody>' +
+      T.bank.npcs.map((n) => '<tr><td>' + esc(n.city) + '</td><td>' + NPC(n.id, n.name) + '</td><td>' +
+        (n.cmds.length ? n.cmds.map((c) => '<code>' + esc(c) + '</code>').join(' ') : '<span class="muted">一个都没有——他只是继承了钱庄接口，没把命令挂上去，跟他说只能聊别的</span>') + '</td></tr>').join('') +
+      '</tbody></table><p class="muted">出处：<code>feature/banker.c</code>、<code>d/*/npc/*.c</code>。</p>');
+
+    // ---- 店里买 ----
+    h += section('在店里买东西', '<table class="verify"><tbody>' +
+      '<tr><td class="n">看货</td><td><code>list</code>，列出这间店卖什么、什么价</td></tr>' +
+      '<tr><td class="n">买</td><td><code>buy &lt;物品id&gt;</code>，或者 <code>buy &lt;物品id&gt; &lt;数量&gt;</code></td></tr>' +
+      '<tr><td class="n">价钱怎么来的</td><td>按物品的 <code>value</code> 乘系数：<b>店里现成的货 ×' + (T.shop.priceStock / 10) + '</b>，当场新造出来的 ×' + (T.shop.priceNew / 10) + (T.shop.priceNew === 10 ? '（原价）' : '') +
+        '。所以同一件东西，从库存里买比让店家现做贵两成</td></tr>' +
+      '<tr><td class="n">一次买多少</td><td>普通货一次最多 <b>' + T.shop.maxBuy + '</b> 件；不能叠加的物品一次最多 <b>' + T.shop.maxNonStack + '</b> 件</td></tr>' +
+      (T.shop.yuanbao ? '<tr><td class="n">元宝商品</td><td>有一部分店收的是元宝（<code>me->query("yuanbao")</code>），不是钱</td></tr>' : '') +
+      '</tbody></table><p class="muted">出处：<code>feature/dealer.c</code> 的 <code>do_list/do_buy</code>。</p>');
+
+    // ---- 三条换钱的路 ----
+    h += section('把东西换成钱：三条路', '<table class="verify"><thead><tr><th>方式</th><th class="n">到手</th><th>多久</th><th>适合</th><th>命令</th></tr></thead><tbody>' +
+      '<tr><td><b>随身卖</b></td><td class="n">五成</td><td>立刻</td><td>便宜、没人要的东西</td><td><code>' + esc(T.sell.cmd) + ' &lt;物品id&gt;</code></td></tr>' +
+      '<tr><td><b>黑市寄售</b></td><td class="n">九成</td><td>等买家，最多 ' + T.market.hours + ' 小时</td><td>值钱、有人抢的东西</td><td><code>jishou</code></td></tr>' +
+      '<tr><td><b>拍卖</b></td><td class="n">九成</td><td>有人出价就成交</td><td>稀罕物、想卖高价</td><td><code>paimai</code></td></tr>' +
+      '<tr><td><s>当铺</s></td><td class="n">—</td><td>—</td><td><b>走不通，见下节</b></td><td>—</td></tr>' +
+      '</tbody></table>' +
+      '<p class="muted">三种方式的价格都是拿物品的 <code>value</code> 当基准：随身卖直接给 <code>value×' + T.sell.percent + '%</code>；' +
+      '黑市和拍卖是别人按你标价掏钱，系统从成交额里抽 ' + T.market.tax + '%（黑市）或 ' + T.auction.agency + '%（拍卖，由买家多付）。</p>');
+
+    // ---- sellob ----
+    h += section('随身卖 ' + T.sell.cmd + '：五成，图快', '<p><code>' + esc(T.sell.cmd) + ' &lt;物品id&gt;</code>，把东西按价值的 <b>' + T.sell.percent +
+      '%</b> 直接换成钱，立刻到账。价值不到 ' + T.sell.minValue + ' 文的东西连这点都换不到，系统会劝你直接丢掉。</p>' +
+      (T.sell.blocked.length ? '<p>这些东西卖不掉：</p><ul>' + T.sell.blocked.map((b) => '<li>' + esc(b.what) + '（<code>' + esc(b.key) + '</code>）</li>').join('') + '</ul>' : '') +
+      '<p class="muted">出处：<code>cmds/usr/sellob.c</code>。有损耗的装备（<code>consistence</code>）还会按残值再打一次折。</p>');
+
+    // ---- 当铺 ----
+    const deadRooms = T.pawn.rooms;
+    h += section('当铺：六个当铺里一个老板都没有', '<p><b>结论先说：别去当铺卖东西。</b>两处坏在同一件事上——</p>' +
+      '<ol><li>每间当铺的 <code>set("objects")</code> 都被 <code>/* */</code> 注释掉了，房间里根本不生成掌柜。' +
+      deadRooms.map((r) => RM(r.id, r.city + '·' + r.name) + (r.boss ? '' : '（无老板）')).join('、') + '，' + deadRooms.length + ' 间里活着的有 <b>' + T.pawn.alive + '</b> 间。</li>' +
+      '<li>就算把掌柜请回来也没用：<code>feature/dealer.c</code> 里当铺那五个函数，函数体只有一句 <code>notify_fail</code>，' +
+      '也就是说无论你拿什么过去，回的都是同一句固定话：</li></ol>' +
+      '<table class="verify"><thead><tr><th>命令</th><th>本该做什么</th><th>实际回你</th></tr></thead><tbody>' +
+      T.pawn.stubs.map((s) => '<tr><td><code>' + esc(s.cmd) + '</code></td><td>' + ({ pawn: '典当', redeem: '赎回', listp: '看自己当在这的东西', value: '估价', sell: '卖掉' }[s.cmd] || '') + '</td><td class="muted">' + esc(s.msg) + '</td></tr>').join('') +
+      '</tbody></table>' +
+      '<p>当铺里还剩 <code>' + T.pawn.still.join('</code>、<code>') + '</code> 能用（有货就能买），但那不是换钱的路。</p>' +
+      '<p class="muted">实测（本地起 wasm 服，站到扬州当铺里）：<code>sell</code>、<code>pawn</code>、<code>value</code>、<code>list</code> 回的都是「什么？」，因为房间里没有 NPC 接这些命令。' +
+      '对照钱庄的 <code>check</code> 有正常回答、药铺的 <code>list</code> 能列出 9 种药，说明机制本身没坏，是当铺这条线断了。</p>' +
+      '<p class="muted">出处：<code>feature/dealer.c</code>、<code>d/city/dangpu.c</code> 等六间当铺的房间文件。</p>');
+
+    // ---- 黑市 ----
+    const M = T.market;
+    const MLAB = { jishou: '寄售物品', jylist: '物品列表', jychakan: '看某一件的详情', jybuy: '买下', quhui: '撤回（还在自己名下时）' };
+    const label = (cmd) => MLAB[cmd] || (M.labels.find((l) => l.cmd === cmd) || {}).label || cmd;
+    h += section('黑市寄售：卖九成，但要等买家', '<p>地点：' + RM(M.room, '黑市') + '（扬州广场往西北）。把东西挂上去，别人用金币或元宝买走，系统抽 ' + M.tax + '%。</p>' +
+      '<table class="verify"><thead><tr><th>命令</th><th>干什么</th></tr></thead><tbody>' +
+      '<tr><td><code>jishou &lt;物品id&gt;</code></td><td>挂上去，会让你选「金币寄售」还是「元宝寄售」，再填价格</td></tr>' +
+      '<tr><td><code>jylist &lt;类型&gt; &lt;页&gt;</code></td><td>看货：类型 ' + M.types.map((t) => esc(t)).join(' / ') + '，也可以用 ' + M.filters.map((f) => '<code>' + esc(f) + '</code>').join(' / ') + '（mine 是只看自己挂的）</td></tr>' +
+      '<tr><td><code>jychakan &lt;物品id&gt;</code></td><td>看这一件的详细（谁在卖、什么价）</td></tr>' +
+      '<tr><td><code>jybuy &lt;物品id&gt;</code></td><td>买下；元宝寄售扣元宝，金币寄售从身上的钱和银票里扣</td></tr>' +
+      '<tr><td><code>quhui &lt;物品id&gt;</code></td><td>没人买之前撤回来</td></tr>' +
+      '</tbody></table>' +
+      '<table class="verify"><tbody>' +
+      '<tr><td class="n">能挂几件</td><td>每人最多 <b>' + M.maxObs + '</b> 件</td></tr>' +
+      '<tr><td class="n">标价范围</td><td>' + M.minPrice + ' ～ ' + w(M.maxPrice) + '。金币价按<b>两黄金</b>算（买家实际掏 <code>价×10000</code> 文），元宝价就是元宝个数</td></tr>' +
+      '<tr><td class="n">挂上去要钱</td><td>托管费 <b>' + w(M.fee) + ' 文</b>（' + (M.fee / 10000) + ' 两黄金），挂的时候当场扣</td></tr>' +
+      '<tr><td class="n">成交抽成</td><td>' + M.tax + '%，卖家拿剩下的 ' + (100 - M.tax) + '%；金币价进钱庄存款，元宝价进元宝余额</td></tr>' +
+      '<tr><td class="n">没人买怎么办</td><td>挂满 ' + M.hours + ' 小时后自动还给你——但要<b>你在线</b>才处理：判的是 <code>find_player()</code>，人不在就跳过，等下次上线后的心跳</td></tr>' +
+      '<tr><td class="n">什么不能挂</td><td>标了 <code>no_sell</code>/<code>no_give</code> 的、有主人的绑定物、<code>unique</code> 唯一物、活物，以及不是 <code>clone</code> 出来的实例（源码判文件路径里有没有 <code>#</code>）</td></tr>' +
+      '<tr><td class="n">列表一页几件</td><td>' + M.page + ' 件，翻页用 <code>下一页</code></td></tr>' +
+      '</tbody></table><p class="muted">出处：<code>adm/daemons/saled.c</code>、<code>d/city/heishi.c</code>。</p>');
+
+    // ---- 拍卖 ----
+    const A = T.auction;
+    const hours2 = Math.round((A.maxChecks * A.idleCheck) / 60);
+    h += section('拍卖行：稀罕物卖高价的地方', '<p>在交易频道里用 <code>paimai</code>：</p><table class="verify"><tbody>' +
+      '<tr><td class="n">看场子</td><td><code>paimai -l</code> 看正在拍的、<code>paimai -i</code> 看规则</td></tr>' +
+      '<tr><td class="n">上拍</td><td><code>paimai &lt;物品id&gt; for &lt;底价&gt; &lt;gold|silver&gt;</code></td></tr>' +
+      '<tr><td class="n">加价</td><td><code>paimai &lt;物品id&gt; add &lt;加价&gt; gold</code></td></tr>' +
+      '</tbody></table>' +
+      '<table class="verify"><tbody>' +
+      '<tr><td class="n">底价 / 加价门槛</td><td>都要 ≥ <b>' + w(A.base) + ' 文</b>（' + (A.base / 100) + ' 两白银）。源码里底价和加价是同一个门槛，help 里写的「1 两」是错的</td></tr>' +
+      '<tr><td class="n">一次能拍几件</td><td>整个场子同时 ' + A.maxConcurrent + ' 件</td></tr>' +
+      '<tr><td class="n">卖方保证金</td><td>底价的 <b>' + A.deposit + '%</b>，上拍时按 <code>(int)(底价/' + (A.deposit ? Math.round(100 / A.deposit) : 50) + ')</code> 扣</td></tr>' +
+      '<tr><td class="n">买方付多少</td><td>成交价的 <b>110%</b>，多出来的 ' + A.agency + '% 是中介费；付不出就取消这次拍卖并记一笔违约</td></tr>' +
+      '<tr><td class="n">卖方拿多少</td><td>成交价全额进钱庄存款（不上税）</td></tr>' +
+      '<tr><td class="n">怎么结束</td><td>有人加价 → ' + A.idleCheck + ' 秒后再查一次；一直没人加价 → 每 ' + A.shoutEvery + ' 秒喊一次价，喊到第 ' + (A.shoutMax - 1) + ' 次还没人应就结束。全程最多 ' + A.maxChecks + ' 轮，约 ' + hours2 + ' 分钟</td></tr>' +
+      '<tr><td class="n">上限</td><td>一次加价 ≤ <b>' + A.addMax + ' 两黄金</b>；底价 ≤ <b>' + A.askMax + ' 两黄金</b>；同一件东西不能重复上拍</td></tr>' +
+      '<tr><td class="n">冷却</td><td>加价后 <b>' + A.cooldown + ' 秒</b>内不能再投同一件</td></tr>' +
+      '<tr><td class="n">谁能拍</td><td>源码：年龄 ≥ ' + A.ageMin + '、经验 ≥ ' + A.expMin + '；还要求钱庄存款够付 <code>(出价+现价)×1.1</code></td></tr>' +
+      '<tr><td class="n">违约</td><td>记 <code>discredit/&lt;物品&gt;</code>，禁拍 <b>' + A.banHours + ' 小时</b>（按违约次数累加）</td></tr>' +
+      '<tr><td class="n">什么不能拍</td><td>钱、活物、尸体、骷髅、<code>no_drop</code>，价值不到 ' + A.minValue + ' 文的也不行</td></tr>' +
+      '</tbody></table>' +
+      (A.doc.age || A.doc.exp || A.doc.step ? '<p class="muted">和游戏里的说明对不上的地方（页面上按源码写）：说明文档说「' + A.doc.age + ' 岁以后、经验 ' + w(A.doc.exp) + ' 点有资格参与、以至少 ' + (A.doc.step / 100) + ' 两白银加价」，' +
+        '源码实际是 ' + A.ageMin + ' 岁、经验 ' + A.expMin + '、门槛 ' + w(A.base) + ' 文。</p>' : '') +
+      '<p class="muted">出处：<code>cmds/usr/paimai.c</code>。</p>');
+
+    // ---- 元宝商城 ----
+    h += section('元宝商城：随身买，不看时段', '<table class="verify"><tbody>' +
+      '<tr><td class="n">怎么开</td><td><code>myshop</code>，或者直接 <code>myshop &lt;物品id&gt;</code></td></tr>' +
+      '<tr><td class="n">卖什么</td><td>' + (T.mall.types.length ? T.mall.types.map((t) => esc(t.name)).join('、') : '—') + '（目录在 <code>' + esc(T.mall.dir) + '</code>）</td></tr>' +
+      '<tr><td class="n">打折</td><td>每年 <b>' + T.mall.saleDay + ' 月 ' + T.mall.saleFrom + '–' + T.mall.saleTo + ' 日</b>全场 <b>' + T.mall.saleFix + '%</b> 价，其余时间 ' + (T.mall.saleFix === 80 ? 100 : 100) + '%</td></tr>' +
+      '<tr><td class="n">一次买多少</td><td>最多 ' + T.mall.maxBuy + ' 件；不能叠加的物品一次 ' + T.mall.maxNonStack + ' 件</td></tr>' +
+      (T.mall.limited ? '<tr><td class="n">限量</td><td>部分商品带 <code>max_buy</code>，卖完就下架</td></tr>' : '') +
+      '</tbody></table><p class="muted">出处：<code>cmds/usr/myshop.c</code>。</p>');
+
+    h += '<p class="muted">数据来源：<code>adm/daemons/moneyd.c</code>、<code>clone/money/*.c</code>、<code>feature/banker.c</code>、<code>feature/dealer.c</code>、' +
+      '<code>cmds/usr/sellob.c</code>、<code>adm/daemons/saled.c</code>、<code>cmds/usr/paimai.c</code>、<code>cmds/usr/myshop.c</code>。</p>';
+    return h;
+  }
+
   // ---------- 奇经八脉：一条一条冲开，每穴加固定属性 ----------
   const MER_SRC = 'adm/daemons/meridiand.c + cmds/skill/beat.c';
   function meridianPage(which) {
@@ -3002,7 +3148,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org'];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade'];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -3887,15 +4033,15 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
     { label: '江湖', items: [['atlas', '全景图'], ['route', '路线规划'], ['place', '哪一带'], ['rooms', '地点'], ['check', '地图纠错'], ['gates', '进不去的地方']] },
     { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['org', '帮会'], ['tree', '师承'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
     { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['meridian', '经脉'], ['gear', '装备'], ['slot', '装备对比'], ['make', '配药']] },
-    { label: '物品', items: [['items', '物品'], ['shops', '补给']] },
+    { label: '物品', items: [['items', '物品'], ['shops', '补给'], ['trade', '买卖']] },
     { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['fuben', '副本'], ['stats', '统计']] },
     { label: '资料', items: [['start', '新手指引'], ['rules', '规则'], ['verify', '实测'], ['help', '帮助'], ['about', '关于']] },
   ];
@@ -3962,6 +4108,7 @@
       case 'rank': html = rankPage(prm.get('g') || '', prm.get('f') || ''); break;
       case 'meridian': html = meridianPage(key); break;
       case 'org': html = orgPage(); break;
+      case 'trade': html = tradePage(); break;
       case 'jj': html = jjPage(); break;
       case 'tree': html = key ? treePage(key) : treeIndex(); break;
       case 'quest': html = questPage(); break;

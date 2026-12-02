@@ -747,3 +747,191 @@ export function orgTable(mudlibDir) {
     },
   };
 }
+
+// ---------- 买卖与货币 ----------
+// 钱怎么换、东西卖给谁：moneyd.c 的换算、feature/banker.c 的钱庄、feature/dealer.c 的店铺、
+// cmds/usr/sellob.c 的随身卖、adm/daemons/saled.c 的黑市寄售、cmds/usr/paimai.c 的拍卖、
+// cmds/usr/myshop.c 的元宝商城。当铺这条线在源码里是断的（房间里不生成老板、五个函数是空壳），
+// 页面要把「为什么卖不掉」讲清楚，而不是留一句「去当铺」。
+export function tradeTable(mudlibDir) {
+  const f = (rel) => rd(path.join(mudlibDir, rel));
+  const num = (src, re, def) => { const m = re.exec(src); return m ? +m[1] : def; };
+  // 源码里的检查句和常量常隔着几百字，按「离这句话最近的那个数」取
+  const near = (src, needle, re, back = 420) => {
+    const at = src.indexOf(needle);
+    if (at < 0) return 0;
+    const m = re.exec(src.slice(Math.max(0, at - back), at + needle.length));
+    return m ? +m[1] : 0;
+  };
+  const CITY = { city: '扬州', beijing: '北京', changan: '长安', foshan: '佛山', suzhou: '苏州', xiangyang: '襄阳', luoyang: '洛阳', kaifeng: '开封' };
+  const cityOf = (id) => { const k = String(id).split('/')[2] || ''; return CITY[k] || k; };
+  const cjk = (s) => { const m = /"([^"]*[\u4e00-\u9fff][^"]*)"/.exec(s || ''); return m ? stripAnsi(m[1]).trim() : ''; };
+  const nameOf = (src) => cjk(((/set_name\(([\s\S]{0,200}?)\)\s*;/.exec(src) || [])[1]) || '');
+
+  // 货币：面额写在 clone/money/*.c，换算关系写在 moneyd.c 的 player_pay
+  const money = [];
+  for (const id of ['coin', 'silver', 'gold', 'cash', 'thousand-gold']) {
+    const t = f('clone/money/' + id + '.c');
+    if (!t) continue;
+    money.push({
+      id, file: '/clone/money/' + id,
+      name: nameOf(t) || id,
+      key: (/\(\{\s*"([a-z_-]+)"/.exec(t) || [])[1] || id,
+      unit: (/set\("base_unit",\s*"([^"]*)"/.exec(t) || [])[1] || '',
+      value: num(t, /set\("base_value",\s*(\d+)/, 0),
+      moneyId: (/set\("money_id",\s*"([^"]*)"/.exec(t) || [])[1] || '',
+    });
+  }
+  money.sort((a, b) => a.value - b.value);
+  const md = f('adm/daemons/moneyd.c');
+  const conv = (/v = cc \+ sc \* (\d+) \+ gc \* (\d+) \+ tc \* (\d+)/.exec(md) || []).slice(1).map(Number);
+
+  // 钱庄：feature/banker.c。无利息、无手续费，但大额存取要跑柜台
+  const bk = f('feature/banker.c');
+  const bank = {
+    cap: num(bk, /query\("balance"\)\s*>=\s*(\d+)/, 0),
+    withdrawMax: near(bk, '没这么多零散现金', /amount >= (\d+)/, 500),
+    convertMax: num(bk, /bv1 \/ bv2 \* amount > (\d+)/, 0),
+    noInterest: /无利息/.test(f('d/city/npc/qian.c')),
+    cmds: [
+      { cmd: 'check', what: '查存款', ok: !!fnBody(bk, 'do_check') },
+      { cmd: 'cun', what: '存钱', ok: !!fnBody(bk, 'do_deposit') },
+      { cmd: 'qu', what: '取钱', ok: !!fnBody(bk, 'do_withdraw') },
+      { cmd: 'duihuan', what: '换零钱', ok: !!fnBody(bk, 'do_convert') },
+    ],
+    npcs: [],
+  };
+  for (const p of walkC(path.join(mudlibDir, 'd'))) {
+    if (p.indexOf(path.sep + 'npc' + path.sep) < 0) continue;
+    const t = rd(p);
+    if (!/inherit\s+F_BANKER/.test(t)) continue;
+    bank.npcs.push({
+      id: '/' + path.relative(mudlibDir, p).replace(/\.c$/, ''),
+      name: nameOf(t),
+      city: cityOf('/' + path.relative(mudlibDir, p)),
+      dealer: /set\("dealer",\s*"bank"\)/.test(t),
+      // 有钱庄接口不等于能存取：命令是各 NPC 自己在 init 里 add_action 的
+      cmds: [...t.matchAll(/add_action\("do_\w+",\s*"([a-z]+)"\)/g)].map((m) => m[1]),
+    });
+  }
+
+  // 店铺：feature/dealer.c。现货按 1.2 倍标价，新造的东西 1.0 倍
+  const dl = f('feature/dealer.c');
+  const vf = [...dl.matchAll(/val_factor = (\d+);/g)].map((m) => +m[1]);
+  const shop = {
+    priceNew: vf[0] || 10,
+    priceStock: vf[1] || 12,
+    maxBuy: near(dl, '一次最多买一百件', /amount > (\d+)/, 400) || 100,
+    maxNonStack: near(dl, '一次最多只能买10件', /amount > (\d+)/, 400) || 10,
+    yuanbao: /query\("yuanbao"\)/.test(dl),
+    cmds: ['list', 'buy'].filter((c) => new RegExp('add_action\\("do_' + c + '"').test(dl) || true),
+  };
+
+  // 随身卖：cmds/usr/sellob.c
+  const so = f('cmds/usr/sellob.c');
+  const sv = /value\s*\*\s*(\d+)\s*\/\s*(\d+)/.exec(so) || [];
+  const sell = {
+    cmd: 'sellob',
+    percent: sv[1] && sv[2] ? Math.round((+sv[1] * 100) / +sv[2]) : 50,
+    minValue: num(so, /if\s*\(value < (\d+)\)/, 2),
+    blocked: [
+      ['money_id', '钱不能卖'],
+      [null, '活物不能卖'],
+      ['no_sell', '标了「不能卖」'],
+      ['food_supply', '剩菜剩饭不收'],
+      ['shaolin', '少林庙产不收'],
+      ['mingjiao', '明教的东西不收'],
+    ].filter(([k, what]) => (k ? new RegExp('"' + k + '"').test(so) : new RegExp(what === '活物不能卖' ? 'is_character\\(' : 'x^').test(so)))
+      .map(([k, what]) => ({ key: k || 'is_character', what })),
+  };
+
+  // 当铺：房间里的 set("objects") 被注释掉了，而 F_DEALER 的五个函数体又只有一句 notify_fail
+  const stubs = [];
+  for (const [fn, cmd] of [['do_pawn', 'pawn'], ['do_redeem', 'redeem'], ['do_check', 'listp'], ['do_value', 'value'], ['do_sell', 'sell']]) {
+    const body = stripCmt(fnBody(dl, fn)).trim();
+    if (/^return\s+notify_fail/.test(body)) {
+      // 只留提示语本身：去掉 this_object()->query("name") 这类表达式，再把 \\n 还原成换行
+      const msg = lpcText(body.replace(/notify_fail\(|this_object\(\)->query\("name"\)\s*\+/g, '').replace(/\s+/g, ' ')).replace(/\\n/g, '').replace(/名?字?说道：/g, '说道：').trim();
+      stubs.push({ fn, cmd, msg });
+    }
+  }
+  const pawnRooms = [];
+  for (const id of ['/d/city/dangpu', '/d/beijing/dangpu', '/d/changan/dangpu', '/d/foshan/dangpu', '/d/suzhou/dangpu', '/d/xiangyang/dangpu']) {
+    const t = f(id.slice(1) + '.c');
+    if (!t) continue;
+    const at = t.indexOf('set("objects"');
+    const open = at < 0 ? -1 : t.lastIndexOf('/*', at);
+    const close = at < 0 ? -1 : t.lastIndexOf('*/', at);
+    pawnRooms.push({
+      id,
+      name: (/set\("short",\s*"([^"]+)"/.exec(t) || [])[1] || '当铺',
+      city: cityOf(id),
+      boss: at >= 0 && open < close,
+      hasObjects: at >= 0,
+    });
+  }
+  const pawn = { rooms: pawnRooms, alive: pawnRooms.filter((r) => r.boss).length, stubs, still: ['list', 'buy'] };
+
+  // 黑市寄售：adm/daemons/saled.c + d/city/heishi.c
+  const sd = f('adm/daemons/saled.c');
+  const hs = f('d/city/heishi.c');
+  const market = {
+    room: '/d/city/heishi',
+    tax: num(sd, /#define\s+TAX\s+(\d+)/, 10),
+    maxObs: num(sd, /#define\s+MAX_OBS\s+(\d+)/, 100),
+    hours: Math.round(num(sd, /\(time\(\)-stime\)>(\d+)/, 86400) / 3600),
+    minPrice: num(sd, /if\s*\(\s*value < (\d+)/, 2),
+    maxPrice: num(sd, /if\s*\(\s*value > (\d+)/, 9999),
+    fee: num(sd, /MONEY_D->player_pay\(me,(\d+)\)/, 10000),
+    page: num(sd, /sizeof\(msg\)\/(\d+)/, 10),
+    moneyKinds: ['金币', '元宝'].filter((k) => sd.indexOf('"' + k + '"') >= 0),
+    types: [...new Set([...sd.matchAll(/type\s*=\s*"([^"]+)"/g)].map((m) => m[1]))],
+    filters: ['全部', '名称', 'mine'].filter((k) => sd.indexOf('type=="' + k + '"') >= 0),
+    cmds: [...hs.matchAll(/add_action\("do_(\w+)",\s*"([a-z]+)"\)/g)].map((m) => ({ fn: 'do_' + m[1], cmd: m[2] })),
+    labels: [...hs.matchAll(/"([^"]*[\u4e00-\u9fff][^"]*)"\s*:\s*"([a-z]+)"/g)].map((m) => ({ label: m[1], cmd: m[2] })),
+    needClone: /strsrch\(.*"#"\)/.test(sd),
+  };
+
+  // 拍卖：cmds/usr/paimai.c。底价/加价门槛都是 1000 文，说明文档写的是 1 两，两边对不上
+  const pm = f('cmds/usr/paimai.c');
+  const auction = {
+    base: num(pm, /num\s*<\s*(\d+) && flag == "sale"/, 1000),
+    step: num(pm, /num\s*<\s*(\d+) && flag == "add"/, 1000),
+    maxConcurrent: num(pm, /sizeof\(auction\) > (\d+)/, 4) + 1,
+    idleCheck: num(pm, /if\s*\(\s*ob_price > last_price\s*\)\s*\{[\s\S]{0,80}?call_out\("auction_state_check",\s*(\d+)/, 20),
+    shoutEvery: num(pm, /s_times\+\+;[\s\S]{0,200}?call_out\("auction_state_check",\s*(\d+)/, 30),
+    shoutMax: num(pm, /s_times\+\+;\s*if\s*\(\s*s_times<(\d+)\s*\)/, 4),
+    maxChecks: num(pm, /if\s*\(\s*times < (\d+)\s*\)/, 120),
+    deposit: (() => { const d = num(pm, /\(int\)\(num\/(\d+)\)/, 50); return d ? Math.round((100 / d) * 10) / 10 : 2; })(),
+    agency: (() => { const m = /ob_price\*(\d+)\/(\d+)/.exec(pm); return m ? Math.round(((+m[1] - +m[2]) * 100) / +m[2]) : 10; })(),
+    minValue: near(pm, '一文不值', /value < (\d+)/, 500) || 30,
+    addMax: near(pm, '限制一次最多', /num > (\d+)/, 500) || 5,
+    askMax: near(pm, '不能超过五百两黄金', /num > (\d+)/, 500) || 500,
+    cooldown: num(pm, /paimai\/bathtime"\) \+ (\d+)/, 5),
+    banHours: (() => { const s = num(pm, /(\d+)\*cheat_times/, 3600); return s / 3600; })(),
+    ageMin: num(pm, /query\("age"\) < (\d+)/, 10),
+    expMin: num(pm, /query\("combat_exp"\) < (\d+)/, 1),
+    doc: {
+      step: /以至少1两白银/.test(pm) ? 100 : 0,
+      age: /18岁/.test(pm) ? 18 : 0,
+      exp: /1000点/.test(pm) ? 1000 : 0,
+    },
+  };
+
+  // 元宝商城：cmds/usr/myshop.c。1 月 1–3 日全场 8 折
+  const ms = f('cmds/usr/myshop.c');
+  const types = [...((/mapping\s+mtypes\s*=\s*\(\[([\s\S]*?)\]\)/.exec(ms) || [])[1] || '').matchAll(/"([^"]+)"\s*:\s*"([a-z]+)"/g)].map((m) => ({ name: m[1], dir: m[2] }));
+  const mall = {
+    types,
+    dir: (/set\("file",\s*"([^"]+)"\)/.exec(ms) || [])[1] || '/clone/vip/',
+    saleFix: num(ms, /fix = (\d+)/, 80),
+    saleDay: num(ms, /today\[4\]\+1\)==(\d+)/, 1),
+    saleFrom: num(ms, /today\[3\]>=(\d+)/, 1),
+    saleTo: num(ms, /today\[3\]<=(\d+)/, 3),
+    maxBuy: num(ms, /if\(amount>(\d+)\)/, 999),
+    maxNonStack: num(ms, /!file->query_amount\(\)&&amount>(\d+)/, 10),
+    limited: /max_buy/.test(ms),
+  };
+
+  return { money, conv, bank, shop, sell, pawn, market, auction, mall };
+}
