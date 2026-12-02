@@ -2000,3 +2000,41 @@ export function escortTable(mudlibDir) {
     targets,
   };
 }
+
+// 转世重修：华山之巅 jieti 的门槛与结算。
+export function rebornTable(mudlibDir) {
+  const S = rd(path.join(mudlibDir, 'd/huashan/shandian.c'));
+  const Q = rd(path.join(mudlibDir, 'adm/daemons/questd.c'));
+  const L = rd(path.join(mudlibDir, 'adm/daemons/logind.c'));
+  const n1 = (re, d, s) => {
+    const m = (s || S).match(re);
+    return m ? Number(m[1]) : d;
+  };
+  const gains = {};
+  for (const m of S.matchAll(/me->add\("([^"]+)",\s*(-?\d+)\)/g)) gains[m[1]] = (gains[m[1]] || 0) + Number(m[2]);
+  const qm = Q.match(/percent\s*=\s*percent\*\((140)\+who->query\("relife\/zhuanshi"\)\*(\d+)\)\/100/);
+  const cm = L.match(/>\((100)\+user->query\("relife\/zhuanshi"\)\*(\d+)/);
+  const masters = [...S.matchAll(/query_skill\("([a-z-]+)"\)\s*<\s*(\d+)/g)].map((m) => ({ skill: m[1], min: Number(m[2]) }));
+  return {
+    room: '/d/huashan/shandian',
+    roomShort: '华山之巅',
+    action: 'jieti',
+    confirm: 'decide',
+    gates: {
+      combatExp: n1(/q\("combat_exp"\)\s*<\s*(\d+)/, 50000000),
+      masterSkill: masters[0] ? masters[0].min : 650,
+      masters: [...new Set(masters.map((m) => m.skill))],
+      maxNeili: n1(/q\("max_neili"\)\s*<\s*(\d+)/, 15000),
+      magicPoints: n1(/q\("magic_points"\)\s*<\s*(\d+)/, 150000),
+      cognize: n1(/query_skill\("martial-cognize",\s*1\)\s*<\s*(\d+)/, 300),
+      cognizeSkills: ['martial-cognize', 'sword-cognize'],
+    },
+    cost: { resetExp: n1(/set\("combat_exp",\s*(\d+)\)/, 2000000), resetAge: 18, resetMudAge: n1(/set\("mud_age",\s*(\d+)\)/, 1036800) },
+    gains,
+    questBonus: qm ? { base: Number(qm[1]), per: Number(qm[2]) } : { base: 140, per: 10 },
+    statCapPer: cm ? { base: Number(cm[1]), per: Number(cm[2]) } : { base: 100, per: 4 },
+    rumor: '听说…成功转世了！',
+    wizardOnly: /^\s*if\s*\(\s*!\s*wizardp/m.test(S),
+    files: { room: 'd/huashan/shandian.c', quest: 'adm/daemons/questd.c', login: 'adm/daemons/logind.c' },
+  };
+}

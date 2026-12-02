@@ -1170,6 +1170,22 @@ async function zjmudExtras(page, ctx) {
     await ctxS2.close();
   }
 
+  // 转世重修
+  {
+    const ctxR = await phone(), pgr = await ctxR.newPage();
+    const rErr = [];
+    pgr.on('pageerror', (e) => rErr.push(e.message));
+    await pgr.goto(BASE + 'wiki/?g=zjmud#/reborn', { waitUntil: 'domcontentloaded' });
+    const rOk = await until(pgr, () => /转世重修/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const rTxt = await pgr.evaluate(() => document.querySelector('main')?.innerText || '');
+    const rRows = await pgr.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 转世页写清五道门槛',
+      rOk && rRows >= 14 && /50,000,000/.test(rTxt) && /650 级/.test(rTxt) && /15,000/.test(rTxt) && /150,000/.test(rTxt) && /300 级/.test(rTxt) && !rErr.length, rErr[0] || 'rows=' + rRows);
+    check('zjmud: wiki 转世页写清重置到哪、永久加什么',
+      /2,000,000/.test(rTxt) && /3,000/.test(rTxt) && /10,000/.test(rTxt) && /只改了经验和年龄/.test(rTxt) && /×1\.5/.test(rTxt) && /140 \+ 10/.test(rTxt), '');
+    await ctxR.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);
