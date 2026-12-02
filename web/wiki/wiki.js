@@ -2378,6 +2378,43 @@
   }
 
   // ---------- 缺口说明：哪些东西源码里就查不到，为什么 ----------
+  function marryPage() {
+    const W = D.marry;
+    if (! W) return notFound();
+    const wit = (W.witnesses || []).map((x) => '<tr><td>' + esc(x.name) + '</td><td>' +
+      (x.rooms.length ? x.rooms.map((r) => {
+        const p = r.path.replace(/\.c$/, '');
+        return '<a href="#/room/' + encodeURIComponent(p) + '">' + esc(r.short || p) + '</a>　' + goBtn(p);
+      }).join('<br>') : '<span class="muted">源码里没有房间摆他</span>') + '</td></tr>').join('');
+    return '<h2>婚配</h2><div class="muted">结婚是两个玩家之间的事，可以请证婚人主持，也可以两个人私下定。成亲以后有几门功夫只有结了婚才练得了，反过来，想出家当和尚就得先没有家室。</div>' +
+      section('怎么结', '<ol class="plainlist">' +
+        '<li>两个人站在同一间屋，一个人打 <code>engage &lt;对方的 id&gt;</code>。</li>' +
+        '<li>屋里如果有<b>证婚人</b>，由证婚人主持；没有的话第一次只是确认「你想私定终身嘛？」，<b>再打一次同样的命令</b>才算正式求婚。</li>' +
+        '<li>对方屏幕上出现「答应(right)还是不答应(refuse)」，打 <code>right</code> 就成亲，打 <code>refuse</code> 就作罢。</li>' +
+        '<li>成亲后双方存档里记下 <code>couple/id</code> 与 <code>couple/name</code>，全服会看到一条传闻；<code>score</code> 里会写「你的伴侣是…」。</li>' +
+        '</ol>') +
+      section('要满足的条件', '<table class="verify"><thead><tr><th>条件</th><th>不满足时</th></tr></thead><tbody>' +
+        '<tr><td>双方都满 ' + W.minAge + ' 岁</td><td>「我要快快长大，早早结婚！」</td></tr>' +
+        '<tr><td>一男一女</td><td>「你想和…结婚生理上似乎不太合适吧？」</td></tr>' +
+        '<tr><td>双方都没有配偶</td><td>「重婚者将被打入地狱！」／「你怎么也得等人家离婚了再说吧？」</td></tr>' +
+        '<tr><td>离婚满 ' + W.remarryDays + ' 天</td><td>「也太喜新厌旧了吧！」</td></tr>' +
+        '<tr><td>不是' + (W.bonzeFams || []).join('／') + '的出家弟子</td><td>「想结婚？还是先还俗吧！」</td></tr>' +
+        '<tr><td>对方是活着的玩家、能说话</td><td>NPC 只会「面露难色，看来是作不了主」</td></tr>' +
+        '<tr><td>两个人都不在忙乱或战斗中</td><td>命令直接被挡回</td></tr>' +
+        '</tbody></table>' +
+        (W.needWitness ? '<p class="muted">证婚人不是必须的，但请了证婚人就不用打第二遍确认，也不用发那条「私定终身」的传闻。</p>' : '')) +
+      section('证婚人在哪', '<table class="verify"><thead><tr><th>证婚人</th><th>地点</th></tr></thead><tbody>' + wit + '</tbody></table>') +
+      section('结了婚才有的东西', '<ul class="plainlist">' +
+        '<li><b>会心一击</b>（<code>spattack</code>）：伴侣在同一间屋、或者离得很远，都能借到对方的力量；伴侣不在世、是鬼魂、不在线就不能用。不能拿它打自己的伴侣。</li>' +
+        '<li><b>黯然销魂掌</b>：只收男性，<b>必须已经成亲</b>，而且只能有一段婚姻（结过两次就「感情早已不纯」练不了）；要空手、最大内力 2000、臂力 45。</li>' +
+        '<li><b>玉箫剑法</b>：桃花岛黄药师见你已经成家，会说「看你也是性情中人」，然后传你。</li>' +
+        '<li><b>出家会卡住</b>：少林、雪山寺收出家弟子时，有家室的人会被一句「你尘缘未了，谈何出家？」挡回来。</li>' +
+        '<li>丐帮洪七公见到还没成家的人，会问「如今有婆家了没有，可要我介绍？」</li>' +
+        '</ul>') +
+      section('怎么离', '<p>打 <code>divorce &lt;对方的 id&gt;</code>。身边有证婚人就由证婚人办；没有的话第一次只是问你确不确定，<b>再打一次同样的命令</b>才算数。离婚会发一条全服公告，并且记下时间——<b>' + W.remarryDays + ' 天内两个人都不能再婚</b>。</p>') +
+      section('出处', '<p class="muted"><code>' + esc(W.files.engage) + '</code>（' + W.minAge + ' 岁、异性、重婚、' + W.remarryDays + ' 天、出家弟子与证婚人）、<code>' + esc(W.files.divorce) + '</code>（协议离婚与冷却）、<code>/cmds/skill/spattack.c</code>（会心一击）、<code>/kungfu/skill/sad-strike.c</code>（黯然销魂掌门槛）、<code>/kungfu/class/taohua/huang.c</code>、<code>/kungfu/class/shaolin/qing-fa.c</code>、<code>/kungfu/class/xueshan/lazhang.c</code>。</p>');
+  }
+
   function swearPage() {
     const W = D.swear;
     if (!W) return notFound();
@@ -3910,7 +3947,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -4812,8 +4849,8 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
@@ -4843,7 +4880,7 @@
     if (DETAIL_KINDS.includes(kind)) {
       try { await ensureDetails(); } catch (e) { main.innerHTML = '<p class=\"muted\">详情数据载入失败（' + esc(e.message) + '）。</p>'; return; }
     }
-    if (['rooms', 'room', 'region', 'atlas', 'place', 'check', 'gates', 'stats', 'find', 'walk', 'net', 'search', 'route', 'combo', 'labels', 'power', 'stats', 'jj'].includes(kind)) {
+    if (['rooms', 'room', 'region', 'atlas', 'place', 'check', 'gates', 'stats', 'find', 'walk', 'net', 'search', 'route', 'combo', 'labels', 'power', 'stats', 'jj', 'marry'].includes(kind)) {
       try { await ensureRooms(); } catch (e) { main.innerHTML = '<p class=\"muted\">地点数据载入失败（' + esc(e.message) + '）。</p>'; return; }
     }
     let html;
@@ -4898,6 +4935,7 @@
       case 'tops': html = topsPage(); break;
       case 'sale': html = salePage(); break;
       case 'swear': html = swearPage(); break;
+      case 'marry': html = marryPage(); break;
       case 'cmp': html = skillComparePage(key); break;
       case 'changes': html = changesPage(); break;
       case 'jj': html = jjPage(); break;

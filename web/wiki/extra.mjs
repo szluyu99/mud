@@ -1479,3 +1479,37 @@ export function swearTable(mudlibDir) {
     files: { swear: '/cmds/usr/swear.c', brothers: '/cmds/usr/brothers.c' },
   };
 }
+
+// 婚配（engage / divorce）：几岁能结、证婚人在哪、僧侣门派为何结不了、离了要等多久。
+export function marryTable(mudlibDir) {
+  const eng = rd(path.join(mudlibDir, 'cmds/usr/engage.c'));
+  const div = rd(path.join(mudlibDir, 'cmds/usr/divorce.c'));
+  const num = (src, re, d) => { const m = re.exec(src); return m ? Number(m[1]) : d; };
+  const bonzeFams = Array.from(new Set((eng.match(/family_name"\)\s*==\s*"([^"]+)"/g) || []).map((x) => (x.match(/"([^"]+)"$/) || [])[1]).filter(Boolean)));
+  // 证婚人：谁的名字里带 marriage witness，就被哪些房间 new 出来
+  const witnesses = [];
+  for (const f of walkC(path.join(mudlibDir, 'adm/npc'))) {
+    const src = rd(f);
+    if (!/marriage witness/.test(src)) continue;
+    const rel = '/' + path.relative(mudlibDir, f).split(path.sep).join('/');
+    const name = (src.match(/set_name\("([^"]+)"/) || [])[1] || rel;
+    const rooms = [];
+    const key = rel.replace(/\.c$/, '');
+    for (const r of walkC(path.join(mudlibDir, 'd'))) {
+      const rs = rd(r);
+      if (!rs.includes(key) && !rs.includes(rel)) continue;
+      const short = (rs.match(/set\("short"\s*,\s*"([^"]+)"/) || [])[1] || '';
+      rooms.push({ path: '/' + path.relative(mudlibDir, r).split(path.sep).join('/'), short });
+    }
+    witnesses.push({ name, file: rel, rooms });
+  }
+  return {
+    minAge: num(eng, /query\("age"\)\s*<\s*(\d+)/, 16),
+    remarryDays: num(eng, /86400\s*\*\s*(\d+)/, 7),
+    bonzeFams,
+    needWitness: /present\("marriage witness"/.test(eng),
+    confirmTwice: /pending\/engage_to/.test(eng),
+    witnesses,
+    files: { engage: '/cmds/usr/engage.c', divorce: '/cmds/usr/divorce.c' },
+  };
+}

@@ -913,6 +913,22 @@ async function zjmudExtras(page, ctx) {
     await ctxB.close();
   }
 
+  // 婚配
+  {
+    const ctxM = await phone(), pgm = await ctxM.newPage();
+    const mgErr = [];
+    pgm.on('pageerror', (e) => mgErr.push(e.message));
+    await pgm.goto(BASE + 'wiki/?g=zjmud#/marry', { waitUntil: 'domcontentloaded' });
+    const mgOk = await until(pgm, () => /证婚人在哪/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const mgTxt = await pgm.evaluate(() => document.querySelector('main')?.innerText || '');
+    const mgRows = await pgm.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 婚配页写清年龄、证婚人与地点',
+      mgOk && mgRows >= 8 && /engage/.test(mgTxt) && /红娘/.test(mgTxt) && /沧浪亭/.test(mgTxt) && /16 岁/.test(mgTxt) && /7 天/.test(mgTxt) && !mgErr.length, mgErr[0] || 'rows=' + mgRows);
+    check('zjmud: wiki 婚配页写清夫妻专属武功与出家限制',
+      /黯然销魂掌/.test(mgTxt) && /会心一击/.test(mgTxt) && /尘缘未了/.test(mgTxt) && /divorce/.test(mgTxt), '');
+    await ctxM.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);
