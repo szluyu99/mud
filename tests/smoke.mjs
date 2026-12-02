@@ -1122,6 +1122,22 @@ async function zjmudExtras(page, ctx) {
     await ctxS.close();
   }
 
+  // 赌场
+  {
+    const ctxC = await phone(), pgc = await ctxC.newPage();
+    const cErr = [];
+    pgc.on('pageerror', (e) => cErr.push(e.message));
+    await pgc.goto(BASE + 'wiki/?g=zjmud#/casino', { waitUntil: 'domcontentloaded' });
+    const cOk = await until(pgc, () => /赌场/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const cTxt = await pgc.evaluate(() => document.querySelector('main')?.innerText || '');
+    const cRows = await pgc.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 赌场页按源码算出两处赌局的赔率与抽水',
+      cOk && cRows >= 9 && /105 \/ 216 = 48\.61%/.test(cTxt) && /2\.78%/.test(cTxt) && /69\.44/.test(cTxt) && /30\.6%/.test(cTxt) && !cErr.length, cErr[0] || 'rows=' + cRows);
+    check('zjmud: wiki 赌场页点明两处打不开的赌场',
+      /拱猪房正处于测试阶段/.test(cTxt) && /没有任何赌局动作/.test(cTxt) && /gamble big\|small/.test(cTxt), '');
+    await ctxC.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

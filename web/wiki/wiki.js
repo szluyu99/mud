@@ -2454,6 +2454,38 @@
       section('出处', '<p class="muted"><code>' + esc(F.files.combat) + '</code>（躲闪/招架/伤害/经验奖励、PVP ' + F.pvpDamage + '%）、<code>' + esc(F.files.damage) + '</code>（死亡、尸体、鬼魂与 ' + F.dieProtect + ' 小时保护）、<code>' + esc(F.files.attribute) + '</code>（臂力/身法进到攻击与防御）。</p>');
   }
 
+  function casinoPage() {
+    const C = D.casino;
+    if (! C) return notFound();
+    const n = (x) => Number(x).toLocaleString('en-US');
+    const pct = (x) => (x * 100).toFixed(2) + '%';
+    const diceRows = C.dice.kinds.map((k) => {
+      const back = k.odds * k.p;
+      return '<tr><td>' + esc(k.name) + ' <code>' + k.key + '</code></td><td class="n">1 赔 ' + k.odds + '</td><td class="n">' + pct(k.p) + '</td><td class="n">' + (back * 100).toFixed(2) + '</td><td class="n">' + ((1 - back) * 100).toFixed(1) + '%</td></tr>';
+    }).join('');
+    const B = C.bigsmall;
+    const bigP = B.winOutcomes / B.total;
+    return '<h2>赌场</h2><div class="muted">游戏里有两处真能下注的赌局，还有两处挂着赌场招牌却打不开的。下面把赔率按源码算成实际概率和期望——<b>赌场没有一种玩法是玩家占优的</b>，只有亏多亏少的区别。</div>' +
+      section('扬州 · 赌大小（最划算的一处）', '<p>在 <a href="#/room/' + encodeURIComponent(B.room) + '">赌大小的房间</a>里输入 <code>gamble big|small &lt;数目&gt; &lt;货币&gt;</code>：三粒色子一撒，点数和 <b>' + B.small[0] + '–' + B.small[1] + '</b> 算小、<b>' + B.big[0] + '–' + B.big[1] + '</b> 算大，<b>三粒一样则大小通杀</b>（都算庄家赢），押中一赔一。</p>' +
+        '<table class="verify"><tbody>' +
+        '<tr><td>赌注限额</td><td class="n">' + n(B.min) + ' – ' + n(B.max) + '</td></tr>' +
+        '<tr><td>押中的机会</td><td class="n">' + B.winOutcomes + ' / ' + B.total + ' = ' + pct(bigP) + '</td></tr>' +
+        '<tr><td>每押 100，长期拿回</td><td class="n">' + (bigP * 200).toFixed(2) + '</td></tr>' +
+        '<tr><td>庄家抽水</td><td class="n">' + ((1 - bigP * 2) * 100).toFixed(2) + '%（就是豹子那 ' + B.tripleOutcomes + '/' + B.total + '）</td></tr>' +
+        '<tr><td>连赌多久会被请走</td><td>连押 ' + B.restAfter + ' 局后强制歇 ' + B.restSeconds + ' 秒</td></tr>' +
+        '</tbody></table><p>大和小的机会完全对称（各 ' + B.winOutcomes + ' 种），豹子只有 ' + B.tripleOutcomes + ' 种，所以这桌的抽水只有 ' + ((1 - bigP * 2) * 100).toFixed(2) + '%，是全场最低的。</p>') +
+      section('长安 · 押骰子（赔得花哨，抽得更狠）', '<p>在 <a href="#/room/' + encodeURIComponent(C.dice.room) + '">长安赌场</a>里输入 <code>bet &lt;门&gt; &lt;数目&gt; &lt;货币&gt;</code>，两枚玉骰、四个门，一局分三段：' + C.dice.betSeconds + ' 秒内下注 → 封盘摇骰 → 开盅结算。</p>' +
+        '<table class="verify"><thead><tr><th>押哪门</th><th>赔率</th><th>命中概率</th><th>每押 100 拿回</th><th>庄家抽水</th></tr></thead><tbody>' + diceRows + '</tbody></table>' +
+        '<ul class="plainlist">' + C.dice.kinds.map((k) => '<li><b>' + esc(k.name) + '</b>：' + esc(k.note) + '</li>').join('') + '</ul>' +
+        '<p>每注最多 ' + n(C.dice.maxCoins) + ' 枚钱、总价不超过 ' + n(C.dice.maxValue / 10000) + ' 两黄金，只收<b>现银</b>（钱庄里的不算），一局只能押一门；还没开盅就走出房间，押的钱直接不要了。</p>' +
+        '<p>赔率最高的头彩其实是抽水最狠的门之一（' + ((1 - 25 / 36) * 100).toFixed(1) + '%），因为它是 1/36 的机会却只赔 25 倍。四个门里最好的是双对和七星（各抽 ' + ((1 - 10 * 3 / 36) * 100).toFixed(1) + '%），最差的是散星。</p>') +
+      section('挂着招牌却打不开的两处', '<table class="verify"><thead><tr><th>地方</th><th>情况</th></tr></thead><tbody>' +
+        C.dead.map((d) => '<tr><td><a href="#/room/' + encodeURIComponent(d.room) + '">' + esc(d.short) + '</a></td><td>' + (d.playable ? '能玩' : '房间源码里没有任何赌局动作，只有 NPC 站在里面；扬州二楼那块牌子自己写着「拱猪房正处于测试阶段」') + '</td></tr>').join('') +
+        '</tbody></table>') +
+      section('一句话总结', '<p>想赌就赌扬州的大小：抽水 ' + ((1 - bigP * 2) * 100).toFixed(2) + '%，比长安骰子的每一个门都低。但两处都是负期望——玩得越久，钱越少，这是源码里写死的赔率，不是运气问题。</p>') +
+      section('出处', '<p class="muted"><code>' + esc(C.files.bigsmall) + '</code>（大小判定、豹子通吃、限额 50–500、连赌 50 局强制休息）、<code>' + esc(C.files.dice) + '</code>（四个门的赔率、头彩先摇、24 秒封盘、只收现银）。</p>');
+  }
+
   function shimenPage() {
     const S = D.shimen;
     if (! S) return notFound();
@@ -2487,6 +2519,7 @@
         '<h4>难度越高给得越多</h4><table class="verify"><thead><tr><th>档位</th><th>说明</th><th>倍数</th></tr></thead><tbody>' + lvRows + '</tbody></table>' +
         '<p>还有两个小加成：目标带了帮手、或者目标跑掉过一次，每样再多 ' + Math.round(S.escapeBoost * 100) + '% 的经验与潜能。最后师父结算时还会乘一道系数：<b>经验 ×' + expScale + '</b>，潜能、威望、阅历各 ×' + S.limits.multiply + '（源码里那句「在原来 2*percent 的基础上再提高 60%」）。</p>' +
         '<p>别人帮打的（你是协助者）只拿一半。每 ' + S.special.every + ' 次连续完成还有一次额外奖励，连做 ' + n(S.special.at) + ' 次不失手直接给一颗<a href="#/item/' + encodeURIComponent(S.special.item) + '">九转金丹</a>，连续次数清零重算。</p>') +
+      section('门派贡献：加是加了，没人看', '<p>每完成一个任务，角色身上会多 <b>1 点门派贡献</b>（<code>gongxian</code>），<code>score</code> 面板里能看到这一行。但全库除了「显示」和一件叫金手札的元宝道具能加 1000 点之外，<b>没有任何一处读它</b>——既不能换东西，也不当入门条件。别把它当成进度的关键。</p>') +
       section('一周能做几次', '<p>师父那边一周最多派 <b>' + n(S.gates.weeklyCap) + '</b> 次；跨周之后计数才清零（按自然周判断，不是按 7 天滚动）。页面上的「连续完成多少次」是另一套计数，失败或间隔太久会断。</p>') +
       section('出处', '<p class="muted"><code>' + esc(S.files.daemon) + '</code>（派活条件、时限、奖励档位、超时折扣、九转金丹）、<code>' + esc(S.files.cmd) + '</code>（<code>quest</code> 与 <code>quest cancel</code> 的用法）。</p>');
   }
@@ -4368,7 +4401,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -5270,8 +5303,8 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', pk: '屠人赛', shimen: '师门任务', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', pk: '屠人赛', shimen: '师门任务', casino: '赌场', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
@@ -5279,7 +5312,7 @@
     { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['org', '帮会'], ['tree', '师承'], ['school', '师徒'], ['attr', '属性'], ['mall', '元宝商城'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
     { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['cmp', '武功对比'], ['meridian', '经脉'], ['gear', '装备'], ['slot', '装备对比'], ['gem', '宝石'], ['make', '配药']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给'], ['sale', '黑市寄售'], ['trade', '买卖']] },
-    { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['pk', '屠人赛'], ['shimen', '师门任务'], ['auto', '挂机'], ['penalty', '通缉悬赏'], ['fuben', '副本'], ['stats', '统计']] },
+    { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['pk', '屠人赛'], ['shimen', '师门任务'], ['casino', '赌场'], ['auto', '挂机'], ['penalty', '通缉悬赏'], ['fuben', '副本'], ['stats', '统计']] },
     { label: '资料', items: [['start', '新手指引'], ['rules', '规则'], ['verify', '实测'], ['changes', '版本变化'], ['help', '帮助'], ['cmd', '指令'], ['gap', '缺口说明'], ['about', '关于']] },
   ];
   let TABS_CUR = '';
@@ -5369,6 +5402,7 @@
       case 'mall': html = mallPage(); break;
       case 'pk': html = pkPage(); break;
       case 'shimen': html = shimenPage(); break;
+      case 'casino': html = casinoPage(); break;
       case 'cmp': html = skillComparePage(key); break;
       case 'changes': html = changesPage(); break;
       case 'jj': html = jjPage(); break;

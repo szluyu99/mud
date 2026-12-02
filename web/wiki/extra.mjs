@@ -1906,3 +1906,53 @@ export function shimenTable(mudlibDir) {
     files: { daemon: '/adm/daemons/questd.c', cmd: '/cmds/usr/quest.c' },
   };
 }
+
+// 赌场：两处真能玩的赌局（扬州大小、长安骰子）和两处打不开的。
+export function casinoTable(mudlibDir) {
+  const dice = rd(path.join(mudlibDir, 'd/changan/duchang.c'));
+  const big = rd(path.join(mudlibDir, 'd/city/daxiao.c'));
+  const num = (re, d, s) => Number(((s || dice).match(re) || [])[1] || d);
+  const kinds = [
+    { key: 'tc', name: '头彩', odds: 25, p: 1 / 36, note: '开局先摇好一对（保证两枚不同）并报出来，最后摇出一模一样才算' },
+    { key: 'sd', name: '双对', odds: 10, p: 3 / 36, note: '两枚相同且都是偶数：2-2、4-4、6-6' },
+    { key: 'qx', name: '七星', odds: 5, p: 6 / 36, note: '两枚之和为 7；若这一盘头彩正好也是和 7 的那一对，算头彩不算七星' },
+    { key: 'sx', name: '散星', odds: 2, p: 12 / 36, note: '两枚之和为 3、5、9、11；同理撞上头彩的那一对时算头彩' },
+  ];
+  const dead = [];
+  for (const r of ['d/beijing/duchang.c', 'd/city/duchang2.c']) {
+    const f = path.join(mudlibDir, r);
+    const src = rd(f);
+    if (!src) continue;
+    dead.push({ room: '/' + r.replace(/\.c$/, ''), short: (src.match(/set\("short",\s*"([^"]+)"/) || [])[1] || r, playable: /add_action\(\s*"do_/.test(src) });
+  }
+  return {
+    dice: {
+      room: '/d/changan/duchang',
+      dealer: '/d/changan/npc/zhuangjia',
+      kinds,
+      betSeconds: 24,
+      maxCoins: 1000,
+      maxValue: 10000000,
+      onlyCash: true,
+      leaveCancels: true,
+      aggregate: 6,
+      files: '/d/changan/duchang.c',
+    },
+    bigsmall: {
+      room: '/d/city/daxiao',
+      min: num(/min\s*=\s*(\d+)/, 50, big),
+      max: num(/max\s*=\s*(\d+)/, 500, big),
+      small: [4, 10],
+      big: [11, 17],
+      pay: 1,
+      restAfter: 50,
+      restSeconds: 300,
+      tripleOutcomes: 6,
+      total: 216,
+      winOutcomes: 105,
+      files: '/d/city/daxiao.c',
+    },
+    dead,
+    files: { dice: '/d/changan/duchang.c', bigsmall: '/d/city/daxiao.c' },
+  };
+}
