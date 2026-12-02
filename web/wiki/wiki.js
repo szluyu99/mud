@@ -1623,6 +1623,7 @@
       const t = (D.skills[sk] && D.skills[sk].teach) || [];
       const list = t.map(([f, lv]) => ({ f, lv, n: D.npcs[f], e: D.npcs[f] && D.npcs[f].at[0] ? near(D.npcs[f].at[0]) : null })).sort(nearSort);
       return '<h2>' + esc(skName(sk)) + '：谁能教你</h2><div class="muted">' + list.length + ' 位师父，按远近排。条件是「收徒」的门槛，跟这门功夫本身的等级要求是两回事。</div>' +
+        '<p><a class="btn" href="#/school">拜师、判师和被逐出门的规则 →</a> <a class="btn" href="#/shimen">学会之后跟师父做任务拿经验 →</a></p>' +
         (list.length ? '<table><thead><tr><th>师父</th><th>门派</th><th class="n">教到</th><th>在哪</th><th>收徒条件</th><th></th></tr></thead><tbody>' +
           list.map(({ f, lv, n, e }) => {
             const at = n && n.at[0];
@@ -1797,8 +1798,10 @@
     const Q = D.quests || { families: [], supplies: { objs: [], rcv: [] } };
     let h = '<h2>任务</h2><div class="muted">游戏里能接的活分两种：门派里向掌门领的「师门任务」，和满城跑的「跑腿任务」。' +
       '师门任务的具体内容每次随机，下面写的是它可能考你什么。</div>';
-    h += '<div class="cards2"><a class="c2" href="#qq-fam"><b>师门任务 ' + Q.families.length + ' 个门派</b><span>去掌门那儿领，做完给潜能和门派贡献</span></a>' +
-      '<a class="c2" href="#qq-run"><b>跑腿任务 ' + Q.supplies.rcv.length + ' 个收货人</b><span>照着货单买齐 ' + Q.supplies.objs.length + ' 种货，送到指定的人手上</span></a></div>';
+    h += '<p><a class="btn" href="#/shimen">师门任务怎么算奖励、多长时间、连做有什么加成 →</a> <a class="btn" href="#/auto">不想手动跑，看挂机页 →</a></p>' +
+      '<div class="cards2"><a class="c2" href="#qq-fam"><b>师门任务 ' + Q.families.length + ' 个门派</b><span>去掌门那儿领，做完给潜能和门派贡献</span></a>' +
+      '<a class="c2" href="#qq-run"><b>跑腿任务 ' + Q.supplies.rcv.length + ' 个收货人</b><span>照着货单买齐 ' + Q.supplies.objs.length + ' 种货，送到指定的人手上</span></a>' +
+      '<a class="c2" href="#/pk"><b>屠人赛</b><span>每天两场自由混战，剩一个人就拿积分换丹药</span></a></div>';
     h += section('师门任务可能考你什么', '<table>' + QKIND.map((k) => '<tr><td><b>' + esc(k[0]) + '</b></td><td>' + esc(k[1]) + '</td></tr>').join('') + '</table>');
     if (Q.families.length) {
       h += '<h3 id="qq-fam">在哪儿接师门任务</h3><table>' + Q.families.map((f2) => {
