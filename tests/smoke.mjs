@@ -1044,6 +1044,22 @@ async function zjmudExtras(page, ctx) {
     await ctxKh.close();
   }
 
+  // 属性
+  {
+    const ctxAt = await phone(), pga = await ctxAt.newPage();
+    const atErr = [];
+    pga.on('pageerror', (e) => atErr.push(e.message));
+    await pga.goto(BASE + 'wiki/?g=zjmud#/attr', { waitUntil: 'domcontentloaded' });
+    const atOk = await until(pga, () => /属性与天赋/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const atTxt = await pga.evaluate(() => document.querySelector('main')?.innerText || '');
+    const atRows = await pga.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 属性页写清面板值怎么被武功加成',
+      atOk && atRows >= 4 && /龙象般若功/.test(atTxt) && /识字/.test(atTxt) && /基本内功等级÷10/.test(atTxt) && /random\(400\)/.test(atTxt) && !atErr.length, atErr[0] || 'rows=' + atRows);
+    check('zjmud: wiki 属性页写清天赋点不能自己选',
+      /完全随机/.test(atTxt) && /每升 10 级/.test(atTxt) && /四分之一/.test(atTxt) && /容貌/.test(atTxt), '');
+    await ctxAt.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

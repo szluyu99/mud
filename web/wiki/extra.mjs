@@ -1768,3 +1768,26 @@ export function schoolTable(mudlibDir) {
     files: { apprentice: '/cmds/skill/apprentice.c', expell: '/cmds/skill/expell.c', detach: '/cmds/skill/detach.c', skill: '/feature/skill.c', recruit: '/cmds/skill/recruit.c' },
   };
 }
+
+// 属性与天赋：面板上的六维是怎么算出来的、天赋点怎么花。
+export function attrTable(mudlibDir) {
+  const a = rd(path.join(mudlibDir, 'feature/attribute.c'));
+  const lv = rd(path.join(mudlibDir, 'feature/level.c'));
+  const n = (src, re, dft) => { const m = re.exec(src); return m ? Number(m[1]) : dft; };
+  const unarmed = ['unarmed', 'cuff', 'finger', 'strike', 'hand', 'claw'];
+  return {
+    str: { div: n(a, /sk\["unarmed"\] \/ ?(\d+)/, 30), skills: unarmed, longxiangDiv: n(a, /sk\["longxiang"\] \/ (\d+)/, 30), longxiangCap: n(a, /if \(lx >= (\d+)\) lx = 15/, 13), longxiangMax: n(a, /if \(lx >= 13\) lx = (\d+)/, 15) },
+    int: { div: n(a, /\(int\)sk\["literate"\]\s*\+\s*\(int\)query_temp\("suit_skill\/literate"\)[\s\S]{0,80}?\/ (\d+)\)/, 10) || 10, skill: 'literate' },
+    con: { div: 10, skill: 'force' },
+    dex: { div: 10, skill: 'dodge' },
+    level: {
+      neili: n(lv, /add\("max_neili",(\d+)\)/, 5),
+      jingli: n(lv, /add\("max_jingli",(\d+)\)/, 3),
+      skillEvery: n(lv, /query\("level"\)%(\d+)==0\)\s*\n\s*\{\s*\n\s*me->add\("skill_point",1\)/, 3),
+      tianfuEvery: n(lv, /query\("level"\)%(\d+)==0\)\s*\n\s*\{\s*\n\s*me->add\("tianfu_point",1\)/, 10),
+      tianfuRoll: n(lv, /i=random\((\d+)\)/, 400),
+      statCuts: [100, 200, 300],
+    },
+    files: { attribute: '/feature/attribute.c', level: '/feature/level.c' },
+  };
+}
