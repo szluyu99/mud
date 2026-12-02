@@ -804,6 +804,22 @@ async function zjmudExtras(page, ctx) {
     await ctxA.close();
   }
 
+  // 挂机：自动修炼与自动师门
+  {
+    const ctxA = await phone(), pga = await ctxA.newPage();
+    const atErr = [];
+    pga.on('pageerror', (e) => atErr.push(e.message));
+    await pga.goto(BASE + 'wiki/?g=zjmud#/auto', { waitUntil: 'domcontentloaded' });
+    const atOk = await until(pga, () => /自动修炼与自动师门/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const atTxt = await pga.evaluate(() => document.querySelector('main')?.innerText || '');
+    const atRows = await pga.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 挂机页写清两条指令与停下来的原因',
+      atOk && atRows >= 40 && /autotrain go learn/.test(atTxt) && /盘龙弓/.test(atTxt) && /30,000/.test(atTxt) && /你已经离线/.test(atTxt) && !atErr.length, atErr[0] || 'rows=' + atRows);
+    check('zjmud: wiki 挂机页说明两种自动不能同时开',
+      /自动师门先停下/.test(atTxt) && /exert recover/.test(atTxt) && /exert regenerate/.test(atTxt) && /单机版附加功能/.test(atTxt), '');
+    await ctxA.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

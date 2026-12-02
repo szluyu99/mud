@@ -2323,6 +2323,73 @@
     return h;
   }
 
+  // ---------- 挂机：自动修炼 / 自动师门 ----------
+  function autoPage() {
+    const A = D.auto || {};
+    const T = A.train || {};
+    const Q = A.quest || {};
+    const C = A.cmds || [];
+    const G = Q.gates || {};
+    const nm = (x) => Number(x).toLocaleString('en-US');
+    const cmdBox = (x) => '<div class="routecmd"><code>' + esc(x.usage || x.id) + '</code><button class="mini" data-copy="' + esc(x.id) + '">复制指令</button></div>';
+    let h = '<h2>挂机：自动修炼与自动师门</h2><div class="muted">这两条指令在源码里都写在 <code>cmds/usr/</code> 下，注释原话是「单机版附加功能」：它替玩家按正常玩法练功、做师门，不跳过规则——该掉的气血内力照掉，该走的路线照走。</div>';
+    if (!C.length) return h + '<p class="muted">这版数据里没解析到这两条指令。</p>';
+
+    h += section('两条指令', '<table class="verify"><thead><tr><th>指令</th><th>用法</th><th>做什么</th></tr></thead><tbody>' +
+      C.map((x) => '<tr><td><b>' + esc(x.id) + '</b></td><td><code>' + esc(x.usage) + '</code></td><td>' +
+        esc((x.text || '').split('\n')[0].replace(/。$/, '')) + '</td></tr>').join('') +
+      '</tbody></table>' + C.map((x) => '<div><b>' + esc(x.id) + '</b> ' + cmdBox(x) + '</div>').join(''));
+
+    h += section('自动修炼：三种练法', '<div class="muted">直接输入 <code>autotrain</code> 会弹出菜单让你选一种，选完再选技能（也可以选「全部」，从上到下依次来）。</div>' +
+      '<table class="verify"><thead><tr><th>方式</th><th>对应菜单项</th><th>消耗</th></tr></thead><tbody>' +
+      (T.modes || []).map((m) => {
+        const cost = m.key === 'learn' ? '潜能 + 精神' : m.key === 'lian' ? '气血 + 内力' : '精神 + 内力';
+        const note = m.key === 'learn' ? '向身边的师父请教，不在师父身边会自己走回去' : m.key === 'lian' ? '练已经激发的特殊功夫，基本功夫不够就先打坐' : '打坐把内力上限顶到内功等级允许的上限';
+        return '<tr><td><b>' + esc(m.label) + '</b></td><td><code>autotrain go ' + esc(m.key) + '</code></td><td>' + esc(cost) + '　<span class="muted">' + esc(note) + '</span></td></tr>';
+      }).join('') + '</tbody></table>' +
+      '<p class="muted">每一秒推进一次（<code>TICK ' + esc(String(T.tick || 1)) + '</code>）；向师父请教一次念 ' + esc(String(T.learnTimes || 20)) + ' 句，练习一次走 ' + esc(String(T.lianTimes || 20)) + ' 趟，然后换下一个技能，几个技能轮流涨。</p>');
+
+    h += section('它会替你做的杂事', '<table class="verify"><thead><tr><th>情况</th><th>它怎么处理</th></tr></thead><tbody>' +
+      '<tr><td>饿了、渴了</td><td>食物或饮水低于上限的 1/' + esc(String(T.foodDiv || 4)) + ' 时，直接补满（「系统送来牛奶和面包，你吃饱喝足」）</td></tr>' +
+      '<tr><td>精神不足</td><td>内力还有余、精神没满时 <code>exert regenerate</code>，否则等它自己回</td></tr>' +
+      '<tr><td>气血不足</td><td>内力还有余、气血没满时 <code>exert recover</code>，否则等它自己回</td></tr>' +
+      '<tr><td>学不动 / 练不动</td><td>从目标里去掉这一门，换下一个（全都不行就停下并报告）</td></tr>' +
+      '</tbody></table>');
+
+    h += section('开始之前要满足的条件', '<table class="verify"><thead><tr><th>方式</th><th>前提</th></tr></thead><tbody>' +
+      '<tr><td>向师父请教</td><td>开始时要站在师父身边选技能，之后它会自己找回去；潜能不能为 0</td></tr>' +
+      '<tr><td>练习</td><td>要先 <code>enable</code> 激发特殊功夫，并且基本功夫等级比特殊功夫高</td></tr>' +
+      '<tr><td>打坐</td><td>基本内功学到 10 级并激发一门内功（<code>enable force …</code>）</td></tr>' +
+      '<tr><td>通用</td><td>练功的地方不能禁止练功；人物要活着、在线、不在战斗里</td></tr>' +
+      '</tbody></table>');
+
+    const stopRows = (list) => (list || []).map((x, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(x) + '</td></tr>').join('');
+    h += section('自动修炼什么时候会停（' + (T.stops || []).length + ' 条）', '<table class="verify"><thead><tr><th>#</th><th>停下的原因 / 打出来的提示（源码原文）</th></tr></thead><tbody>' +
+      stopRows(T.stops) + '</tbody></table>');
+
+    h += section('自动师门：怎么跑一趟', '<div class="muted">直接输入 <code>autoquest</code> 开始，再输入一次停下；<code>autoquest status</code> 看本次送信、追杀各做了几次。</div>' +
+      '<ol class="route">' +
+      ['回师父那里领任务', '走路或飞过去（寻路上限 ' + esc(String(Q.bfs || 3000)) + ' 个房间，飞行 ' + esc(String(Q.flyBfs || 2500)) + ' 个房间）',
+        '送信：把信交给收信人，再带回执给师父', '追杀：拿出弓箭射杀目标（有盘龙弓时），没箭就去 <a href="#/room/' + enc(Q.smith || '/d/city/datiepu') + '">' + esc(Q.smith || '/d/city/datiepu') + '</a> 买，买不到就用普通招式打',
+        '回师父那里交差'].map((x) => '<li>' + x + '</li>').join('') + '</ol>');
+
+    h += section('自动师门的经验门槛', '<table class="verify"><thead><tr><th>情况</th><th>它的处理</th></tr></thead><tbody>' +
+      '<tr><td>还没拜师</td><td>直接停下（「你还没有拜入可以领师门任务的门派」）</td></tr>' +
+      '<tr><td>经验 ' + esc(nm(G.noQuestFrom || 30000)) + ' – ' + esc(nm(G.noQuestTo || 50000)) + '</td><td>师父不派任务，停下让你先练功</td></tr>' +
+      '<tr><td>经验 ≥ ' + esc(nm(G.outFamilyFrom || 50000)) + '</td><td>先 <code>ask 师父 about 历练</code> 请求出去历练，最多问 ' + esc(String(G.askTries || 3)) + ' 次</td></tr>' +
+      '<tr><td>师父一直不给任务</td><td>最多试 ' + esc(String(G.takeTries || 5)) + ' 次就停（可能声望、阅历或本周次数不够）</td></tr>' +
+      '</tbody></table>');
+
+    h += section('自动师门什么时候会停（' + (Q.stops || []).length + ' 条）', '<table class="verify"><thead><tr><th>#</th><th>停下的原因 / 打出来的提示（源码原文）</th></tr></thead><tbody>' +
+      stopRows(Q.stops) + '</tbody></table>');
+
+    h += section('两个一起用会怎样', '<p>两个都开着是不行的：自动修炼启动时会先把自动师门停掉（「开始自动修炼，自动师门先停下」）。反过来也一样，同一时间只让它做一件事。</p>' +
+      '<p class="muted">两个都会因为离线、死亡、被玩家攻击而停下；挂机时人物是真的在动，气血、内力、精神都在掉，出门挂之前先把伤养好。</p>');
+
+    h += '<p class="muted">出处：<a href="#/help/autotrain">help autotrain</a>（<code>cmds/usr/autotrain.c</code>）、<code>cmds/usr/autoquest.c</code>；停下来的原因和门槛都从 <code>adm/daemons/autotraind.c</code>、<code>adm/daemons/autoquestd.c</code> 里的 <code>stop()</code> 调用和常量抄的。源码把这两条指令标成「单机版附加功能」，和原版 mud 的玩法不完全一样。</p>';
+    return h;
+  }
+
   function cmdPage(k) {
     const C = D.cmd || [];
     if (!C.length) return '<h2>指令手册</h2><p class="muted">这版数据里没解析到指令。</p>';
@@ -3666,7 +3733,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -4553,8 +4620,8 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
@@ -4562,7 +4629,7 @@
     { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['org', '帮会'], ['tree', '师承'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
     { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['meridian', '经脉'], ['gear', '装备'], ['slot', '装备对比'], ['gem', '宝石'], ['make', '配药']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给'], ['trade', '买卖']] },
-    { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['penalty', '通缉悬赏'], ['fuben', '副本'], ['stats', '统计']] },
+    { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['auto', '挂机'], ['penalty', '通缉悬赏'], ['fuben', '副本'], ['stats', '统计']] },
     { label: '资料', items: [['start', '新手指引'], ['rules', '规则'], ['verify', '实测'], ['changes', '版本变化'], ['help', '帮助'], ['cmd', '指令'], ['about', '关于']] },
   ];
   let TABS_CUR = '';
@@ -4634,6 +4701,7 @@
       case 'forge': html = forgePage(); break;
       case 'mount': html = mountPage(); break;
       case 'penalty': html = penaltyPage(); break;
+      case 'auto': html = autoPage(); break;
       case 'changes': html = changesPage(); break;
       case 'jj': html = jjPage(); break;
       case 'tree': html = key ? treePage(key) : treeIndex(); break;

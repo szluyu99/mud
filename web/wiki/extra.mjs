@@ -1313,3 +1313,75 @@ export function forgeTable(mudlibDir) {
     tiers: makerTiers(levels),
   };
 }
+
+// 自动修炼 / 自动师门：单机版附加的两个挂机指令，玩家看得见的只有帮助文本和「什么时候会停」。
+export function autoTable(mudlibDir) {
+  const cmdSrc = {
+    autotrain: rd(path.join(mudlibDir, 'cmds/usr/autotrain.c')),
+    autoquest: rd(path.join(mudlibDir, 'cmds/usr/autoquest.c')),
+  };
+  const dSrc = {
+    train: rd(path.join(mudlibDir, 'adm/daemons/autotraind.c')),
+    quest: rd(path.join(mudlibDir, 'adm/daemons/autoquestd.c')),
+  };
+  const helpOf = (src) => {
+    const m = /@HELP([\s\S]*?)\n\s*HELP\s*\)/.exec(src);
+    if (!m) return { usage: '', text: '' };
+    const lines = m[1].replace(/\t/g, '  ').split('\n').map((x) => x.replace(/\s+$/, ''));
+    while (lines.length && !lines[0].trim()) lines.shift();
+    while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+    const ui = lines.findIndex((x) => /^(指令格式|用法|命令格式|格式)\s*[:：]/.test(x.trim()));
+    const usage = ui >= 0 ? lines[ui].replace(/^[^:：]*[:：]\s*/, '').trim() : '';
+    const body = (ui >= 0 ? lines.slice(ui + 1) : lines).join('\n').trim();
+    return { usage, text: body };
+  };
+  const definesOf = (src) => {
+    const o = {};
+    for (const m of src.matchAll(/^#define\s+([A-Z][A-Z0-9_]*)\s+([^\n]+)$/gm)) {
+      o[m[1]] = m[2].replace(/\/\/.*$/, '').trim().replace(/^"|"$/g, '');
+    }
+    return o;
+  };
+  // stop(me, "…") 里的字符串：有拼接的就用 … 代替变量部分
+  const stopsOf = (src) => {
+    const out = [];
+    for (const m of src.matchAll(/stop\s*\(\s*me\s*,\s*([^;]*?)\)\s*;/g)) {
+      const expr = m[1].replace(/\[\s*"[^"]*"\s*\]/g, '');   // q["name"] 里的 name 不是正文
+      const lits = [...expr.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((x) => x[1].replace(/\\"/g, '"'));
+      let t = lits.join('…').replace(/…{2,}/g, '…').trim();
+      if (t && !out.includes(t)) out.push(t);
+    }
+    return out;
+  };
+  const modes = [];
+  for (const m of cmdSrc.autotrain.matchAll(/"([^"]+):"\s*CMD\s*"\s*(?:pick|go)\s+([a-z]+)"/g)) modes.push({ label: m[1], key: m[2] });
+  const dt = definesOf(dSrc.train), dq = definesOf(dSrc.quest);
+  const num = (v) => Number(String(v || '').replace(/[^0-9]/g, '')) || 0;
+  const tryN = (src, key) => {
+    const m = new RegExp('s\\["' + key + '"\\]\\+\\+\\s*>\\s*(\\d+)').exec(src);
+    return m ? Number(m[1]) + 1 : 0;
+  };
+  const foodDiv = (/(?:query\("food"\)|me->query\("food"\))\s*<\s*me->max_food_capacity\(\)\s*\/\s*(\d+)/.exec(dSrc.train) || [])[1];
+  return {
+    cmds: [
+      { id: 'autotrain', file: '/cmds/usr/autotrain.c', daemon: '/adm/daemons/autotraind.c', ...helpOf(cmdSrc.autotrain) },
+      { id: 'autoquest', file: '/cmds/usr/autoquest.c', daemon: '/adm/daemons/autoquestd.c', ...helpOf(cmdSrc.autoquest) },
+    ],
+    train: {
+      tick: num(dt.TICK) || 1,
+      learnTimes: num(dt.LEARN_TIMES),
+      lianTimes: num(dt.LIAN_TIMES),
+      foodDiv: Number(foodDiv) || 4,
+      modes,
+      stops: stopsOf(dSrc.train),
+    },
+    quest: {
+      tick: num(dq.TICK) || 1,
+      bfs: num(dq.BFS_LIMIT),
+      flyBfs: num(dq.FLY_BFS_LIMIT),
+      smith: dq.SMITH_ROOM || '',
+      stops: stopsOf(dSrc.quest),
+      gates: { noQuestFrom: 30000, noQuestTo: 50000, outFamilyFrom: 50000, askTries: tryN(dSrc.quest, 'asks') || 3, takeTries: tryN(dSrc.quest, 'takes') || 5 },
+    },
+  };
+}
