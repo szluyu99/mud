@@ -38,8 +38,11 @@
 <script src="wiki.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
-  // 新版本上线后换掉旧 worker：整页重载一次，避免 csv/js/html 半新半旧
+  // 新版本上线后换掉旧 worker 时整页重载一次，避免 html/css/js 半新半旧；
+  // 第一次安装（本来就没有旧页面在跑）不重载，否则会把正在读的页面打断。
+  var hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!hadController) { hadController = true; return; }
     if (sessionStorage.getItem('sw-reloaded')) return;
     sessionStorage.setItem('sw-reloaded', '1');
     location.reload();
