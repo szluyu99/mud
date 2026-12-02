@@ -713,6 +713,26 @@ async function zjmudExtras(page, ctx) {
     await ctxC.close();
   }
 
+  // 自动回归：数据量掉下去就说明抽取或源码出了问题
+  {
+    const fsr = await import('node:fs');
+    const idxP = 'site/wiki/zjmud.index.json';
+    const metaP = 'site/wiki/zjmud.meta.json';
+    let rgOk = false, rgWhy = '';
+    try {
+      const idx = JSON.parse(fsr.readFileSync(idxP, 'utf8'));
+      const meta = JSON.parse(fsr.readFileSync(metaP, 'utf8'));
+      const c = idx.counts || {};
+      const floors = { skills: 370, npcs: 1330, items: 1470, rooms: 3300 };
+      const bad = Object.entries(floors).filter(([k, v]) => !(c[k] >= v)).map(([k, v]) => k + '=' + c[k] + '<' + v);
+      const df = meta.diff;
+      const dfOk = df && df.counts && ['skills', 'npcs', 'items', 'rooms'].every((k) => df.counts[k]);
+      rgOk = !bad.length && dfOk;
+      rgWhy = bad.join(',') || (dfOk ? '' : 'meta.diff 缺四类计数');
+    } catch (e) { rgWhy = e.message; }
+    check('zjmud: 百科数据量没塌、差异报告还在', rgOk, rgWhy);
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);
