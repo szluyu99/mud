@@ -944,6 +944,22 @@ async function zjmudExtras(page, ctx) {
     await ctxTi.close();
   }
 
+  // 等级与经验
+  {
+    const ctxLv = await phone(), pgl = await ctxLv.newPage();
+    const lvErr = [];
+    pgl.on('pageerror', (e) => lvErr.push(e.message));
+    await pgl.goto(BASE + 'wiki/?g=zjmud#/level', { waitUntil: 'domcontentloaded' });
+    const lvOk = await until(pgl, () => /等级与经验/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const lvTxt = await pgl.evaluate(() => document.querySelector('main')?.innerText || '');
+    const lvRows = await pgl.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 等级页列出各段经验门槛',
+      lvOk && lvRows >= 13 && /1,059,000/.test(lvTxt) && /500,545,000/.test(lvTxt) && /等级 × 10 \+ 1,000/.test(lvTxt) && !lvErr.length, lvErr[0] || 'rows=' + lvRows);
+    check('zjmud: wiki 等级页写清升级清零与技能点天赋点',
+      /uplv -l/.test(lvTxt) && /清零/.test(lvTxt) && /每 3 级 \+1/.test(lvTxt) && /每 10 级 \+1/.test(lvTxt) && /等级³ ÷ 10/.test(lvTxt), '');
+    await ctxLv.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

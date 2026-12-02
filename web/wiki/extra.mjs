@@ -1534,3 +1534,36 @@ export function titleTable(mudlibDir) {
     files: { title: '/cmds/usr/title.c', nick: '/cmds/usr/nick.c' },
   };
 }
+
+// 等级与经验：每一级要多少实战经验、升一级给什么、技能点与天赋点怎么来。
+export function levelTable(mudlibDir) {
+  const src = rd(path.join(mudlibDir, 'feature/level.c'));
+  const bands = [];
+  const re = /if\(lvl<(\d+)(?:\s*&&\s*lvl>(\d+))?\)\s*max_exp=lvl\*(\d+)\+(\d+);/g;
+  let m;
+  while ((m = re.exec(src))) {
+    const hi = Number(m[1]), lo = m[2] ? Number(m[2]) : null;
+    bands.push({ from: lo == null ? 0 : lo + 1, to: hi - 1, mul: Number(m[3]), add: Number(m[4]) });
+  }
+  if (/if\(lvl>=(\d+)\)\s*max_exp=lvl\*(\d+)\+(\d+)/.test(src)) {
+    const g = /if\(lvl>=(\d+)\)\s*max_exp=lvl\*(\d+)\+(\d+)/.exec(src);
+    bands.push({ from: Number(g[1]), to: null, mul: Number(g[2]), add: Number(g[3]) });
+  }
+  const need = (lvl) => {
+    const b = bands.find((x) => lvl >= x.from && (x.to == null || lvl <= x.to));
+    return b ? lvl * b.mul + b.add : 0;
+  };
+  for (const b of bands) { b.needFrom = need(b.from); b.needTo = need(b.to == null ? b.from : b.to); }
+  const num = (re2, d) => { const x = re2.exec(src); return x ? Number(x[1]) : d; };
+  return {
+    bands,
+    perLevel: { neili: num(/add\("max_neili",\s*(\d+)\)/, 5), jingli: num(/add\("max_jingli",\s*(\d+)\)/, 3) },
+    skillPointEvery: num(/query\("level"\)\s*%\s*(\d+)\s*==\s*0\)\s*\{\s*\n\s*me->add\("skill_point"/, 3),
+    tianfuPointEvery: num(/query\("level"\)\s*%\s*(\d+)\s*==\s*0\)\s*\{\s*\n\s*me->add\("tianfu_point"/, 10),
+    tianfuRoll: num(/i\s*=\s*random\((\d+)\)/, 400),
+    // 技能点要求 level^3/10 < combat_exp
+    skillGate: '等级³ ÷ 10 < 现有实战经验',
+    files: { level: '/feature/level.c', cmd: '/cmds/usr/uplv.c', npc: '/d/city/npc/angelus.c', room: '/d/city/level_up.c' },
+    need,
+  };
+}

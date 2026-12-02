@@ -2378,6 +2378,33 @@
   }
 
   // ---------- 缺口说明：哪些东西源码里就查不到，为什么 ----------
+  function levelPage() {
+    const L = D.level;
+    if (! L) return notFound();
+    const f = (n) => Number(n).toLocaleString('en-US');
+    const rows = L.bands.map((b) => {
+      const range = b.to == null ? b.from + ' 级以后' : (b.from === b.to ? b.from + ' 级' : b.from + '–' + b.to + ' 级');
+      const eq = '等级 × ' + f(b.mul) + ' + ' + f(b.add);
+      const ex = b.to == null ? f(b.needFrom) + '（' + b.from + ' 级）' : (b.from === b.to ? f(b.needFrom) : f(b.needFrom) + '（' + b.from + ' 级）→ ' + f(b.needTo) + '（' + b.to + ' 级）');
+      return '<tr><td>' + range + '</td><td><code>' + eq + '</code></td><td>' + ex + '</td></tr>';
+    }).join('');
+    return '<h2>等级与经验</h2><div class="muted">等级<b>不会自己涨</b>。实战经验攒够当前等级的门槛以后，要你自己打一次 <code>uplv -l</code>（或者去扬州广场大榕树上的树屋找神秘商人）。升一级会把你现有的实战经验<b>清零</b>，所以每一级都要重新攒。</div>' +
+      section('每一级要多少实战经验', '<table class="verify"><thead><tr><th>等级</th><th>门槛公式</th><th>这一级要的经验</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+        '<p class="muted">规律很硬：前五级只要一千出头，第 5 级一下跳到两万；第 59 级跳到一百多万；第 109 级直接要五亿。等级越高，「同一段时间能升几级」掉得越快。</p>') +
+      section('升一级给什么', '<table class="verify"><thead><tr><th>项目</th><th>数值</th></tr></thead><tbody>' +
+        '<tr><td>内力上限</td><td>+' + L.perLevel.neili + '</td></tr>' +
+        '<tr><td>精神上限</td><td>+' + L.perLevel.jingli + '</td></tr>' +
+        '<tr><td>技能点</td><td>每 ' + L.skillPointEvery + ' 级 +1</td></tr>' +
+        '<tr><td>天赋点</td><td>每 ' + L.tianfuPointEvery + ' 级 +1</td></tr>' +
+        '<tr><td>实战经验</td><td><b>清零</b>（除非攒的经验同时够下一级，会连着升）</td></tr>' +
+        '</tbody></table>') +
+      section('技能点怎么花', '<p><code>uplv -s</code>：随机挑一门你<b>已经激发（装备着）</b>的特殊武功，升它一级。限制是「等级³ ÷ 10 < 你现在剩的实战经验」——刚升完级经验是 0，所以通常要攒一会儿再用。</p>' +
+        '<p class="muted">一门都没激发时会提示「技能点只能提升装备着的特殊武功」。想升哪门就先 <code>enable</code> 那门，再洗点——具体升到哪门是随机的。</p>') +
+      section('天赋点怎么花', '<p><code>uplv -t</code>：一次花一点，随机加一点先天属性，四种各占四分之一（<code>random(' + f(L.tianfuRoll) + ')</code> 落在 0–100 臂力、101–200 悟性、201–300 根骨、301 以后身法）。</p>') +
+      section('树屋与神秘商人', '<p><a href="#/room/' + encodeURIComponent('/d/city/level_up') + '">树屋</a> 就在扬州广场的大榕树上，里面是神秘商人——他回收多余的套装和书籍换「兑换点」，也卖武当真武套装与几种丹药。树上的 <code>level_up</code> 菜单点下去其实没有反应：源码里只注册了这个动作，函数本身没写，所以升级还是直接用 <code>uplv -l</code>。</p>') +
+      section('出处', '<p class="muted"><code>' + esc(L.files.level) + '</code>（门槛公式、每级 +' + L.perLevel.neili + ' 内力 +' + L.perLevel.jingli + ' 精神、技能点/天赋点）、<code>' + esc(L.files.cmd) + '</code>（<code>uplv -l/-s/-t</code>）、<code>' + esc(L.files.room) + '</code> 与 <code>' + esc(L.files.npc) + '</code>（树屋与神秘商人）。</p>');
+  }
+
   function titlePage() {
     const W = D.title;
     if (! W) return notFound();
@@ -3973,7 +4000,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -4875,8 +4902,8 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
@@ -4906,7 +4933,7 @@
     if (DETAIL_KINDS.includes(kind)) {
       try { await ensureDetails(); } catch (e) { main.innerHTML = '<p class=\"muted\">详情数据载入失败（' + esc(e.message) + '）。</p>'; return; }
     }
-    if (['rooms', 'room', 'region', 'atlas', 'place', 'check', 'gates', 'stats', 'find', 'walk', 'net', 'search', 'route', 'combo', 'labels', 'power', 'stats', 'jj', 'marry'].includes(kind)) {
+    if (['rooms', 'room', 'region', 'atlas', 'place', 'check', 'gates', 'stats', 'find', 'walk', 'net', 'search', 'route', 'combo', 'labels', 'power', 'stats', 'jj', 'marry', 'level'].includes(kind)) {
       try { await ensureRooms(); } catch (e) { main.innerHTML = '<p class=\"muted\">地点数据载入失败（' + esc(e.message) + '）。</p>'; return; }
     }
     let html;
@@ -4963,6 +4990,7 @@
       case 'swear': html = swearPage(); break;
       case 'marry': html = marryPage(); break;
       case 'title': html = titlePage(); break;
+      case 'level': html = levelPage(); break;
       case 'cmp': html = skillComparePage(key); break;
       case 'changes': html = changesPage(); break;
       case 'jj': html = jjPage(); break;

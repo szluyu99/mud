@@ -7,7 +7,7 @@
 //   const data = await genWiki({ driverDir, mudlibDir, config: 'config.zj' });
 import fs from 'node:fs';
 import { recruitInfo } from './recruit.mjs';
-import { refIndex, itemOrigin, npcOrigin, skillStats, pfmStats, skillOrigin, toughTable, helpIndex, itemStems, rankTable, arenaTable, meridianTable, orgTable, tradeTable, gemTable, cmdTable, forgeTable, mountTable, penaltyTable, autoTable, topsTable, saleTable, swearTable, marryTable, titleTable } from './extra.mjs';
+import { refIndex, itemOrigin, npcOrigin, skillStats, pfmStats, skillOrigin, toughTable, helpIndex, itemStems, rankTable, arenaTable, meridianTable, orgTable, tradeTable, gemTable, cmdTable, forgeTable, mountTable, penaltyTable, autoTable, topsTable, saleTable, swearTable, marryTable, titleTable, levelTable } from './extra.mjs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
@@ -1100,6 +1100,8 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   const swear = swearTable(mudlibDir);
   const marry = marryTable(mudlibDir);
   const titleCfg = titleTable(mudlibDir);
+  const level = levelTable(mudlibDir);
+  delete level.need;
 
 
   // ---- 数据缺口：只写「静态反查能看到的事实」，不猜价值 ----
@@ -1117,5 +1119,5 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     skills: { total: Object.keys(skills).length, list: gapSkills },
     npcs: { total: Object.keys(npcs).length, noAt: gapNpcAt, noAsk: gapNpcAsk },
   };
-  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, markSrc, markUse, markStep, roomActs, scenes, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help, helpIdx, itemStem: stems.uniq, itemStemOf: stems.stemOf, rank, jj, mer, org, trade, gem, cmd, forge, mount, penalty, auto, gap, tops, sale, swear, marry, title: titleCfg, tough, rules, verify };
+  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, markSrc, markUse, markStep, roomActs, scenes, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help, helpIdx, itemStem: stems.uniq, itemStemOf: stems.stemOf, rank, jj, mer, org, trade, gem, cmd, forge, mount, penalty, auto, gap, tops, sale, swear, marry, title: titleCfg, level, tough, rules, verify };
 }
