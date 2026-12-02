@@ -59,6 +59,34 @@ nav { max-width:1080px; margin: 5px auto 0; padding: 3px 6px 4px; display:flex; 
 .navlinks a { display:inline-flex; align-items:center; min-height:27px; padding:3px 8px; color:#9aa3ac; border:1px solid transparent; border-radius:5px; font-size:13px; line-height:1.25; transition:color .12s,background .12s,border-color .12s; }
 .navlinks a:hover { color:#dbe7f0; background:rgba(90,150,210,.09); }
 .navlinks a.on, .navlinks a[aria-current="page"] { color:#fff; background:rgba(90,150,210,.16); border-color:#4d82ad; box-shadow:inset 0 -2px #6af; }
+
+/* 窄屏：七组四十多个链接收进「目录」抽屉，桌面保持常驻 */
+.navtoggle { display:none; }
+.top .brk { display:none; }
+header { isolation: isolate; }
+@media (max-width: 860px) {
+  .top { flex-wrap:wrap; gap:6px; padding:8px 10px; }
+  .top h1 { font-size:17px; }
+  #q { order:2; flex:1 1 88px; min-width:0; }
+  #navtoggle { order:3; display:inline-flex; align-items:center; gap:4px; }
+  .top .brk { display:block; order:4; flex:0 0 100%; height:0; margin:-3px 0 0; }
+  #game { order:5; flex:0 1 auto; min-width:0; max-width:46%; }
+  #play, #theme, #share { order:6; }
+  nav { display:none; }
+  body.nav-open { overflow:hidden; }
+  nav.open {
+    display:block; position:absolute; left:0; right:0; top:100%; margin:0; padding:6px 10px 12px;
+    max-height:min(72vh, 560px); overflow-y:auto; overscroll-behavior:contain;
+    background:var(--bg-head, #161616); border-bottom:1px solid var(--line2);
+    box-shadow:0 14px 30px rgba(0,0,0,.45); -webkit-overflow-scrolling:touch;
+  }
+  nav.open .navrow { display:block; }
+  nav.open .navlabel { display:block; margin:7px 0 3px; padding:0; background:none; border:none; font-size:11px; }
+  nav.open .navlinks { display:flex; flex-wrap:wrap; gap:3px; }
+  nav.open .navlinks a { min-height:34px; padding:6px 10px; font-size:13px; background:rgba(140,170,200,.06); border-color:var(--line); }
+  nav.open .navlinks a.on { background:rgba(90,150,210,.18); }
+}
+
 @media (max-width:700px) {
   nav { padding:2px 3px 4px; gap:2px; }
   .navlabel { margin-left:3px; padding:3px 5px; font-size:10px; }
@@ -475,7 +503,7 @@ table.story td { word-break: break-word; }
   .top { gap: 6px; padding: 8px 10px 0; }
   .top h1 { font-size: 15px; }
   .top select { font-size: 13px; padding: 4px 5px; }
-  #q { order: 9; flex: 1 1 100%; }
+  #q { order: 2; flex: 1 1 88px; }
   #play, #theme, #share { padding: 5px 8px; font-size: 12.5px; }
 }
 

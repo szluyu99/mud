@@ -733,6 +733,53 @@ async function zjmudExtras(page, ctx) {
     check('zjmud: 百科数据量没塌、差异报告还在', rgOk, rgWhy);
   }
 
+  // 窄屏导航：四十多个链接收进「目录」抽屉，顶栏不能占掉半屏
+  {
+    const ctxN = await phone(), pgn = await ctxN.newPage();
+    const nErr = [];
+    pgn.on('pageerror', (e) => nErr.push(e.message));
+    await pgn.goto(BASE + 'wiki/?g=zjmud#/npcs', { waitUntil: 'domcontentloaded' });
+    const nOk = await until(pgn, () => document.querySelectorAll('main a').length > 20, 12000);
+    const n1 = await pgn.evaluate(() => {
+      const h = document.querySelector('header'), n = document.querySelector('nav'), t = document.querySelector('#navtoggle');
+      return { hh: h.offsetHeight, vh: innerHeight, nav: getComputedStyle(n).display, btn: t ? getComputedStyle(t).display : 'none', aria: t && t.getAttribute('aria-expanded') };
+    });
+    check('zjmud: 窄屏顶栏收成两行、导航默认收起',
+      nOk && n1.hh < 130 && n1.nav === 'none' && n1.btn !== 'none' && n1.aria === 'false' && !nErr.length,
+      'header=' + n1.hh + ' nav=' + n1.nav + ' btn=' + n1.btn + ' errs=' + nErr.join('|').slice(0, 80));
+    await pgn.click('#navtoggle');
+    const n2 = await pgn.evaluate(() => ({
+      nav: getComputedStyle(document.querySelector('nav')).display,
+      aria: document.querySelector('#navtoggle').getAttribute('aria-expanded'),
+      label: document.querySelector('#navtoggle').textContent,
+      links: document.querySelectorAll('nav a').length,
+      lock: document.body.classList.contains('nav-open'),
+      ov: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      onVisible: (() => { const c = document.querySelector('nav .navrow.on'); if (!c) return 'none'; const r = c.getBoundingClientRect(), n = document.querySelector('nav').getBoundingClientRect(); return r.top >= n.top - 2 && r.bottom <= n.bottom + 2 ? 'yes' : 'no'; })(),
+    }));
+    check('zjmud: 点「目录」展开全部导航且不撑宽页面',
+      n2.nav === 'block' && n2.aria === 'true' && n2.links >= 40 && n2.lock && n2.ov === 0 && n2.onVisible === 'yes',
+      JSON.stringify(n2));
+    await pgn.click('nav a[data-t="items"]');
+    const n3 = await pgn.evaluate(() => ({ nav: getComputedStyle(document.querySelector('nav')).display, hash: location.hash, lock: document.body.classList.contains('nav-open') }));
+    check('zjmud: 抽屉里点条目能跳转并自动收起',
+      n3.nav === 'none' && n3.hash === '#/items' && !n3.lock && !nErr.length, JSON.stringify(n3));
+    await ctxN.close();
+  }
+  {
+    const ctxW = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const pgw = await ctxW.newPage();
+    await pgw.goto(BASE + 'wiki/?g=zjmud#/npcs', { waitUntil: 'domcontentloaded' });
+    await until(pgw, () => document.querySelectorAll('main a').length > 20, 12000);
+    const w1 = await pgw.evaluate(() => ({
+      nav: getComputedStyle(document.querySelector('nav')).display,
+      btn: document.querySelector('#navtoggle') ? getComputedStyle(document.querySelector('#navtoggle')).display : 'gone',
+      links: document.querySelectorAll('nav a').length,
+    }));
+    check('zjmud: 桌面宽屏导航常驻、不显示目录按钮', w1.nav === 'flex' && w1.btn === 'none' && w1.links >= 40, JSON.stringify(w1));
+    await ctxW.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

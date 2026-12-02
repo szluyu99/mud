@@ -4773,6 +4773,30 @@
       '</div></div>'
     ).join('');
     nav.setAttribute('aria-label', '百科导航');
+    // 窄屏把整排导航收进「目录」抽屉；桌面宽屏不需要按钮
+    const nt = $('#navtoggle');
+    const setNav = (open) => {
+      nav.classList.toggle('open', open);
+      document.body.classList.toggle('nav-open', open);
+      if (open) {
+        const cur = nav.querySelector('.navrow.on');
+        if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
+      }
+      if (!nt) return;
+      nt.setAttribute('aria-expanded', open ? 'true' : 'false');
+      nt.setAttribute('aria-label', open ? '收起目录' : '打开目录');
+      nt.textContent = open ? '收起' : '目录';
+    };
+    if (nt) nt.addEventListener('click', () => setNav(!nav.classList.contains('open')));
+    nav.addEventListener('click', (e) => { if (e.target.closest('a')) setNav(false); });
+    document.addEventListener('click', (e) => {
+      if (!nav.classList.contains('open')) return;
+      if (e.target.closest('nav') || e.target.closest('#navtoggle')) return;
+      setNav(false);
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setNav(false); });
+    addEventListener('resize', () => { if (innerWidth > 860) setNav(false); });
+    addEventListener('hashchange', () => setNav(false));
     const sel = $('#game');
     sel.innerHTML = GAMES.map((g) => '<option value="' + g.id + '"' + (g.id === game ? ' selected' : '') + '>' + esc(g.title) + '</option>').join('');
     sel.style.display = GAMES.length > 1 ? '' : 'none';
