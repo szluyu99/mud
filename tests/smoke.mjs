@@ -960,6 +960,22 @@ async function zjmudExtras(page, ctx) {
     await ctxLv.close();
   }
 
+  // 每日与在线奖励
+  {
+    const ctxDy = await phone(), pgd = await ctxDy.newPage();
+    const dyErr = [];
+    pgd.on('pageerror', (e) => dyErr.push(e.message));
+    await pgd.goto(BASE + 'wiki/?g=zjmud#/daily', { waitUntil: 'domcontentloaded' });
+    const dyOk = await until(pgd, () => /每日与在线奖励/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const dyTxt = await pgd.evaluate(() => document.querySelector('main')?.innerText || '');
+    const dyRows = await pgd.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 每日页写清两套签到与掉落机率',
+      dyOk && dyRows >= 16 && /day_sign/.test(dyTxt) && /5,000/.test(dyTxt) && /冲脉丹/.test(dyTxt) && /第 1 天 20%/.test(dyTxt) && /第 6 天 70%/.test(dyTxt) && !dyErr.length, dyErr[0] || 'rows=' + dyRows);
+    check('zjmud: wiki 每日页写清在线奖励与节日礼包',
+      /getreward -online/.test(dyTxt) && /1,800/.test(dyTxt) && /43,200/.test(dyTxt) && /节日礼包/.test(dyTxt) && /劳动节/.test(dyTxt), '');
+    await ctxDy.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

@@ -1567,3 +1567,39 @@ export function levelTable(mudlibDir) {
     need,
   };
 }
+
+// 每日与在线奖励：武庙签到、连续签到、在线时长换经验、节日礼包。
+export function dailyTable(mudlibDir) {
+  const w = rd(path.join(mudlibDir, 'd/city/wumiao.c'));
+  const d = rd(path.join(mudlibDir, 'cmds/usr/daysign.c'));
+  const g = rd(path.join(mudlibDir, 'cmds/usr/getreward.c'));
+  const gd = rd(path.join(mudlibDir, 'adm/daemons/giftd.c'));
+  const num = (src, re, dft) => { const m = re.exec(src); return m ? Number(m[1]) : dft; };
+  const holiday = [];
+  const re = /"name"\s*:\s*"([^"]+)"[\s\S]{0,120}?"month"\s*:\s*(\d+)[\s\S]{0,80}?"daymin"\s*:\s*(\d+)[\s\S]{0,80}?"daymax"\s*:\s*(\d+)/g;
+  let m;
+  while ((m = re.exec(gd))) holiday.push({ name: m[1], month: Number(m[2]), daymin: Number(m[3]), daymax: Number(m[4]) });
+  return {
+    temple: {
+      room: '/d/city/wumiao',
+      exp: num(w, /add\("potential",\s*(\d+)\)/, 5000),
+      item: (w.match(/new\("([^"]*dan_chongmai[^"]*)"\)/) || [])[1] || '',
+      once: /localtime\(time\(\)\)\[3\] == localtime\(last\)\[3\]/.test(w),
+    },
+    streak: {
+      maxDays: num(d, /if\(times>=(\d+)\)/, 6),
+      roll: num(d, /pot\s*=\s*random\((\d+)\)/, 1000),
+      base: num(d, /pot\s*=\s*random\(\d+\)\s*\+\s*(\d+)/, 1000),
+      perDay: num(d, /pot\s*=\s*random\(\d+\)\s*\+\s*\d+\s*\+\s*times\*(\d+)/, 500),
+      giftBase: num(d, /gifts\[file\]\+times\*(\d+)/, 10),
+      gifts: (d.match(/"(\/clone\/[^"]+)":\d+/g) || []).map((x) => (x.match(/"([^"]+)"/) || [])[1]).filter(Boolean),
+    },
+    online: {
+      gate: num(g, /onlinetime<60\*(\d+)/, 30) * 60,
+      cap: num(g, /onlinetime>60\*60\*(\d+)/, 12) * 3600,
+      per: 2,
+    },
+    holiday,
+    files: { temple: '/d/city/wumiao.c', cmd: '/cmds/usr/daysign.c', online: '/cmds/usr/getreward.c', gift: '/adm/daemons/giftd.c' },
+  };
+}

@@ -2378,6 +2378,41 @@
   }
 
   // ---------- 缺口说明：哪些东西源码里就查不到，为什么 ----------
+  const f2 = (n) => Number(n).toLocaleString('en-US');
+  function dailyPage() {
+    const D0 = D.daily;
+    if (! D0) return notFound();
+    const T = D0.temple, S = D0.streak, O = D0.online;
+    const mins = Math.round(O.gate / 2 / 60), capH = Math.round(O.cap / 2 / 3600);
+    const giftRow = (D0.holiday || []).map((h) => '<tr><td>' + esc(h.name.replace(/\d+$/, '')) + '</td><td>' + h.month + ' 月 ' + (h.daymin === h.daymax ? h.daymin : h.daymin + '–' + h.daymax) + ' 日</td></tr>').join('');
+    return '<h2>每日与在线奖励</h2><div class="muted">这里的三样东西都是「一天一次」或「攒着领」，不用抢：武庙签到、连续签到、在线时长换经验。前两样是两套不同的代码，可以分别拿。</div>' +
+      section('武庙签到（固定那一份）', '<p>去 ' + '<a href="#/room/' + encodeURIComponent(T.room) + '">武庙</a>' + goBtn(T.room) + ' 点「每日签到」或直接打 <code>day_sign</code>。一天只能签一次（按「时」判断，同一天再签会提示已签过）。</p>' +
+        '<table class="verify"><thead><tr><th>拿到什么</th><th>数量</th></tr></thead><tbody>' +
+        '<tr><td>实战经验</td><td>' + f2(T.exp) + '</td></tr>' +
+        '<tr><td>潜能</td><td>' + f2(T.exp) + '</td></tr>' +
+        '<tr><td>丹药</td><td><a href="#/item/' + encodeURIComponent(T.item) + '">冲脉丹</a> 一颗</td></tr>' +
+        '<tr><td>附带</td><td>顺手检查一次节日礼包（见下）</td></tr>' +
+        '</tbody></table>') +
+      section('连续签到（攒天数的那一份）', '<p>打 <code>daysign</code>（或者 <code>getreward -daysign</code>）。它记的是「连着签了几天」：</p>' +
+        '<table class="verify"><thead><tr><th>项目</th><th>规则</th></tr></thead><tbody>' +
+        '<tr><td>奖励</td><td>经验与潜能各 <code>random(' + f2(S.roll) + ') + ' + f2(S.base) + ' + 连续天数 × ' + f2(S.perDay) + '</code></td></tr>' +
+        '<tr><td>一轮多长</td><td>' + S.maxDays + ' 天封顶，一轮签满就重新算</td></tr>' +
+        '<tr><td>断签</td><td>昨天没签，连续天数直接归零（「连续记录从今天开始」）</td></tr>' +
+        '<tr><td>额外掉落</td><td>天书、葡萄各 <code>(' + S.giftBase + ' + 连续天数 × ' + S.giftBase + ')%</code>：第 1 天 ' + (S.giftBase * 2) + '%，签到第 ' + S.maxDays + ' 天 ' + (S.giftBase + S.maxDays * S.giftBase) + '%</td></tr>' +
+        '</tbody></table>') +
+      section('在线时长换经验', '<p>在线时间每秒记 ' + O.per + ' 点（心跳里 <code>add("online_time",' + O.per + ')</code>）。攒到 ' + f2(O.gate) + ' 点就能打 <code>getreward -online</code> 领：</p>' +
+        '<table class="verify"><thead><tr><th>项目</th><th>数值</th></tr></thead><tbody>' +
+        '<tr><td>门槛</td><td>' + f2(O.gate) + ' 点，约 ' + mins + ' 分钟</td></tr>' +
+        '<tr><td>上限</td><td>' + f2(O.cap) + ' 点，约 ' + capH + ' 小时（超了按上限算）</td></tr>' +
+        '<tr><td>给多少</td><td>经验 = 点数，潜能 = 点数 ÷ 2，铜钱 = 点数（进钱庄存款）</td></tr>' +
+        '<tr><td>领完</td><td>在线时间清零，重新攒</td></tr>' +
+        '</tbody></table>' +
+        '<p class="muted">举例：攒满上限 ' + f2(O.cap) + ' 点，一次能拿 ' + f2(O.cap) + ' 经验、' + f2(Math.round(O.cap / 2)) + ' 潜能、' + f2(O.cap) + ' 文钱。</p>') +
+      section('节日礼包', '<p>节日当天（表里那几天）签到或上线时，<code>GIFT_D</code> 会随机给一件节日道具，同一节日每天限一次。</p>' +
+        '<table class="verify"><thead><tr><th>节日</th><th>日期</th></tr></thead><tbody>' + giftRow + '</tbody></table>') +
+      section('出处', '<p class="muted"><code>' + esc(D0.files.temple) + '</code>（武庙签到 ' + f2(T.exp) + ' 经验、冲脉丹）、<code>' + esc(D0.files.cmd) + '</code>（连续签到 ' + S.maxDays + ' 天、每天 +' + f2(S.perDay) + '）、<code>' + esc(D0.files.online) + '</code>（在线奖励门槛与上限）、<code>' + esc(D0.files.gift) + '</code>（节日礼包表）、<code>/inherit/char/char.c</code>（每秒记 ' + O.per + ' 点在线时间）。</p>');
+  }
+
   function levelPage() {
     const L = D.level;
     if (! L) return notFound();
@@ -4000,7 +4035,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -4902,8 +4937,8 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
@@ -4933,7 +4968,7 @@
     if (DETAIL_KINDS.includes(kind)) {
       try { await ensureDetails(); } catch (e) { main.innerHTML = '<p class=\"muted\">详情数据载入失败（' + esc(e.message) + '）。</p>'; return; }
     }
-    if (['rooms', 'room', 'region', 'atlas', 'place', 'check', 'gates', 'stats', 'find', 'walk', 'net', 'search', 'route', 'combo', 'labels', 'power', 'stats', 'jj', 'marry', 'level'].includes(kind)) {
+    if (['rooms', 'room', 'region', 'atlas', 'place', 'check', 'gates', 'stats', 'find', 'walk', 'net', 'search', 'route', 'combo', 'labels', 'power', 'stats', 'jj', 'marry', 'level', 'daily'].includes(kind)) {
       try { await ensureRooms(); } catch (e) { main.innerHTML = '<p class=\"muted\">地点数据载入失败（' + esc(e.message) + '）。</p>'; return; }
     }
     let html;
@@ -4991,6 +5026,7 @@
       case 'marry': html = marryPage(); break;
       case 'title': html = titlePage(); break;
       case 'level': html = levelPage(); break;
+      case 'daily': html = dailyPage(); break;
       case 'cmp': html = skillComparePage(key); break;
       case 'changes': html = changesPage(); break;
       case 'jj': html = jjPage(); break;
