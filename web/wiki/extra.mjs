@@ -1742,3 +1742,29 @@ export function healTable(mudlibDir) {
     files: { damage: '/feature/damage.c', hunger: '/kungfu/condition/hunger.c', char: '/inherit/char/char.c', eat: '/cmds/std/eat.c', drink: '/cmds/std/drink.c' },
   };
 }
+
+// 拜师、判师、逐出师门：流程、代价、武功会被砍到什么程度。
+export function schoolTable(mudlibDir) {
+  const app = rd(path.join(mudlibDir, 'cmds/skill/apprentice.c'));
+  const exp = rd(path.join(mudlibDir, 'cmds/skill/expell.c'));
+  const det = rd(path.join(mudlibDir, 'cmds/skill/detach.c'));
+  const sk = rd(path.join(mudlibDir, 'feature/skill.c'));
+  return {
+    betray: {
+      confirmTwice: /pending\/betrayer/.test(app),
+      weiwangZero: /set\("weiwang", 0\)/.test(app),
+      betrayerPlus: /add\("betrayer\/times", 1\)/.test(app),
+      clearQuest: /delete\("quest"\)/.test(app),
+    },
+    expell: {
+      keepLevel: Number((sk.match(/query_skill\(skname\[i\], 1\) >= (\d+)\)\s*\n\s*set_skill\(skname\[i\], \d+\)/) || [])[1] || 100),
+      wipe: ['内功', '轻功', '招架', '暗器'],
+      clearMapping: /skill_map = 0;/.test(sk),
+      detachTimes: /add\("detach\/times", 1\)/.test(exp),
+      title: (exp.match(/set\("title", "([^"]+)"/) || [])[1] || '普通百姓',
+    },
+    detach: { confirmTwice: /pending\/detach/.test(det) },
+    learnPerBetrayer: 2,
+    files: { apprentice: '/cmds/skill/apprentice.c', expell: '/cmds/skill/expell.c', detach: '/cmds/skill/detach.c', skill: '/feature/skill.c', recruit: '/cmds/skill/recruit.c' },
+  };
+}

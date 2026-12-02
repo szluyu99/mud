@@ -2415,6 +2415,38 @@
       section('出处', '<p class="muted"><code>' + esc(F.files.combat) + '</code>（躲闪/招架/伤害/经验奖励、PVP ' + F.pvpDamage + '%）、<code>' + esc(F.files.damage) + '</code>（死亡、尸体、鬼魂与 ' + F.dieProtect + ' 小时保护）、<code>' + esc(F.files.attribute) + '</code>（臂力/身法进到攻击与防御）。</p>');
   }
 
+  function schoolPage() {
+    const K = D.school;
+    if (! K) return notFound();
+    return '<h2>师徒</h2><div class="muted">拜师不是点一下就好：师门有辈分，换门派要「判师」，被开除会把武功砍掉一大截。这一页把三条路（拜师、脱离、被逐）各自的代价写清楚。</div>' +
+      section('拜师：apprentice|bai <某人>', '<ul class="plainlist">' +
+        '<li>对方必须有门派（<code>family</code>），而且<b>不能是玩家</b>——玩家之间只能通过 <code>recruit</code> 收徒。</li>' +
+        '<li>同门之内不能拜辈分比自己低或相同的人；不同门派则要过「判师」那一关。</li>' +
+        '<li>你先 <code>bai</code>，对方 <code>recruit</code> 答应（NPC 会自己判断收不收），才算正式拜师；在此之前 <code>bai cancel</code> 可以反悔。</li>' +
+        '<li>已经是他弟子时再 <code>bai</code> 同一个人，等于向师父请安。</li>' +
+        '<li>收不收的具体条件（年龄、性别、善恶、技能、悟性……）由每个师父自己的判定决定，门派页和收徒页列出了各家的门槛。</li>' +
+        '</ul>') +
+      section('判师：换个门派代价很大', '<ul class="plainlist">' +
+        '<li>已经有门派时拜别派的师父，第一次只会警告「你是打算判师嘛？」，<b>再输一次才真的生效</b>。</li>' +
+        '<li>真判师的那一刻：<b>威望清零</b>（<code>weiwang = 0</code>）、<b>判师次数 +1</b>（<code>betrayer/times</code>，还会记到具体门派名下）、<b>身上未交的任务清空</b>。</li>' +
+        '<li>判师记录会一直拖累你：向人请教时，师父愿意教到的等级要按 <b>判师次数×' + K.learnPerBetrayer + '</b> 往下压。</li>' +
+        '<li>原来的门派会记仇，同门 NPC 见你可能直接动手；被抓到的话，本门特殊武功会被废掉、基本武功减半（源码帮助里的说法）。</li>' +
+        '</ul>') +
+      section('脱离师门：detach <师父>', '<p>按规矩走的路：先 <code>detach</code>，系统警告一次，<b>再输一次</b>才向师父提出。师父同意（NPC 走 <code>attempt_detach</code>）之后你就不再是这门弟子，同样会失去门派的高级武功。比起判师，这条路不会给你加判师次数。</p>') +
+      section('被逐出师门：expell|kaichu <玩家>', '<p>师父（玩家掌门）可以开除弟子，代价比死还重：</p><ul class="plainlist">' +
+        '<li><b>内功、轻功、招架、暗器这四类武功直接删掉</b>（<code>delete_skill</code>），不是降级。</li>' +
+        '<li>其余武功凡超过 <b>' + K.expell.keepLevel + ' 级</b>的，一律砍回 ' + K.expell.keepLevel + ' 级。</li>' +
+        '<li>所有激发（<code>enable</code>）被清空，得重新配。</li>' +
+        '<li><code>detach/times +1</code> 记在案，门派被删掉，称号变成「' + K.expell.title + '」，并且当场被打晕。</li>' +
+        '</ul>') +
+      section('三种记录分别是什么', '<div class="tw"><table class="verify"><thead><tr><th>记录</th><th>怎么来的</th><th>影响</th></tr></thead><tbody>' +
+        '<tr><td><code>betrayer/times</code></td><td>判师（拜别派师父）</td><td>请教上限 −次数×' + K.learnPerBetrayer + ' 级；同门记仇</td></tr>' +
+        '<tr><td><code>betrayer/&lt;门派&gt;</code></td><td>判师时记下原门派</td><td>该门派的态度</td></tr>' +
+        '<tr><td><code>detach/times</code></td><td>被逐出师门</td><td>留在档案里，部分门派收徒会看</td></tr>' +
+        '</tbody></table></div>') +
+      section('出处', '<p class="muted"><code>' + esc(K.files.apprentice) + '</code>（拜师与判师）、<code>' + esc(K.files.expell) + '</code>（逐出师门）、<code>' + esc(K.files.detach) + '</code>（脱离师门）、<code>' + esc(K.files.skill) + '</code>（<code>skill_expell_penalty</code> 怎么砍武功）、<code>' + esc(K.files.recruit) + '</code>（收徒）。</p>');
+  }
+
   function healPage() {
     const H = D.heal;
     if (! H) return notFound();
@@ -4180,7 +4212,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -5082,13 +5114,13 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
     { label: '江湖', items: [['atlas', '全景图'], ['mount', '车马坐骑'], ['route', '路线规划'], ['place', '哪一带'], ['rooms', '地点'], ['check', '地图纠错'], ['gates', '进不去的地方']] },
-    { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['org', '帮会'], ['tree', '师承'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
+    { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['org', '帮会'], ['tree', '师承'], ['school', '师徒'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
     { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['cmp', '武功对比'], ['meridian', '经脉'], ['gear', '装备'], ['slot', '装备对比'], ['gem', '宝石'], ['make', '配药']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给'], ['sale', '黑市寄售'], ['trade', '买卖']] },
     { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['auto', '挂机'], ['penalty', '通缉悬赏'], ['fuben', '副本'], ['stats', '统计']] },
@@ -5176,6 +5208,7 @@
       case 'fight': html = fightPage(); break;
       case 'train': html = trainPage(); break;
       case 'heal': html = healPage(); break;
+      case 'school': html = schoolPage(); break;
       case 'cmp': html = skillComparePage(key); break;
       case 'changes': html = changesPage(); break;
       case 'jj': html = jjPage(); break;

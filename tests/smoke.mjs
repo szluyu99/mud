@@ -1028,6 +1028,22 @@ async function zjmudExtras(page, ctx) {
     await ctxTr.close();
   }
 
+  // 师徒
+  {
+    const ctxKh = await phone(), pgk = await ctxKh.newPage();
+    const khErr = [];
+    pgk.on('pageerror', (e) => khErr.push(e.message));
+    await pgk.goto(BASE + 'wiki/?g=zjmud#/school', { waitUntil: 'domcontentloaded' });
+    const khOk = await until(pgk, () => /师徒/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const khTxt = await pgk.evaluate(() => document.querySelector('main')?.innerText || '');
+    const khRows = await pgk.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 师徒页写清拜师与判师代价',
+      khOk && khRows >= 3 && /apprentice\|bai/.test(khTxt) && /weiwang = 0/.test(khTxt) && /判师次数×2/.test(khTxt) && /再输一次/.test(khTxt) && !khErr.length, khErr[0] || 'rows=' + khRows);
+    check('zjmud: wiki 师徒页写清被逐出师门会掉什么',
+      /四类武功直接删掉/.test(khTxt) && /砍回 100 级/.test(khTxt) && /激发/.test(khTxt) && /普通百姓/.test(khTxt), '');
+    await ctxKh.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);
