@@ -866,6 +866,22 @@ async function zjmudExtras(page, ctx) {
     await ctxC.close();
   }
 
+  // 排行榜
+  {
+    const ctxT = await phone(), pgt = await ctxT.newPage();
+    const tpErr = [];
+    pgt.on('pageerror', (e) => tpErr.push(e.message));
+    await pgt.goto(BASE + 'wiki/?g=zjmud#/tops', { waitUntil: 'domcontentloaded' });
+    const tpOk = await until(pgt, () => /六个榜/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const tpTxt = await pgt.evaluate(() => document.querySelector('main')?.innerText || '');
+    const tpRows = await pgt.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 排行页写清六个榜和上榜门槛',
+      tpOk && tpRows >= 6 && /修为榜/.test(tpTxt) && /100,000/.test(tpTxt) && /随身带着的钱/.test(tpTxt) && /只有巫师能看/.test(tpTxt) && !tpErr.length, tpErr[0] || 'rows=' + tpRows);
+    check('zjmud: wiki 排行页说明章节更新与清理',
+      /每周一 00:00/.test(tpTxt) && /30 天没登录/.test(tpTxt) && /除以 7/.test(tpTxt) && /data\/topd/.test(tpTxt), '');
+    await ctxT.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

@@ -1385,3 +1385,54 @@ export function autoTable(mudlibDir) {
     },
   };
 }
+
+// 排行榜（tops）：六个榜、各自的上榜门槛、数据什么时候更新。
+export function topsTable(mudlibDir) {
+  const cmd = rd(path.join(mudlibDir, 'cmds/usr/tops.c'));
+  const d = rd(path.join(mudlibDir, 'adm/daemons/topd.c'));
+  const FIELD = { combat_exp: '修为（经验）', per: '容貌', gold: '随身财富', PKS: '杀气', shimen: '本周师门次数', all_pay: '累计充值' };
+  const boards = [];
+  const seen = new Set();
+  for (const m of cmd.matchAll(/"([^"\\\s]+榜):tops ([^"\\\s]+)"/g)) {
+    const type = m[2];
+    if (seen.has(type)) continue;
+    seen.add(type);
+    boards.push({ label: m[1], type });
+  }
+  for (const m of cmd.matchAll(/type=="([^"]+)"/g)) {
+    if (seen.has(m[1])) continue;
+    seen.add(m[1]);
+    boards.push({ label: m[1] + '榜', type: m[1] });
+  }
+  const grab = (seg) => {
+    const m = /query_user\(\s*\$1\s*\+\s*"\/(\w+)"\s*\)\s*>\s*(\d+)/.exec(seg);
+    return m ? { field: m[1], min: Number(m[2]) } : null;
+  };
+  for (const b of boards) {
+    if (b.type !== '修为') {
+      const at = cmd.indexOf('type=="' + b.type + '"');
+      if (at >= 0) {
+        const next = cmd.indexOf('else if', at + 10);
+        const seg = cmd.slice(at, next > 0 ? next : at + 1200);
+        const g = grab(seg);
+        if (g) Object.assign(b, g);
+      }
+    }
+    if (b.field == null) {
+      const last = cmd.lastIndexOf('filter_array');
+      const g = last >= 0 ? grab(cmd.slice(last, last + 400)) : null;
+      if (g) Object.assign(b, g);
+    }
+    b.fieldName = FIELD[b.field] || b.field || '';
+  }
+  const cleanDays = Number((/time\(\)\s*-\s*dbase\[ids\[i\]\]\["last"\]\s*>\s*86400\s*\*\s*(\d+)/.exec(d) || [])[1]) || 30;
+  return {
+    boards,
+    perPage: 10,
+    cleanDays,
+    weekly: /clear_shimen\(\)/.test(d),
+    adminOnly: /你无权查看充值排行/.test(cmd) ? ['充值'] : [],
+    oddity: /all_users\[i\]\s*==\s*"player"/.test(cmd),
+    files: { cmd: '/cmds/usr/tops.c', daemon: '/adm/daemons/topd.c', data: 'data/topd' },
+  };
+}

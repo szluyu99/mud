@@ -2378,6 +2378,33 @@
   }
 
   // ---------- 缺口说明：哪些东西源码里就查不到，为什么 ----------
+  function topsPage() {
+    const T = D.tops;
+    if (!T) return notFound();
+    const ADMIN = new Set(T.adminOnly || []);
+    const LINK = { gold: ['trade', '买卖与货币'], shimen: ['auto', '挂机'], PKS: ['penalty', '通缉悬赏'] };
+    const rows = T.boards.map((b) => {
+      const extra = LINK[b.field] ? link(LINK[b.field][0], b.field, LINK[b.field][1]) : '';
+      return '<tr><td><b>' + esc(b.label) + '</b></td><td>' + esc(b.fieldName || b.field) + '</td><td class="n">' + (b.min ? '要大于 ' + b.min.toLocaleString('en-US') : '') + '</td>' +
+        '<td><code>tops ' + esc(b.type) + '</code>' + (ADMIN.has(b.type) ? ' <span class="muted">（只有巫师能看）</span>' : '') + '</td><td>' + extra + '</td></tr>';
+    }).join('');
+    return '<h2>排行榜（tops）</h2><div class="muted">榜是服务器上按玩家数据排的，百科不存真实名次，只写清楚每个榜按什么排、门槛多少、什么时候更新。</div>' +
+      '<div class="card"><div class="cardt">游戏里怎么看</div><p>输入 <code>tops</code> 会弹出榜单菜单（普通玩家五项，巫师多一个充值榜）；想看某一榜的第二页用 <code>tops 修为 2</code>。每页 10 名。</p></div>' +
+      section('六个榜', '<table class="verify"><thead><tr><th>榜</th><th>按什么排</th><th>上榜门槛</th><th>命令</th><th>相关</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+        '<p class="muted">修为榜的门槛最高，经验不到 10 万根本不会进榜；其它五个榜只要求那个数字大于 10。财富榜数的是<b>随身带着的钱</b>（零钱、银子、金子都按文折算后加总），存在钱庄或银票里的不算。</p>') +
+      section('数据从哪来、什么时候变', '<ul class="plainlist">' +
+        '<li>登录时把角色当前数值写进服务器的 <code>' + esc(T.files.data) + '</code>（<code>' + esc(T.files.daemon) + '</code> 负责存），所以<b>不上线的角色名次会停在最后登录那一刻</b>。</li>' +
+        '<li>' + (T.cleanDays ? T.cleanDays + ' 天没登录的角色会被直接从榜里删掉' : '') + '，再上线会重新排。</li>' +
+        '<li>' + (T.weekly ? '每周一 00:00 把所有人的师门次数清零，所以师门榜比的是「这一周做了多少次」' : '') + '。</li>' +
+        '<li>存盘每 10 秒一次（心跳里按秒数取模），刚变化的数字要等下一次存盘才落到文件里。</li>' +
+        '</ul>') +
+      section('两个要留意的地方', '<ul class="plainlist">' +
+        '<li><b>充值榜只有巫师能看</b>，普通玩家输 <code>tops</code> 的菜单里没有这一项，翻页时给的是「你无权查看」。</li>' +
+        (T.oddity ? '<li><b>师门榜有一个历史遗留</b>：源码里对 id 为 <code>player</code> 的那一条单独除以 7（<code>sort_shimen</code> 里的特例），其它角色按原数排。</li>' : '') +
+        '</ul>') +
+      section('出处', '<p class="muted"><code>' + esc(T.files.cmd) + '</code>（菜单、翻页、各榜排序与门槛）、<code>' + esc(T.files.daemon) + '</code>（写入字段、周一清零、30 天清理）。页面不展示线上真实榜单，也不做「谁最强」的判断。</p>');
+  }
+
   function gapPage() {
     const G = D.gap || {};
     const I = G.items || { total: 0, list: [] };
@@ -3831,7 +3858,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -4733,8 +4760,8 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
@@ -4816,6 +4843,7 @@
       case 'penalty': html = penaltyPage(); break;
       case 'auto': html = autoPage(); break;
       case 'gap': html = gapPage(); break;
+      case 'tops': html = topsPage(); break;
       case 'cmp': html = skillComparePage(key); break;
       case 'changes': html = changesPage(); break;
       case 'jj': html = jjPage(); break;
