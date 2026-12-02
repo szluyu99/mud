@@ -692,6 +692,27 @@ async function zjmudExtras(page, ctx) {
     await ctxP.close();
   }
 
+  // 版本差异：和快照对比 + 数量别塌
+  {
+    const ctxC = await phone(), pgc = await ctxC.newPage();
+    const cgErr = [];
+    pgc.on('pageerror', (e) => cgErr.push(e.message));
+    await pgc.goto(BASE + 'wiki/?g=zjmud#/changes', { waitUntil: 'domcontentloaded' });
+    const cgOk = await until(pgc, () => /版本变化/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const cgTxt = await pgc.evaluate(() => document.querySelector('main')?.innerText || '');
+    const cgNum = (label) => {
+      const m = new RegExp(label + '\\s*([\\d,]+) → ([\\d,]+)').exec(cgTxt);
+      return m ? +m[2].replace(/,/g, '') : 0;
+    };
+    const cgSkills = cgNum('武功'), cgNpcs = cgNum('人物'), cgItems = cgNum('物品'), cgRooms = cgNum('地点');
+    check('zjmud: wiki 版本变化页对着快照给出四类数量',
+      cgOk && cgSkills && cgNpcs && cgItems && cgRooms && /snapshot.json/.test(cgTxt) && /random\(\)/.test(cgTxt) && !cgErr.length,
+      cgErr[0] || [cgSkills, cgNpcs, cgItems, cgRooms].join('/'));
+    check('zjmud: wiki 数据没塌（武功/人物/物品/地点都在线）',
+      cgSkills >= 380 && cgNpcs >= 1350 && cgItems >= 1490 && cgRooms >= 3300, [cgSkills, cgNpcs, cgItems, cgRooms].join('/'));
+    await ctxC.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

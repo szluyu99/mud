@@ -192,10 +192,40 @@ for (const g of GAMES) {
   for (const g of GAMES.filter((x) => x.wiki)) {
     const t0 = Date.now();
     const data = await genWiki({ driverDir, mudlibDir: gameDir(g, 'mudlib'), config: g.config, title: g.title });
+    // 与上一版数据对比（本地有上次的包就用它，否则用仓库里的快照）
+    let base = null;
+    const snapPath = path.join(root, 'web/wiki/snapshot.json');
+    try { base = JSON.parse(fs.readFileSync(path.join(wdir, g.id + '.json'), 'utf8')); } catch {}
+    if (!base) { try { base = JSON.parse(fs.readFileSync(snapPath, 'utf8')); } catch {} }
+    const dataDiff = (prev, cur) => {
+      const out = { base: prev ? (prev.made || '') : '', made: cur.made || '', counts: {}, added: {}, removed: {}, renamed: {} };
+      for (const k of ['skills', 'npcs', 'items', 'rooms']) {
+        const a = (prev && prev[k]) || {}, b = cur[k] || {};
+        const ak = Object.keys(a), bk = Object.keys(b);
+        out.counts[k] = { before: ak.length, after: bk.length };
+        const added = bk.filter((id) => !(id in a));
+        const removed = ak.filter((id) => !(id in b));
+        const renamed = bk.filter((id) => a[id] && a[id].name && b[id].name && a[id].name !== b[id].name && !b[id].rand)
+          .map((id) => ({ id, from: a[id].name, to: b[id].name }));
+        out.added[k] = added.slice(0, 300);
+        out.removed[k] = removed.slice(0, 300);
+        out.renamed[k] = renamed.slice(0, 300);
+        out.counts[k].added = added.length;
+        out.counts[k].removed = removed.length;
+        out.counts[k].renamed = renamed.length;
+        if (k === 'npcs' || k === 'items') {
+          out.randSkipped = out.randSkipped || {};
+          out.randSkipped[k] = bk.filter((id) => b[id] && b[id].rand).length;
+        }
+      }
+      return out;
+    };
+    const diff = dataDiff(base, data);
     // 保留单包给下载/旧版 minimap；百科首屏改用 index + 按需 pack。
     fs.writeFileSync(path.join(wdir, g.id + '.json'), JSON.stringify(data));
     const catalog = { skills: data.skills, npcs: data.npcs, items: data.items };
     const meta = Object.fromEntries(Object.entries(data).filter(([k]) => !['skills', 'npcs', 'items', 'rooms', 'title', 'made'].includes(k)));
+    meta.diff = diff;
     const counts = Object.fromEntries(Object.entries(data).filter(([, v]) => v && typeof v === 'object' && !Array.isArray(v)).map(([k, v]) => [k, Object.keys(v).length]));
     // 首屏先只拿名字（几百 KB），点进具体条目时再拉对应的一份详情（名字相同，后到的覆盖上去）。
     const parts = {};

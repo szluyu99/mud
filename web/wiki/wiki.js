@@ -2114,6 +2114,60 @@
   }
 
   // ---------- 指令手册：188 条玩家命令，用法从源码 @HELP 里抄 ----------
+  function changesPage() {
+    const F = D.diff;
+    if (!F || !F.counts) return '<h2>版本变化</h2><p class="muted">这版数据里没带差异报告（构建时没找到上一版数据或快照）。</p>';
+    const KN = { skills: '武功', npcs: '人物', items: '物品', rooms: '地点' };
+    const n2 = (x) => Number(x).toLocaleString('en-US');
+    const when = (s) => {
+      const t = Date.parse(s);
+      if (isNaN(t)) return s || '—';
+      const d = new Date(t);
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    };
+    const delta = (x) => (x > 0 ? '<b class="up">+' + n2(x) + '</b>' : x < 0 ? '<b class="down">−' + n2(-x) + '</b>' : '<span class="muted">没变</span>');
+
+    let total = 0;
+    h0: for (const k of Object.keys(KN)) {
+      const c = F.counts[k];
+      if (!c) continue;
+      total += c.added + c.removed + c.renamed;
+    }
+
+    let h = '<h2>版本变化</h2><div class="muted">这一版的数据（' + esc(when(F.made)) + '）和上一版（' + esc(when(F.base) || '仓库快照') + '）比，多了什么、少了什么、哪些改了名。构建时把上一版的包留在 <code>site/wiki/zjmud.json</code> 就能对比；CI 里没有上一版，因此对着仓库里的 <code>web/wiki/snapshot.json</code> 比。</div>';
+
+    h += section('四类条目的数量',
+      '<table class="verify"><tbody>' +
+      Object.keys(KN).filter((k) => F.counts[k]).map((k) => {
+        const c = F.counts[k];
+        return '<tr><td class="n">' + KN[k] + '</td><td>' + n2(c.before) + ' → ' + n2(c.after) + '（' + delta(c.after - c.before) + '）' +
+          '<span class="muted">　新增 ' + n2(c.added) + '　删除 ' + n2(c.removed) + '　改名 ' + n2(c.renamed) + '</span></td></tr>';
+      }).join('') +
+      '</tbody></table>' +
+      (F.randSkipped ? '<p class="muted">另外有 ' + n2(F.randSkipped.npcs || 0) + ' 个人物、' + n2(F.randSkipped.items || 0) + ' 件物品的名字是源码里用 <code>random()</code> 现取的（镖师、秘籍簿、碎宝石之类），每次构建都可能不同，改名对比里直接跳过它们。</p>' : ''));
+
+    if (!total) {
+      h += section('明细', '<p class="muted">这一版和上一版完全一样：没有新增、删除或改名的条目。</p>');
+    } else {
+      for (const k of Object.keys(KN)) {
+        const c = F.counts[k];
+        if (!c || !(c.added + c.removed + c.renamed)) continue;
+        const rows = [];
+        for (const id of (F.added[k] || [])) rows.push('<tr><td class="n up">新增</td><td>' + esc(id) + '</td><td></td></tr>');
+        for (const id of (F.removed[k] || [])) rows.push('<tr><td class="n down">删除</td><td>' + esc(id) + '</td><td></td></tr>');
+        for (const r of (F.renamed[k] || [])) rows.push('<tr><td class="n">改名</td><td>' + esc(r.id) + '</td><td>' + esc(r.from) + ' → ' + esc(r.to) + '</td></tr>');
+        const more = (c.added + c.removed + c.renamed) - rows.length;
+        h += section(KN[k] + '的明细', '<table class="verify"><tbody>' + rows.join('') + '</tbody></table>' +
+          (more > 0 ? '<p class="muted">还有 ' + n2(more) + ' 条没列出来（每类最多列 300 条）。</p>' : ''));
+      }
+    }
+
+    h += section('这些变化怎么看',
+      '<p class="muted">数据是每次构建从 mudlib 源码里重新抽的：源码里改了数字、加了 NPC、删了房间，这里就会出现对应的一行。看「删除」这一列最有用——mudlib 里删除或改名一个文件，旧链接就会失效，这时该在 <code>#/verify</code> 里补一条实测，或者确认它确实下线了。</p>');
+
+    return h;
+  }
+
   function penaltyPage() {
     const P = D.penalty;
     if (!P || !P.pk) return '<h2>通缉与悬赏</h2><p class="muted">这版数据里没解析到通缉规则。</p>';
@@ -3611,7 +3665,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty'];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -4496,8 +4550,8 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
@@ -4506,7 +4560,7 @@
     { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['meridian', '经脉'], ['gear', '装备'], ['slot', '装备对比'], ['gem', '宝石'], ['make', '配药']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给'], ['trade', '买卖']] },
     { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['penalty', '通缉悬赏'], ['fuben', '副本'], ['stats', '统计']] },
-    { label: '资料', items: [['start', '新手指引'], ['rules', '规则'], ['verify', '实测'], ['help', '帮助'], ['cmd', '指令'], ['about', '关于']] },
+    { label: '资料', items: [['start', '新手指引'], ['rules', '规则'], ['verify', '实测'], ['changes', '版本变化'], ['help', '帮助'], ['cmd', '指令'], ['about', '关于']] },
   ];
   let TABS_CUR = '';
   const TAB_OF = { skill: 'skills', fam: 'fams', npc: 'npcs', item: 'items', room: 'rooms', region: 'rooms' };
@@ -4577,6 +4631,7 @@
       case 'forge': html = forgePage(); break;
       case 'mount': html = mountPage(); break;
       case 'penalty': html = penaltyPage(); break;
+      case 'changes': html = changesPage(); break;
       case 'jj': html = jjPage(); break;
       case 'tree': html = key ? treePage(key) : treeIndex(); break;
       case 'quest': html = questPage(); break;

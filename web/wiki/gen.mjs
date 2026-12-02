@@ -554,7 +554,14 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   const randName = (f) => {
     if (randCache.has(f)) return randCache.get(f);
     let v = 0;
-    try { v = /generate_cn_name\s*\(/.test(fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8')) ? 1 : 0; } catch (e) { v = 0; }
+    try {
+      const src = fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8');
+      v = /generate_cn_name\s*\(/.test(src) ||
+          /set_name\(\s*[a-zA-Z_][\w]*\s*,/.test(src) ||
+          /set_name\([^;]{0,160}random\s*\(/.test(src) ||
+          /random\s*\([\s\S]{0,600}?set_name\s*\(/.test(src) ||
+          !/set_name\s*\(/.test(src) ? 1 : 0;
+    } catch (e) { v = 0; }
     randCache.set(f, v);
     return v;
   };
@@ -586,7 +593,7 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     const f = norm(it.f);
     const book = it.skill && typeof it.skill === 'object' && typeof it.skill.name === 'string' ? it.skill : null;
     items[f] = {
-      name: plain(it.name), unit: plain(it.unit), value: num(it.value), w: num(it.w), long: plain(it.long),
+      name: plain(it.name), rand: randName(f), unit: plain(it.unit), value: num(it.value), w: num(it.w), long: plain(it.long),
       book: book ? { s: book.name, min: num(book.min_skill), max: num(book.max_skill), exp: num(book.exp_required) } : null,
       wp: it.wp && typeof it.wp === 'object' ? it.wp : null, ap: it.ap && typeof it.ap === 'object' ? it.ap : null,
       // dmg/arm = 武器伤害区间、防具防御区间（面板排名用）
