@@ -465,6 +465,19 @@ async function zjmudExtras(page, ctx) {
   const askGuideTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
   check('zjmud: wiki 任务向导 aggregates NPC questions and next steps', askGuideOk && /目标关键词/.test(askGuideTxt) && (await p2.evaluate(() => document.querySelectorAll('main table.decision tbody tr').length)) >= 1, askGuideTxt.replace(/\s+/g, ' ').slice(0, 140));
 
+  // 阶段2：任务规划把目标拆成能照着做的几步
+  await p2.evaluate(() => { location.hash = '#/plan/九阴真经'; });
+  const taskOk = await until(p2, () => /任务规划/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const taskTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
+  check('zjmud: wiki 任务规划 turns a goal into steps with commands', taskOk && (await p2.evaluate(() => document.querySelectorAll('main li.pstep').length)) >= 1 &&
+    /问|拜|买|打倒|捡/.test(taskTxt) && (await p2.evaluate(() => !!document.querySelector('main [data-copy], main .pw'))), taskTxt.replace(/\s+/g, ' ').slice(0, 160));
+  await p2.evaluate(() => { location.hash = '#/plan/绣花鞋'; });
+  const pl2 = await until(p2, () => /问话线索/.test(document.querySelector('main')?.innerText || ''), 8000);
+  check('zjmud: wiki 任务规划 finds the NPC who asks about a sourceless item', pl2, '');
+  await p2.evaluate(() => { location.hash = '#/plan/九阳神功'; });
+  const pl3 = await until(p2, () => /拜/.test(document.querySelector('main')?.innerText || ''), 8000);
+  check('zjmud: wiki 任务规划 explains how to learn a skill', pl3 && (await p2.evaluate(() => document.querySelectorAll('main li.pstep').length)) >= 2, '');
+
   // C3：统计页的完整度看板
   await p2.evaluate(() => { location.hash = '#/stats'; });
   const bdOk = await until(p2, () => /完整度/.test(document.querySelector('main')?.innerText || ''), 8000);

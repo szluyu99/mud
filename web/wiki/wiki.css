@@ -527,3 +527,11 @@ table.verify code { white-space: pre-wrap; }
 .stats span.plain { color: var(--fg-dim); font-size: 12px; }
 table.verify td.ev { max-width: 34em; color: var(--fg-soft); font-size: 12px; line-height: 1.6; word-break: break-word; }
 table.verify td code { font-size: 11px; }
+
+/* 任务规划：一个目标拆成能照着做的几步 */
+ol.plan { list-style: none; margin: 10px 0; padding: 0; counter-reset: pstep; }
+li.pstep { margin: 0 0 10px; padding: 10px 12px; background: var(--bg-card); border: 1px solid var(--line2); border-left: 3px solid var(--accent); border-radius: var(--r-sm); }
+li.pstep .ph { display: flex; gap: 8px; justify-content: space-between; align-items: baseline; }
+li.pstep .pw, li.pstep .pn, li.pstep .pc { margin-top: 4px; font-size: 14px; line-height: 1.7; }
+li.pstep .pn { color: var(--gold); }
+li.pstep .pc { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

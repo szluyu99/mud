@@ -716,6 +716,144 @@
       (rows ? '<div class="tw"><table class="decision"><thead><tr><th>谁</th><th>问什么/做什么</th><th>前提与结果</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '');
   }
 
+
+  // ---------- 任务规划：一个目标，拆成能照着做的几步 ----------
+  // 输入物品名或武功名，回答三件事：它从哪来、去那儿之前还差什么、每一步敲什么命令。
+  // 依赖分层：先列「要先去拿的前置」，再列目标本身；每步都给出房间和一条能复制的命令。
+  function planSourcesOfItem(f) {
+    const i = D.items[f];
+    if (!i) return [];
+    const out = [];
+    const push = (o) => { if (o.npc && !(D.npcs[o.npc] || {}).at) return; out.push(o); };
+    for (const n of i.sold || []) push({ k: 'buy', npc: n });
+    for (const n of i.carried || []) push({ k: 'carry', npc: n });
+    for (const n of i.drop || []) push({ k: 'kill', npc: n });
+    for (const r of i.found || []) push({ k: 'room', room: r });
+    for (const [f2, j] of Object.entries(D.items)) if (f2 !== f && (j.inner || []).includes(f)) push({ k: 'inner', container: f2 });
+    for (const [k, r, t] of i.orig || []) {
+      if (k === 'story' || k === 'quest' || k === 'box' || k === 'fuben' || k === 'npc') push({ k, ref: r, t });
+    }
+    return out;
+  }
+  // 某件物品的剧情来源：谁在哪个剧情里给
+  function planGivers(f) {
+    const out = [];
+    for (const [nf, n] of Object.entries(D.npcs)) {
+      for (const st of n.story || []) if ((st.gifts || []).includes(f)) out.push({ npc: nf, st, via: 'story' });
+      for (const e of n.qa || []) if ((e.give || []).includes(f)) out.push({ npc: nf, st: { cond: e.cond || [], say: e.ans || [], gifts: [f] }, via: 'ask', topic: e.k });
+    }
+    return out;
+  }
+  const PLAN_KIND = { buy: '买', carry: '身上有', kill: '打倒他掉', room: '地上捡', inner: '装在别的东西里', story: '剧情给', quest: '任务奖励', box: '宝箱里开', fuben: '副本掉落', npc: 'NPC 给' };
+  function planStepHtml(step, idx) {
+    return '<li class="pstep"><div class="ph"><b>' + idx + '. ' + esc(step.title) + '</b><span class="conf ' + (step.hard ? 'mid' : 'ok') + '">' + esc(step.kindLabel || '') + '</span></div>' +
+      (step.where ? '<div class="pw">在哪：' + step.where + '</div>' : '') +
+      (step.need && step.need.length ? '<div class="pn">前提：' + step.need.map((x) => condHtml(x)).join('、') + '</div>' : '') +
+      (step.cmd ? '<div class="pc"><code>' + esc(step.cmd) + '</code>' + (step.cmdBtn || '') + '</div>' : '') +
+      (step.note ? '<div class="muted">' + esc(step.note) + '</div>' : '') + '</li>';
+  }
+  function planPage(q) {
+    const key = String(q || '').trim();
+    const form = '<form id="plan-form" class="routeform"><label>我想要 <input id="plan-q" type="search" value="' + esc(key) + '" placeholder="物品或武功名，例如：绣花鞋、九阴真经、玄铁剑" autofocus></label><button class="btn">怎么拿</button></form>';
+    const head = '<h2>任务规划</h2><div class="muted">输入一件东西或一门武功，把它拆成「先去哪儿、说什么、还差什么」的几步。依赖按「先拿这个，才能拿那个」分层；有游戏开着时，前提会按你的角色逐条打勾。</div>';
+    if (!key) {
+      const hot = ['绣花鞋', '九阴真经', '玄铁剑', '叫化鸡', '倚天剑'].filter((x) => Object.values(D.items).some((i) => i.name === x));
+      return head + form + (hot.length ? '<div class="note">试试：' + hot.map((x) => '<a class="tag" href="#/plan/' + enc(x) + '">' + esc(x) + '</a>').join('') + '</div>' : '');
+    }
+    // 先认东西：物品名 / 物品名的一部分 / 武功名
+    const lk = key.toLowerCase();
+    const rank = (nm, id) => (nm === key ? 0 : nm.indexOf(key) === 0 ? 1 : nm.indexOf(key) > 0 ? 2 : id.toLowerCase().indexOf(lk) >= 0 ? 3 : 9);
+    const items = Object.entries(D.items).filter(([f, i]) => rank(i.name, f) < 9).sort((a, b) => rank(a[1].name, a[0]) - rank(b[1].name, b[0]));
+    const skills = Object.entries(D.skills).filter(([id, s]) => rank(s.name, id) < 9).sort((a, b) => rank(a[1].name, a[0]) - rank(b[1].name, b[0]));
+    if (items.length && skills.length && rank(skills[0][1].name, skills[0][0]) < rank(items[0][1].name, items[0][0])) skills.length = 0;
+    if (!items.length && !skills.length) {
+      return head + form + '<div class="note">没有叫「' + esc(key) + '」的东西。换成游戏里显示的名字试试，或者去<a href="#/items">物品</a>、<a href="#/skills">武功</a>里找。</div>';
+    }
+    const target = items[0];
+    if (target) {
+      const f = target[0], i = target[1];
+      const srcs = planSourcesOfItem(f), givers = planGivers(f);
+      const steps = [];
+      // 前置：剧情要你带别的东西来，那件东西先单独成一步
+      const pre = [];
+      for (const g of givers) for (const c of g.st.cond || []) {
+        const m = String(c).match(/「([^」]+)」|需要\s*([^\s、，]+)/);
+        if (!m) continue;
+        const nm = (m[1] || m[2] || '').trim();
+        const hit = Object.entries(D.items).find(([, v]) => v.name === nm);
+        if (hit && hit[0] !== f) pre.push({ f: hit[0], who: g.npc, why: String(c) });
+      }
+      let idx = 1;
+      for (const p2 of pre.slice(0, 4)) {
+        const n = D.npcs[p2.who] || {};
+        steps.push({ title: '先拿到' + D.items[p2.f].name, kindLabel: '前置', where: n.at && n.at[0] ? roomLink(n.at[0]) : '',
+          cmd: n.at && n.at[0] ? 'goto ' + n.at[0] : '', cmdBtn: n.at && n.at[0] ? goBtn(n.at[0], '去') : '',
+          note: '带着它去找' + (n.name || p2.who) + '：' + String(p2.why).slice(0, 40), need: [] });
+        idx++;
+      }
+      for (const g of givers.slice(0, 3)) {
+        const n = D.npcs[g.npc] || {};
+        const at = n.at && n.at[0];
+        steps.push({ title: g.via === 'ask' ? '问' + (n.name || g.npc) + '「' + g.topic + '」' : '找' + (n.name || g.npc) + '走这条剧情',
+          kindLabel: g.via === 'ask' ? '问话' : PLAN_KIND.story, where: at ? roomLink(at) : '位置不固定',
+          cmd: at ? 'goto ' + at + (g.via === 'ask' ? '\nask ' + (n.id || '') + ' about ' + g.topic : '') : '', cmdBtn: at ? goBtn(at, '去') : '',
+          need: (g.st.cond || []).slice(0, 5), note: g.via === 'ask' ? '把该带的带上，问完他会给你' : '完整线索见人物页的「剧情线」', hard: 1 });
+        idx++;
+      }
+      for (const s2 of srcs.slice(0, 6)) {
+        if (s2.ref && D.npcs[s2.ref]) { const n2 = D.npcs[s2.ref], a2 = n2.at && n2.at[0];
+          steps.push({ title: (n2.name || s2.ref) + '：' + (PLAN_KIND[s2.k] || s2.k), kindLabel: PLAN_KIND[s2.k] || s2.k, where: a2 ? roomLink(a2) : '位置不固定',
+            cmd: a2 ? 'goto ' + a2 : '', cmdBtn: a2 ? goBtn(a2, '去') : '', hard: 1 }); idx++; continue; }
+        if (s2.ref && D.rooms[s2.ref]) { steps.push({ title: '去' + roomName(s2.ref) + '看看', kindLabel: PLAN_KIND[s2.k] || s2.k, where: roomLink(s2.ref),
+            cmd: 'goto ' + s2.ref, cmdBtn: goBtn(s2.ref, '去'), hard: 1 }); idx++; continue; }
+        const n = s2.npc ? D.npcs[s2.npc] : null;
+        const at = n && n.at && n.at[0];
+        if (s2.k === 'room') {
+          steps.push({ title: '去' + roomName(s2.room) + '捡', kindLabel: PLAN_KIND.room, where: roomLink(s2.room), cmd: 'goto ' + s2.room, cmdBtn: goBtn(s2.room, '去'), note: '地上就摆着（get ' + (i.id || i.name) + '）' });
+        } else if (s2.k === 'inner') {
+          steps.push({ title: '先弄到' + D.items[s2.container].name + '，打开它', kindLabel: PLAN_KIND.inner, where: D.items[s2.container].found && D.items[s2.container].found[0] ? roomLink(D.items[s2.container].found[0]) : '', note: '容器里能开出这件东西', need: [] });
+        } else if (s2.k === 'carry' || s2.k === 'drop' || s2.k === 'buy') {
+          const verb = s2.k === 'buy' ? '买' : s2.k === 'carry' ? '身上带着，打倒他拿' : '倒下会掉';
+          steps.push({ title: (n ? n.name : s2.npc) + '：' + verb, kindLabel: PLAN_KIND[s2.k], where: at ? roomLink(at) : '位置不固定',
+            cmd: at ? 'goto ' + at : '', cmdBtn: at ? goBtn(at, '去') : '', hard: s2.k !== 'buy' });
+        } else {
+          steps.push({ title: '从' + (s2.t || String(s2.ref).split('/').pop()) + '里拿', kindLabel: PLAN_KIND[s2.k] || s2.k, where: esc(s2.ref), note: '源码里这件东西出现在这里，具体条件看对应文件或人物页', hard: 1 });
+        }
+        idx++;
+      }
+      // 没人卖、没人掉，但有人会问起它：这通常就是任务的入口
+      const names = [i.name, ...(i.id && i.id.length ? i.id : [])].filter(Boolean);
+      const askers = [];
+      for (const [nf, n] of Object.entries(D.npcs)) for (const e of n.qa || []) if (names.includes(e.k)) askers.push({ nf, n, e });
+      for (const a2 of askers.slice(0, 4)) {
+        const at = a2.n.at && a2.n.at[0];
+        steps.push({ title: '问' + a2.n.name + '「' + a2.e.k + '」', kindLabel: '问话线索', where: at ? roomLink(at) : '位置不固定',
+          cmd: at ? 'goto ' + at + '\nask ' + (a2.n.id || '') + ' about ' + a2.e.k : '', cmdBtn: at ? goBtn(at, '去') : '',
+          need: (a2.e.cond || []).slice(0, 4), note: (a2.e.a || (a2.e.ans || [])[0] || '').replace(/\$[Nn]/g, '你').slice(0, 60), hard: 1 });
+      }
+      if (!steps.length) steps.push({ title: '资料里没有写它从哪来', kindLabel: '缺口', note: '全库反查也没有地方产生它，多半是改版残留（见物品页的「从哪来」）。' });
+      // 一键复制：只拼能直接 goto 的那些
+      const seq = steps.map((x) => x.cmd).filter(Boolean);
+      return head + form + '<h3>' + esc(i.name) + '</h3>' + kv([['类型', itemKind(i) || '物品'], ['价格', i.value ? money(i.value) : ''], ['从哪来', srcs.length ? srcs.map((x) => PLAN_KIND[x.k] || x.k).join('、') : '资料里没写']]) +
+        '<ol class="plan">' + steps.map((x, n2) => planStepHtml(x, n2 + 1)).join('') + '</ol>' +
+        (seq.length > 1 ? '<p class="muted">能直接走的命令（复制到游戏里逐条发）：</p><div class="routecmd"><code>' + esc(seq.join('\n')) + '</code><button class="btn" data-copy>复制</button></div>' : '') +
+        '<p class="muted"><a class="btn" href="#/item/' + enc(f) + '">看这件东西的完整页 →</a> <a class="btn" href="#/ask/' + enc(key) + '">看相关问话 →</a></p>';
+    }
+    const [sid, sk] = skills[0];
+    const teach = (sk.teach || []).map(([nf, lv]) => ({ nf, lv, n: D.npcs[nf] })).filter((x) => x.n && x.n.at[0]).sort((a, b) => b.lv - a.lv);
+    const steps = [];
+    for (const t2 of teach.slice(0, 4)) {
+      const req = ((t2.n.rc && t2.n.rc.req) || []).map((r) => r.t).filter(Boolean);
+      steps.push({ title: '拜' + t2.n.name + '（教到 ' + t2.lv + ' 级）', kindLabel: '拜师', where: roomLink(t2.n.at[0]),
+        cmd: 'goto ' + t2.n.at[0], cmdBtn: goBtn(t2.n.at[0], '去'), need: req, note: '到地方发 apprentice ' + (t2.n.id || '') });
+    }
+    for (const b of (sk.books || []).slice(0, 3)) steps.push({ title: '读「' + D.items[b].name + '」', kindLabel: '秘籍', where: D.items[b].sold[0] ? npcName(D.items[b].sold[0]) + ' 有卖' : D.items[b].found[0] ? roomLink(D.items[b].found[0]) : '', note: D.items[b].book ? D.items[b].book.min + ' → ' + D.items[b].book.max + ' 级' : '' });
+    if (!steps.length) steps.push({ title: '没人教、也没秘籍', kindLabel: '缺口', note: (sk.orig && SK_WHY[sk.orig.why] ? SK_WHY[sk.orig.why][0] + '：' + SK_WHY[sk.orig.why][1] : '资料里没写怎么学。') });
+    return head + form + '<h3>' + esc(sk.name) + '</h3>' + kv([['类型', TYPE[sk.type] || sk.type], ['能当', (sk.enable || []).map(skName).join('、')]]) +
+      '<ol class="plan">' + steps.map((x, n2) => planStepHtml(x, n2 + 1)).join('') + '</ol>' +
+      '<p class="muted"><a class="btn" href="#/skill/' + enc(sid) + '">看这门武功的完整页 →</a></p>';
+  }
+
   function npc(f) {
     const n = D.npcs[f];
     if (!n) return notFound();
@@ -3310,10 +3448,10 @@
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
     story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导' };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
-    { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['me', '我的角色']] },
+    { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
     { label: '江湖', items: [['atlas', '全景图'], ['route', '路线规划'], ['place', '哪一带'], ['rooms', '地点'], ['check', '地图纠错'], ['gates', '进不去的地方']] },
     { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['tree', '师承'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
     { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['gear', '装备'], ['slot', '装备对比'], ['make', '配药']] },
@@ -3368,6 +3506,7 @@
       case 'rules': html = rulesPage(); break;
       case 'verify': html = verifyPage(prm.get('f') || ''); break;
       case 'ask': html = askDecisionPage(key); break;
+      case 'plan': html = planPage(key); break;
       case 'shops': html = key ? shopsPage(key, page) : shopsPage('', page); break;
       case 'learn': html = key ? learnFam(key) : learnPage(''); break;
       case 'learnskill': html = learnPage(key); break;
@@ -3558,6 +3697,8 @@
     main.addEventListener('submit', (e) => {
       const ask = e.target.closest('#ask-go-form');
       if (ask) { e.preventDefault(); location.hash = '#/ask/' + enc(ask.querySelector('#ask-go-q')?.value || ''); return; }
+      const plan = e.target.closest('#plan-form');
+      if (plan) { e.preventDefault(); location.hash = '#/plan/' + enc(plan.querySelector('#plan-q')?.value || ''); return; }
       const form = e.target.closest('#route-form');
       if (!form) return;
       e.preventDefault(); const a = form.querySelector('#route-from')?.value || '', b = form.querySelector('#route-to')?.value || '';
