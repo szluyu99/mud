@@ -1228,12 +1228,31 @@
     const V = D.verify;
     if (!V) return '<h2>实测记录</h2><p class="muted">这版数据还没有实测记录。</p>';
     const pass = V.items.filter((x) => x.status === 'pass').length;
+    const groups = {};
+    for (const x of V.items) (groups[x.kind] = groups[x.kind] || []).push(x);
+    const order = ['房间', '人物', '问话', '飞行', '路线', '路线门槛', '拜师条件', '物品来源'];
+    const kinds = order.filter((k) => groups[k]).concat(Object.keys(groups).filter((k) => order.indexOf(k) < 0));
+    const rows = V.items.filter((x) => !filter || x.status === filter);
+    const skipped = V.skipped || [];
     return '<h2>实测记录</h2><div class="muted">' + esc(V.method) + '</div>' +
-      '<div class="stats"><a href="#/verify?f=pass"><b>' + pass + '</b><span>通过</span></a><a href="#/verify?f=partial"><b>' + (V.items.length - pass) + '</b><span>部分核对</span></a><a href="#/verify"><b>' + V.items.length + '</b><span>记录</span></a></div>' +
+      '<div class="stats">' +
+      '<a href="#/verify?f=pass"><b>' + pass + '</b><span>实测通过</span></a>' +
+      '<a href="#/verify?f=partial"><b>' + (V.items.length - pass) + '</b><span>部分核对</span></a>' +
+      '<a href="#/verify"><b>' + V.items.length + '</b><span>记录</span></a>' +
+      '<b class="plain">' + (skipped.length) + '</b><span class="plain">没跑起来</span>' +
+      '<b class="plain">' + ((V.diffs || []).length) + '</b><span class="plain">与资料不一致</span>' +
+      '</div>' +
+      '<div class="muted">按类别：' + kinds.map((k) => esc(k) + ' ' + groups[k].filter((x) => x.status === 'pass').length + '/' + groups[k].length).join(' · ') + '</div>' +
+      ((V.diffs || []).length ? section('与资料不一致（实测到的和百科写的不一样，值得改）', '<table class="verify"><thead><tr><th>类别</th><th>目标</th><th>资料里写的</th><th>实际看到</th></tr></thead><tbody>' +
+        V.diffs.map((d) => '<tr><td>' + esc(d.kind) + '</td><td><b>' + esc(d.target) + '</b></td><td>' + esc(d.wiki) + '</td><td>' + esc(d.real) + '</td></tr>').join('') + '</tbody></table>') : '') +
       '<table class="verify"><thead><tr><th>类别</th><th>目标</th><th>结果</th><th>命令/核对方式</th><th>证据</th></tr></thead><tbody>' +
-      V.items.filter((x) => !filter || x.status === filter).map((x) => '<tr><td>' + esc(x.kind) + '</td><td><b>' + esc(x.target) + '</b></td><td><span class="conf ' + (x.status === 'pass' ? 'ok' : 'mid') + '">' + (x.status === 'pass' ? '实测通过' : '部分核对') + '</span></td><td><code>' + esc(x.command) + '</code><br><span class="muted">' + esc(x.source) + '</span></td><td>' + esc(x.evidence) + '</td></tr>').join('') +
-      '</tbody></table><p class="muted">“部分核对”不是失败：它明确哪些只是源码反查，没有把静态结论冒充成逐件实测。</p>';
+      rows.map((x) => '<tr><td>' + esc(x.kind) + '</td><td><b>' + esc(x.target) + '</b></td><td><span class="conf ' + (x.status === 'pass' ? 'ok' : 'mid') + '">' + (x.status === 'pass' ? '实测通过' : '部分核对') + '</span></td><td><code>' + esc(x.command) + '</code><br><span class="muted">' + esc(x.source) + '</span></td><td class="ev">' + esc(x.evidence) + '</td></tr>').join('') +
+      '</tbody></table>' +
+      (skipped.length ? section('这次没跑起来（不计入通过率）', '<table class="verify"><thead><tr><th>类别</th><th>目标</th><th>为什么</th></tr></thead><tbody>' +
+        skipped.map((x) => '<tr><td>' + esc(x.kind) + '</td><td>' + esc(x.target) + '</td><td class="ev">' + esc(x.why) + '</td></tr>').join('') + '</tbody></table>') : '') +
+      '<p class="muted">“部分核对”不是失败：它明确哪些只是源码反查，没有把静态结论冒充成逐件实测。复跑：<code>node tools/wiki-verify.mjs</code>。</p>';
   }
+
 
   // ---------- 规则（rules.json，源码读出来的公式） ----------
   function rulesPage() {

@@ -521,3 +521,9 @@ table.verify code { white-space: pre-wrap; }
 .decision td:first-child { white-space:nowrap; }
 .sorts { font-size:13px; color:var(--fg-dim); margin:7px 0; }
 .sorts a { color:var(--accent); }
+
+/* 实测页：通过/部分/没跑起来 */
+.stats b.plain, .stats span.plain { display: inline-block; }
+.stats span.plain { color: var(--fg-dim); font-size: 12px; }
+table.verify td.ev { max-width: 34em; color: var(--fg-soft); font-size: 12px; line-height: 1.6; word-break: break-word; }
+table.verify td code { font-size: 11px; }

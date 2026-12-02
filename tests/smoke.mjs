@@ -455,6 +455,9 @@ async function zjmudExtras(page, ctx) {
   const vrTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
   check('zjmud: wiki 实测 page separates pass and partial evidence', vrOk && /实测通过/.test(vrTxt) && /部分核对/.test(vrTxt) &&
     (await p2.evaluate(() => document.querySelectorAll('main table.verify tbody tr').length)) >= 8, vrTxt.replace(/\s+/g, ' ').slice(0, 160));
+  // 自动回归的记录要真的把「哪类跑了几条、哪条没跑起来」写出来，而不是只堆一张大表
+  check('zjmud: wiki 实测 page reports per-kind pass rate and skipped runs',
+    /按类别：/.test(vrTxt) && /没跑起来/.test(vrTxt) && /\d+\/\d+/.test(vrTxt), vrTxt.replace(/\s+/g, ' ').slice(0, 160));
 
   // D1：任务向导聚合问话、前提和下一步
   await p2.evaluate(() => { location.hash = '#/ask/剑'; });
