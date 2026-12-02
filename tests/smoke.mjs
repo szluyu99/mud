@@ -882,6 +882,22 @@ async function zjmudExtras(page, ctx) {
     await ctxT.close();
   }
 
+  // 黑市寄售
+  {
+    const ctxS = await phone(), pgs = await ctxS.newPage();
+    const slErr = [];
+    pgs.on('pageerror', (e) => slErr.push(e.message));
+    await pgs.goto(BASE + 'wiki/?g=zjmud#/sale', { waitUntil: 'domcontentloaded' });
+    const slOk = await until(pgs, () => /五条命令/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const slTxt = await pgs.evaluate(() => document.querySelector('main')?.innerText || '');
+    const slRows = await pgs.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 寄售页写清托管费、抽成、上限与返还',
+      slOk && slRows >= 7 && /1 两黄金/.test(slTxt) && /一成/.test(slTxt) && /100 件/.test(slTxt) && /24 小时/.test(slTxt) && /900,000/.test(slTxt) && !slErr.length, slErr[0] || 'rows=' + slRows);
+    check('zjmud: wiki 寄售页列出不能挂的东西与离线坑',
+      /绑定的东西/.test(slTxt) && /无价宝/.test(slTxt) && /卖家不在线就一直挂着/.test(slTxt) && /saled\.c/.test(slTxt), '');
+    await ctxS.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

@@ -1436,3 +1436,32 @@ export function topsTable(mudlibDir) {
     files: { cmd: '/cmds/usr/tops.c', daemon: '/adm/daemons/topd.c', data: 'data/topd' },
   };
 }
+
+// 黑市寄售（SALE_D）：托管费、手续费、标价范围、24 小时返还。
+export function saleTable(mudlibDir) {
+  const src = rd(path.join(mudlibDir, 'adm/daemons/saled.c'));
+  const room = rd(path.join(mudlibDir, 'd/city/heishi.c'));
+  const num = (re, d) => { const m = re.exec(src); return m ? Number(m[1]) : d; };
+  const heart = num(/set_heart_beat\(\s*(\d+)\s*\)/, 10);
+  const expire = num(/time\(\)\s*-\s*stime\s*\)\s*>\s*(\d+)/, 86400);
+  return {
+    room: '/d/city/heishi',
+    roomShort: (/"short"\s*:\s*"([^"]+)"/.exec(room) || [])[1] || '黑市',
+    tax: num(/#define\s+TAX\s+(\d+)/, 10),
+    maxObs: num(/#define\s+MAX_OBS\s+(\d+)/, 100),
+    fee: num(/player_pay\(\s*me\s*,\s*(\d+)\s*\)/, 10000),
+    minValue: num(/value\s*<\s*(\d+)\s*\)\s*return\s*"最少标价/, 2),
+    maxValue: num(/value\s*>\s*(\d+)\s*\)\s*return\s*"最多标价/, 9999),
+    expireHours: Math.round(expire / 3600),
+    perPage: 10,
+    heart,
+    cmds: [
+      { id: 'jishou', label: '寄售', usage: 'jishou <物品>', note: '选金币或元宝标价，付托管费后东西放进黑市' },
+      { id: 'jylist', label: '看货', usage: 'jylist <类型> <页>', note: '类型可以是 全部 / 武器 / 防具 / 杂货 / 名称 xxx / mine' },
+      { id: 'jychakan', label: '看细节', usage: 'jychakan <编号>', note: '看这件货的属性，自己寄的会给出撤销入口' },
+      { id: 'jybuy', label: '买', usage: 'jybuy <编号>', note: '金币货扣现金和银票，元宝货扣元宝' },
+      { id: 'quhui', label: '取回', usage: 'quhui <编号>', note: '只对自己寄售的货有效' },
+    ],
+    blocked: ['绑定的东西（有 owner）', '写着 no_give / no_sell 的东西', 'unique 的无价宝', '活物', '不是克隆件的东西'],
+  };
+}
