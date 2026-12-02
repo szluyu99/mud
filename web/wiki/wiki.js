@@ -2378,6 +2378,33 @@
   }
 
   // ---------- 缺口说明：哪些东西源码里就查不到，为什么 ----------
+  function swearPage() {
+    const W = D.swear;
+    if (!W) return notFound();
+    return '<h2>结义</h2><div class="muted">结拜兄弟是玩家之间的私人约定，靠两个命令完成：一个人提议，另一个人答应。称呼、上限、散伙的代价都写在源码里。<br>这和帮会那套「<code>team swear</code>」不是一回事：那个是把队伍结成同盟，不产生兄弟关系。</div>' +
+      section('怎么结', '<ol class="plainlist">' +
+        '<li>两个人<b>站在同一个房间</b>，由一个人输入 <code>swear with &lt;对方的 id&gt;</code>。</li>' +
+        '<li>对方屏幕上会出现「' + '答应(right)还是不答应(refuse)' + '」，打 <code>right</code> 就算结拜，打 <code>refuse</code> 就作罢。</li>' +
+        '<li>成功时两个人一起磕头发誓，全服会看到一条传闻；之后用 <code>brothers</code> 就能看到自己所有结义兄弟。</li>' +
+        '</ol><p class="muted">提议之后可以打 <code>swear cancel</code> 收回；对方还没答应之前不能再提第二次。</p>') +
+      section('要满足的条件', '<table class="verify"><thead><tr><th>条件</th><th>不满足时</th></tr></thead><tbody>' +
+        '<tr><td>双方都满 ' + W.minAge + ' 岁</td><td>「小毛孩子捣什么乱？一边玩去！」</td></tr>' +
+        '<tr><td>对方是活着的玩家（NPC 不行）</td><td>NPC 只会「面露难色，看来是不感兴趣」</td></tr>' +
+        '<tr><td>两个人的<b>出生家族不同</b></td><td>「你和人家是同族弟子，结拜个什么？」</td></tr>' +
+        '<tr><td>最多 ' + W.maxBrothers + ' 个兄弟</td><td>「你结义的兄弟也太多了」</td></tr>' +
+        '<tr><td>两个人都醒着、不在忙乱或战斗中</td><td>命令直接被挡回</td></tr>' +
+        '</tbody></table>') +
+      section('结拜之后怎么称呼', '<p>看对方时会按<b>性别和江湖年龄</b>叫：比你大的女性是义姐、比你大的男性是义兄，比你小的是义弟／义妹，自己看自己是「你的结义兄弟」。</p>') +
+      section('实际影响（就这几条）', '<ul class="plainlist">' +
+        '<li>对方善恶和你差得极远时，普通人会「突然转过头来瞪你一眼」，<b>结义兄弟不会</b>。</li>' +
+        '<li>杀了自己的结拜兄弟，<b>威望直接掉一成</b>（<code>weiwang -10%</code>）。</li>' +
+        '<li>结拜、散伙都会发一条全服传闻。</li>' +
+        '<li>除此之外没有属性加成。源码里本来有一段「只有师徒/夫妻/结拜/同盟才能看别人技能」的限制，但那几行是<b>注释掉的</b>，所以别指望靠结义多学东西。</li>' +
+        '</ul>') +
+      section('怎么散', '<p>打 <code>brothers out &lt;对方的 id&gt;</code>，第一次只是问你确不确定，<b>再打一次同样的命令</b>才真的割袍断义。散了之后双方存档里的这条关系都会清掉，同样会发一条传闻。</p>') +
+      section('出处', '<p class="muted"><code>' + esc(W.files.swear) + '</code>（提议、答应、' + W.minAge + ' 岁与同族限制、上限、称号与传闻）、<code>' + esc(W.files.brothers) + '</code>（查看、两次确认散伙）。</p>');
+  }
+
   function salePage() {
     const S = D.sale;
     if (!S) return notFound();
@@ -3883,7 +3910,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -4785,8 +4812,8 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
@@ -4870,6 +4897,7 @@
       case 'gap': html = gapPage(); break;
       case 'tops': html = topsPage(); break;
       case 'sale': html = salePage(); break;
+      case 'swear': html = swearPage(); break;
       case 'cmp': html = skillComparePage(key); break;
       case 'changes': html = changesPage(); break;
       case 'jj': html = jjPage(); break;

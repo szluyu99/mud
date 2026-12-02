@@ -1465,3 +1465,17 @@ export function saleTable(mudlibDir) {
     blocked: ['绑定的东西（有 owner）', '写着 no_give / no_sell 的东西', 'unique 的无价宝', '活物', '不是克隆件的东西'],
   };
 }
+
+// 结义（swear / brothers）：结拜条件、称号、散了之后怎么算。
+export function swearTable(mudlibDir) {
+  const swear = rd(path.join(mudlibDir, 'cmds/usr/swear.c'));
+  const bro = rd(path.join(mudlibDir, 'cmds/usr/brothers.c'));
+  const num = (re, d) => { const m = re.exec(swear); return m ? Number(m[1]) : d; };
+  return {
+    minAge: num(/query\("age"\)\s*<\s*(\d+)/, 18),
+    maxBrothers: num(/sizeof\(me->query\("brothers"\)\)\s*>\s*(\d+)/, 12) + 1,
+    confirmTwice: /pending\/brother_out/.test(bro),
+    rumor: /do_channel\([^,]+,\s*"rumor"/.test(swear + bro),
+    files: { swear: '/cmds/usr/swear.c', brothers: '/cmds/usr/brothers.c' },
+  };
+}

@@ -898,6 +898,21 @@ async function zjmudExtras(page, ctx) {
     await ctxS.close();
   }
 
+  // 结义
+  {
+    const ctxB = await phone(), pgb = await ctxB.newPage();
+    const brErr = [];
+    pgb.on('pageerror', (e) => brErr.push(e.message));
+    await pgb.goto(BASE + 'wiki/?g=zjmud#/swear', { waitUntil: 'domcontentloaded' });
+    const brOk = await until(pgb, () => /要满足的条件/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const brTxt = await pgb.evaluate(() => document.querySelector('main')?.innerText || '');
+    check('zjmud: wiki 结义页写清条件、上限与称呼',
+      brOk && /swear with/.test(brTxt) && /18 岁/.test(brTxt) && /最多 13 个兄弟/.test(brTxt) && /义姐/.test(brTxt) && !brErr.length, brErr[0] || '');
+    check('zjmud: wiki 结义页说明实际影响与散伙',
+      /威望直接掉一成/.test(brTxt) && /注释掉的/.test(brTxt) && /再打一次同样的命令/.test(brTxt) && /team swear/.test(brTxt), '');
+    await ctxB.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

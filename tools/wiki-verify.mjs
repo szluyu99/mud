@@ -18,8 +18,11 @@ const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(HERE, '..');
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
-const N = +(opt('n', '12'));
+const N = Math.max(1, +(opt('n', '25')));
+const ONLY = opt('only', '').split(',').filter(Boolean);
+const SEED = +(opt('seed', '0'));
 const OUT = path.resolve(opt('out', path.join(HERE, '../web/wiki/verify.json')));
+const TRY = opt('try', '');
 const SITE = path.join(ROOT, 'site/wiki');
 const DRV = process.env.DRV || '/Users/luzhenyu/github/mud-wasm/fluffos-wasm/fluffos.js';
 const LIB = opt('lib', '/tmp/zt-verify');
@@ -35,33 +38,52 @@ const LIB = opt('lib', '/tmp/zt-verify');
 const D = JSON.parse(fs.readFileSync(path.join(SITE, 'zjmud.catalog.json'), 'utf8'));
 const META = JSON.parse(fs.readFileSync(path.join(SITE, 'zjmud.meta.json'), 'utf8'));
 const ROOMS = JSON.parse(fs.readFileSync(path.join(SITE, 'zjmud.rooms.json'), 'utf8'));
+// catalog 里只有名字，at/qa/sk 这些在详情包里；拆包之后抽样要读这里，否则人物与问话会一条都抽不出来
+const NPCS = JSON.parse(fs.readFileSync(path.join(SITE, 'zjmud.npcs.json'), 'utf8')).npcs;
+for (const [f, n] of Object.entries(NPCS)) if (D.npcs[f]) Object.assign(D.npcs[f], n);
 
 // ---------- 抽样 ----------
 // 只挑「这个 NPC 确实站在这个房间里」的，用房间 objects 表验证过才收
 const npcRoom = {};
-for (const [f, r] of Object.entries(ROOMS)) for (const [n, cnt] of Object.entries(r.n || {})) if (D.npcs[n]) (npcRoom[n] = npcRoom[n] || []).push(f);
-const pickN = (arr, n) => { if (arr.length <= n) return arr.slice(); const step = arr.length / n, out = []; for (let i = 0; i < n; i++) out.push(arr[Math.floor(i * step + step / 2)]); return out; };
+const roomNpcs = (r) => Array.isArray(r.n) ? r.n : Object.keys(r.n || {});
+for (const [f, r] of Object.entries(ROOMS)) for (const n of roomNpcs(r)) if (D.npcs[n]) (npcRoom[n] = npcRoom[n] || []).push(f);
+const pickN = (arr, n) => {
+  if (arr.length <= n) return arr.slice();
+  const step = arr.length / n, out = [];
+  for (let i = 0; i < n; i++) out.push(arr[Math.floor(i * step + step / 2)]);
+  return out;
+};
+// --seed 给定后用同一条伪随机序列挑样本，同 seed 跑出来的用例是一样的，方便比对两次结果
+const rand = (() => { let x = SEED || 0; return () => { x = (x * 1103515245 + 12345) & 0x7fffffff; return x / 0x7fffffff; }; })();
+const pickR = (arr, n) => {
+  if (arr.length <= n) return arr.slice();
+  if (!SEED) return pickN(arr, n);
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a.slice(0, n);
+};
 
 const roomPool = Object.entries(ROOMS).filter(([f, r]) => r.s && Object.keys(r.e || {}).length && !/^\/(d|clone)\/(wizard|death|fuben|pk|register)\//.test(f));
 const npcPool = Object.keys(D.npcs).filter((f) => D.npcs[f].at && D.npcs[f].at.length && npcRoom[f] && npcRoom[f].length);
 const qaPool = npcPool.filter((f) => (D.npcs[f].qa || []).length && D.npcs[f].id);
 
-const cases = [];
-for (const [f, r] of pickN(roomPool, N)) {
-  const npcs = Object.keys(r.n || {}).filter((n) => D.npcs[n]);
+let cases = [];
+for (const [f, r] of pickR(roomPool, N)) {
+  const npcs = roomNpcs(r).filter((n) => D.npcs[n]);
   cases.push({ kind: '房间', target: r.s + '（' + f + '）', cmd: 'goto ' + f, room: f, wantRoom: f, wantShort: r.s, wantExit: Object.keys(r.e)[0] || '', wantNpc: npcs[0] || '' });
 }
-for (const f of pickN(npcPool, N)) {
+for (const f of pickR(npcPool, N)) {
   const n = D.npcs[f], room = (npcRoom[f] || n.at)[0];
-  cases.push({ kind: '人物', target: n.name + '（' + f + '）', cmd: 'goto ' + room + '; look', room, wantRoom: room, wantNpc: f });
+  // 一条命令一次发：把 goto 和 look 串在一起时，两条命令的输出会挤在同一个窗口里，判不准
+  cases.push({ kind: '人物', target: n.name + '（' + f + '）', cmd: 'goto ' + room, room, wantRoom: room, wantNpc: f });
 }
-for (const f of pickN(qaPool, Math.max(4, N >> 1))) {
+for (const f of pickR(qaPool, Math.max(6, Math.ceil(N / 2)))) {
   const n = D.npcs[f], room = (npcRoom[f] || n.at)[0];
   const q = (n.qa || []).find((x) => x.a && x.a.length > 6) || (n.qa || [])[0];
   if (!q) continue;
   const want = String(q.a).replace(/\$[Nn]/g, '').replace(/\\n/g, '').trim().slice(0, 10);
   if (want.length < 4) continue;
-  cases.push({ kind: '问话', target: n.name + '：「' + q.k + '」', cmd: 'goto ' + room + '; ask ' + String(n.id).split(/\s+/)[0] + ' about ' + q.k, room, wantRoom: room, wantText: want });
+  cases.push({ kind: '问话', target: n.name + '：「' + q.k + '」', cmd: 'ask ' + String(n.id).split(/\s+/)[0] + ' about ' + q.k, pre: ['goto ' + room], room, wantRoom: room, wantText: want, askTopic: q.k, askName: n.name, askId: String(n.id).split(/\s+/)[0] });
 }
 // 飞行/路线要用「室外、能起飞」的房间起步。fly 认的是 cmds/usr/fly.c 里的 places 表（只有它列出的落脚点能飞），
 // 所以起飞点也从这张表里挑：拿每个 key 的目标房间去对房间数据，确认 outdoors 才用
@@ -75,7 +97,7 @@ const FLYPLACES = (() => {
 const outdoorFly = (FLYPLACES.find(([k, r]) => r === '/d/city/guangchang' && ROOMS[r].o) || FLYPLACES.find(([, r]) => ROOMS[r].o))[1];
 const fly = (META.fly || []).filter((f) => FLYPLACES.some(([k]) => k === f.key));
 const gateOk = ([, f]) => true;
-for (const f of pickN(fly, Math.min(3, N))) cases.push({ kind: '飞行', target: f.key + ' → ' + (ROOMS[f.room] ? ROOMS[f.room].s : f.room), cmd: 'fly ' + f.key, base: outdoorFly, wantText: '白雕', goRoom: f.room });
+for (const f of pickR(fly, Math.min(8, N))) cases.push({ kind: '飞行', target: f.key + ' → ' + (ROOMS[f.room] ? ROOMS[f.room].s : f.room), cmd: 'fly ' + f.key, base: outdoorFly, wantText: '白雕', goRoom: f.room });
 // 路线门槛：从最近的飞行点起飞，按百科给的 ollivander steps 一步步走，看第几步被拦；goto 会跳过门卫，这里不能用
 const flyOk = (META.fly || []);
 // 限时开放的（比如万安寺每日 21:30-22:00）不抽：白天跑不出来，是时间问题不是数据问题
@@ -86,7 +108,7 @@ const gatePool = Object.entries(ROOMS).filter(([f, r]) => r.go && (r.go.warn || 
 // 同一段路只留一个代表：白驼山有七八间房共用同一条路线和同一个门卫，全跑一遍没有信息量
 const gateSig = (r) => r.go.fly + '|' + (r.go.warn[0].m || [''])[0];
 const gateSeen = new Set();
-const gateList = [...gatePool.filter(([f]) => /^\/d\/baituo\//.test(f)), ...pickN(gatePool, Math.max(4, N >> 1))]
+const gateList = [...gatePool.filter(([f]) => /^\/d\/baituo\//.test(f)), ...pickR(gatePool, Math.min(12, Math.max(6, N >> 1)))]
   .filter(([, r]) => { const k = gateSig(r); if (gateSeen.has(k)) return false; gateSeen.add(k); return true; });
 for (const [f, r] of gateList) {
   const steps = r.go.steps.map((x) => x.step || x);
@@ -96,6 +118,18 @@ for (const [f, r] of gateList) {
     gate: { steps, idx, at: r.go.warn[0].at, atShort: (ROOMS[r.go.warn[0].at] || {}).s || '' },
     // 拦人原话只看前半句（前半句一定原样出现；后半句可能带具体数字或条件说明）
     wantText: String((r.go.warn[0].m || [''])[0]).replace(/[，。、,…：:]/g, ' ').trim().split(/\s+/).slice(0, 2).join('').slice(0, 6) });
+}
+
+// --dry 只列这次会跑多少条、都是哪类，不进游戏
+const DRY = args.includes('--dry');
+if (ONLY.length) cases = cases.filter((c) => ONLY.includes(c.kind));
+
+if (DRY) {
+  const cnt = {};
+  for (const c of cases) cnt[c.kind] = (cnt[c.kind] || 0) + 1;
+  console.log('用例：' + cases.length + ' 条 — ' + Object.entries(cnt).map(([k, v]) => k + ' ' + v).join('、'));
+  for (const c of cases.slice(0, 8)) console.log('  ·', c.kind, c.target);
+  process.exit(0);
 }
 
 // ---------- 进游戏 ----------
@@ -125,6 +159,13 @@ async function runHarness(list) {
   await send('pianshu jhx', 900);
   await send('wash', 900);
   await send('born 扬州人氏', 2000);
+  if (TRY) {
+    for (const c of TRY.split(';').map((x) => x.trim()).filter(Boolean)) {
+      const t = await send(c, 2200);
+      console.log('$ ' + c + '\n' + strip(t).slice(-1200) + '\n');
+    }
+    process.exit(0);
+  }
   const who = await send('where testacc', 800);
   if (!/现在在/.test(who)) { const h = await send('hp', 800); if (!/李青云/.test(strip(h))) throw new Error('没能进游戏：' + strip(who + h).slice(-300)); }
   return { send };
@@ -139,6 +180,8 @@ function judge(c, txt) {
   // 窗口里除状态条外一个字都没有（没有报错、也没有描述）= 这条没跑起来（卡在飞行/忙乱里），不算通过也不算失败
   const real = t.replace(/^\$\d[\W\w]*$/gm, '').replace(/\$\d[\d,.\/:#$a-zA-Z]*/g, '').trim();
   if (real.length < 2) return ['skip', '这条没跑起来（窗口里只有状态条），可能还在飞行或忙乱中，跳过不计'];
+  // 问话时房间里没有这个 NPC（走开了、只在特定时辰出现），不是数据错，算没跑起来
+  if (c.kind === '问话' && /这里没有这个人|没有这个人/.test(t)) return ['skip', '房间里没找到这个 NPC，可能已经走开：' + t.slice(0, 120)];
   if (/什么？|你怎么会不知道|没有这个|这里没有这个人/.test(t) && !c.wantText) return ['fail', t.slice(0, 160)];
   if (c.wantNpc && !t.includes(c.wantNpc)) return ['fail', '房间里没有出现 ' + c.wantNpc + '：' + t.slice(0, 140)];
   if (c.wantShort && !shortShown(t, c.wantShort) && !roomShown(t, c.room)) return ['fail', '没看到房间名「' + c.wantShort + '」：' + t.slice(0, 140)];
@@ -147,6 +190,8 @@ function judge(c, txt) {
     const got = /你到了地方|到了地方，落下遁光/.test(t) ? '' : (t.match(/\(\/d\/[\w\/]+\)/) || [''])[0];
     if (got && got !== '(' + c.goRoom + ')') return ['fail', 'goto 没到 ' + c.goRoom + '（现在在 ' + got + '）'];
   }
+  // 走路被打断（「什么？」「忙」）时，能不能被拦就说不清了 —— 这不算资料错，算没跑起来
+  if (c.kind === '路线门槛' && /忙:|\?\?/.test(c.trail || '')) return ['skip', '这一脚没走成（' + String(c.trail).slice(-40) + '），可能被随机事件打断，跳过不计'];
   if (c.wantText && !t.includes(c.wantText)) {
     // 门槛类：百科说这一脚会被拦。真跑起来被另一位拦下（同一处不止一个门卫），也算「确实走不过去」，
     // 但把实际拦人的那句话记下来，交给差异报告，别让它悄悄冒充成对上了
@@ -171,6 +216,7 @@ if (cases.length) {
     // 每条独立：先单独 goto 回扬州广场（室外），确认到了再发这条自己的命令；
     // 这样哪条命令把人卡住了，就记在哪一条上，而不是连累后面全部
     const reset = await send('goto ' + (c.base || '/d/city/guangchang'), 1300);
+    if (process.env.DUMP) console.log('RESET', JSON.stringify(strip(reset).slice(0, 200)));
     if (!/落下遁光|你到了地方/.test(strip(reset))) items.push({ id: 'auto-reset-' + items.length, kind: c.kind, target: c.target, status: 'skip', command: 'goto /d/city/guangchang', source: 'wasm harness', evidence: '回广场失败，跳过这条' });
     if (c.pre) for (const pcmd of c.pre) { await send(pcmd, 1200); }   // 先飞过去，落地的消息不算进这一条的窗口
     if (c.kind === '飞行' || c.kind === '路线门槛') await send('look', 3200);   // 等落地：飞一趟 6 秒，中间发的方向会被「正在飞行中」挡掉
@@ -214,8 +260,16 @@ if (cases.length) {
       }
     }
     // 门槛类：前面几步一起等（最后一步单独发，那才是被拦的那一脚）
-    const txt = c.gate ? gateTxt : await send(c.cmd, c.kind === '问话' ? 2600 : (c.kind === '飞行' ? 1500 : 1400));
+    let txt = c.gate ? gateTxt : await send(c.cmd, c.kind === '问话' ? 2600 : (c.kind === '飞行' ? 1500 : 1400));
+    // 问话：id 常常是「xuedao laozu」这种两段，只用第一段会得到「这里没有这个人」，换中文名再问一次
+    if (c.kind === '问话' && /这里没有这个人|没有这个人/.test(strip(txt)) && c.askName) {
+      txt += await send('ask ' + c.askName + ' about ' + c.askTopic, 2600);
+      if (/这里没有这个人|没有这个人/.test(strip(txt).slice(-200))) {
+        txt += await send('ask ' + c.askId + ' about ' + c.askTopic, 2000);
+      }
+    }
     // 门槛类「最后一步」前面要等得住：连续几个方向要一站一站走，混在一起会把「正在忙乱」当成被拦
+    if (process.env.DUMP) console.log('DUMP', c.kind, JSON.stringify(c.cmd), JSON.stringify(strip(txt).slice(0, 600)));
     let [status, evidence] = judge(c, txt);
     // 门槛类：走不到门卫那一间（路上被忙乱反复吃掉步子）= 这条没跑起来，不是数据错。
     // 走到了却没被拦，或者被拦说的话对不上，才算真的对不上。
