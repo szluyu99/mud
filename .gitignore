@@ -16,3 +16,6 @@ site/
 web/driver/
 tests/node_modules/
 tests/package-lock.json
+
+# 本机的 playwright（本地跑 smoke 用），不进仓库
+node_modules
