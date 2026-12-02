@@ -1090,6 +1090,22 @@ async function zjmudExtras(page, ctx) {
     await ctxH.close();
   }
 
+  // 屠人赛
+  {
+    const ctxP = await phone(), pgp = await ctxP.newPage();
+    const pErr = [];
+    pgp.on('pageerror', (e) => pErr.push(e.message));
+    await pgp.goto(BASE + 'wiki/?g=zjmud#/pk', { waitUntil: 'domcontentloaded' });
+    const pOk = await until(pgp, () => /屠人赛/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const pTxt = await pgp.evaluate(() => document.querySelector('main')?.innerText || '');
+    const pRows = await pgp.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 屠人赛页写清两场时间与积分规则',
+      pOk && pRows >= 6 && /20:00–20:30/.test(pTxt) && /21:00–21:30/.test(pTxt) && /30 × 场次序号/.test(pTxt) && /九转金丹/.test(pTxt) && /turen12/.test(pTxt) && !pErr.length, pErr[0] || 'rows=' + pRows);
+    check('zjmud: wiki 屠人赛页写出报名门槛与兑换表',
+      /1,000/.test(pTxt) && /天香玉露/.test(pTxt) && /400/.test(pTxt) && /背包里不能装着活人/.test(pTxt), '');
+    await ctxP.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

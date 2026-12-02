@@ -2449,6 +2449,34 @@
       section('出处', '<p class="muted"><code>' + esc(F.files.combat) + '</code>（躲闪/招架/伤害/经验奖励、PVP ' + F.pvpDamage + '%）、<code>' + esc(F.files.damage) + '</code>（死亡、尸体、鬼魂与 ' + F.dieProtect + ' 小时保护）、<code>' + esc(F.files.attribute) + '</code>（臂力/身法进到攻击与防御）。</p>');
   }
 
+  function pkPage() {
+    const P = D.pk;
+    if (! P) return notFound();
+    const n = (x) => Number(x).toLocaleString('en-US');
+    const tierRows = P.tiers.map((t, i) => '<tr><td>' + esc(t.name) + '</td><td class="n">' + esc(t.from) + '–' + esc(t.to) + '</td><td class="n">' + n(t.expMin) + ' – ' + n(t.expMax) + '</td><td class="n">' + n(P.pointsPerTier * (i + 1)) + '</td></tr>').join('');
+    const exRows = P.exchange.map((x) => '<tr><td><a href="#/item/' + encodeURIComponent(x.id) + '">' + esc(x.name) + '</a></td><td class="n">' + n(x.points) + '</td></tr>').join('');
+    return '<h2>屠人赛</h2><div class="muted">长安城西一间小屋后面有个场子，比赛时间一到，报名的人先被关进准备室，门一开就是自由混战——<b>场里只剩一个人时比赛结束</b>，那个人是冠军。和门派竞技不同，这里不分门派，谁都能进。</div>' +
+      section('什么时候开', '<table class="verify"><thead><tr><th>场次</th><th>时间</th><th>经验范围</th><th>每档积分</th></tr></thead><tbody>' + tierRows + '</tbody></table>' +
+        '<p>每天每场各开一次；报名之后先转 <b>' + n(P.readySeconds) + ' 秒</b>准备，人数不到 2 人不开（源码里两口子一起来还会被乌老大调侃「就你们夫妻俩个参加？还是算了吧。」）。</p>') +
+      section('怎么报名', '<ul class="plainlist">' +
+        '<li>走到 <a href="#/room/' + encodeURIComponent(P.rooms.entry) + '">屠人场入口</a>（长安永泰大道一带），对乌老大输入 <code>sign</code>。</li>' +
+        '<li>经验不够 <b>' + n(P.signExp) + '</b> 他不让报；每个场次还有自己的上下限（见上表），超了会说「您武功如此高强，这次还是别和小辈们争了」。</li>' +
+        '<li>报名时身上不能有这些状态：' + P.blocks.map((b) => esc(b)).join('、') + '。</li>' +
+        '<li>背包里不能装着活人（宠物、跟着你的 NPC 都算），会被踢一脚、掉 50 点气血。</li>' +
+        '<li>房间动作里的「随便玩玩」实际只有巫师能用，普通玩家走 <code>sign</code>。</li>' +
+        '</ul>') +
+      section('场地', '<p>入口往北是准备室 <a href="#/room/' + encodeURIComponent(P.rooms.ready) + '">准备室</a>，开赛后被扔进 ' + P.rooms.turen.length + ' 间混战房（<code>turen1</code> 到 <code>turen' + P.rooms.turen.length + '</code>）。入口那道门平时被乌老大堵着，只有开场才放人。</p>') +
+      section('怎么算赢、积分怎么给', '<ul class="plainlist">' +
+        '<li>场里人数掉到 <b>5 人、3 人、2 人</b> 时各发一次积分：每人 <b>' + P.pointsPerTier + ' × 场次序号</b>（初级场 ' + P.pointsPerTier + ' 点、高级场 ' + (P.pointsPerTier * 2) + ' 点），每个档位只发一次。</li>' +
+        '<li>只剩最后一个人 → 冠军再拿一份同样多的积分，外加一颗九转金丹，并且全服传闻。</li>' +
+        '<li>跑出混战房，或者气血、精掉到 1 以下，都算出局。</li>' +
+        '<li>进场时身上的仇人、异常状态、死亡状态会被备份，出局后原样还回来——比赛里被打死不算真死。</li>' +
+        '</ul>') +
+      section('积分换什么', '<p>积分存在角色身上，回入口找乌老大 <code>duihuan</code> 换东西：</p><table class="verify"><thead><tr><th>东西</th><th>要多少积分</th></tr></thead><tbody>' + exRows + '</tbody></table>' +
+        '<p class="muted">按 20:00 那场算，进前 5 名就是 30 点，冠军 30 点再加一颗九转——想换天香玉露得攒好几场。</p>') +
+      section('出处', '<p class="muted"><code>' + esc(P.files.daemon) + '</code>（两场时间表、准备时长、积分规则、冠军奖励）、<code>' + esc(P.files.npc) + '</code>（报名与兑换）、<code>' + esc(P.files.entry) + '</code>（入口与那扇被堵住的门）。</p>');
+  }
+
   function mallPage() {
     const M = D.mall;
     if (! M) return notFound();
@@ -4298,7 +4326,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -5200,8 +5228,8 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', pk: '屠人赛', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
@@ -5209,7 +5237,7 @@
     { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['org', '帮会'], ['tree', '师承'], ['school', '师徒'], ['attr', '属性'], ['mall', '元宝商城'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
     { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['cmp', '武功对比'], ['meridian', '经脉'], ['gear', '装备'], ['slot', '装备对比'], ['gem', '宝石'], ['make', '配药']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给'], ['sale', '黑市寄售'], ['trade', '买卖']] },
-    { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['auto', '挂机'], ['penalty', '通缉悬赏'], ['fuben', '副本'], ['stats', '统计']] },
+    { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['pk', '屠人赛'], ['auto', '挂机'], ['penalty', '通缉悬赏'], ['fuben', '副本'], ['stats', '统计']] },
     { label: '资料', items: [['start', '新手指引'], ['rules', '规则'], ['verify', '实测'], ['changes', '版本变化'], ['help', '帮助'], ['cmd', '指令'], ['gap', '缺口说明'], ['about', '关于']] },
   ];
   let TABS_CUR = '';
@@ -5297,6 +5325,7 @@
       case 'school': html = schoolPage(); break;
       case 'attr': html = attrPage(); break;
       case 'mall': html = mallPage(); break;
+      case 'pk': html = pkPage(); break;
       case 'cmp': html = skillComparePage(key); break;
       case 'changes': html = changesPage(); break;
       case 'jj': html = jjPage(); break;

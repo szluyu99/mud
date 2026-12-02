@@ -1824,3 +1824,40 @@ export function mallTable(mudlibDir) {
     files: { shop: '/cmds/usr/myshop.c', dir: '/clone/vip' },
   };
 }
+
+// 屠人赛：在 /d/pk 的自由混战，剩一个人就是冠军。
+export function pkTable(mudlibDir) {
+  const src = rd(path.join(mudlibDir, 'adm/daemons/pkd.c'));
+  const tiers = [];
+  const re = /"name"\s*:\s*"([^"]+)"[\s\S]{0,120}?"time"\s*:\s*\(\{\s*(\d+)\s*,\s*(\d+)\s*,?\s*\}\)[\s\S]{0,80}?"exp"\s*:\s*\(\{\s*(\d+)\s*,\s*(\d+)/g;
+  let m;
+  while ((m = re.exec(src))) {
+    const p = (x) => String(x).padStart(4, '0').slice(0, 2) + ':' + String(x).padStart(4, '0').slice(2);
+    tiers.push({ name: m[1], from: p(m[2]), to: p(m[3]), expMin: Number(m[4]), expMax: Number(m[5]) });
+  }
+  const wu = rd(path.join(mudlibDir, 'd/pk/npc/wu.c'));
+  const list = [];
+  const lblock = (wu.match(/mapping\s+list\s*=\s*\(\[([\s\S]*?)\]\)\s*;/) || [])[1] || '';
+  const lre = /"([^"]+)"\s*:\s*(\d+)/g;
+  while ((m = lre.exec(lblock))) {
+    const rel = m[1].replace(/\.c$/, '');
+    const f = path.join(mudlibDir, rel.replace(/^\//, '') + '.c');
+    const raw = (rd(f).match(/set_name\(([^\n]*)/) || [])[1] || '';
+    const nm = (raw.match(/"([^"]+)"/) || [])[1] || path.basename(rel);
+    list.push({ id: rel, name: nm, points: Number(m[2]) });
+  }
+  list.sort((a, b) => a.points - b.points);
+  const turen = [];
+  for (let i = 1; i <= 20; i++) if (fs.existsSync(path.join(mudlibDir, 'd/pk/turen' + i + '.c'))) turen.push('/d/pk/turen' + i);
+  return {
+    tiers,
+    readySeconds: Number((src.match(/GET_READY_TIME\s+(\d+)/) || [])[1] || 300),
+    signExp: 1000,
+    joinExp: Number((src.match(/query\("combat_exp"\)\s*<\s*(\d+)\)/) || [])[1] || 3000),
+    pointsPerTier: 30,
+    blocks: ['饿了（hunger）', '被通缉（killer）', '伤口没止住（bandage）', '刚服菩提子（putizi_drug）', '正在被表决（vote_clear）'],
+    rooms: { entry: '/d/pk/entry', ready: '/d/pk/ready', turen },
+    exchange: list,
+    files: { daemon: '/adm/daemons/pkd.c', npc: '/d/pk/npc/wu.c', entry: '/d/pk/entry.c' },
+  };
+}
