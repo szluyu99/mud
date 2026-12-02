@@ -1203,6 +1203,20 @@ async function zjmudExtras(page, ctx) {
     await ctxG.close();
   }
 
+  // 没接上的功能
+  {
+    const ctxD = await phone(), pgd = await ctxD.newPage();
+    const dErr = [];
+    pgd.on('pageerror', (e) => dErr.push(e.message));
+    await pgd.goto(BASE + 'wiki/?g=zjmud#/dead', { waitUntil: 'domcontentloaded' });
+    const dOk = await until(pgd, () => /写了但没接上的功能/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const dTxt = await pgd.evaluate(() => document.querySelector('main')?.innerText || '');
+    const dRows = await pgd.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 没接上的功能页列出七处并给出判定方法',
+      dOk && dRows >= 7 && /张天师/.test(dTxt) && /canpaimai/.test(dTxt) && /price_build/.test(dTxt) && /add_action/.test(dTxt) && !dErr.length, dErr[0] || 'rows=' + dRows);
+    await ctxD.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);
