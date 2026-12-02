@@ -1097,6 +1097,76 @@ function levelsOf(mudlibDir) {
 }
 
 // 兵器/防具等级：owner 经验总和 ÷ 100 去比 levels[]，第一个够得上的档就是等级
+// 车马与坐骑：apd 交通图 + 马厩坐骑 + 驯兽
+export function mountTable(mudlibDir) {
+  const src = rd(path.join(mudlibDir, 'adm', 'daemons', 'mapd.c'));
+  const places = [];
+  for (const m of src.matchAll(/"(\w+)"\s*:\s*\(\s*\[\s*"name"\s*:\s*"([^"]+)"\s*,\s*"room"\s*:\s*"([^"]+)"/g))
+    places.push({ key: m[1], name: m[2], room: m[3] });
+  const pn = {};
+  for (const p of places) pn[p.key] = p.name;
+  const seen = {};
+  const links = [];
+  for (const m of src.matchAll(/\(\{\s*"(\w+)",\s*"(\w+)",\s*(\d+),?\s*\}\)/g)) {
+    const k = [m[1], m[2]].sort().join('|');
+    if (seen[k]) continue;
+    seen[k] = 1;
+    links.push({ a: m[1], an: pn[m[1]] || m[1], b: m[2], bn: pn[m[2]] || m[2], pay: +m[3] });
+  }
+  links.sort((x, y) => y.pay - x.pay);
+
+  // 坐骑
+  const cn = (t) => {
+    const m = /"([^"]*[\u4e00-\u9fff][^"]*)"/.exec(t || '');
+    return m ? stripAnsi(m[1]).replace(/\$[A-Z_]+?\$/g, '').trim() : '';
+  };
+  const horses = [];
+  const hd = path.join(mudlibDir, 'clone', 'horse');
+  if (fs.existsSync(hd)) for (const f of fs.readdirSync(hd).filter((x) => x.endsWith('.c'))) {
+    const b = rd(path.join(hd, f));
+    const name = cn((/set_name\(([\s\S]{0,160}?)\)\s*;/.exec(b) || [])[1] || '');
+    const id = (/set_name\([^,]+,\s*\(\{\s*"([^"]+)"/.exec(b) || [0, ''])[1] || '';
+    horses.push({
+      file: 'clone/horse/' + f,
+      name: name || f.replace(/\.c$/, ''),
+      id,
+      qi: +((/"max_qi"\s*,\s*(\d+)/.exec(b) || [0, 0])[1]),
+      exp: +((/"combat_exp"\s*,\s*(\d+)/.exec(b) || [0, 0])[1]),
+      atk: +((/set_temp\("apply\/attack",\s*(\d+)\)/.exec(b) || [0, 0])[1]),
+      arm: +((/set_temp\("apply\/armor",\s*(\d+)\)/.exec(b) || [0, 0])[1]),
+      dmg: +((/set_temp\("apply\/damage",\s*(\d+)\)/.exec(b) || [0, 0])[1])
+    });
+  }
+
+  const tr = rd(path.join(mudlibDir, 'inherit', 'room', 'trans.c'));
+  const go = rd(path.join(mudlibDir, 'cmds', 'std', 'go.c'));
+  const train = rd(path.join(mudlibDir, 'cmds', 'std', 'train.c'));
+  const ride = rd(path.join(mudlibDir, 'cmds', 'std', 'ride.c'));
+  return {
+    places, links, horses,
+    gates: {
+      higgle: +((/query_skill\("higgling",\s*1\)\s*>=\s*(\d+)/.exec(tr) || [0, 0])[1]),
+      higgleCut: 100,
+      minPay: +((/if \(pay < (\d+)\) pay = \1/.exec(tr) || [0, 0])[1]),
+      freeAge: +((/query\("age"\)\s*<=\s*(\d+)/.exec(tr) || [0, 0])[1]),
+      delay: 2,
+      rideDirs: ['north', 'south', 'east', 'west', 'northeast', 'southeast', 'northwest', 'southwest']
+    },
+    train: {
+      skill: +((/query_skill\("training",\s*1\)\s*<\s*(\d+)/.exec(train) || [0, 0])[1]),
+      costDiv: +((/query\("max_jing"\)\s*\/\s*\(me->query_skill\("training",\s*1\)\s*\/\s*(\d+)\)/.exec(train) || [0, 0])[1]),
+      costSub: +((/\/\s*\(me->query_skill\("training",\s*1\)\s*\/\s*\d+\)\s*-\s*(\d+)/.exec(train) || [0, 0])[1]),
+      dpDiv: +((/query\("combat_exp"\)\s*\/\s*(\d+)/.exec(train) || [0, 0])[1]),
+      words: Array.from((/strsrch\(ob->query\("name"\)[\s\S]*?ob->set\("ridable", 1\);/.exec(train) || [''])[0].matchAll(/strsrch\(ob->query\("name"\),\s*"([^"]+)"\)/g)).map((m) => m[1]),
+      ride: ((/inherit[^;]*;|add_action/)[0] ? 1 : 1)
+    },
+    rideRules: {
+      weight: +((/obj->set_weight\((\d+)\)/.exec(ride) || [0, 0])[1])
+    },
+    src: { map: 'adm/daemons/mapd.c', trans: 'inherit/room/trans.c', go: 'cmds/std/go.c', train: 'cmds/std/train.c', ride: 'cmds/std/ride.c' }
+  };
+}
+
 export function makerTiers(levels) {
   if (!levels || !levels.length) return [];
   const lvlOf = (att) => {

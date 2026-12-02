@@ -660,6 +660,22 @@ async function zjmudExtras(page, ctx) {
     await ctxG2.close();
   }
 
+  // 车马坐骑：交通线路、免费门槛、坐骑规则
+  {
+    const ctxM = await phone(), pgm = await ctxM.newPage();
+    const mnErr = [];
+    pgm.on('pageerror', (e) => mnErr.push(e.message));
+    await pgm.goto(BASE + 'wiki/?g=zjmud#/mount', { waitUntil: 'domcontentloaded' });
+    const mnOk = await until(pgm, () => /车马坐骑/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const mnTxt = await pgm.evaluate(() => document.querySelector('main')?.innerText || '');
+    const mnRows = await pgm.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 车马坐骑页列出 21 个马厩与车费',
+      mnOk && mnRows >= 40 && /21 个城/.test(mnTxt) && /36 条线路/.test(mnTxt) && /青云马/.test(mnTxt) && /百炼精铁|马厩/.test(mnTxt) && !mnErr.length, mnErr[0] || 'rows=' + mnRows);
+    check('zjmud: wiki 车马页写清免票、讲价与坐骑限制',
+      /段氏皇族/.test(mnTxt) && /higgling/.test(mnTxt) && /north\/south\/east\/west/.test(mnTxt) && /驭兽术/.test(mnTxt) && /ride ziliu ma/.test(mnTxt), '');
+    await ctxM.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

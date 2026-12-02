@@ -2114,6 +2114,93 @@
   }
 
   // ---------- 指令手册：188 条玩家命令，用法从源码 @HELP 里抄 ----------
+  function mountPage() {
+    const M = D.mount;
+    if (!M || !M.places || !M.places.length) return '<h2>车马坐骑</h2><p class="muted">这版数据里没解析到交通与坐骑。</p>';
+    const G = M.gates;
+    const n2 = (x) => Number(x).toLocaleString('en-US');
+    const money = (v) => {
+      let s = '';
+      let a = v;
+      if (a >= 10000) { s += (a / 10000 | 0) + ' 两金'; a %= 10000; }
+      if (a >= 100) { s += (s ? '，' : '') + (a / 100 | 0) + ' 两银'; a %= 100; }
+      if (a) s += (s ? '又 ' : '') + a + ' 文';
+      return s || '1 文';
+    };
+    const T = M.train;
+    const R = M.rideRules;
+
+    let h = '<h2>车马坐骑</h2><div class="muted">江湖很大，跑腿靠两样：城里的<b>马厩</b>能花钱坐车直达别的城，路边的野兽驯服了能当<b>坐骑</b>。这一页把两套都写清楚——车费多少、谁不用付、怎么讲价、哪种动物能骑、骑上以后哪些方向走不了。</div>';
+
+    h += section('一句话版',
+      '<table class="verify"><tbody>' +
+      '<tr><td class="n">坐车</td><td>进任意<b>马厩</b>，看牌子（<code>paizi</code>）知道能去哪、多少钱，然后 <code>goto 地点id</code>，比如 <code>goto beijing</code></td></tr>' +
+      '<tr><td class="n">骑兽</td><td><code>ride 马</code> / <code>qi 马</code> 骑上，<code>xia</code> 下来；只能骑带 <code>ridable</code> 的活物</td></tr>' +
+      '<tr><td class="n">驯兽</td><td>驭兽术 ≥ 10 级时 <code>train 野兽</code>，成功后它认你当主人，名字里带「马驴骡驼牛象狮虎豹鹿鲨雕」之一的会变成可骑</td></tr>' +
+      '<tr><td class="n">带人</td><td>你驯服的跟班（非玩家、由 <code>come</code> 跟着你）会和你一起上车，2 秒后一起到</td></tr>' +
+      '<tr><td class="n">实测</td><td><code>goto /d/city/majiu</code> 进屋就看见白龙马、血色马、青云马和马夫，墙上挂着【牌子】；<code>ride ziliu ma</code> 能直接骑上（<code>ride ma</code> 会先撞上马夫，因为马夫的 id 就是 <code>ma</code>），<code>xia</code> 提示「你从青云马上飞身跳下。」；<code>goto beijing</code> 上车 2 秒后「你到了北京，下了车。」</td></tr>' +
+      '</tbody></table>');
+
+    const placeOf = {};
+    for (const p of M.places) placeOf[p.key] = p;
+    h += section('车马行：' + M.places.length + ' 个城，' + M.links.length + ' 条线路',
+      '<table class="verify"><thead><tr><th>起点</th><th>终点</th><th class="n">车费</th></tr></thead><tbody>' +
+      M.links.map((l) => '<tr><td>' + esc(l.an) + '<br><span class="muted">' + esc(placeOf[l.a] ? placeOf[l.a].room : '') + '</span></td>' +
+        '<td>' + esc(l.bn) + '<br><span class="muted">' + esc(placeOf[l.b] ? placeOf[l.b].room : '') + '</span></td>' +
+        '<td class="n">' + money(l.pay) + '<br><span class="muted">' + l.pay + ' 文</span></td></tr>').join('') +
+      '</tbody></table>' +
+      '<div class="muted">车费存在 <code>adm/daemons/mapd.c</code> 的 <code>connect_info</code> 里，只写一个方向，两个马厩之间自动互通；最便宜 ' + money(Math.min(...M.links.map((l) => l.pay))) + '，最贵 ' + money(Math.max(...M.links.map((l) => l.pay))) + '。</div>');
+
+    h += section('谁不用付钱、谁可以讲价',
+      '<table class="verify"><tbody>' +
+      '<tr><td class="n">全免</td><td>巫师（马夫：「原来是巫师啊，你不会飞么？」）、<b>段氏皇族</b>、年龄 ≤ ' + G.freeAge + ' 岁（「小小年纪就出来了？算了，我就不收你的钱了。」）</td></tr>' +
+      '<tr><td class="n">讲价</td><td>讨价还价（<code>higgling</code>）≥ ' + G.higgle + ' 级：车费先按 <code>pay × ' + G.higgleCut + ' / (higgling + ' + G.higgleCut + ')</code> 打折，再取整到 10 文，最低 ' + G.minPay + ' 文。' + G.higgle + ' 级时约打七五折，100 级时约对折</td></tr>' +
+      '<tr><td class="n">没带钱</td><td><code>player_pay</code> 直接失败，车不会来；钱不够就别急着上车</td></tr>' +
+      '</tbody></table>');
+
+    h += section('上车以后发生什么',
+      '<table class="verify"><tbody>' +
+      '<tr><td class="n">带人</td><td>只带<b>非玩家</b>的随从：<code>query_leader()</code> 是你、不在和你互砍的，都会被塞进同一辆车</td></tr>' +
+      '<tr><td class="n">带货</td><td>车厢里的东西到站会「稀里哗啦一阵响」扔在门口，地上归位</td></tr>' +
+      '<tr><td class="n">耗时</td><td>' + G.delay + ' 秒后到站，到站提示「你到了<某地>，下了车。」</td></tr>' +
+      '<tr><td class="n">忙的时候</td><td>你在忙（<code>is_busy</code>）就说「什么都等你忙完了再说吧」</td></tr>' +
+      '<tr><td class="n">去了不存在的</td><td>牌子没写的地方：「看清楚牌子(paizi)，上面哪里有这个地方？」</td></tr>' +
+      '</tbody></table>');
+
+    h += section('坐骑：' + M.horses.length + ' 种现成的马',
+      '<table class="verify"><thead><tr><th>坐骑</th><th class="n">气血</th><th class="n">经验</th><th class="n">攻击</th><th class="n">防御</th><th class="n">伤害</th></tr></thead><tbody>' +
+      M.horses.map((x) => '<tr><td>' + esc(x.name) + ' <span class="muted"><code>' + esc(x.id) + '</code></span></td><td class="n">' + x.qi + '</td><td class="n">' + n2(x.exp) + '</td><td class="n">' + x.atk + '</td><td class="n">' + x.arm + '</td><td class="n">' + x.dmg + '</td></tr>').join('') +
+      '</tbody></table>' +
+      '<div class="muted">这 ' + M.horses.length + ' 匹都在各城马厩里（<code>clone/horse/</code>），和车马行是同一个房间：<code>/d/city/majiu</code>、<code>/d/beijing/majiu</code> 等等。它们没有主人、也不要钱——马厩里摆着就能骑走（每个马厩各有一套，北京那三匹和扬州那三匹是不同实例）。</div>');
+
+    h += section('骑上、骑下、骑不了',
+      '<table class="verify"><tbody>' +
+      '<tr><td class="n">指令</td><td><code>ride 马</code> / <code>qi 马</code> 骑上；<code>xia</code> 下来（<code>nofollow.c</code> 里写的是 <code>xia(unride)</code>）</td></tr>' +
+      '<tr><td class="n">能骑什么</td><td>必须是活物（<code>living</code>）且 <code>ridable</code> 为真；否则「这个东西你也要骑？当心你的屁股！」</td></tr>' +
+      '<tr><td class="n">骑的时候不能</td><td>正在战斗（「你还在战斗中！没空骑上去。」）、身上有 busy、已经骑着一头（「你已经有座骑了！」）</td></tr>' +
+      '<tr><td class="n">有人守着</td><td>动物身上挂了 <code>guarded</code> 且守卫还在场，会被拦：「<某人>正守在<动物>一旁，防止任何人骑走。」</td></tr>' +
+      '<tr><td class="n">骑上去</td><td>它的重量被改成 ' + R.weight + '，进你的背包，提示「你飞身跃上<马>，身手很是矫捷。」</td></tr>' +
+      '<tr><td class="n">太重了</td><td>你背的东西太多、它进不了背包：「你身上带的东西太重了，无法骑到<马>身上去。」</td></tr>' +
+      '<tr><td class="n">只能走八个方向</td><td>骑着的时候 <code>' + G.rideDirs.join('/') + '</code> 之外的方向一律「这个方向没法骑在座骑上过去」——进门、上楼、钻洞这类出口都得先 <code>xia</code></td></tr>' +
+      '</tbody></table>');
+
+    h += section('驯兽：把野的变成你的',
+      '<table class="verify"><tbody>' +
+      '<tr><td class="n">门槛</td><td>驭兽术（<code>training</code>）< ' + T.skill + ' 级直接拒绝：「你的驭兽术还不纯熟，无法训练野兽！」</td></tr>' +
+      '<tr><td class="n">只能驯野兽</td><td><code>race</code> 必须是「野兽」；玩家不行（「人家也是玩家，你搞什么搞啊？」）；已经被别人驯过的不行</td></tr>' +
+      '<tr><td class="n">每次代价</td><td>精神 −<code>max_jing / (training / ' + T.costDiv + ') − ' + T.costSub + '</code>，所以你精神上限越高越费</td></tr>' +
+      '<tr><td class="n">成败</td><td><code>random(training + int) < random(combat_exp / ' + T.dpDiv + ') / 2</code> 就失败：野兽直接扑你（「你驭兽术不精，那东西野性不泯，冲着你就窜了过来！」），并让你忙 1 秒</td></tr>' +
+      '<tr><td class="n">成功</td><td>它安静下来（态度 peace、清空仇恨），记下 <code>owner</code>／<code>owner_name</code>／<code>owner_id</code>，你还能长一点驭兽术</td></tr>' +
+      '<tr><td class="n">变成坐骑</td><td>名字里带 ' + T.words.map((w) => '「' + w + '」').join('') + ' 之一的，成功后自动 <code>set("ridable", 1)</code></td></tr>' +
+      '<tr><td class="n">带它走</td><td><code>come 动物</code> 跟随、<code>stay</code> 停下、<code>attack 某人</code> 放它咬人、<code>stop 动物</code> 叫停</td></tr>' +
+      '</tbody></table>');
+
+    h += section('出处',
+      '<p class="muted">车马：<code>' + esc(M.src.map) + '</code>、<code>' + esc(M.src.trans) + '</code>；骑乘：<code>' + esc(M.src.ride) + '</code>、<code>' + esc(M.src.go) + '</code>；驯兽：<code>' + esc(M.src.train) + '</code>。坐骑数据：<code>clone/horse/*.c</code>。</p>');
+
+    return h;
+  }
+
   function cmdPage(k) {
     const C = D.cmd || [];
     if (!C.length) return '<h2>指令手册</h2><p class="muted">这版数据里没解析到指令。</p>';
@@ -3457,7 +3544,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge'];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount'];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -4342,17 +4429,17 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
-    { label: '江湖', items: [['atlas', '全景图'], ['route', '路线规划'], ['place', '哪一带'], ['rooms', '地点'], ['check', '地图纠错'], ['gates', '进不去的地方']] },
+    { label: '江湖', items: [['atlas', '全景图'], ['mount', '车马坐骑'], ['route', '路线规划'], ['place', '哪一带'], ['rooms', '地点'], ['check', '地图纠错'], ['gates', '进不去的地方']] },
     { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['org', '帮会'], ['tree', '师承'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
     { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['meridian', '经脉'], ['gear', '装备'], ['slot', '装备对比'], ['gem', '宝石'], ['make', '配药']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给'], ['trade', '买卖']] },
     { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['fuben', '副本'], ['stats', '统计']] },
-    { label: '资料', items: [['start', '新手指引'], ['rules', '规则'], ['verify', '实测'], ['help', '帮助'], ['cmd', '指令'], ['forge', '铸造'], ['about', '关于']] },
+    { label: '资料', items: [['start', '新手指引'], ['rules', '规则'], ['verify', '实测'], ['help', '帮助'], ['cmd', '指令'], ['about', '关于']] },
   ];
   let TABS_CUR = '';
   const TAB_OF = { skill: 'skills', fam: 'fams', npc: 'npcs', item: 'items', room: 'rooms', region: 'rooms' };
@@ -4421,6 +4508,7 @@
       case 'gem': html = gemPage(); break;
       case 'cmd': html = cmdPage(key); break;
       case 'forge': html = forgePage(); break;
+      case 'mount': html = mountPage(); break;
       case 'jj': html = jjPage(); break;
       case 'tree': html = key ? treePage(key) : treeIndex(); break;
       case 'quest': html = questPage(); break;
