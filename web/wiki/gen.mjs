@@ -7,7 +7,7 @@
 //   const data = await genWiki({ driverDir, mudlibDir, config: 'config.zj' });
 import fs from 'node:fs';
 import { recruitInfo } from './recruit.mjs';
-import { refIndex, itemOrigin, npcOrigin, skillStats, pfmStats, skillOrigin, toughTable, helpIndex, itemStems, rankTable, arenaTable } from './extra.mjs';
+import { refIndex, itemOrigin, npcOrigin, skillStats, pfmStats, skillOrigin, toughTable, helpIndex, itemStems, rankTable, arenaTable, meridianTable } from './extra.mjs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
@@ -1074,6 +1074,8 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   const rank = rankTable(mudlibDir);
   // 门派竞技场 / 华山论剑（时间、门槛、房间都在源码里）
   const jj = arenaTable(mudlibDir);
+  // 奇经八脉：8 条 174 个穴位、每穴加成、冲穴门槛、辅助丹药
+  const mer = meridianTable(mudlibDir);
 
-  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, markSrc, markUse, markStep, roomActs, scenes, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help, helpIdx, itemStem: stems.uniq, itemStemOf: stems.stemOf, rank, jj, tough, rules, verify };
+  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, markSrc, markUse, markStep, roomActs, scenes, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help, helpIdx, itemStem: stems.uniq, itemStemOf: stems.stemOf, rank, jj, mer, tough, rules, verify };
 }

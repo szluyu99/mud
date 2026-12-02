@@ -588,3 +588,87 @@ export function arenaTable(mudlibDir) {
   } : null;
   return { day, hour, pre, span, arenas: out, lunjian };
 }
+
+// ---------- 奇经八脉（adm/daemons/meridiand.c + cmds/skill/beat.c） ----------
+// 8 条经脉、174 个穴位，一条一条往前冲；冲开一个加固定属性，冲满再给一笔大的，八条全满还有额外奖励。
+// 成功率、门槛、丹药品级要求都写在源码里，这里照抄。
+export function meridianTable(mudlibDir) {
+  const src = rd(path.join(mudlibDir, 'adm/daemons/meridiand.c'));
+  if (!src) return null;
+  const mapSrc = /mapping\s+xuewei\s*=\s*\(\[([\s\S]*?)\]\)\s*;/.exec(src);
+  if (!mapSrc) return null;
+  // mapping 里每一项是 "经脉名" : ({ "穴1", "穴2", … }),
+  const mais = [];
+  for (const m of mapSrc[1].matchAll(/"([^"]+)"\s*:\s*\(\{([\s\S]*?)\}\)/g)) {
+    const pts = [...m[2].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
+    mais.push({ name: m[1], points: pts, count: pts.length });
+  }
+  // 属性关键词：do_score 里每条经脉末尾那句「…额外附加 N 点」，加上 do_through 的 type
+  const GAIN = {
+    冲脉: { key: 'damage', label: '伤害', full: 120 },
+    带脉: { key: 'max_qi', label: '气血上限', full: 1600 },
+    阴跷脉: { key: 'defense', label: '防御等级（躲闪招架）', full: 60, pick: '轻功/招架/内功之一' },
+    阳跷脉: { key: 'attack', label: '攻击等级（命中）', full: 60, pick: '剑法/刀法/拳脚等之一' },
+    阴维脉: { key: '2dp', label: '抗暴', full: 6 },
+    阳维脉: { key: '2ap', label: '暴击', full: 8 },
+    手三阳经: { key: 'break', label: '破甲', full: 120 },
+    手三阴经: { key: 'armor', label: '护体', full: 120 },
+  };
+  // 每冲开一穴给多少：源码是 index<=5 / <=10 / <=15 / else 四档，按经脉各自不同
+  const STEP = {
+    冲脉: [10, 12, 15, 20],
+    带脉: [300, 400, 500, 800],
+    阴跷脉: [10, 12, 15, 20],
+    阳跷脉: [10, 12, 15, 20],
+    阴维脉: [1, 1, 2, 3],
+    阳维脉: [1, 1, 2, 2, 3],
+    手三阳经: [10, 12, 15, 20],
+    手三阴经: [10, 12, 15, 20],
+  };
+  for (const m of mais) {
+    const g = GAIN[m.name] || {};
+    const st = STEP[m.name] || [];
+    m.gain = g.label || '';
+    m.pick = g.pick || '';
+    m.steps = st;
+    // 逐穴累计：第 i 个穴冲开后这条经脉总共加了多少
+    let acc = 0;
+    m.cum = m.points.map((p, i) => {
+      const idx = i + 1;
+      let v;
+      if (st.length === 5) v = idx <= 5 ? st[0] : idx <= 10 ? st[1] : idx <= 15 ? st[2] : idx <= 20 ? st[3] : st[4];
+      else v = idx <= 5 ? st[0] : idx <= 10 ? st[1] : idx <= 15 ? st[2] : st[3];
+      acc += v || 0;
+      return acc;
+    });
+    m.total = m.cum[m.cum.length - 1] || 0;
+    // 冲满时源码另给一笔（不与逐穴累加互斥），通关合计 = 逐穴累计 + 冲满奖励
+    m.full = g.full ?? 0;
+    m.sum = m.total + m.full;
+  }
+  // 冲脉全部打通后额外奖励 / 八脉全通的额外奖励
+  const allFull = /me->add\("max_neili",\s*(\d+)\);[\s\S]{0,80}?me->add\("gain\/2ap",\s*(\d+)\);/.exec(src);
+  // 冲穴门槛（cmds/skill/beat.c）
+  const beat = rd(path.join(mudlibDir, 'cmds/skill/beat.c')) || '';
+  const req = {
+    force: +((/query_skill\("force"\)\s*<\s*(\d+)/.exec(beat) || [])[1] || 0),
+    needSafe: /no_fight/.test(beat),
+    qi: +((/query\("qi"\)\s*\*\s*100\s*\/\s*me->query\("max_qi"\)\s*<\s*(\d+)/.exec(beat) || [])[1] || 0),
+    jing: +((/query\("jing"\)\s*\*\s*100\s*\/\s*me->query\("max_jing"\)\s*<\s*(\d+)/.exec(beat) || [])[1] || 0),
+    neili: +((/query\("neili"\)\s*\*\s*100\s*\/\s*me->query\("max_neili"\)\s*<\s*(\d+)/.exec(beat) || [])[1] || 0),
+  };
+  // 成功率：源码 random(60) < 30 才真的尝试，实际 2%（random(200 - 失败次数*3) > 2 即失败）
+  const rate = { attempt: 30 / 60, base: 2 / 198, retryBoost: 3 };
+  // 辅助丹药：needle/level 决定能冲到第几穴，必须 > 已通穴数
+  const pills = [];
+  for (const f of walkC(path.join(mudlibDir, 'clone'))) {
+    const t = rd(f);
+    const lv = /"needle\/level",\s*(\d+)/.exec(t || '');
+    if (!lv) continue;
+    const nm = /set_name\(\s*(?:[A-Z]+\s*)?(?:[A-Z]+\s*)"([^"]+)"/.exec(t) || /set_name\("([^"]+)"/.exec(t);
+    // 物品 id 和百科里的物品键一致：以 / 开头、不带 .c
+    pills.push({ id: '/' + path.relative(mudlibDir, f).replace(/\.c$/, '').split(path.sep).join('/'), name: nm ? nm[1] : path.basename(f, '.c'), lvl: +lv[1], yuanbao: +((/set\("yuanbao",\s*(\d+)\)/.exec(t) || [])[1] || 0), src: /clone\/vip/.test(f) ? 'vip' : 'shizhe' });
+  }
+  pills.sort((a, b) => a.lvl - b.lvl || a.id.localeCompare(b.id));
+  return { mais, req, rate, pills, allFull: allFull ? { neili: +allFull[1], ap: +allFull[2] } : null, total: mais.reduce((n, m) => n + m.count, 0) };
+}

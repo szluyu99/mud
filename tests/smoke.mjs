@@ -551,6 +551,26 @@ async function zjmudExtras(page, ctx) {
     await ctx5.close();
   }
 
+  // 经脉：8 条 174 穴，每穴加成的数字要和源码算式对得上
+  {
+    const ctxM = await phone(), pm = await ctxM.newPage();
+    const mErr = [];
+    pm.on('pageerror', (e) => mErr.push(e.message));
+    await pm.goto(BASE + 'wiki/?g=zjmud#/meridian', { waitUntil: 'domcontentloaded' });
+    const mOk = await until(pm, () => /奇经八脉/.test(document.querySelector('main')?.innerText || '') && /\+10800/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const mTxt = await pm.evaluate(() => document.querySelector('main')?.innerText || '');
+    const mRows = await pm.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 经脉列出八条并算出冲满加成', mOk && mRows >= 8 && /带脉/.test(mTxt) && /\+1600/.test(mTxt) && /100\+已通数×10/.test(mTxt) && !mErr.length, mErr[0] || '');
+    await pm.goto(BASE + 'wiki/?g=zjmud#/meridian/' + encodeURIComponent('带脉'), { waitUntil: 'domcontentloaded' });
+    const mD = await until(pm, () => /带脉穴/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const mDTxt = await pm.evaluate(() => document.querySelector('main')?.innerText || '');
+    check('zjmud: wiki 经脉详情按顺序列穴位', mD && /五枢穴/.test(mDTxt) && /第几穴/.test(mDTxt), '');
+    await pm.goto(BASE + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/shizhe/dan_chongmai4'), { waitUntil: 'domcontentloaded' });
+    const mP = await until(pm, () => /冲奇经八脉/.test(document.querySelector('main')?.innerText || ''), 12000);
+    check('zjmud: wiki 冲脉丹 连回经脉页', mP, '');
+    await ctxM.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

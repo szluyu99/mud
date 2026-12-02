@@ -1030,6 +1030,7 @@
       })) : '') +
       showWhere(i.found, '地上能捡到') +
       (i.orig ? section('从哪来（源码反查）', origHtml(i.orig)) : '') +
+      (merOfItem(f) ? section('用处：冲奇经八脉', merOfItem(f)) : '') +
       (!hasSource(i) && !i.orig ? '<p class="muted">' + (i.use && i.use.length
         ? '这是配药用的药材：能配 ' + i.use.length + ' 种药，详见下面的「能配什么药」。'
         : (itemKind(i) === '秘籍' ? '这本秘籍查不到固定出处：多半是某个 NPC 身上、任务奖励或者特殊场合才拿得到。'
@@ -1887,6 +1888,73 @@
     h += call('rude', '骂人的时候怎么叫（rude）', '打起来或者得罪人时，NPC 嘴里蹦出来的称呼。');
     h += call('self', '你怎么自称（self）', 'NPC 自报家门时的自称。');
     h += '<p class="muted">称号来源：<code>' + RANK_SRC + '</code>、<code>query_respect</code>、<code>query_rude</code>、<code>query_self</code>。</p>';
+    return h;
+  }
+
+  // 物品页：如果这件东西带 needle/level，说明它是冲脉用的丹药，直接给出能冲到第几穴
+  function merOfItem(id) {
+    const M = D.mer;
+    if (!M || !M.pills) return '';
+    const p2 = M.pills.find((x) => x.id === id);
+    if (!p2) return '';
+    return '<p>这是冲奇经八脉时用的辅助丹药，品级 <b>' + p2.lvl + '</b>，能一路冲到第 <b>' + p2.lvl + '</b> 个穴位。' +
+      '已经通了的穴位数量不能超过它，所以一颗丹能撑一段路。</p>' +
+      '<p><a class="tag" href="#/meridian">看经脉和冲脉规则</a>　用法：<code>beat 经脉名 with ' + esc(p2.name) + '</code></p>';
+  }
+
+  // ---------- 奇经八脉：一条一条冲开，每穴加固定属性 ----------
+  const MER_SRC = 'adm/daemons/meridiand.c + cmds/skill/beat.c';
+  function meridianPage(which) {
+    const M = D.mer;
+    if (!M) return '<h2>经脉</h2><p class="muted">这版数据里没解析到经脉。</p>';
+    const cur = M.mais.find((m) => m.name === which);
+    if (cur) return meridianDetail(cur);
+    const rows = M.mais.slice().sort((a, b) => b.count - a.count);
+    let h = '<h2>奇经八脉</h2><div class="muted">' + M.mais.length + ' 条经脉、' + M.total + ' 个穴位。用 <code>beat 经脉 with 丹药</code> 一穴一穴往前冲，' +
+      '冲开一个加固定属性，冲满再给一笔，八条全满另有奖励。下表数字全是从 <code>' + MER_SRC + '</code> 里读出来的。</div>';
+    h += '<table class="verify"><thead><tr><th>经脉</th><th>加什么</th><th class="n">穴位</th><th class="n">冲满合计</th><th class="n">其中冲满奖励</th><th></th></tr></thead><tbody>' +
+      rows.map((m) => '<tr><td><b>' + esc(m.name) + '</b></td><td>' + esc(m.gain) + (m.pick ? '<br><span class="muted">冲满要先选定 ' + esc(m.pick) + '</span>' : '') + '</td>' +
+        '<td class="n">' + m.count + '</td><td class="n">+' + m.sum + '</td><td class="n">+' + m.full + '</td>' +
+        '<td><a class="tag" href="#/meridian/' + enc(m.name) + '">穴位顺序</a></td></tr>').join('') + '</tbody></table>';
+    // 门槛
+    h += section('要满足什么才能冲', '<table class="verify"><tbody>' +
+      '<tr><td class="n">内功</td><td>' + (M.req.force || 100) + ' 级起步，之后每通一穴再要 +10 级（' + (M.req.force || 100) + '+已通数×10）</td></tr>' +
+      '<tr><td class="n">状态</td><td>气、精、内力都得在九成以上（低于 ' + (M.req.qi || 90) + '% 就冲不了）</td></tr>' +
+      '<tr><td class="n">地方</td><td>只能在不能动武的房间（<code>no_fight</code>）里坐下冲，野外打不了坐</td></tr>' +
+      '<tr><td class="n">丹药</td><td>必须带一颗「冲脉丹」，而且<b>品级要大于你已经通了的穴位数</b>——第 6 穴要用 10 级以上的丹</td></tr>' +
+      '</tbody></table>' +
+      '<p class="muted">内功不够也能硬冲：源码里是「内功低于 ' + (M.req.force || 100) + '+已通×10 <b>并且</b> 丹药品级低于 20」才拦，拿极品丹（25 级）可以绕过内功要求。</p>');
+    // 成功率
+    h += section('成功率怎么算', '<p>每次下坐，源码先掷 <code>random(60) &lt; 30</code>，一半的时候算「有感觉」，才真的去冲；' +
+      '冲的时候基础成功率是 2 分之 198（约 1%），而且<b>同一条经脉每失败一次，下一次就好冲一点</b>（分母每次都小 3）。' +
+      '前 20 次还要再折一半，所以刚开脉最磨人。</p>' +
+      '<p class="muted">换句话说：失败不是白费，它会把下一次的成功率往上抬；换了经脉就重新数。</p>');
+    // 丹药
+    if (M.pills.length) {
+      const seen = {};
+      h += section('辅助丹药（needle/level 决定能冲到第几穴）', '<table><thead><tr><th>丹药</th><th class="n">品级</th><th class="n">最多冲到</th><th class="n">元宝</th><th>来源</th></tr></thead><tbody>' +
+        M.pills.map((p2) => {
+          const key = p2.name + p2.lvl;
+          const dup = seen[key] ? ' <span class="muted">（另有同款）</span>' : '';
+          seen[key] = 1;
+          return '<tr><td>' + esc(p2.name) + dup + '</td><td class="n">' + p2.lvl + '</td><td class="n">第 ' + p2.lvl + ' 穴</td><td class="n">' + (p2.yuanbao || '—') + '</td><td>' + (p2.src === 'vip' ? 'VIP' : '师者商店') + '</td></tr>';
+        }).join('') + '</tbody></table>' +
+        '<p class="muted">品级 25 的极品丹能一路冲到第 25 穴，够通完除带脉以外的所有经脉；带脉 19 穴也用得上。</p>');
+    }
+    if (M.allFull) h += section('八条全通', '<p>八条经脉全部冲满，额外给 <b>内力上限 +' + M.allFull.neili + '</b>、<b>暴击 +' + M.allFull.ap + '</b>，全服广播一句长啸。</p>');
+    h += '<p class="muted">数据来源：<code>' + MER_SRC + '</code>。数字是源码里的算式直接算的，不是估的。</p>';
+    return h;
+  }
+
+  function meridianDetail(m) {
+    const rows = m.points.map((p, i) => ({ i: i + 1, name: p, cum: m.cum[i] }));
+    let h = '<h2>' + esc(m.name) + ' · ' + m.count + ' 个穴位</h2>';
+    h += '<p class="muted"><a href="#/meridian">← 全部经脉</a>　加 <b>' + esc(m.gain) + '</b>' + (m.pick ? '（冲满前要先选 ' + esc(m.pick) + '）' : '') +
+      '　冲满合计 <b>+' + m.sum + '</b>，其中逐穴累计 +' + m.total + '、冲满再给 +' + m.full + '。</p>';
+    h += '<table><thead><tr><th class="n">第几穴</th><th>穴位</th><th class="n">这条经共加</th></tr></thead><tbody>' +
+      rows.map((r) => '<tr><td class="n">' + r.i + '</td><td><b>' + esc(r.name) + '</b>穴</td><td class="n">+' + r.cum + '</td></tr>').join('') + '</tbody></table>';
+    h += '<p class="muted">顺序就是源码里 <code>xuewei</code> 数组的顺序，只能按这个次序一穴一穴冲，不能跳。</p>';
+    h += '<p class="muted">冲的时候：<code>beat ' + esc(m.name) + ' with 冲脉丹</code>；先 <code>beat ' + esc(m.name) + '</code> 能看到自己冲到第几穴。</p>';
     return h;
   }
 
@@ -2861,7 +2929,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj'];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian'];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -3746,14 +3814,14 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
     { label: '江湖', items: [['atlas', '全景图'], ['route', '路线规划'], ['place', '哪一带'], ['rooms', '地点'], ['check', '地图纠错'], ['gates', '进不去的地方']] },
     { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['tree', '师承'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
-    { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['gear', '装备'], ['slot', '装备对比'], ['make', '配药']] },
+    { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['meridian', '经脉'], ['gear', '装备'], ['slot', '装备对比'], ['make', '配药']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给']] },
     { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['fuben', '副本'], ['stats', '统计']] },
     { label: '资料', items: [['start', '新手指引'], ['rules', '规则'], ['verify', '实测'], ['help', '帮助'], ['about', '关于']] },
@@ -3819,6 +3887,7 @@
       case 'fuben': html = fubenPage(page); break;
       case 'make': html = (await ensureHelp(), makePage(page)); break;
       case 'rank': html = rankPage(prm.get('g') || '', prm.get('f') || ''); break;
+      case 'meridian': html = meridianPage(key); break;
       case 'jj': html = jjPage(); break;
       case 'tree': html = key ? treePage(key) : treeIndex(); break;
       case 'quest': html = questPage(); break;
