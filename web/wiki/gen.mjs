@@ -1096,5 +1096,21 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   const penalty = penaltyTable(mudlibDir);
   const auto = autoTable(mudlibDir);
 
-  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, markSrc, markUse, markStep, roomActs, scenes, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help, helpIdx, itemStem: stems.uniq, itemStemOf: stems.stemOf, rank, jj, mer, org, trade, gem, cmd, forge, mount, penalty, auto, tough, rules, verify };
+
+  // ---- 数据缺口：只写「静态反查能看到的事实」，不猜价值 ----
+  const gapPlain = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe);
+  const gapItems = [];
+  for (const [f, x] of Object.entries(items)) if (!(x.orig && x.orig.length) && !gapPlain(x)) gapItems.push({ f, name: x.name });
+  const gapSkills = [];
+  for (const [id, s] of Object.entries(skills)) if (!(s.teach && s.teach.length) && !(s.books && s.books.length)) gapSkills.push({ id, name: s.name, type: s.type });
+  const gapNpcAt = [];
+  for (const [f, n] of Object.entries(npcs)) if (!(n.at && n.at.length)) gapNpcAt.push({ f, name: n.name });
+  let gapNpcAsk = 0;
+  for (const n of Object.values(npcs)) if (!(n.ask && n.ask.length)) gapNpcAsk++;
+  const gap = {
+    items: { total: Object.keys(items).length, list: gapItems },
+    skills: { total: Object.keys(skills).length, list: gapSkills },
+    npcs: { total: Object.keys(npcs).length, noAt: gapNpcAt, noAsk: gapNpcAsk },
+  };
+  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, markSrc, markUse, markStep, roomActs, scenes, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help, helpIdx, itemStem: stems.uniq, itemStemOf: stems.stemOf, rank, jj, mer, org, trade, gem, cmd, forge, mount, penalty, auto, gap, tough, rules, verify };
 }

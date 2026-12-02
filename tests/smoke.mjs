@@ -820,6 +820,31 @@ async function zjmudExtras(page, ctx) {
     await ctxA.close();
   }
 
+  // 我的角色（没连游戏时）与缺口说明
+  {
+    const ctxM = await phone(), pgm = await ctxM.newPage();
+    const meErr = [];
+    pgm.on('pageerror', (e) => meErr.push(e.message));
+    await pgm.goto(BASE + 'wiki/?g=zjmud#/me', { waitUntil: 'domcontentloaded' });
+    const meOk = await until(pgm, () => /怎么让它连上/.test(document.querySelector('main')?.innerText || ''), 14000);
+    const meTxt = await pgm.evaluate(() => document.querySelector('main')?.innerText || '');
+    check('zjmud: wiki 我的角色在没连游戏时给出连线引导',
+      meOk && /游戏窗口/.test(meTxt) && /重新读取/.test(meTxt) && /href="\.\.\/zjmud\/"/.test(await pgm.evaluate(() => document.querySelector('main')?.innerHTML || '')) && !meErr.length && !/载入失败/.test(meTxt), meErr[0] || '');
+    await ctxM.close();
+  }
+  {
+    const ctxGp = await phone(), pggp = await ctxGp.newPage();
+    const gpErr = [];
+    pggp.on('pageerror', (e) => gpErr.push(e.message));
+    await pggp.goto(BASE + 'wiki/?g=zjmud#/gap', { waitUntil: 'domcontentloaded' });
+    const gpOk = await until(pggp, () => /缺口说明/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const gpTxt = await pggp.evaluate(() => document.querySelector('main')?.innerText || '');
+    const gpRows = await pggp.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 缺口说明页列出四类缺口与判定规则',
+      gpOk && gpRows >= 100 && /怎么判定的/.test(gpTxt) && /全库没有一行提到它/.test(gpTxt) && /没有固定位置/.test(gpTxt) && /没有问话话题/.test(gpTxt) && !gpErr.length, gpErr[0] || 'rows=' + gpRows);
+    await ctxGp.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

@@ -1187,7 +1187,7 @@
       bar('师父：有拜师条件', tRc, tNpc.length, '#/npcs?f=teach', '', '没写条件的多半是谁都收') +
       bar('人物：能问话', nAsk, nf.length, '', '', '大部分 NPC 本来就没有话头') +
       (ver ? bar('实测：抽样进游戏核对', ver.pass, ver.total, '#/verify', '看实测结果') : '') +
-      '</tbody></table>');
+      '</tbody></table>' + '<p class="muted">这些缺口为什么存在、每一类怎么判定的，都写在 <a href="#/gap">缺口说明</a> 里。</p>');
     return '<h2>统计</h2>' +
       '<div class="muted">这一份数据一共多少、连得起来的有多少。点数字进去看具体是哪些。</div>' + board +
       '<div class="stats">' +
@@ -2320,6 +2320,50 @@
     h += section('出处',
       '<p class="muted">车马：<code>' + esc(M.src.map) + '</code>、<code>' + esc(M.src.trans) + '</code>；骑乘：<code>' + esc(M.src.ride) + '</code>、<code>' + esc(M.src.go) + '</code>；驯兽：<code>' + esc(M.src.train) + '</code>。坐骑数据：<code>clone/horse/*.c</code>。</p>');
 
+    return h;
+  }
+
+  // ---------- 缺口说明：哪些东西源码里就查不到，为什么 ----------
+  function gapPage() {
+    const G = D.gap || {};
+    const I = G.items || { total: 0, list: [] };
+    const S = G.skills || { total: 0, list: [] };
+    const N = G.npcs || { total: 0, noAt: [], noAsk: 0 };
+    const pc = (a, b) => (b ? (a * 100 / b).toFixed(1) + '%' : '—');
+    const CAP = 80;
+    const more = (n) => (n > CAP ? '<div class="muted">只列前 ' + CAP + ' 条，共 ' + n + ' 条。</div>' : '');
+    const itemRows = (I.list || []).slice(0, CAP).map((x) => '<tr><td><a href="#/item/' + enc(x.f) + '">' + esc(x.name) + '</a></td><td><code>' + esc(x.f) + '</code></td><td class="muted">全库没有一行提到它</td></tr>').join('');
+    const skillRows = (S.list || []).slice(0, CAP).map((x) => '<tr><td><a href="#/skill/' + enc(x.id) + '">' + esc(x.name) + '</a></td><td><code>' + esc(x.id) + '</code></td><td class="muted">' + (x.type === 'martial' ? '武学' : x.type === 'knowledge' ? '知识' : esc(x.type || '')) + '</td></tr>').join('');
+    const npcRows = (N.noAt || []).slice(0, CAP).map((x) => '<tr><td><a href="#/npc/' + enc(x.f) + '">' + esc(x.name) + '</a></td><td><code>' + esc(x.f) + '</code></td></tr>').join('');
+
+    let h = '<h2>缺口说明：有些东西源码里就查不到</h2>' +
+      '<div class="muted">百科只写源码里查得到的东西。下面四类是真的查不到，不是抓漏了——每类都附判定规则，数量是这次构建的实数。补不出依据的，宁可留空也不编。</div>' +
+      '<table class="board"><thead><tr><th>这一类</th><th>数量</th><th>占全部</th></tr></thead><tbody>' +
+      '<tr><td>物品：没有任何来源线索</td><td>' + (I.list || []).length + ' / ' + (I.total || 0) + '</td><td>' + pc((I.list || []).length, I.total) + '</td></tr>' +
+      '<tr><td>武功：没有师父也没有秘籍</td><td>' + (S.list || []).length + ' / ' + (S.total || 0) + '</td><td>' + pc((S.list || []).length, S.total) + '</td></tr>' +
+      '<tr><td>人物：没有固定位置</td><td>' + (N.noAt || []).length + ' / ' + (N.total || 0) + '</td><td>' + pc((N.noAt || []).length, N.total) + '</td></tr>' +
+      '<tr><td>人物：没有问话话题</td><td>' + (N.noAsk || 0) + ' / ' + (N.total || 0) + '</td><td>' + pc(N.noAsk || 0, N.total) + '</td></tr>' +
+      '</tbody></table>';
+
+    h += section('物品：没有任何来源线索（' + (I.list || []).length + '）',
+      '<p><b>怎么判定的</b>：两件事都没有——没有别的文件提到它（全库反查表里查不到），也没有商店在卖、地上在刷、NPC 身上带着、谁会掉它、是不是秘籍或技能书。</p>' +
+      '<p><b>为什么会有这种</b>：多数是运行时才出现的东西——<a href="#/gem">宝石残片</a>是合成、打碎的中间物；藏宝图、宝箱、许愿卡由 daemon 或别的物品临时生成，源码里没有一行固定的「从哪来」。也有一小部分是老版本留下来的残留：没人 <code>new</code>、也没人卖。这类补不出出处，详情页的「从哪来」留空就是它的真实状态。</p>' +
+      '<table class="verify"><thead><tr><th>物品</th><th>文件</th><th>备注</th></tr></thead><tbody>' + itemRows + '</tbody></table>' + more((I.list || []).length));
+
+    h += section('武功：没有师父也没有秘籍（' + (S.list || []).length + '）',
+      '<p><b>怎么判定的</b>：<code>teach</code> 是空的（没有任何 NPC 会教），<code>books</code> 也是空的（不在任何秘籍里）。</p>' +
+      '<p><b>为什么会有这种</b>：三种情况——怪物专用（只要 NPC 会，玩家学不到）、剧情或奇遇才会给、玩家自创（<code>cmds/skill/create.c</code>）。详情页的「怎么学到」会写清是哪一种，没写的就真的是学不到。</p>' +
+      '<table class="verify"><thead><tr><th>武功</th><th>id</th><th>类型</th></tr></thead><tbody>' + skillRows + '</tbody></table>' + more((S.list || []).length));
+
+    h += section('人物：没有固定位置（' + (N.noAt || []).length + '）',
+      '<p><b>怎么判定的</b>：没有任何房间的 <code>objects</code> 里写着它。</p>' +
+      '<p><b>为什么会有这种</b>：他们由别的 NPC、房间或 daemon 在运行时 <code>new</code> 出来——生成式任务人物、追杀目标、船夫、守门人。人物详情页顶上的「谁生成他」会写到具体文件和行号；连那一行都没有的，才是真的没地方找。</p>' +
+      '<table class="verify"><thead><tr><th>人物</th><th>文件</th></tr></thead><tbody>' + npcRows + '</tbody></table>' + more((N.noAt || []).length));
+
+    h += section('人物：没有问话话题（' + (N.noAsk || 0) + '）',
+      '<p>源码里就没写 <code>ask</code> 话题，不是百科漏抓。全库 ' + (N.total || 0) + ' 个人物里，有话题的只有 ' + ((N.total || 0) - (N.noAsk || 0)) + ' 个；没话题的人点进去会显示「他没有可问的话题」，并说明这类 NPC 一般只负责卖东西、给任务或当摆设。</p>');
+
+    h += '<p class="muted">出处：数量来自这次构建时对 <code>mudlib</code> 的全库反查（<code>web/wiki/extra.mjs</code> 的引用表）和 <code>web/wiki/gen.mjs</code> 的聚合，规则写在每段开头。等哪天源码里补了来源，数字会自动变小。</p>';
     return h;
   }
 
@@ -3733,7 +3777,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -4568,9 +4612,24 @@
   }
   function mePage() {
     const st = STATS;
-    if (!st) return '<h2>我的角色</h2><div class="muted" id="mewait">' + (statsAt && Date.now() - statsAt > 2500
-      ? '没连上游戏。先打开游戏页面并登录角色，再回到这里（或在游戏里点「百科」）。'
-      : '正在向游戏读取角色…') + '</div>';
+    if (!st) {
+      const waited = statsAt ? Math.round((Date.now() - statsAt) / 1000) : 0;
+      const why = waited >= 3 ? '百科已经问了 ' + waited + ' 秒，游戏窗口一直没回话。' : '百科正在向游戏窗口要角色数据…';
+      return '<h2>我的角色</h2><div class="muted" id="mewait">' + why + '</div>' +
+        section('怎么让它连上', '<p>这个页面不自己登录，角色的气血、内力、武功都是游戏窗口发过来的。单独打开的百科标签页拿不到这些数据。</p>' +
+          '<ol class="route">' +
+          '<li>打开 <a href="../zjmud/">书剑江湖</a> 并登录角色。</li>' +
+          '<li>登录之后，在游戏里点「百科」（或从游戏页面上的链接进来），数据就会跟着过来。</li>' +
+          '<li>如果百科是单独开的，也只要那个游戏窗口还开着：在这里点 <a href="#/me" data-reload>重新读取</a> 就行。</li>' +
+          '</ol>') +
+        section('连上之后这一页会显示什么', '<ul>' +
+          '<li>气血、精神、内力、精力、食物、饮水、存款，以及经验、潜能、正邪（神）。</li>' +
+          '<li>会的每一门武功、等级和有效等级，以及它被激发成了哪门特殊功夫。</li>' +
+          '<li>门派、师父、身份、年龄、所在地（可以直接点进那个地点）。</li>' +
+          '<li>按你的条件筛出来的师父：条件都满足的排前面，差一条的会写清差什么、怎么补。</li>' +
+          '</ul>') +
+        '<p class="muted">隐私上不用担心：数据只在浏览器这一侧用，百科页面不往服务器发任何东西；关掉游戏窗口就什么都没有了。</p>';
+    }
     const s = st.s || {}, p = st.p || {};
     const master = st.master && Object.entries(D.npcs).find(([, n]) => n.id === st.master && n.fam && n.fam.n === st.fam);
     const pct = (a, b) => b ? Math.round(a * 100 / b) + '%' : '';
@@ -4620,8 +4679,8 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, gap: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', gap: '缺口说明', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
@@ -4630,7 +4689,7 @@
     { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['meridian', '经脉'], ['gear', '装备'], ['slot', '装备对比'], ['gem', '宝石'], ['make', '配药']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给'], ['trade', '买卖']] },
     { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['auto', '挂机'], ['penalty', '通缉悬赏'], ['fuben', '副本'], ['stats', '统计']] },
-    { label: '资料', items: [['start', '新手指引'], ['rules', '规则'], ['verify', '实测'], ['changes', '版本变化'], ['help', '帮助'], ['cmd', '指令'], ['about', '关于']] },
+    { label: '资料', items: [['start', '新手指引'], ['rules', '规则'], ['verify', '实测'], ['changes', '版本变化'], ['help', '帮助'], ['cmd', '指令'], ['gap', '缺口说明'], ['about', '关于']] },
   ];
   let TABS_CUR = '';
   const TAB_OF = { skill: 'skills', fam: 'fams', npc: 'npcs', item: 'items', room: 'rooms', region: 'rooms' };
@@ -4702,6 +4761,7 @@
       case 'mount': html = mountPage(); break;
       case 'penalty': html = penaltyPage(); break;
       case 'auto': html = autoPage(); break;
+      case 'gap': html = gapPage(); break;
       case 'changes': html = changesPage(); break;
       case 'jj': html = jjPage(); break;
       case 'tree': html = key ? treePage(key) : treeIndex(); break;
