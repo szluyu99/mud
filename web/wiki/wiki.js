@@ -398,6 +398,33 @@
       c('#/events', '限时', '按钟点开的门和活动') +
       c('#/fuben', '副本', '有哪些副本、boss 是谁') +
       c('#/stats', '统计', '一共多少东西、哪些连不上') + '</div>' +
+      '<h3>系统规则</h3><div class="cards">' +
+      c('#/fight', '打斗', '怎么判定命中、伤害怎么算、死了掉什么') +
+      c('#/train', '修炼', '请教、读书、打坐各花什么，武功最高到几级') +
+      c('#/heal', '恢复', '每秒回多少、断水断粮会怎样') +
+      c('#/attr', '属性', '面板上的臂力悟性怎么被武功垫高') +
+      c('#/school', '师徒', '怎么拜师、判师和被逐出门的代价') +
+      c('#/level', '等级', '经验几档、升级清零、技能点与天赋点') +
+      c('#/meridian', '经脉', '八条脉 174 穴，每穴加多少') +
+      c('#/gem', '宝石与强化', '圣化、浸入、镶嵌、强化到几级') +
+      c('#/forge', '铸造', '找莫邪干将做一件自己的兵器') +
+      c('#/suit', '套装', '四套套装、几件算整套') +
+      c('#/mount', '车马', '车马行去哪、怎么骑') +
+      c('#/daily', '每日', '两套签到、在线奖励、节日礼包') + '</div>' +
+      '<h3>钱与往来</h3><div class="cards">' +
+      c('#/trade', '买卖', '买卖差价、当铺、钱庄') +
+      c('#/sale', '寄售', '黑市怎么挂、抽多少') +
+      c('#/mall', '元宝商城', '元宝能买什么、几号打折') +
+      c('#/org', '帮会', '怎么建帮、帮会能干什么') +
+      c('#/swear', '结义', '结拜条件与称呼') +
+      c('#/marry', '婚配', '证婚人、夫妻武功、出家限制') +
+      c('#/penalty', '通缉悬赏', '杀手值怎么涨、怎么洗') +
+      c('#/tops', '排行', '六个榜怎么算') +
+      c('#/title', '称号', '称号与绰号怎么改') +
+      c('#/jj', '门派竞技', '周末什么时候开打') +
+      c('#/auto', '挂机', '自动修炼与自动师门') +
+      c('#/cmd', '指令', '所有玩家命令的用法') + '</div>' +
+      (D.changes ? '' : '') +
       '<h3>按类别查</h3><div class="cards">' + c('#/skills', '武功', cnt(D.skills, 'skills') + ' 种') +
       c('#/npcs', '人物', cnt(D.npcs, 'npcs') + ' 个') + c('#/items', '物品', cnt(D.items, 'items') + ' 件') +
       c('#/rooms', '地点', cnt(D.rooms, 'rooms') + ' 处') + '</div><p class="muted">数据生成于 ' + esc(D.made) + '</p></div>';
@@ -2677,7 +2704,7 @@
   }
 
   function titlePage() {
-    const W = D.title;
+    const W = D.titleCfg;
     if (! W) return notFound();
     const gold = Math.round(W.fee / 10000);
     const colors = (W.colors || []).filter((c) => c.key !== 'NOR').map((c) => '<tr><td><code>$' + c.key + '$</code></td><td>' + esc(c.cn) + '</td></tr>').join('');

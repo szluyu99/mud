@@ -1074,6 +1074,22 @@ async function zjmudExtras(page, ctx) {
     await ctxM.close();
   }
 
+  // 首页索引：系统页都能从首页点到，且标题没被别的字段顶掉
+  {
+    const ctxH = await phone(), pgh = await ctxH.newPage();
+    const hErr = [];
+    pgh.on('pageerror', (e) => hErr.push(e.message));
+    await pgh.goto(BASE + 'wiki/?g=zjmud#/', { waitUntil: 'domcontentloaded' });
+    const hOk = await until(pgh, () => (document.querySelectorAll('main a').length || 0) > 30, 12000);
+    const hTxt = await pgh.evaluate(() => document.querySelector('main')?.innerText || '');
+    const hLinks = await pgh.evaluate(() => new Set([...document.querySelectorAll('main a')].map((a) => a.getAttribute('href'))).size);
+    const hSys = ['#/fight', '#/train', '#/heal', '#/attr', '#/school', '#/meridian', '#/gem', '#/forge', '#/suit', '#/daily', '#/trade', '#/sale', '#/mall', '#/org', '#/swear', '#/marry', '#/penalty', '#/tops', '#/title', '#/jj', '#/auto', '#/cmd'];
+    const hMiss = await pgh.evaluate((list) => list.filter((h) => !document.querySelector('main a[href="' + h + '"]')), hSys);
+    check('zjmud: wiki 首页能点到所有系统页', hOk && !hMiss.length && hLinks >= 40 && !hErr.length, hErr[0] || ('缺 ' + hMiss.join(',') + ' links=' + hLinks));
+    check('zjmud: wiki 首页标题是书名不是对象', /书剑江湖 百科/.test(hTxt) && !/\[object Object\]/.test(hTxt) && !/undefined/.test(hTxt), '');
+    await ctxH.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);
