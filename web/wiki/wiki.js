@@ -1239,7 +1239,7 @@
       '<a href="#/verify?f=pass"><b>' + pass + '</b><span>实测通过</span></a>' +
       '<a href="#/verify?f=partial"><b>' + (V.items.length - pass) + '</b><span>部分核对</span></a>' +
       '<a href="#/verify"><b>' + V.items.length + '</b><span>记录</span></a>' +
-      '<b class="plain">' + (skipped.length) + '</b><span class="plain">没跑起来</span>' +
+      '<b class="plain">' + skipped.length + '</b><span class="plain">没跑起来</span>' +
       '<b class="plain">' + ((V.diffs || []).length) + '</b><span class="plain">与资料不一致</span>' +
       '</div>' +
       '<div class="muted">按类别：' + kinds.map((k) => esc(k) + ' ' + groups[k].filter((x) => x.status === 'pass').length + '/' + groups[k].length).join(' · ') + '</div>' +

@@ -227,7 +227,8 @@ if (cases.length) {
   }
 }
 const skip = items.filter((x) => x.status === 'skip').length;
-const report = { made: new Date().toISOString().slice(0, 10), method: 'wasm harness：新角色（男性 李青云，出生扬州）从客栈出发，只发玩家能打的命令（goto / fly / look / ask），把窗口里真实出现的内容跟百科数据对上；抽样 SAMPLE 条，逐条记证据。静态反查类条目（物品来源、残留）只标「部分核对」。',
+const METHOD = (ok, n) => `wasm harness：新角色（男性 李青云，出生扬州）从客栈出发，只发玩家能打的命令（goto / fly / look / ask），把窗口里真实出现的内容跟百科数据对上；这次抽样 ${ok}/${n} 条通过，逐条记证据。静态反查类条目（物品来源、残留）只标「部分核对」，不冒充实测。`;
+const report = { made: new Date().toISOString().slice(0, 10), method: '',
   sample: items.length, items: [...items, ...keep] };
 const pass = report.items.filter((x) => x.status === 'pass').length;
 const skipped = report.items.filter((x) => x.status === 'skip').map((x) => ({ kind: x.kind, target: x.target, why: x.evidence }));
@@ -235,6 +236,7 @@ report.skipped = skipped;
 report.items = report.items.filter((x) => x.status !== 'skip');
 report.pass = pass; report.total = report.items.length; report.skip = skip;
 report.diffs = diffs;
+report.method = METHOD(pass, report.items.length);
 fs.writeFileSync(OUT, JSON.stringify(report, null, 1));
 console.log(`verify: ${pass}/${report.total} pass → ${OUT}`);
 for (const x of report.items.filter((y) => y.status !== 'pass')) console.log('  ✗', x.kind, x.target, '—', String(x.evidence).slice(0, 90));
