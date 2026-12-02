@@ -123,9 +123,13 @@
   }
   // ---------- 条件式搜索：门派 X / 师父 X / 卖 X / 身上有 X / 掉 X / 教 X / 等级>=N ----------
   // 例：门派 少林；教 剑法；卖 药；身上有 银两；掉 刀谱；经验>=50000
+  // 数值谓词：中文写法 → 取值（x = 人物/物品/武功本身）
+  const PRED_FIELD = {
+    经验: 'exp', 等级: 'lv', 气血: 'qi', 内力: 'neili', 年龄: 'age', 伤害: 'dmg', 防御: 'arm', 价钱: 'value', 价值: 'value', 重量: 'w', 存世: 'count',
+  };
   const COND = [
     ['门派', 'fam'], ['师父', 'master'], ['卖', 'sell'], ['身上有', 'carry'], ['掉', 'drop'], ['有', 'carry'],
-    ['教', 'teach'], ['学', 'learn'], ['会', 'know'],
+    ['教', 'teach'], ['学', 'learn'], ['会', 'know'], ['地方', 'region'], ['区域', 'region'], ['武器', 'wt'], ['兵器', 'wt'], ['有几处', 'crumb'], ['教到', 'teachlv'],
   ];
   function condParse(q) {
     const parts = q.split(/[\s,，;；]+/).filter(Boolean);
@@ -140,10 +144,13 @@
       if (word && v) { out.push([COND.find((c) => c[0] === word)[1], v]); i++; continue; }
       word = KW.find((w) => part.startsWith(w) && part.length > w.length);
       if (word) { out.push([COND.find((c) => c[0] === word)[1], part.slice(word.length)]); continue; }
-      const m = part.match(/^(经验|等级)\s*(>=|>|<=|<|=)\s*(\d+)$/);
+      const m = part.match(/^(经验|等级|气血|内力|年龄|伤害|防御|价钱|价值|重量|存世)\s*(>=|>|<=|<|=)\s*(\d+)$/);
       if (m) {
+        const f = PRED_FIELD[m[1]];
         const n = +m[3];
-        out.push([m[1] === '经验' ? 'exp' : 'lv', { '>=': (x) => x >= n, '>': (x) => x > n, '<=': (x) => x <= n, '<': (x) => x < n, '=': (x) => x === n }[m[2]], m[2] + n]);
+        const op = m[2];
+        const test = (x) => (op === '>=' ? x >= n : op === '<=' ? x <= n : op === '>' ? x > n : op === '<' ? x < n : x === n);
+        out.push([f, test, m[2] + n]);
         continue;
       }
       rest = (rest ? rest + ' ' : '') + part;
@@ -165,12 +172,32 @@
     }
     return false;
   }
+  // 数值谓词取值：人物有经验/气血/内力/年龄，物品有伤害/防御/价钱/重量，武功有等级行情
+  function predVal(c, kind, k) {
+    const n = D.npcs[k], i = D.items[k], sk = D.skills[k];
+    if (c === 'exp') return (n && n.exp) || 0;
+    if (c === 'age') return (n && n.age) || 0;
+    if (c === 'qi') return (n && n.qi) || 0;
+    if (c === 'neili') return (n && n.neili) || 0;
+    if (c === 'value') return (i && i.value) || 0;
+    if (c === 'w') return (i && i.w) || 0;
+    if (c === 'arm') return (i && i.arm) || 0;
+    if (c === 'dmg') return (i && i.dmg ? Math.max(i.dmg[0] || 0, i.dmg[1] || 0) : 0);
+    if (c === 'count') return (sk && ((sk.teach || []).length + (sk.books || []).length)) || (n ? 1 : 0);
+    if (c === 'lv') {
+      if (n) return Math.max(0, ...Object.values(n.map || {}).filter((x) => typeof x === 'number'), ...Object.values(n.sk || {}).filter((x) => typeof x === 'number'));
+      if (sk && (sk.teach || []).length) return Math.max(...sk.teach.map((x) => x[1]));
+      return 0;
+    }
+    return 0;
+  }
+  const TEXT_COND = ['fam', 'master', 'sell', 'carry', 'drop', 'teach', 'learn', 'know', 'region', 'wt'];
   function condMatch(kind, k, conds) {
     const n = D.npcs[k], i = D.items[k];
     for (const [c, v] of conds) {
-      if (c === 'exp' || c === 'lv') {
-        const num = c === 'exp' ? (n ? n.exp || 0 : 0) : n ? n.qi || 0 : 0;
-        if (!v(num)) return false;
+      if (!TEXT_COND.includes(c)) {
+        // 数值谓词：v 是一个判断函数，取哪一项由字段决定
+        if (!v(predVal(c, kind, k))) return false;
         continue;
       }
       if (kind === 'npc') {
@@ -181,11 +208,15 @@
         if (c === 'drop' && !matchList(n.drop, null, v)) return false;
         if (c === 'teach' && !(n.teach && (matchSkillMap(n.map, v) || matchSkillMap(n.sk, v)))) return false;
         if ((c === 'learn' || c === 'know' || c === 'master') && !(matchSkillMap(n.sk, v) || matchSkillMap(n.map, v))) return false;
+        if (c === 'region' && !((n.at || []).some((r) => hasW(regionName(regionOf(r)), v)) || hasW(n.fam && n.fam.n, v))) return false;
+        if (c === 'wt' && !Object.keys(n.map || {}).some((k) => hasW(skName(k), v))) return false;
       } else if (kind === 'item') {
         if (!i) return false;
-        if (!hasW(i.name, v) && !hasW(k, v)) return false;
+        if (!['region', 'wt'].includes(c) && !hasW(i.name, v) && !hasW(k, v)) return false;
         if (c === 'sell' && !(i.sold || []).length) return false;
         if (c === 'drop' && !(i.drop || []).length) return false;
+        if (c === 'wt' && !hasW(skName(i.skt || ''), v)) return false;
+        if (c === 'region' && !(i.sold || []).some((x) => hasW(regionName(regionOf(atOf(x))), v))) return false;
       }
     }
     return true;
@@ -197,8 +228,15 @@
     const out = [];
     const matchText = (name) => !word || name.toLowerCase().includes(word);
     const ITEMC = ['sell', 'drop'];
-    const forItem = conds.every(([c]) => ITEMC.includes(c));
+    const forItem = conds.every(([c]) => ITEMC.includes(c)) || conds.some(([c]) => ['dmg', 'arm', 'value', 'w'].includes(c));
+    const forSkill = conds.some(([c]) => c === 'lv' || c === 'count');
     const forNpc = true;
+    if (forSkill) {
+      for (const [k, sk] of Object.entries(D.skills)) {
+        if (!matchText(sk.name) && !matchText(k)) continue;
+        if (condMatch('skill', k, conds)) out.push(['skill', k, sk.name, (sk.teach || []).length ? (sk.teach || []).length + ' 位师父' : (sk.books || []).length ? '有秘籍' : '没人教']);
+      }
+    }
     if (forNpc) {
       for (const [k, n] of Object.entries(D.npcs)) {
         if (!matchText(n.name)) continue;
@@ -208,7 +246,7 @@
     if (forItem) {
       for (const [k, i] of Object.entries(D.items)) {
         if (!matchText(i.name)) continue;
-        if (condMatch('item', k, conds)) out.push(['item', k, i.name, (i.sold || []).length ? '有卖' : (i.drop || []).length ? '掉落' : '']);
+        if (condMatch('item', k, conds)) out.push(['item', k, i.name, ((i.sold || []).length ? '有卖' : (i.drop || []).length ? '掉落' : '') + (i.value ? ' ' + money(i.value) : '') + (i.dmg ? ' 伤害' + Math.max(i.dmg[0] || 0, i.dmg[1] || 0) : '') + (i.arm ? ' 防御' + i.arm : '')]);
       }
     }
     return out;
@@ -242,11 +280,17 @@
     q = q.trim().toLowerCase();
     if (!q) return [];
     const res = [];
+    const qk = searchKey(q);
     for (const e of IDX) {
-      const hay = searchKey(hayOf(e[0], e[1], e[4])), name = searchKey(e[2]);
-      const i = hay.indexOf(searchKey(q));
-      if (i < 0) continue;
-      res.push([name === q ? 0 : name.startsWith(q) ? 1 : name.includes(q) ? 2 : 3, e]);
+      const name = searchKey(e[2]);
+      const hay = name + ' ' + e[1] + ' ' + (e[4] || '') + ' ' + searchKey(hayOf(e[0], e[1], e[4]));
+      const i = hay.indexOf(qk);
+      if (i < 0 && qk === q && q.length >= 2) {
+        // 输入的是拼音首字母（dgjj、jyzj）：跟名字的拼音串比
+        const p = PY_LIST.find(([k, v]) => v === q);
+        if (!p || name.indexOf(p[0]) < 0) continue;
+      } else if (i < 0) continue;
+      res.push([e[2] === q ? 0 : e[2].startsWith(q) ? 1 : e[2].includes(q) ? 2 : qk !== q && hay.includes(qk) ? 2 : 3, e]);
     }
     res.sort((a, b) => a[0] - b[0] || a[1][2].length - b[1][2].length);
     return res.map((r) => r[1]);
@@ -2574,10 +2618,23 @@
     else if (STATS && STATS.room && window.__atlas.cells.some((q2) => q2.f === STATS.room)) atlasSelect(STATS.room);
   }
 
-  const SEARCH_EG = ['门派 少林', '教 独孤九剑', '卖 刀', '掉 秘籍', '身上有 药', '经验>=500000 教 内功'];
+  const SEARCH_EG = ['门派 少林', '教 独孤九剑', '卖 刀', '掉 秘籍', '身上有 药', '经验>=500000 教 内功', '伤害>=150 剑', '防御>=20 头', '价钱<1000 刀', '存世>=3 内功'];
   // 不引入大词库：常见中文名的拼音首字母，覆盖搜索框最常用的短名；全拼仍用原文/别名查。
-  const PY = { '少林':'sl', '武当':'wd', '华山':'hs', '峨眉':'em', '丐帮':'gb', '古墓':'gm', '明教':'mj', '桃花岛':'thd', '白驼山':'bts', '张三丰':'zsf', '独孤求败':'dgqb', '东方不败':'dfbb', '令狐冲':'lhc', '杨过':'yg', '小龙女':'xln', '郭靖':'gj', '黄蓉':'hr', '倚天剑':'ytj', '屠龙刀':'tld' };
-  const searchKey = (s) => { s = String(s || '').toLowerCase(); const hit = Object.entries(PY).find(([k]) => s.includes(k)); return hit ? s + ' ' + hit[1] : s; };
+  const PY = { '少林':'sl', '武当':'wd', '华山':'hs', '华山剑法':'hsjf', '峨眉':'em', '丐帮':'gb', '古墓':'gm', '明教':'mj', '日月神教':'ry',
+    '桃花岛':'thd', '白驼山':'bts', '张三丰':'zsf', '独孤求败':'dgqb', '东方不败':'dfbb', '令狐冲':'lhc', '杨过':'yg', '小龙女':'xln', '郭靖':'gj', '黄蓉':'hr',
+    '倚天剑':'ytj', '屠龙刀':'tld', '九阴真经':'jyzj', '九阳神功':'jysg', '独孤九剑':'dgjj', '降龙十八掌':'xlsbz', '凌波微步':'lbwb', '六脉神剑':'lmsj',
+    '太玄神功':'txsg', '葵花宝典':'khbd', '辟邪剑法':'bx jf', '易筋经':'yjj', '少林寺':'sls', '武当派':'wdp', '古墓派':'gmp', '桃花岛派':'thd', '逍遥派':'xyp',
+    '星宿派':'xxp', '星宿老仙':'xxlx', '大理':'dl', '扬州':'yz', '北京':'bj', '长安':'ca', '福州':'fz', '杭州':'hz', '成都':'cd', '苏州':'sz', '襄阳':'xy',
+    '逍遥子':'xyz', '扫地僧':'sds', '玄慈':'xc', '左冷禅':'zlc', '岳不群':'ybq', '任我行':'rwx', '向问天':'xwt', '西门吹雪':'xmch', '叶孤城':'ygc',
+    '内功':'ng', '轻功':'qg', '剑法':'jf', '刀法':'df', '拳法':'qf', '掌法':'zf', '指法':'zf', '鞭法':'bf', '杖法':'zf', '棍法':'gf', '锤法':'cf', '暗器':'aq', '招架':'zj', '躲闪':'ds' };
+  const PY_LIST = Object.entries(PY);
+  // 给一段文字补上它里面出现的常见名字的拼音首字母（"少林派" → 也带 sl），搜 sl 就能搜到
+  const searchKey = (s) => {
+    s = String(s || '').toLowerCase();
+    let extra = '';
+    for (const [k, v] of PY_LIST) if (s.includes(k)) extra += ' ' + v;
+    return extra ? s + extra : s;
+  };
 
   // ---------- 全文检索：在描述、台词、问答原文里找 ----------
   let TIDX = null;
@@ -2630,10 +2687,83 @@
       hits.map((h) => '<div class="hit"><h4><a href="#/' + h.k + '/' + enc(h.f) + '">' + esc(h.t) + '</a>' +
         ' <span class="muted">' + KN[h.k] + (h.k === 'room' ? ' · ' + nearText(near(h.f)) : '') + '</span></h4>' +
         '<p>' + h.sn + '</p></div>').join('')) : '';
-    if (!res.length) return (hits.length ? '' : '<p class="muted">没有找到「' + esc(q) + '」。</p>') + hitBox + eg;
-    return listPage(res, '#/search/' + enc(q), page, (e) => row('#/' + e[0] + '/' + enc(e[1]), e[2], KIND[e[0]], e[3])) + hitBox + eg;
+    const comp = '<div class="combo"><b>组合筛</b>：<a class="tag" href="#/combo">用下面的下拉框拼条件</a> <span class="muted">（也可以直接在搜索框里写，例如「门派 少林 伤害>=100 剑」）</span></div>';
+    if (!res.length) return (hits.length ? '' : '<p class="muted">没有找到「' + esc(q) + '」。</p>') + hitBox + comp + eg;
+    return listPage(res, '#/search/' + enc(q), page, (e) => row('#/' + e[0] + '/' + enc(e[1]), e[2], KIND[e[0]], e[3])) + hitBox + comp + eg;
   }
 
+
+
+  // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
+  function comboPage() {
+    // 下拉框里的选项从数据里取：门派、地方（区域名）、兵器类型
+    const fams = Object.keys(D.fams || {}).filter((k) => (D.fams[k] || []).length).sort((a, b) => (D.fams[b] || []).length - (D.fams[a] || []).length);
+    const regs = (Object.values(D.regions || {}).map((r) => r && r.name).filter(Boolean));
+    const wts = [...new Set(Object.values(D.items).filter((i) => i.skt && i.dmg).map((i) => skName(i.skt)))].sort();
+    const sel = (id, label, opts) => '<label>' + esc(label) + '<select id="' + id + '"><option value="">不限</option>' +
+      opts.map((o) => '<option value="' + esc(o) + '">' + esc(o) + '</option>').join('') + '</select></label>';
+    const pred = (label, field, ph) => '<label>' + esc(label) + ' <span class="pred"><select id="c-op-' + field + '"><option value=">=">≥</option><option value="<=">≤</option><option value=">">＞</option><option value="<">＜</option><option value="=">=</option></select><input id="c-num-' + field + '" type="number" placeholder="' + ph + '"></span></label>';
+    return '<h2>组合筛</h2><div class="muted">用下拉框拼一条查询，结果和搜索框里打出来的完全一样（会显示在地址里，可以收藏）。人物按门派/地方/教什么/卖什么/身上有/掉什么；物品按兵器类型、伤害、防御、价钱；武功按等级（教到几级）和有几处能学。</div>' +
+      '<form id="combo-form" class="routeform">' +
+      sel('c-fam', '门派', fams) + sel('c-region', '地方', regs) + sel('c-wt', '兵器', wts) +
+      '<label>能教<input id="c-teach" type="search" placeholder="武功名，如 内功"></label>' +
+      '<label>卖<input id="c-sell" type="search" placeholder="卖什么，如 刀"></label>' +
+      '<label>身上有<input id="c-carry" type="search" placeholder="如 药"></label>' +
+      '<label>掉<input id="c-drop" type="search" placeholder="如 秘籍"></label>' +
+      pred('经验', '经验', '50000') + pred('气血', '气血', '3000') + pred('内力', '内力', '500') + pred('年龄', '年龄', '40') +
+      pred('伤害', '伤害', '100') + pred('防御', '防御', '15') + pred('价钱', '价钱', '10000') + pred('重量', '重量', '5000') + pred('教到等级', '等级', '150') + pred('有几处能学', '存世', '2') +
+      '<label>还要包含<input id="c-word" type="search" placeholder="名字里的字，可空"></label>' +
+      '<button class="btn">查</button></form>' +
+      '<div class="note">数值条件不分对象：填「伤害」只命中物品，「经验」只命中人物，「教到等级」和「有几处能学」只命中武功；填了兵器类型就只看这类兵器，其它条件照样叠加（例如「门派 明教 伤害≥100」会同时列出明教的人和伤害够的武器）。</div>';
+  }
+  function comboQuery(v) {
+    const parts = [];
+    const push = (k, x) => { if (x) parts.push(k + ' ' + x); };
+    push('门派', v.fam); push('地方', v.region); push('武器', v.wt); push('教', v.teach); push('卖', v.sell); push('身上有', v.carry); push('掉', v.drop);
+    for (const field of ['经验', '气血', '内力', '年龄', '伤害', '防御', '价钱', '重量', '等级', '存世']) {
+      const n = v['num-' + field]; if (n !== '' && n != null && !Number.isNaN(+n)) parts.push(field + (v['op-' + field] || '>=') + (+n));
+    }
+    if (v.word) parts.push(v.word);
+    return parts.join(' ');
+  }
+
+  // ---------- 一键贴记号：谁打上这个记号、谁等着看它 ----------
+  // 记号（mark）是游戏里记进度的小旗子，写在源码里的是「query("mark/xxx")」，看不出来是怎么打上的。
+  // 这里用源码里的「读到某处」和「写到某处」把两头接起来：读的人 = 要看到它才给下一步的人，写的人 = 给你打上的人。
+  function markWho(f) {
+    const n = D.npcs[f] || D.items[f];
+    if (n) return (D.npcs[f] ? npcLink(f) : itemLink(f));
+    return '<code>' + esc(f) + '</code>';
+  }
+  const MARK_ROLE = { 2: '打上（问话/交东西时）', 1: '检查（要看它）' };
+  function labelsPage(f, page) {
+    const step = D.markStep || {};
+    const asked = {}, needed = {};
+    for (const [k, arr] of Object.entries(step)) for (const [file, role] of arr) {
+      if (role === 2) (asked[k] = asked[k] || []).push(file);
+      else if (role === 1) (needed[k] = needed[k] || []).push(file);
+    }
+    const marks = [...new Set(Object.keys(asked).concat(Object.keys(needed)))];
+    // 只留有人打上、也有人检查的，那才是一条能走的链（材料里可能不全，缺一头在这里「－」）
+    marks.sort((a, b) => ((needed[b] || []).length + (asked[b] || []).length) - ((needed[a] || []).length + (asked[a] || []).length));
+    const head = '<h2>记号链</h2><div class="muted">每个记号两头都列出来：<b>谁打上</b>（问话、交东西、做动作时把记号记到你身上）和<b>谁要看</b>（见到这个记号才给下一步）。有了这两头，就能知道「先去找谁、再去找谁」。源码里读不出完整的问话原文时，只列出人。</div>';
+    if (!f) {
+      const both = marks.filter((k) => (asked[k] || []).length && (needed[k] || []).length);
+      return head + '<div class="note">两头都查到的记号 <b>' + both.length + '</b> 个，共收录 ' + marks.length + ' 个。点开看具体是谁。</div>' +
+        '<div class="tw"><table class="verify"><thead><tr><th>记号</th><th>谁打上</th><th>谁要看</th><th></th></tr></thead><tbody>' +
+        both.slice(0, 80).map((k) => '<tr><td><code>' + esc(k) + '</code></td><td>' + (asked[k] || []).filter((x) => D.npcs[x]).map((x) => npcLink(x)).join('、') || asked[k].map((x) => '<code>' + esc(x) + '</code>').join('、') +
+          '</td><td>' + (needed[k] || []).filter((x) => D.npcs[x]).map((x) => npcLink(x)).join('、') || '<span class="muted">－</span>' + needed[k].slice(0, 2).map((x) => '<code>' + esc(x) + '</code>').join('、') +
+          '</td><td><a class="mini" href="#/labels/' + enc(k) + '">看</a></td></tr>').join('') + '</tbody></table></div>' +
+        (marks.length > both.length ? '<p class="muted">另有 ' + (marks.length - both.length) + ' 个记号只查到一头（要么不知道谁打上，要么没人检查），也在<a href="#/mark">记号页</a>里。</p>' : '');
+    }
+    const a2 = asked[f] || [], u2 = needed[f] || [];
+    return head + '<h3>' + esc(f) + '</h3>' +
+      '<table class="verify"><thead><tr><th>角色</th><th>是谁</th><th>在哪</th><th></th></tr></thead><tbody>' +
+      a2.map((x) => { const n = D.npcs[x]; const at = n && n.at[0]; return '<tr><td>' + MARK_ROLE[2] + '</td><td>' + markWho(x) + '</td><td>' + (at ? roomLink(at) : '') + '</td><td>' + (at ? goBtn(at, '去') : '') + '</td></tr>'; }).join('') +
+      u2.map((x) => { const n = D.npcs[x]; const at = n && n.at[0]; return '<tr><td>' + MARK_ROLE[1] + '</td><td>' + markWho(x) + '</td><td>' + (at ? roomLink(at) : '') + '</td><td>' + (at ? goBtn(at, '去') : '') + '</td></tr>'; }).join('') +
+      ((a2.length + u2.length) ? '' : '<tr><td colspan="4" class="muted">源码里没查到谁打上、谁检查这个记号。</td></tr>') + '</tbody></table>' +
+      '<p class="muted"><a href="#/labels">← 全部记号</a></p>';
+  }
 
   // ---------- 关于 / 数据导出 / 更新公告 ----------
   function csvOf(rows) { return rows.map((r) => r.map((c) => '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"').join(',')).join('\r\n') }
@@ -3448,7 +3578,7 @@
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
     story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划' };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
@@ -3507,6 +3637,8 @@
       case 'verify': html = verifyPage(prm.get('f') || ''); break;
       case 'ask': html = askDecisionPage(key); break;
       case 'plan': html = planPage(key); break;
+      case 'combo': html = comboPage(); break;
+      case 'labels': html = labelsPage(key, page); break;
       case 'shops': html = key ? shopsPage(key, page) : shopsPage('', page); break;
       case 'learn': html = key ? learnFam(key) : learnPage(''); break;
       case 'learnskill': html = learnPage(key); break;
@@ -3697,6 +3829,14 @@
     main.addEventListener('submit', (e) => {
       const ask = e.target.closest('#ask-go-form');
       if (ask) { e.preventDefault(); location.hash = '#/ask/' + enc(ask.querySelector('#ask-go-q')?.value || ''); return; }
+      const combo = e.target.closest('#combo-form');
+      if (combo) {
+        e.preventDefault();
+        const v = {}; for (const el of combo.querySelectorAll('input,select')) if (el.id && el.id.startsWith('c-')) v[el.id.slice(2)] = el.value;
+        const q2 = comboQuery(v);
+        location.hash = q2 ? '#/search/' + enc(q2) : '#/search';
+        return;
+      }
       const plan = e.target.closest('#plan-form');
       if (plan) { e.preventDefault(); location.hash = '#/plan/' + enc(plan.querySelector('#plan-q')?.value || ''); return; }
       const form = e.target.closest('#route-form');

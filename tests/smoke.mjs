@@ -465,6 +465,26 @@ async function zjmudExtras(page, ctx) {
   const askGuideTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
   check('zjmud: wiki 任务向导 aggregates NPC questions and next steps', askGuideOk && /目标关键词/.test(askGuideTxt) && (await p2.evaluate(() => document.querySelectorAll('main table.decision tbody tr').length)) >= 1, askGuideTxt.replace(/\s+/g, ' ').slice(0, 140));
 
+  // 阶段3：数值谓词、拼音首字母、组合筛、记号链
+  await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
+  const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);
+  const predTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
+  check('zjmud: wiki 搜索 supports numeric predicates', predOk && /至尊剑|真武剑|倚天剑/.test(predTxt) && (await p2.evaluate(() => document.querySelectorAll('main a.row').length)) > 1, predTxt.replace(/\s+/g, ' ').slice(0, 120));
+  await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('dgjj'); });
+  const pyOk = await until(p2, () => /独孤九剑/.test(document.querySelector('main')?.innerText || ''), 9000);
+  check('zjmud: wiki 搜索 accepts pinyin initials', pyOk, '');
+  await p2.evaluate(() => { location.hash = '#/combo'; });
+  const cbOk = await until(p2, () => /组合筛/.test(document.querySelector('main')?.innerText || ''), 9000);
+  await p2.selectOption('#c-fam', '明教');
+  await p2.click('#combo-form button');
+  await p2.waitForTimeout(900);
+  const cbHash = await p2.evaluate(() => decodeURIComponent(location.hash));
+  const cbRows = await p2.evaluate(() => document.querySelectorAll('main a.row').length);
+  check('zjmud: wiki 组合筛 builds a query from selects', cbOk && /#\/search\/门派 明教/.test(cbHash) && cbRows > 10, cbHash + ' rows=' + cbRows);
+  await p2.evaluate(() => { location.hash = '#/labels'; });
+  const chainOk = await until(p2, () => /记号链/.test(document.querySelector('main')?.innerText || ''), 9000);
+  check('zjmud: wiki 记号链 shows who stamps a mark and who checks it', chainOk && (await p2.evaluate(() => document.querySelectorAll('main table.verify tbody tr').length)) > 5, '');
+
   // 阶段2：任务规划把目标拆成能照着做的几步
   await p2.evaluate(() => { location.hash = '#/plan/九阴真经'; });
   const taskOk = await until(p2, () => /任务规划/.test(document.querySelector('main')?.innerText || ''), 8000);
