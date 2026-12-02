@@ -2415,6 +2415,76 @@
       section('出处', '<p class="muted"><code>' + esc(F.files.combat) + '</code>（躲闪/招架/伤害/经验奖励、PVP ' + F.pvpDamage + '%）、<code>' + esc(F.files.damage) + '</code>（死亡、尸体、鬼魂与 ' + F.dieProtect + ' 小时保护）、<code>' + esc(F.files.attribute) + '</code>（臂力/身法进到攻击与防御）。</p>');
   }
 
+  function healPage() {
+    const H = D.heal;
+    if (! H) return notFound();
+    const n = (x) => Number(x).toLocaleString('en-US');
+    return '<h2>恢复与吃喝</h2><div class="muted">为什么别人回血快、你回血慢？为什么打坐半天内力不涨？答案在每秒一次的「恢复」里：气血、精神、内力、精力各有各的公式，而<b>水和食物空了会直接把恢复掐掉</b>。</div>' +
+      section('每秒回多少', '<div class="tw"><table class="verify"><thead><tr><th>项目</th><th>每秒回复</th><th>前提</th></tr></thead><tbody>' +
+        '<tr><td>精神（jing）</td><td>根骨 + 精力上限÷' + H.jing + '</td><td>水不在 0</td></tr>' +
+        '<tr><td>气血（qi）</td><td>根骨×' + H.qi + ' + 内力上限÷' + H.qiNeili + '</td><td>水不在 0，且不忙乱</td></tr>' +
+        '<tr><td>精力（jingli）</td><td>根骨 + 内功等级÷' + H.jingli + '</td><td>食物不在 0</td></tr>' +
+        '<tr><td>内力（neili）</td><td>根骨×2 + 内功等级÷' + H.neili + '</td><td>食物不在 0</td></tr>' +
+        '</tbody></table></div>' +
+        '<p>所以<b>根骨</b>是回复的核心属性，其次才是内功等级与内力上限。根骨高的人，同样打坐，涨得更快。</p>') +
+      section('上限也在慢慢补', '<p>受伤之后「气血」会先恢复，但<b>气血上限（eff_qi）</b>每秒只 +1 地往回爬，精神上限同理。所以重伤之后就算血看起来回满了，上限没回来之前还是很虚。</p>') +
+      section('吃喝：每秒 -' + H.decay + '，空了就出事', '<ul class="plainlist">' +
+        '<li>在正常房间里，每秒掉 <b>' + H.decay + ' 点食物</b>和 <b>' + H.decay + ' 点水</b>（在聊天室或正在做别的事时不掉）。</li>' +
+        '<li>食物与水的上限都是 <code>臂力×' + H.capStr + ' + ' + H.capBase + '</code>，臂力越高越能装。</li>' +
+        '<li><b>水见底</b>：整个恢复流程直接返回，气血精神都不再回（' + (H.waterGate ? '源码里 <code>if (water &lt; 1) return</code>' : '') + '）。</li>' +
+        '<li><b>食物见底</b>：内力与精力不再回，并且开始进入「饥饿」状态。</li>' +
+        '<li>饿了 ' + H.hungerWarn[0] + ' 秒开始提示、' + H.hungerWarn[1] + ' 秒提示「快死了」，第 <b>' + H.hungerHurt + ' 秒起每秒扣 ' + H.hurtPer + ' 点气血和 ' + H.hurtPer + ' 点气血上限</b>。</li>' +
+        '<li>没满 ' + H.kidAge + ' 岁的角色饿到第 ' + H.hungerHurt + ' 秒会天降烤鸭和米酒，直接吃饱；充过值的账号（<code>zjvip/times</code>）也会有人送面包和牛奶。</li>' +
+        '<li>饿到第 2 秒起，游戏会自动翻你的背包，找出能吃能喝的东西自己吃（<code>eat</code> / <code>drink</code>），所以身上常备干粮是有用的。</li>' +
+        '</ul>' +
+        '<p class="muted">自己动手：<code>eat &lt;食物&gt;</code> 加食物，<code>drink &lt;容器&gt;</code> 每次加 30 点水。</p>') +
+      section('实战上的三个结论', '<ol class="plainlist">' +
+        '<li>挂机/打坐之前先把水和食物补满，否则挂一晚等于白挂。</li>' +
+        '<li>出门打大架之前在背包里放几份干粮，饥饿状态是真实的掉血 debuff。</li>' +
+        '<li>想回血快，堆根骨比堆内力上限更划算（内力上限只按 ÷' + H.qiNeili + ' 折算）。</li>' +
+        '</ol>') +
+      section('出处', '<p class="muted"><code>' + esc(H.files.damage) + '</code>（每秒恢复与食物/水消耗、上限 <code>max_food_capacity</code>）、<code>' + esc(H.files.hunger) + '</code>（饥饿状态、天降烤鸭、扣血）、<code>' + esc(H.files.char) + '</code>（食物或水归零时上饥饿状态）、<code>' + esc(H.files.eat) + '</code> 与 <code>' + esc(H.files.drink) + '</code>（吃喝命令）。</p>');
+  }
+
+  function trainPage() {
+    const T = D.train;
+    if (! T) return notFound();
+    const n = (x) => Number(x).toLocaleString('en-US');
+    const expList = [100000, 500000, 1000000, 2000000, 3000000, 6000000, 10000000, 20000000, 50000000];
+    const lvOf = (exp) => Math.floor(Math.pow(exp * T.limit.cubeDiv, 1 / 3));
+    const limitRows = expList.map((e) => '<tr><td>' + n(e) + '</td><td>' + lvOf(e) + ' 级</td></tr>').join('');
+    return '<h2>修炼</h2><div class="muted">武功不是打出来的，是练出来的。游戏里有三条涨功的路，各自花的东西不一样：<b>请教</b>花潜能、<b>读书</b>花精神、<b>打坐练气</b>花气血。三条路都受同一个上限管着。</div>' +
+      section('三条路各花什么', '<div class="tw"><table class="verify"><thead><tr><th>路子</th><th>命令</th><th>花什么</th><th>每下涨多少</th></tr></thead><tbody>' +
+        '<tr><td>向人请教</td><td><code>learn|xue &lt;某人&gt; [about] &lt;技能&gt; &lt;次数&gt;</code></td><td>1 点潜能 + 精神</td><td>' + T.learn.upBase + ' + random(⌊(悟性 + 等级÷' + T.learn.intQuarter + ')÷2⌋)</td></tr>' +
+        '<tr><td>读书自学</td><td><code>study|du &lt;书&gt; [次数]</code></td><td>精神（还要识字）</td><td>识字等级÷' + T.study.perLiterate + ' + 1</td></tr>' +
+        '<tr><td>打坐练气</td><td><code>exercise|dazuo</code></td><td>气血</td><td>内功等级÷' + T.neili.levelDiv + ' + random(' + T.neili.randSpan + ') + 消耗的气血</td></tr>' +
+        '</tbody></table></div>') +
+      section('请教：潜能换等级', '<ul class="plainlist">' +
+        '<li>每请教一次扣 <b>1 点潜能</b>（准确说是「潜能 − 已学点数」，见 <code>learned_points</code>），所以潜能没攒下来之前学不动。</li>' +
+        '<li>每次涨 <code>' + T.learn.upBase + ' + random(⌊(悟性 + 当前等级÷' + T.learn.intQuarter + ')÷2⌋)</code> —— 悟性越高、等级越高，涨得越多。</li>' +
+        '<li>精神消耗 <code>(' + T.learn.jingA + ' + 等级×' + T.learn.jingB + ') ÷ 悟性</code>' + (T.learn.firstDouble ? '，第一次学这门（等级还是 0）时翻倍' : '') + '；精神不够会自动 <code>exert regenerate</code>，再不够就停下。</li>' +
+        '<li>教的等级不会超过师父；叛师过的人，师父会按 <code>叛师次数×' + T.learn.betrayer + '</code> 打折。</li>' +
+        '<li>一次最多连着请教 800 句（<code>' + T.learn.maxTimes + '</code>）。</li>' +
+        '</ul>') +
+      section('读书：识字等级决定速度', '<ul class="plainlist">' +
+        '<li>先得会识字（<code>literate</code>），文盲读不了书。</li>' +
+        '<li>每读一行涨 <code>识字等级÷' + T.study.perLiterate + ' + 1</code>，所以识字越高，读书越快。</li>' +
+        '<li>每行精神消耗 <code>max(' + T.study.minCost + ', (书的 jing_cost×20 + 难度 − 悟性) ÷ 20)</code>，悟性越高越省。</li>' +
+        '<li>一本书有 <code>skill/exp_required</code>（经验不够读不懂）、<code>skill/min_skill</code>、<code>skill/max_skill</code>（太浅了不再涨），还有 <code>skill/need</code> 要求先会别的功夫。</li>' +
+        '<li>一次最多读 ' + T.study.maxRounds + ' 行，命令里的次数最多 ' + n(T.study.argMax) + '。</li>' +
+        '</ul>') +
+      section('打坐练气：气血换内力', '<ul class="plainlist">' +
+        '<li><code>exercise</code> 一次消耗 <code>当前内力上限÷' + T.neili.costDiv + '</code> 的气血，换来 <code>内功等级÷' + T.neili.levelDiv + ' + random(' + T.neili.randSpan + ') + 消耗掉的气血</code> 的内力。</li>' +
+        '<li>内力的天花板由内功等级和 <code>query_neili_limit()</code> 决定，到顶了再怎么打坐也不涨，得先提高内功等级。</li>' +
+        '<li>打坐和练气都会让别人有机会偷袭，别在人多的地方闭眼。</li>' +
+        '</ul>') +
+      section('技能最高能到几级：由实战经验决定', '<p>武功和毒术都受同一条限制：<b>等级³ ÷ ' + T.limit.cubeDiv + ' 不能超过实战经验</b>（<code>feature/skill.c</code> 的 <code>can_improve_skill</code>）。反过来说，经验决定你能到几级：</p>' +
+        '<div class="tw"><table class="verify"><thead><tr><th>实战经验</th><th>技能最高</th></tr></thead><tbody>' + limitRows + '</tbody></table></div>' +
+        '<p class="muted">知识类（读书、道学）和技术类（打造、炼丹）不受这条限制。</p>') +
+      section('激发：学了不等于会用', '<p>学到的武功要 <code>enable &lt;种类&gt; &lt;武功&gt;</code> 才算「用上」：一种用途同时只能激发一门（内功、轻功、招架、各类兵器各一门），<code>enable</code> 不带参数看当前激发，<code>enable none</code> 收起来。</p>') +
+      section('出处', '<p class="muted"><code>' + esc(T.files.learn) + '</code>（请教公式）、<code>' + esc(T.files.study) + '</code>（读书）、<code>' + esc(T.files.exercise) + '</code>（打坐练气）、<code>' + esc(T.files.enable) + '</code>（激发）、<code>' + esc(T.files.skill) + '</code>（等级上限与认知加成）。</p>');
+  }
+
   function suitPage() {
     const S = D.suit;
     if (! S) return notFound();
@@ -4110,7 +4180,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -5012,8 +5082,8 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
@@ -5104,6 +5174,8 @@
       case 'daily': html = dailyPage(); break;
       case 'suit': html = suitPage(); break;
       case 'fight': html = fightPage(); break;
+      case 'train': html = trainPage(); break;
+      case 'heal': html = healPage(); break;
       case 'cmp': html = skillComparePage(key); break;
       case 'changes': html = changesPage(); break;
       case 'jj': html = jjPage(); break;

@@ -1008,6 +1008,26 @@ async function zjmudExtras(page, ctx) {
     await ctxFt.close();
   }
 
+  // 修炼 / 恢复
+  {
+    const ctxTr = await phone(), pgt = await ctxTr.newPage();
+    const trErr = [];
+    pgt.on('pageerror', (e) => trErr.push(e.message));
+    await pgt.goto(BASE + 'wiki/?g=zjmud#/train', { waitUntil: 'domcontentloaded' });
+    const trOk = await until(pgt, () => /三条路/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const trTxt = await pgt.evaluate(() => document.querySelector('main')?.innerText || '');
+    const trRows = await pgt.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 修炼页写清三条涨功路与上限',
+      trOk && trRows >= 11 && /learn\|xue/.test(trTxt) && /1 点潜能/.test(trTxt) && /等级³ ÷ 10/.test(trTxt) && /enable/.test(trTxt) && !trErr.length, trErr[0] || 'rows=' + trRows);
+    await pgt.goto(BASE + 'wiki/?g=zjmud#/heal', { waitUntil: 'domcontentloaded' });
+    const hlOk = await until(pgt, () => /恢复与吃喝/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const hlTxt = await pgt.evaluate(() => document.querySelector('main')?.innerText || '');
+    const hlRows = await pgt.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 恢复页写清每秒回复与断水断粮',
+      hlOk && hlRows >= 4 && /根骨×2/.test(hlTxt) && /水见底/.test(hlTxt) && /13 秒/.test(hlTxt) && /臂力×10 \+ 100/.test(hlTxt) && !trErr.length, trErr[0] || 'rows=' + hlRows);
+    await ctxTr.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

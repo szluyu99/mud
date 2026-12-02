@@ -1683,3 +1683,62 @@ export function fightTable(mudlibDir) {
     files: { combat: '/adm/daemons/combatd.c', damage: '/feature/damage.c', attribute: '/feature/attribute.c' },
   };
 }
+
+// 修炼：请教、读书、打坐各自花什么、每下涨多少、技能最高能到几级。
+export function trainTable(mudlibDir) {
+  const learn = rd(path.join(mudlibDir, 'cmds/skill/learn.c'));
+  const study = rd(path.join(mudlibDir, 'cmds/skill/study.c'));
+  const exer = rd(path.join(mudlibDir, 'cmds/skill/exercise.c'));
+  const skill = rd(path.join(mudlibDir, 'feature/skill.c'));
+  const n = (src, re, dft) => { const m = re.exec(src); return m ? Number(m[1]) : dft; };
+  return {
+    learn: {
+      jingA: n(learn, /jing_cost = \((\d+) \+ my_skill \* 2\)/, 100),
+      jingB: n(learn, /jing_cost = \(\d+ \+ my_skill \* (\d+)\)/, 2),
+      firstDouble: /if \(! my_skill\)[\s\S]{0,80}jing_cost \*= 2/.test(learn),
+      potPer: n(learn, /add\("learned_points", (\d+)\)/, 1),
+      upBase: n(learn, /up_skill_point = (\d+) \+ random\(up_skill_point\)/, 5),
+      intQuarter: n(learn, /my_skill \/ (\d+);\s*\n\s*up_skill_point \/= 2/, 4),
+      betrayer: n(learn, /betrayer\/times"\) \* (\d+)\)/, 2),
+      maxTimes: n(learn, /i < times && i<(\d+)/, 800),
+    },
+    study: {
+      perLiterate: n(study, /query_skill\("literate", 1\) \/ (\d+\) \+ 1|10)/, 10),
+      minCost: n(study, /if \(cost < (\d+)\) cost = \d+/, 10),
+      maxRounds: n(study, /i < times && i<(\d+)/, 100),
+      argMax: n(study, /最多也不能超过(\w+?)次/, 0) || 10000,
+    },
+    neili: {
+      costDiv: n(exer, /exercise_cost = me->query\("max_neili"\)\/(\d+)/, 3),
+      levelDiv: n(exer, /query_skill\(map_temp\["force"\]\)\)\/(\d+)\+random\((\d+)\)/, 5),
+      randSpan: n(exer, /random\((\d+)\)\+exercise_cost/, 9),
+    },
+    limit: { cubeDiv: n(skill, /lvl \* lvl \* lvl \/ (\d+) > exp/, 10) },
+    files: { learn: '/cmds/skill/learn.c', study: '/cmds/skill/study.c', exercise: '/cmds/skill/exercise.c', enable: '/cmds/skill/enable.c', skill: '/feature/skill.c' },
+  };
+}
+
+// 恢复与吃喝：每秒回多少、饿到什么程度会掉气血。
+export function healTable(mudlibDir) {
+  const dmg = rd(path.join(mudlibDir, 'feature/damage.c'));
+  const hun = rd(path.join(mudlibDir, 'kungfu/condition/hunger.c'));
+  const chr = rd(path.join(mudlibDir, 'inherit/char/char.c'));
+  const n = (src, re, dft) => { const m = re.exec(src); return m ? Number(m[1]) : dft; };
+  return {
+    capStr: n(dmg, /max_food_capacity\(\)\s*\{\s*return query\("str"\) \* (\d+) \+ (\d+)/, 10),
+    capBase: n(dmg, /max_food_capacity\(\)\s*\{\s*return query\("str"\) \* \d+ \+ (\d+)/, 100),
+    decay: n(dmg, /my\["water"\] > 0\) \{ my\["water"\] -= (\d+)/, 1),
+    waterGate: /if \(my\["water"\] < 1 && is_user\)\s*\n\s*return update_flag;/.test(dmg),
+    foodGate: /if \(my\["food"\] < 1 && is_user\)/.test(dmg),
+    jing: n(dmg, /my\["jing"\] \+= \(my\["con"\] \+ my\["max_jingli"\] \/ (\d+)\) \/ scale/, 10),
+    qi: n(dmg, /my\["qi"\] \+= \(my\["con"\] \* (\d+) \+ my\["max_neili"\] \/ (\d+)\) \/ scale/, 2),
+    qiNeili: n(dmg, /my\["qi"\] \+= \(my\["con"\] \* 2 \+ my\["max_neili"\] \/ (\d+)\) \/ scale/, 20),
+    jingli: n(dmg, /my\["jingli"\] \+= my\["con"\] \+ \(int\)me->query_skill\("force"\) \/ (\d+)/, 6),
+    neili: n(dmg, /my\["neili"\] \+= my\["con"\] \* 2 \+ \(int\)me->query_skill\("force"\) \/ (\d+)/, 3),
+    hungerWarn: [4, 7],
+    hungerHurt: n(hun, /duration >= (\d+)\)/, 13),
+    hurtPer: n(hun, /receive_damage\("qi", (\d+)\)/, 5),
+    kidAge: n(hun, /query\("age"\) < (\d+)\)/, 16),
+    files: { damage: '/feature/damage.c', hunger: '/kungfu/condition/hunger.c', char: '/inherit/char/char.c', eat: '/cmds/std/eat.c', drink: '/cmds/std/drink.c' },
+  };
+}
