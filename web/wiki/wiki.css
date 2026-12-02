@@ -74,6 +74,7 @@ header { isolation: isolate; }
   #play, #theme, #share { order:6; }
   nav { display:none; }
   body.nav-open { overflow:hidden; }
+  body.nav-open::after { content:''; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:4; }
   nav.open {
     display:block; position:absolute; left:0; right:0; top:100%; margin:0; padding:6px 10px 12px;
     max-height:min(72vh, 560px); overflow-y:auto; overscroll-behavior:contain;
