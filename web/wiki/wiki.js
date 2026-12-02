@@ -2379,6 +2379,45 @@
 
   // ---------- 缺口说明：哪些东西源码里就查不到，为什么 ----------
   const f2 = (n) => Number(n).toLocaleString('en-US');
+  function suitPage() {
+    const S = D.suit;
+    if (! S) return notFound();
+    const ATTR_CN = { strength: '臂力', intelligence: '悟性', constitution: '根骨', spirituality: '身法' };
+    const list = (arr, fmt) => arr.length ? arr.map(fmt).join('、') : '<span class="muted">没有</span>';
+    const effStr = (a) => list(a, (x) => (ATTR_CN[x.k] || x.k) + ' +' + x.v);
+    const sklStr = (a) => list(a, (x) => x.k + ' +' + x.v);
+    const overview = S.suits.map((x) => '<tr><td>' + esc(x.name) + '</td><td>' + x.lvl + '</td><td>' + x.count + ' 件</td><td>' + x.parts.length + ' 个部件</td><td>' + effStr(x.effLive) + '</td><td>' + effStr(x.effDead) + '</td></tr>').join('');
+    const detail = S.suits.map((x) => section('部件：' + x.name + '（' + x.count + ' 件算一套）',
+      '<table class="verify"><thead><tr><th>部件</th><th>位置</th><th>防御</th></tr></thead><tbody>' +
+      x.parts.map((p) => '<tr><td><a href="#/item/' + encodeURIComponent(p.file) + '">' + esc(p.short || p.file) + '</a></td><td>' + esc(p.slot) + '</td><td>' + (p.arm || '—') + '</td></tr>').join('') +
+      '</tbody></table>' +
+      '<p class="muted">源码里这一套写的件数是 ' + (x.counts || []).join('／') + '，部件文件 ' + x.parts.length + ' 个。' +
+      (x.counts && x.counts.length > 1 ? '<b>件数自相矛盾</b>：不同部件写的件数不一样，穿几件都对不上「一套」。' : (x.parts.length > x.count ? '穿着其中任意 ' + x.count + ' 件就算整套，多出来的那一个部件是备选。' : (x.count > x.parts.length ? '<b>件数比实际部件还多</b>，永远凑不齐。' : ''))) +
+      '</p>' +
+      (x.effDead.length || x.skillDead.length ? '<p class="muted">还写了这些，但<b>游戏里没有任何代码读它们</b>：' + [x.effDead.length ? effStr(x.effDead) : '', x.skillDead.length ? sklStr(x.skillDead) : ''].filter(Boolean).join('；') + '。</p>' : '')
+    )).join('');
+    return '<h2>套装</h2><div class="muted">穿上同一套的若干部件会有额外加成，但源码里的算法和注释写的不是一回事：<b>件数</b>决定你拿到效果表里的前几项，而不是「每 N 件加一档」。</div>' +
+      section('怎么算', '<ol class="plainlist">' +
+        '<li>只看 <b>13 个装备位</b>：护甲、衣服、靴子、头盔、面罩、护腕、项链、手套、盾、腰带、裤子、戒指、兵器（含副手）。背包里的不算。</li>' +
+        '<li>穿满<b>这套写的件数</b>（<code>suit_count</code>）→ 效果表<b>全部</b>生效。</li>' +
+        '<li>没穿满时，按穿了几件取效果表<b>前面几项</b>：' + S.tiers.map((t, i) => t + ' 件 → 前 ' + (i + 1) + ' 项').join('、') + '。顺序就是源码里写的顺序。</li>' +
+        '<li>写的件数 <b>≤ 2</b> 的套装，源码直接跳过，永远没有效果。</li>' +
+        '</ol>') +
+      section('四套一览', '<table class="verify"><thead><tr><th>套装</th><th>等级</th><th>成套件数</th><th>部件</th><th>真会生效的</th><th>写了但没人读</th></tr></thead><tbody>' + overview + '</tbody></table>') +
+      section('源码真正读的属性', '<p>套装效果不是随便什么键都认，只有这九个会被读到：</p><ul class="plainlist">' +
+        '<li><code>suit_eff/strength</code>、<code>/intelligence</code>、<code>/constitution</code>、<code>/spirituality</code> → 分别加臂力、悟性、根骨、身法。</li>' +
+        '<li><code>suit_skill/unarmed</code>、<code>/cuff</code>、<code>/finger</code>、<code>/strike</code>、<code>/hand</code> → 每 30 点折 1 点空手伤害加成。</li>' +
+        '</ul><p class="muted">写成 <code>dex</code>、<code>str</code>、<code>taiji-jian</code>、<code>dodge</code> 这些名字的，进到 <code>set_temp("suit_eff")</code> 之后没有人查询，等于没写。</p>') +
+      section('照着源码看，四套各有什么问题', '<ul class="plainlist">' +
+        '<li><b>真武除邪</b>：件数写 6，部件文件 7 个 —— 穿任意 6 件就是「整套」，第 7 件是备选。但它写的四个属性键是 <code>dex/con/int/str</code>，都不是游戏读的名字，所以属性加成实际为零；技能那三项（太极剑、太极拳、道学心法）也不在读取名单里。</li>' +
+        '<li><b>新丁套装</b>：部件分别写 4 件和 6 件（<code>new/</code> 与 <code>new1/</code> 两批各 5–6 件），穿几件都对不上「一套」，只能走阶梯拿前几项。</li>' +
+        '<li><b>灵猿套装</b>：4 件写 4 件，效果表四个键正好是 <code>strength/intelligence/spirituality/constitution</code> —— 这是四套里<b>唯一</b>穿满能真拿到的加成（臂力 +1、悟性 +1、根骨 +2、身法 +3）。</li>' +
+        '<li><b>凤舞套装</b>：只有一个盾、件数写 1，被「≤ 2 件跳过」挡掉，永远不会有效果；而且全库没有任何地方发放这个盾。</li>' +
+        '</ul>') +
+      detail +
+      section('出处', '<p class="muted"><code>' + esc(S.files.feature) + '</code>（套装判定与阶梯：3/5/7/9/10/12/13 件取前 1–7 项、≤2 件跳过）、<code>/feature/equip.c</code>（把效果写进 <code>set_temp("suit_eff")</code> 与 <code>suit_skill</code>）、<code>/feature/attribute.c</code>（真正读的九个键）、<code>/clone/suit/**</code>（四套部件与件数）、<code>/d/city/npc/angelus.c</code>（神秘商人卖真武七件）。</p>');
+  }
+
   function dailyPage() {
     const D0 = D.daily;
     if (! D0) return notFound();
@@ -4035,7 +4074,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -4937,8 +4976,8 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
@@ -5027,6 +5066,7 @@
       case 'title': html = titlePage(); break;
       case 'level': html = levelPage(); break;
       case 'daily': html = dailyPage(); break;
+      case 'suit': html = suitPage(); break;
       case 'cmp': html = skillComparePage(key); break;
       case 'changes': html = changesPage(); break;
       case 'jj': html = jjPage(); break;

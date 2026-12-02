@@ -976,6 +976,22 @@ async function zjmudExtras(page, ctx) {
     await ctxDy.close();
   }
 
+  // 套装
+  {
+    const ctxSt = await phone(), pgs = await ctxSt.newPage();
+    const stErr = [];
+    pgs.on('pageerror', (e) => stErr.push(e.message));
+    await pgs.goto(BASE + 'wiki/?g=zjmud#/suit', { waitUntil: 'domcontentloaded' });
+    const stOk = await until(pgs, () => /怎么算/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const stTxt = await pgs.evaluate(() => document.querySelector('main')?.innerText || '');
+    const stRows = await pgs.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 套装页列出四套与件数规则',
+      stOk && stRows >= 20 && /真武除邪/.test(stTxt) && /灵猿套装/.test(stTxt) && /凤舞套装/.test(stTxt) && /3 件 → 前 1 项/.test(stTxt) && /≤ 2/.test(stTxt) && !stErr.length, stErr[0] || 'rows=' + stRows);
+    check('zjmud: wiki 套装页点明哪些键真会生效',
+      /suit_eff\/strength/.test(stTxt) && /suit_skill\/unarmed/.test(stTxt) && /唯一/.test(stTxt) && /件数自相矛盾|写的件数/.test(stTxt), '');
+    await ctxSt.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

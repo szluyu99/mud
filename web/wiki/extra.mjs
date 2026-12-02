@@ -1603,3 +1603,63 @@ export function dailyTable(mudlibDir) {
     files: { temple: '/d/city/wumiao.c', cmd: '/cmds/usr/daysign.c', online: '/cmds/usr/getreward.c', gift: '/adm/daemons/giftd.c' },
   };
 }
+
+// 套装：整套要几件、齐了给什么、只穿几件时按什么顺序生效。
+export function suitTable(mudlibDir) {
+  const dir = path.join(mudlibDir, 'clone/suit');
+  const COLOR = /\b(HI?[A-Z]{2}|NOR|BLK|RED|GRN|YEL|BLU|MAG|CYN|WHT)\b/g;
+  const plain = (s) => String(s || '').replace(COLOR, '').replace(/\s+/g, ' ').trim();
+  const suits = new Map();
+  for (const f of walkC(dir)) {
+    const src = rd(f);
+    const rel = '/' + path.relative(mudlibDir, f).split(path.sep).join('/');
+    const nm = /set_name\(\s*(?:"([^"]*)"|([A-Z]+)\s*"([^"]*)"\s*[A-Z]*)\s*,\s*\(\{([^}]*)\}/.exec(src);
+    const short = nm ? plain(nm[1] || nm[3] || '') : '';
+    const ids = nm ? (nm[4].match(/"([^"]+)"/g) || []).map((x) => x.replace(/"/g, '')) : [];
+    const suitRaw = (src.match(/set\("suit"\s*,\s*(?:[A-Z]+\s*)?"([^"]*)"/) || [])[1] || '';
+    const name = plain(suitRaw);
+    if (!name) continue;
+    const SLOT = { HEAD: 'head', NECK: 'neck', FINGER: 'finger', HANDS: 'hands', WRISTS: 'wrists', ARMOR: 'armor', CLOTH: 'cloth', BOOTS: 'boots', PANTS: 'pants', WAIST: 'waist', SHIELD: 'shield', MASK: 'face', BLADE: 'blade', SWORD: 'sword', WHIP: 'whip', STAFF: 'staff', HAMMER: 'hammer', AXE: 'axe', DAGGER: 'dagger', XSWORD: 'xsword' };
+    const inh = (src.match(/inherit\s+([A-Z]+)\s*;/) || [])[1] || '';
+    const slotM = src.match(/set\("material"\s*,\s*"([^"]*)"/);
+    const slot = SLOT[inh] || (slotM ? slotM[1] : '');
+    const arm = Number((src.match(/set\("armor_prop\/armor"\s*,\s*(\d+)/) || [])[1] || 0);
+    const dmg = Number((src.match(/set\("weapon_prop\/damage"\s*,\s*(\d+)/) || [])[1] || 0);
+    const eff = [];
+    const reE = /set\("suit_eff\/([\w-]+)"\s*,\s*(-?\d+)\)/g;
+    let m;
+    while ((m = reE.exec(src))) eff.push({ k: m[1], v: Number(m[2]) });
+    const skill = [];
+    const reS = /set\("suit_eff_skill\/([\w-]+)"\s*,\s*(-?\d+)\)/g;
+    while ((m = reS.exec(src))) skill.push({ k: m[1], v: Number(m[2]) });
+    const mods = [];
+    const reM = /set\("suit_mod\/([\w-]+)"\s*,\s*"([^"]*)"\)/g;
+    while ((m = reM.exec(src))) mods.push({ slot: m[1], name: m[2] });
+    const cur = suits.get(name) || { name, lvl: 0, count: 0, parts: [], eff: [], skill, mods: [] };
+    cur.lvl = Number((src.match(/set\("suit_lvl"\s*,\s*(\d+)/) || [])[1] || cur.lvl);
+    const cnt = Number((src.match(/set\("suit_count"\s*,\s*(\d+)/) || [])[1] || cur.count);
+    cur.count = cnt;
+    cur.counts = cur.counts || [];
+    if (cnt && !cur.counts.includes(cnt)) cur.counts.push(cnt);
+    cur.parts.push({ file: rel, short, ids, slot, arm, dmg });
+    if (!cur.eff.length) cur.eff = eff;
+    if (!cur.skill.length) cur.skill = skill;
+    if (!cur.mods.length) cur.mods = mods;
+    suits.set(name, cur);
+  }
+  return {
+    tiers: [3, 5, 7, 9, 10, 12, 13],
+    minCount: 3,
+    attrs: ['strength', 'intelligence', 'constitution', 'spirituality'],
+    skills: ['unarmed', 'cuff', 'finger', 'strike', 'hand'],
+    suits: Array.from(suits.values()).map((s) => {
+      s.parts.sort((a, b) => (b.arm + b.dmg) - (a.arm + a.dmg));
+      s.effLive = (s.eff || []).filter((x) => ['strength', 'intelligence', 'constitution', 'spirituality'].includes(x.k));
+      s.effDead = (s.eff || []).filter((x) => !['strength', 'intelligence', 'constitution', 'spirituality'].includes(x.k));
+      s.skillLive = (s.skill || []).filter((x) => ['unarmed', 'cuff', 'finger', 'strike', 'hand'].includes(x.k));
+      s.skillDead = (s.skill || []).filter((x) => !['unarmed', 'cuff', 'finger', 'strike', 'hand'].includes(x.k));
+      return s;
+    }).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
+    files: { feature: '/feature/suit.c' },
+  };
+}
