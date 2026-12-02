@@ -992,6 +992,22 @@ async function zjmudExtras(page, ctx) {
     await ctxSt.close();
   }
 
+  // 打斗
+  {
+    const ctxFt = await phone(), pgf = await ctxFt.newPage();
+    const ftErr = [];
+    pgf.on('pageerror', (e) => ftErr.push(e.message));
+    await pgf.goto(BASE + 'wiki/?g=zjmud#/fight', { waitUntil: 'domcontentloaded' });
+    const ftOk = await until(pgf, () => /一招怎么判/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const ftTxt = await pgf.evaluate(() => document.querySelector('main')?.innerText || '');
+    const ftRows = await pgf.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 打斗页写清躲闪、招架与忙乱',
+      ftOk && /random\(ap \+ dp\) < dp/.test(ftTxt) && /忙/.test(ftTxt) && /÷ 3|\/ 3/.test(ftTxt) && /三次方|技能等级/.test(ftTxt) && !ftErr.length, ftErr[0] || '');
+    check('zjmud: wiki 打斗页写清伤害与死亡代价',
+      ftRows >= 3 && /70%/.test(ftTxt) && /150,000/.test(ftTxt) && /鬼门关/.test(ftTxt) && /2 小时/.test(ftTxt) && /20,000,000/.test(ftTxt) && /尸体/.test(ftTxt), 'rows=' + ftRows);
+    await ctxFt.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

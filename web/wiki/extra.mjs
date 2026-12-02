@@ -1663,3 +1663,23 @@ export function suitTable(mudlibDir) {
     files: { feature: '/feature/suit.c' },
   };
 }
+
+// 打斗：一招怎么判命中、忙乱罚多少、伤害怎么算、死了会怎样。
+export function fightTable(mudlibDir) {
+  const c = rd(path.join(mudlibDir, 'adm/daemons/combatd.c'));
+  const d = rd(path.join(mudlibDir, 'feature/damage.c'));
+  const num = (src, re, dft) => { const m = re.exec(src); return m ? Number(m[1]) : dft; };
+  return {
+    pvpDamage: num(c, /PVP_DAMAGE_SCALE\s*=\s*(\d+)/, 70),
+    pvpWound: num(c, /PVP_WOUND_SCALE\s*=\s*(\d+)/, 60),
+    busyDiv: num(c, /is_busy\(\)\)\s*dp\s*\/=\s*(\d+)/, 3),
+    expLimit: num(c, /define\s+EXP_LIMIT\s+(\d+)/, 20000000),
+    powerExp: num(c, /combat_exp < (\d+)\)\s*\n\s*return combat_exp \/ 1000;/, 2000000),
+    noDieExp: num(c, /query\("combat_exp"\)\s*>=\s*(\d+)\)\s*\n\s*return 0;/, 150000),
+    escapeKinds: num(c, /switch\s*\(\s*random\((\d+)\)\s*\)\s*\n\s*\{\s*\n\s*case 0:/, 7),
+    dieProtect: num(d, /"die_protect\/duration"\s*,\s*(\d+)\s*\*\s*60\s*\*\s*60/, 2),
+    deathRoom: '/d/death/gate',
+    strBands: (c.match(/if \(str < (\d+)\)\s*damage \+= damage \* str \/ (\d+);/) || []).slice(1),
+    files: { combat: '/adm/daemons/combatd.c', damage: '/feature/damage.c', attribute: '/feature/attribute.c' },
+  };
+}

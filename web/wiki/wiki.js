@@ -2379,6 +2379,42 @@
 
   // ---------- 缺口说明：哪些东西源码里就查不到，为什么 ----------
   const f2 = (n) => Number(n).toLocaleString('en-US');
+  function fightPage() {
+    const F = D.fight;
+    if (! F) return notFound();
+    const n = (x) => Number(x).toLocaleString('en-US');
+    return '<h2>打斗规则</h2><div class="muted">这里讲的是源码里那套判定：一招先看躲闪、再看招架，都没挡住才算打中；伤害由兵器、招式、加力、臂力和对方护甲一层层加减。<b>技能等级是三次方</b>，所以「等级差一点」在伤害上会差很多。</div>' +
+      section('一招怎么判', '<ol class="plainlist">' +
+        '<li><b>先看躲闪</b>：<code>random(ap + dp) < dp</code> 就算躲开（dp 是对方的轻功防御值）。</li>' +
+        '<li><b>没躲开再看招架</b>：<code>random(ap + pp) < pp</code> 就算架住（pp 是对方的招架值）。</li>' +
+        '<li><b>都没挡住</b>才真的挨打，然后走伤害计算。</li>' +
+        '</ol><p class="muted">换成概率说：躲开的机率是 <code>dp ÷ (ap+dp)</code>，躲不开又架住的机率是 <code>ap ÷ (ap+dp) × pp ÷ (ap+pp)</code>，剩下才是被打中。所以「提高轻功」和「提高招架」是两条独立的保命路。</p>') +
+      section('ap、dp、pp 是什么', '<p>攻击值（ap）、躲闪值（dp）、招架值（pp）都用同一个算法，只换技能和属性：</p>' +
+        '<p class="routecmd">（技能等级³ ÷ 10000 + 经验折算）× 属性 ÷ 30</p>' +
+        '<table class="verify"><thead><tr><th>值</th><th>用哪门技能</th><th>乘哪个属性</th></tr></thead><tbody>' +
+        '<tr><td>ap 攻击</td><td>你出手用的那门功夫（兵器决定）</td><td>臂力</td></tr>' +
+        '<tr><td>dp 躲闪</td><td>轻功</td><td>身法</td></tr>' +
+        '<tr><td>pp 招架</td><td>招架（有外功时用它）</td><td>身法</td></tr>' +
+        '</tbody></table>' +
+        '<p class="muted">经验折算：实战经验不到 ' + n(F.powerExp) + ' 时按 <code>经验 ÷ 1000</code>；过了 ' + n(F.powerExp) + ' 以后折算得越来越慢（先 <code>2000 + 超出部分 ÷ 10000</code>，再 <code>2100 + 超出部分 ÷ 2000</code>）。<b>技能等级是三次方</b>：100 级和 120 级差 1.7 倍，200 级和 220 级差 1.3 倍，这就是等级压制的来源。</p>' +
+        '<p class="muted">性格「阴险奸诈」的攻击值额外 +20%。</p>') +
+      section('忙乱是最致命的', '<p>人一旦进入忙乱（刚出招、被打中、放绝招之后），<b>躲闪值和招架值都直接除以 ' + F.busyDiv + '</b>。所以真正的连招不是「伤害最高的那一下」，而是「让对方一直忙乱」的那一串。</p>') +
+      section('伤害怎么一层层算出来', '<ol class="plainlist">' +
+        '<li>基础：武器的 <code>apply/damage</code>（空手用 <code>apply/unarmed_damage</code>），先算 <code>(d + random(d)) ÷ 2</code>。</li>' +
+        '<li>招式加成：招式自己的 <code>damage</code> 百分比加到上面。</li>' +
+        '<li>加力（<code>jiali</code>）：内功的 <code>force_hit_ob</code> 会加额外伤害，同时耗内力。</li>' +
+        '<li>怒气：<code>jianu</code> 高的时候可能触发，额外加成并消耗怒气。</li>' +
+        '<li>臂力分段：&lt;20 加 <code>伤害×臂力/50</code>；20–39 加 <code>((臂力−20)/2+20)/50</code>；≥40 加 <code>((臂力−40)/4+30)/50</code>。</li>' +
+        '<li>超过 500 点递减一半、超过 1500 点再递减一档（越高越钝）。</li>' +
+        '<li>减防御：减去 <code>apply/armor ÷ 4</code> 与对方护甲加成，最低保底 1 点。</li>' +
+        '<li>玩家打玩家：整体再乘 <b>' + F.pvpDamage + '%</b>（创伤乘 ' + F.pvpWound + '%），所以 PK 不会一击秒人。</li>' +
+        '</ol>') +
+      section('打不过会不会死', '<p>玩家对玩家：对方<b>经验不到 ' + n(F.noDieExp) + '</b> 又被人有意打晕时，会随机走 ' + F.escapeKinds + ' 种「神秘人出手相救」剧情之一，<b>不会真死</b>。这是新手保护。</p>' +
+        '<p>真死了：变成鬼魂被送到 <a href="#/room/' + encodeURIComponent(F.deathRoom) + '">鬼门关</a>，尸体留在原地（身上的装备在尸体里，可以捡回来），并且有 <b>' + F.dieProtect + ' 小时死亡保护</b>；杀你的一方拿经验，还有 1/20 的机率掉一个初级宝箱。</p>') +
+      section('熟练度什么时候涨', '<p>打比自己经验高的对手才可能涨：命中判定里 <code>random(悟性) &gt; 12</code>（挨打方）或 <code>&gt; 14</code>（躲闪方）才算「顿悟」，并且双方经验都要低于 <b>' + n(F.expLimit) + '</b>。潜能满了（<code>potential ≥ 潜能上限</code>）也不再涨。</p>') +
+      section('出处', '<p class="muted"><code>' + esc(F.files.combat) + '</code>（躲闪/招架/伤害/经验奖励、PVP ' + F.pvpDamage + '%）、<code>' + esc(F.files.damage) + '</code>（死亡、尸体、鬼魂与 ' + F.dieProtect + ' 小时保护）、<code>' + esc(F.files.attribute) + '</code>（臂力/身法进到攻击与防御）。</p>');
+  }
+
   function suitPage() {
     const S = D.suit;
     if (! S) return notFound();
@@ -2388,9 +2424,9 @@
     const sklStr = (a) => list(a, (x) => x.k + ' +' + x.v);
     const overview = S.suits.map((x) => '<tr><td>' + esc(x.name) + '</td><td>' + x.lvl + '</td><td>' + x.count + ' 件</td><td>' + x.parts.length + ' 个部件</td><td>' + effStr(x.effLive) + '</td><td>' + effStr(x.effDead) + '</td></tr>').join('');
     const detail = S.suits.map((x) => section('部件：' + x.name + '（' + x.count + ' 件算一套）',
-      '<table class="verify"><thead><tr><th>部件</th><th>位置</th><th>防御</th></tr></thead><tbody>' +
+      '<div class="tw"><table class="verify"><thead><tr><th>部件</th><th>位置</th><th>防御</th></tr></thead><tbody>' +
       x.parts.map((p) => '<tr><td><a href="#/item/' + encodeURIComponent(p.file) + '">' + esc(p.short || p.file) + '</a></td><td>' + esc(p.slot) + '</td><td>' + (p.arm || '—') + '</td></tr>').join('') +
-      '</tbody></table>' +
+      '</tbody></table></div>' +
       '<p class="muted">源码里这一套写的件数是 ' + (x.counts || []).join('／') + '，部件文件 ' + x.parts.length + ' 个。' +
       (x.counts && x.counts.length > 1 ? '<b>件数自相矛盾</b>：不同部件写的件数不一样，穿几件都对不上「一套」。' : (x.parts.length > x.count ? '穿着其中任意 ' + x.count + ' 件就算整套，多出来的那一个部件是备选。' : (x.count > x.parts.length ? '<b>件数比实际部件还多</b>，永远凑不齐。' : ''))) +
       '</p>' +
@@ -2403,7 +2439,7 @@
         '<li>没穿满时，按穿了几件取效果表<b>前面几项</b>：' + S.tiers.map((t, i) => t + ' 件 → 前 ' + (i + 1) + ' 项').join('、') + '。顺序就是源码里写的顺序。</li>' +
         '<li>写的件数 <b>≤ 2</b> 的套装，源码直接跳过，永远没有效果。</li>' +
         '</ol>') +
-      section('四套一览', '<table class="verify"><thead><tr><th>套装</th><th>等级</th><th>成套件数</th><th>部件</th><th>真会生效的</th><th>写了但没人读</th></tr></thead><tbody>' + overview + '</tbody></table>') +
+      section('四套一览', '<div class="tw"><table class="verify"><thead><tr><th>套装</th><th>等级</th><th>成套件数</th><th>部件</th><th>真会生效的</th><th>写了但没人读</th></tr></thead><tbody>' + overview + '</tbody></table></div>') +
       section('源码真正读的属性', '<p>套装效果不是随便什么键都认，只有这九个会被读到：</p><ul class="plainlist">' +
         '<li><code>suit_eff/strength</code>、<code>/intelligence</code>、<code>/constitution</code>、<code>/spirituality</code> → 分别加臂力、悟性、根骨、身法。</li>' +
         '<li><code>suit_skill/unarmed</code>、<code>/cuff</code>、<code>/finger</code>、<code>/strike</code>、<code>/hand</code> → 每 30 点折 1 点空手伤害加成。</li>' +
@@ -4074,7 +4110,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -4976,8 +5012,8 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
@@ -5067,6 +5103,7 @@
       case 'level': html = levelPage(); break;
       case 'daily': html = dailyPage(); break;
       case 'suit': html = suitPage(); break;
+      case 'fight': html = fightPage(); break;
       case 'cmp': html = skillComparePage(key); break;
       case 'changes': html = changesPage(); break;
       case 'jj': html = jjPage(); break;
