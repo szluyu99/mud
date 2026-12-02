@@ -7,7 +7,7 @@
 //   const data = await genWiki({ driverDir, mudlibDir, config: 'config.zj' });
 import fs from 'node:fs';
 import { recruitInfo } from './recruit.mjs';
-import { refIndex, itemOrigin, npcOrigin, skillStats, pfmStats, skillOrigin, toughTable, helpIndex, itemStems } from './extra.mjs';
+import { refIndex, itemOrigin, npcOrigin, skillStats, pfmStats, skillOrigin, toughTable, helpIndex, itemStems, rankTable, arenaTable } from './extra.mjs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
@@ -1070,6 +1070,10 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   // 给门派页/武功页/物品页用的归属表（哪篇讲哪个门派、哪门武功）
   const helpIdx = helpIndex(help);
   const stems = itemStems(items);
+  // 名号阶梯（rankd.c）
+  const rank = rankTable(mudlibDir);
+  // 门派竞技场 / 华山论剑（时间、门槛、房间都在源码里）
+  const jj = arenaTable(mudlibDir);
 
-  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, markSrc, markUse, markStep, roomActs, scenes, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help, helpIdx, itemStem: stems.uniq, itemStemOf: stems.stemOf, tough, rules, verify };
+  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, markSrc, markUse, markStep, roomActs, scenes, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help, helpIdx, itemStem: stems.uniq, itemStemOf: stems.stemOf, rank, jj, tough, rules, verify };
 }

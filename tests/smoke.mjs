@@ -531,6 +531,26 @@ async function zjmudExtras(page, ctx) {
     check('zjmud: wiki 没有问话的 NPC 会说明白', nqOk, '');
   }
 
+  // 名号阶梯 + 门派竞技：两页都要真的从源码解析出内容
+  {
+    const ctx5 = await phone(), p3 = await ctx5.newPage();
+    const rankErr = [];
+    p3.on('pageerror', (e) => rankErr.push(e.message));
+    await p3.goto(BASE + 'wiki/?g=zjmud#/rank', { waitUntil: 'domcontentloaded' });
+    const rkOk = await until(p3, () => /武林泰斗/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const rkTxt = await p3.evaluate(() => document.querySelector('main')?.innerText || '');
+    check('zjmud: wiki 名号 爬出等级称号阶梯', rkOk && /武林泰斗/.test(rkTxt) && /江湖老怪/.test(rkTxt) && /华山派/.test(rkTxt) && !rankErr.length, rankErr[0] || '');
+    await p3.goto(BASE + 'wiki/?g=zjmud#/rank?g=' + encodeURIComponent('女性') + '&f=' + encodeURIComponent('华山派'), { waitUntil: 'domcontentloaded' });
+    const rkf = await until(p3, () => /女 剑 圣/.test(document.querySelector('main')?.innerText || ''), 12000);
+    check('zjmud: wiki 名号 按性别和门派切换', rkf, '');
+    await p3.goto(BASE + 'wiki/?g=zjmud#/jj', { waitUntil: 'domcontentloaded' });
+    const jjOk = await until(p3, () => /门派竞技/.test(document.querySelector('main')?.innerText || '') && /华山论剑/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const jjTxt = await p3.evaluate(() => document.querySelector('main')?.innerText || '');
+    const jjRows = await p3.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 门派竞技 列出所有门派赛场', jjOk && jjRows >= 18 && /21:0\d/.test(jjTxt) && /18 岁/.test(jjTxt), 'rows=' + jjRows);
+    await ctx5.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

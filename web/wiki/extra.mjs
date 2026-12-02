@@ -415,3 +415,176 @@ export function itemStems(items) {
   for (const [c, ns] of stemNames) if (ns.size === 1) uniq.set(c, [...ns][0]);
   return { uniq: Object.fromEntries(uniq), stemOf };
 }
+
+// ---------- 名号（rankd.c） ----------
+// 游戏里 look 一个人，头顶那个【…】就是 rankd.c 的 query_rank 算出来的：
+// 先看 fight_rank（天下第几），再按性别分成两套大阶梯（正气/邪气/偷窃/PKS 分档），
+// 落到具体门派还有门派专属的一串（武当「道长」、华山「剑圣」、丐帮「九袋长老」…），
+// 最后按身份 class 兜底（和尚「僧人」、道士「云游道士」…）。
+// 这里把这几套阶梯原样搬出来，页面就能回答「我这样练下去会叫什么」。
+function stripAnsi(s) {
+  return String(s).replace(/\$[A-Z]{2,}\$/g, '').replace(/\$NOR\$/g, '').replace(/\$[A-Z]+\$/g, '');
+}
+// LPC 字符串字面量 → 纯文本（去掉颜色宏和拼接）
+function lpcText(expr) {
+  const parts = [...String(expr).matchAll(/"([^"]*)"/g)].map((m) => m[1]);
+  return stripAnsi(parts.join('')).replace(/\s+/g, ' ').trim();
+}
+// 把一段 switch/case 里的 if 链读成 [{need, text}]：need 是一句人话，text 是称号
+function rankChain(body, ctx) {
+  const out = [];
+  const re = /(?:if|else\s+if)\s*\(([^)]*(?:\([^)]*\))?[^)]*)\)\s*\n?\s*\{?\s*\n?\s*return\s+([^;]+);/g;
+  for (const m of body.matchAll(re)) { const t = lpcText(m[2]); if (t) out.push({ need: condText(m[1], ctx), text: t }); }
+  return out;
+}
+const RN = { exp: '等级', shen: '正气', PKS: 'PK 数', thief: '偷窃次数', budd: '佛学', age: '年龄' };
+function condText(c, ctx) {
+  const bits = [];
+  for (const m of String(c).matchAll(/query\(\s*"([a-zA-Z_]+)"\s*\)\s*(>=|<=|>|<|==|!=)\s*(-?\d+)/g)) {
+    const nm = RN[m[1]] || m[1];
+    bits.push(nm + m[2].replace('>=', ' ≥ ').replace('<=', ' ≤ ').replace('>', ' > ').replace('<', ' <').replace('==', ' = ') + m[3]);
+  }
+  for (const m of String(c).matchAll(/\b(exp|shen|budd|age)\s*(>=|<=|>|<)\s*(-?\d+)/g)) {
+    bits.push((RN[m[1]] || m[1]) + ' ' + m[2] + ' ' + m[3]);
+  }
+  if (!bits.length) return ctx || '其它情况';
+  return bits.join(' 且 ');
+}
+export function rankTable(mudlibDir) {
+  const src = rd(path.join(mudlibDir, 'adm/daemons/rankd.c'));
+  if (!src) return null;
+  const qr = fnBody(src, 'query_rank');
+  if (!qr) return null;
+  const out = { fight: [], gender: {}, respect: [], rude: [], self: [] };
+  // 天下第一/二/三
+  for (const n of [1, 2, 3]) {
+    const m = new RegExp('fight_rank"\\s*\\)\\s*==\\s*' + n + '[\\s\\S]{0,400}?return\\s+([^;]+);').exec(qr);
+    if (m) out.fight.push({ rank: n, text: lpcText(m[1]) });
+  }
+  // 性别两大分支：query_rank 里第一处 switch(gender)，case "女性" 到 case "男性"/default 之间是女版，
+  // 之后到函数尾是男版（男版里还套了自己的 switch(wizhood)）。
+  const sw = qr.search(/switch\(ob->query\("gender"\)\)/);
+  const body = sw >= 0 ? qr.slice(sw) : qr;
+  const femStart = body.indexOf('case "女性"');
+  // 女版自己有一处 switch(wizhood)，男版（default:）又有一处，第二处才是男版开头
+  const w1 = body.indexOf('switch(wizhood(ob))', femStart + 1);
+  const w2 = w1 < 0 ? -1 : body.indexOf('switch(wizhood(ob))', w1 + 5);
+  const maleStart = w2 > w1 ? w2 : body.indexOf('case "男性"', femStart + 10);
+  const femBody = femStart >= 0 ? body.slice(femStart, maleStart > femStart ? maleStart : undefined) : '';
+  const maleBody = maleStart >= 0 ? body.slice(maleStart) : body;
+  // 通用阶梯：按 PKS / 正气 / 偷窃分档，读到门派 switch 之前为止
+  const ladder = (bd) => {
+    const idx = bd.search(/PKS"\s*\)\s*>\s*\d+/);
+    if (idx < 0) return [];
+    const tail = bd.slice(idx);
+    const end = tail.search(/else\s*\n?\s*switch\(menpai\)|\n\s*switch\(menpai\)/);
+    return rankChain(end < 0 ? tail : tail.slice(0, end));
+  };
+  out.gender['女性'] = { tiers: ladder(femBody), fams: famRank(femBody), classes: classRank(femBody) };
+  out.gender['男性'] = { tiers: ladder(maleBody), fams: famRank(maleBody), classes: classRank(maleBody) };
+  // 称呼三套（respect / rude / self）
+  for (const [fn, key] of [['query_respect', 'respect'], ['query_rude', 'rude'], ['query_self', 'self']]) {
+    const b = fnBody(src, fn);
+    if (!b) continue;
+    const rows = [];
+    for (const m of b.matchAll(/(?:case\s+"([^"]+)"\s*:|default\s*:)\s*([\s\S]{0,300}?)break;/g)) {
+      const who = m[1] || '其它身份';
+      const tr = [];
+      for (const r of m[2].matchAll(/if\s*\(([^)]*)\)\s*return\s+"([^"]*)"\s*;/g)) tr.push({ need: condText(r[1], ''), text: r[2] });
+      const d = /return\s+"([^"]*)"\s*;/.exec(m[2]);
+      if (d && !tr.length) tr.push({ need: '其它', text: d[1] });
+      if (tr.length) rows.push({ who, tiers: tr });
+    }
+    out[key] = rows;
+  }
+  return out;
+}
+// 门派专属阶梯：switch(menpai) 里每个 case 的 if 链
+function famRank(body) {
+  const i = body.search(/switch\(menpai\)/);
+  if (i < 0) return {};
+  // 门派 switch 到「按身份兜底」那一层就结束，别把 class 的 case 混进来
+  let seg = body.slice(i);
+  const cs = seg.search(/switch\(ob->query\("class"\)\)/);
+  if (cs > 0) seg = seg.slice(0, cs);
+  const out = {};
+  const re = /case\s+"([^"]+)"\s*:((?:(?!case\s+"|default\s*:)[\s\S])*)/g;
+  for (const m of seg.matchAll(re)) {
+    const ch = rankChain(m[2]);
+    if (ch.length) out[m[1]] = ch;
+  }
+  const dm = /default\s*:([\s\S]*)$/.exec(seg);
+  if (dm) { const ch = rankChain(dm[1]); if (ch.length) out['（其它门派）'] = ch; }
+  return out;
+}
+// 身份兜底：switch(class) 里的固定称号
+function classRank(body) {
+  const i = body.search(/switch\(ob->query\("class"\)\)/);
+  if (i < 0) return [];
+  // 连着写的 case "a": case "b": 共用一个返回值，先合并成一个键
+  const seg = body.slice(i).replace(/case\s+"([^"]+)"\s*:\s*\n?\s*(?=case\s+")/g, 'case "$1":\n').replace(/case\s+"([^"]+)"\s*:\s*case\s+"([^"]+)"/g, 'case "$1、$2"');
+  const out = [];
+  for (const m of seg.matchAll(/case\s+"([^"]+)"\s*:([\s\S]*?)(?=case\s+"|default\s*:|\}\s*\}|$)/g)) {
+    const ch = rankChain(m[2]);
+    if (ch.length) { const last = ch[ch.length - 1]; out.push({ cls: m[1], text: last.text, need: ch.length > 1 ? last.need : '' }); continue; }
+    const d = /return\s+([^;]+);/.exec(m[2]);
+    if (d) { const t = lpcText(d[1]); if (t) out.push({ cls: m[1], text: t, need: '' }); }
+  }
+  const dm = /default\s*:([\s\S]*?)(?=\}\s*\}|$)/.exec(seg);
+  if (dm) { const ch = rankChain(dm[1]); if (ch.length) out.push({ cls: '（其它）', text: ch[ch.length - 1].text, need: '' }); }
+  return out;
+}
+
+// ---------- 门派竞技 / 华山论剑（d/<门派>/jingji、d/lunjian） ----------
+// 每个门派都有一套竞技场（6 间房，华山 12 间），报名时间、资格、赛制全写在 include/huodong.h
+// 和各门派的 jingji/enter.c 里。周末晚上打，现在百科一个字没提，这里把它们抽出来。
+export function arenaTable(mudlibDir) {
+  const out = [];
+  const hue = rd(path.join(mudlibDir, 'include/huodong.h')) || '';
+  const num = (k) => { const m = new RegExp('#define\\s+' + k + '\\s+(\\d+)').exec(hue); return m ? +m[1] : null; };
+  // localtime(now)[1] 是分钟：报名条件是 [1] <= MENPAI_PRE，也就是 21:00–21:09 报，21:10 自动开赛
+  const day = num('MENPAI_DAY'), hour = num('MENPAI_HOUR'), pre = num('MENPAI_PRE'), span = num('MENPAI_TIME');
+  // 报名门槛、赛制都在共享的 include/jjenter.h 里，各门派只有 FAMILY 和房间不同
+  const shared = rd(path.join(mudlibDir, 'include/jjenter.h')) || '';
+  const sg = (re) => { const m = re.exec(shared); return m ? +m[1] : null; };
+  const ageMin = sg(/query\("age"\)\s*<\s*(\d+)/);
+  const expMin = sg(/query\("combat_exp",?\s*1?\)?\s*<\s*(\d+)/);
+  const cmd = (/add_action\("(\w+)"/.exec(shared) || [])[1] || '';
+  const roomNames = [...shared.matchAll(/__DIR__"([a-z]+)"/g)].map((m) => m[1]);
+  const rule = [...shared.matchAll(/tell_object\(me,\s*"([^"]{6,})"/g)].map((m) => stripAnsi(m[1])).slice(0, 3);
+  const dRoot = path.join(mudlibDir, 'd');
+  // 有的门派不止一套竞技场（华山 jingji 之外还有个 jingji2），都算这家门派的
+  const grounds = [];
+  for (const d of fs.readdirSync(dRoot)) {
+    const dd = path.join(dRoot, d);
+    if (!fs.statSync(dd).isDirectory()) continue;
+    for (const sub of fs.readdirSync(dd).filter((x) => /^jingji\d*$/.test(x) && fs.existsSync(path.join(dd, x, 'enter.c')))) grounds.push([d, sub]);
+  }
+  for (const [d, sub] of grounds) {
+    const enter = rd(path.join(dRoot, d, sub, 'enter.c')) || '';
+    const fam = (/FAMILY\s+"([^"]+)"/.exec(enter) || [])[1] || d;
+    // 同一门派第二套场地（华山 jingji2 是剑宗场），沿用该门派的名字但标注来源目录
+    const jd = path.join(dRoot, d, sub);
+    const files = fs.readdirSync(jd).filter((f) => f.endsWith('.c')).map((f) => f.replace(/\.c$/, ''));
+    const rooms = files.filter((f) => roomNames.includes(f)).map((f) => '/d/' + d + '/' + sub + '/' + f);
+    out.push({
+      dir: '/d/' + d + '/' + sub, fam, key: d, group: sub === 'jingji' ? '' : sub, rooms, roomFiles: files.length,
+      enter: '/d/' + d + '/' + sub + '/enter', age: ageMin, exp: expMin, cmd,
+      day, hour, pre, span,
+      noFly: /set\("no_fly"\s*,\s*1\)/.test(enter),
+      noFight: /set\("no_fight"\s*,\s*1\)/.test(enter),
+      slip: /忙中你一不小心跌了一跤|跌了一跤/.test(rd(path.join(jd, 'jjroom.h')) || ''),
+    });
+  }
+  out.sort((a, b) => b.rooms.length - a.rooms.length || a.fam.localeCompare(b.fam) || a.group.localeCompare(b.group));
+  // 华山论剑：独立目录，周日 21:00–21:10 报名，名次给论剑积分换道具，同 IP 限一人
+  const lj = rd(path.join(mudlibDir, 'd/lunjian/enter.c')) || '';
+  const lunjian = lj ? {
+    day: num('LUNJIAN_DAY'), hour: num('LUNJIAN_HOUR'), pre: num('LUNJIAN_PRE'), span: num('LUNJIAN_TIME'),
+    gate: /同一个ip地址只能参加一个玩家/.test(lj) ? '同一个 IP 只能一个人参赛' : '',
+    score: /lunjian\/pot/.test(lj) ? '名次给论剑积分，积分能换道具' : '',
+    dir: '/d/lunjian',
+    rooms: fs.existsSync(path.join(mudlibDir, 'd/lunjian')) ? fs.readdirSync(path.join(mudlibDir, 'd/lunjian')).filter((f) => f.endsWith('.c')).map((f) => '/d/lunjian/' + f.replace(/\.c$/, '')) : [],
+  } : null;
+  return { day, hour, pre, span, arenas: out, lunjian };
+}

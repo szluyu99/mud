@@ -1848,6 +1848,85 @@
     const es = Object.entries(D.fams).sort((a, b) => b[1].length - a[1].length);
     return rows(es.map(([k, l]) => row('#/fam/' + enc(k), k, l.length + ' 人', l.filter((f) => D.npcs[f].teach).length + ' 位可拜师')));
   }
+  // ---------- 名号：look 一个人，头顶那个【…】是怎么来的 ----------
+  // rankd.c 的 query_rank 先看 fight_rank（天下第几），再按性别分两套阶梯：
+  // 正气/邪气/偷窃分档 → 门派专属一串 → 按身份兜底。称呼（respect/rude/self）是另一套。
+  const RANK_SRC = 'adm/daemons/rankd.c 的 query_rank';
+  function rankPage(g, fam) {
+    const R = D.rank;
+    if (!R) return '<h2>名号</h2><p class="muted">这版数据里没解析到名号阶梯。</p>';
+    const G = g === '女性' ? '女性' : '男性';
+    const d = R.gender[G] || { tiers: [], fams: {}, classes: [] };
+    const gLink = (x, t) => '<a class="tag" href="#/rank?g=' + enc(x) + (fam && fam !== d.__fam ? '&f=' + enc(fam || '') : '') + '">' + esc(t) + '</a>';
+    // 门派下拉：只有源码里写了专属阶梯的门派才有
+    const fams = Object.keys(d.fams).filter((k) => k !== '（其它门派）');
+    const cur = fam && d.fams[fam] ? fam : '';
+    const famSel = '<form id="rank-form" class="routeform"><label>性别 <select id="rank-g" name="g">' +
+      ['男性', '女性'].map((x) => '<option value="' + x + '"' + (x === G ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label>' +
+      '<label>门派 <select id="rank-f" name="f"><option value="">（不指定）</option>' +
+      fams.map((x) => '<option value="' + esc(x) + '"' + (x === cur ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select></label>' +
+      '<button class="btn">看这一套</button></form>';
+    const tierTable = (rows, title) => rows.length ? '<h3>' + esc(title) + '</h3><table class="verify"><tbody>' +
+      rows.map((t) => '<tr><td class="n">' + esc(t.need) + '</td><td>' + esc(t.text) + '</td></tr>').join('') + '</tbody></table>' : '';
+    let h = '<h2>名号</h2><div class="muted">游戏里 <code>look</code> 一个人，头顶那个【…】就是这套规则算出来的（源码 <code>' + RANK_SRC + '</code>）。' +
+      '先看是不是擂台前三，再看正气/邪气落在哪一档；门派有专属称号的，档位之内再按门派细分。这里全是源码原文，没有推测。</div>';
+    h += '<div class="cards2">' + R.fight.map((f) => '<div class="c2"><b>' + esc(f.text) + '</b><span>fight_rank = ' + f.rank + '（擂台赛名次）</span></div>').join('') + '</div>';
+    h += famSel;
+    h += tierTable(d.tiers, G + '通用阶梯：按正气（shen）和 PK 数分档');
+    if (cur) h += tierTable(d.fams[cur], cur + '专属：档位内按等级细分的称号');
+    else if (fams.length) h += '<h3>有专属称号的门派</h3><div class="muted">这些门派在通用阶梯之内还有自己的一串称号：' + fams.map((k) => '<a class="tag" href="#/rank?g=' + enc(G) + '&f=' + enc(k) + '">' + esc(k) + '（' + d.fams[k].length + ' 档）</a>').join(' ') + '</div>';
+    if (d.classes.length) h += tierTable(d.classes.map((c) => ({ need: c.cls + (c.need ? ' · ' + c.need : ''), text: c.text })), '门派没有专属称号时，按身份（class）兜底');
+    // 称呼三套
+    const call = (key, title, desc) => {
+      const rows = R[key] || [];
+      if (!rows.length) return '';
+      return section(title, '<div class="muted">' + esc(desc) + '</div><table class="verify"><tbody>' +
+        rows.map((r) => '<tr><td class="n">' + esc(r.who) + '</td><td>' + r.tiers.map((t) => '<span class="muted">' + esc(t.need) + '</span> → <b>' + esc(t.text) + '</b>').join('<br>') + '</td></tr>').join('') + '</tbody></table>');
+    };
+    h += call('respect', '别人怎么叫你（respect）', 'NPC 客气的时候对你的称呼，跟性别、年龄、身份有关。');
+    h += call('rude', '骂人的时候怎么叫（rude）', '打起来或者得罪人时，NPC 嘴里蹦出来的称呼。');
+    h += call('self', '你怎么自称（self）', 'NPC 自报家门时的自称。');
+    h += '<p class="muted">称号来源：<code>' + RANK_SRC + '</code>、<code>query_respect</code>、<code>query_rude</code>、<code>query_self</code>。</p>';
+    return h;
+  }
+
+  // ---------- 门派竞技场 / 华山论剑 ----------
+  const WD = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  function jjPage() {
+    const J = D.jj;
+    if (!J) return '<h2>门派竞技</h2><p class="muted">这版数据里没解析到赛事。</p>';
+    const rooms = J.arenas.reduce((n, x) => n + x.rooms.length, 0);
+    // 源码里报名条件是「星期对、21 点、分钟 <= pre」，即 21:00 到 21:pre 最后那分，pre+1 分自动开赛
+    const mm = (n) => String(n).padStart(2, '0');
+    const window_ = (x) => mm(x.hour) + ':00–' + mm(x.hour) + ':' + mm(x.pre) + '（' + mm(x.hour) + ':' + mm(x.pre + 1) + ' 自动开赛）';
+    const when = (x) => WD[x.day] + ' ' + window_(x);
+    let h = '<h2>门派竞技</h2><div class="muted">' + J.arenas.length + ' 套门派竞技场、' + rooms + ' 间比武房。时间和门槛都写在 ' +
+      '<code>include/huodong.h</code> 和 <code>include/jjenter.h</code> 里，下面照源码写。</div>';
+    h += '<div class="cards2">' +
+      '<div class="c2"><b>' + esc(WD[J.day] + ' ' + window_(J)) + '</b><span>报名窗口：源码判断「星期对、' + J.hour + ' 点、分钟 ≤ ' + mm(J.pre) + '」，开赛后自动进比武房</span></div>' +
+      '<div class="c2"><b>' + (J.arenas[0] && J.arenas[0].age ? J.arenas[0].age + ' 岁' : '—') + ' / 经验 ' + (J.arenas[0] && J.arenas[0].exp ? (J.arenas[0].exp / 10000) + ' 万' : '—') + '</b><span>报名门槛：还必须是本门弟子</span></div>' +
+      '<div class="c2"><b>离开就作废</b><span>进了竞技场再走出去，报名自动取消，得重新报</span></div>' +
+      '</div>';
+    h += section('每家门派一套，点名字进去看比武房', '<table><thead><tr><th>门派</th><th class="n">比武房</th><th>入口</th><th></th></tr></thead><tbody>' +
+      J.arenas.map((a) => {
+        const r = D.rooms && D.rooms[a.enter];
+        const nm = a.group ? a.fam + '（另设一处在 /' + esc(a.dir.split('/').slice(-2).join('/')) + '）' : a.fam;
+        return '<tr><td><b>' + esc(nm) + '</b></td><td class="n">' + a.rooms.length + '</td><td>' + (r ? roomLink(a.enter) : '<code>' + esc(a.enter) + '</code>') + '</td>' +
+          '<td>' + (r && r.go ? goBtn(a.enter, '带我去').replace(/data-go="[^"]*"/, 'data-go="' + esc(['fly ' + r.go.fly].concat(r.go.steps, ['jjsign']).join(';')) + '"') : '<span class="muted">' + esc(a.cmd || '') + '</span>') + '</td></tr>';
+      }).join('') + '</tbody></table>');
+    if (J.lunjian) {
+      const L = J.lunjian;
+      h += section('华山论剑（全服，不分门派）', '<table class="verify"><tbody>' +
+        '<tr><td class="n">报名</td><td>' + esc(WD[L.day] + ' ' + window_(L)) + '</td></tr>' +
+        (L.gate ? '<tr><td class="n">限制</td><td>' + esc(L.gate) + '</td></tr>' : '') +
+        (L.score ? '<tr><td class="n">奖励</td><td>' + esc(L.score) + '</td></tr>' : '') +
+        '<tr><td class="n">在哪</td><td><code>' + esc(L.dir) + '</code></td></tr></tbody></table>' +
+        '<p class="muted">' + (J.day === L.day ? '门派竞技和论剑都在' + WD[J.day] + '，同一晚连着打。' : '门派竞技在' + WD[J.day] + '，论剑在' + WD[L.day] + '，两晚错开。') + '两个限制：同 IP 只能一个人参赛；论剑不分门派，谁都能报。</p>');
+    }
+    h += '<p class="muted">这个表是照着源码推的，不是游戏里的官方时刻表；有疑问以游戏内为准。</p>';
+    return h;
+  }
+
   // ---------- help 篇章挂到门派页/武功页/物品页 ----------
   // 游戏 help 里本来就有「少林寺简介」这样的整篇介绍，之前只在帮助页按目录排着，
   // 点进少林派看不到。这里把它挂回来：门派页显示正文，武功页显示专题，物品/装备页链到系统说明。
@@ -2782,7 +2861,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about'];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj'];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -3667,16 +3746,16 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
     { label: '江湖', items: [['atlas', '全景图'], ['route', '路线规划'], ['place', '哪一带'], ['rooms', '地点'], ['check', '地图纠错'], ['gates', '进不去的地方']] },
-    { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['tree', '师承'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
+    { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['tree', '师承'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
     { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['gear', '装备'], ['slot', '装备对比'], ['make', '配药']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给']] },
-    { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['fuben', '副本'], ['stats', '统计']] },
+    { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['fuben', '副本'], ['stats', '统计']] },
     { label: '资料', items: [['start', '新手指引'], ['rules', '规则'], ['verify', '实测'], ['help', '帮助'], ['about', '关于']] },
   ];
   let TABS_CUR = '';
@@ -3698,7 +3777,7 @@
     if (DETAIL_KINDS.includes(kind)) {
       try { await ensureDetails(); } catch (e) { main.innerHTML = '<p class=\"muted\">详情数据载入失败（' + esc(e.message) + '）。</p>'; return; }
     }
-    if (['rooms', 'room', 'region', 'atlas', 'place', 'check', 'gates', 'stats', 'find', 'walk', 'net', 'search', 'route', 'combo', 'labels', 'power', 'stats'].includes(kind)) {
+    if (['rooms', 'room', 'region', 'atlas', 'place', 'check', 'gates', 'stats', 'find', 'walk', 'net', 'search', 'route', 'combo', 'labels', 'power', 'stats', 'jj'].includes(kind)) {
       try { await ensureRooms(); } catch (e) { main.innerHTML = '<p class=\"muted\">地点数据载入失败（' + esc(e.message) + '）。</p>'; return; }
     }
     let html;
@@ -3739,6 +3818,8 @@
       case 'events': html = eventsPage(); break;
       case 'fuben': html = fubenPage(page); break;
       case 'make': html = (await ensureHelp(), makePage(page)); break;
+      case 'rank': html = rankPage(prm.get('g') || '', prm.get('f') || ''); break;
+      case 'jj': html = jjPage(); break;
       case 'tree': html = key ? treePage(key) : treeIndex(); break;
       case 'quest': html = questPage(); break;
       case 'region': html = region(key, page); break;
@@ -3928,6 +4009,13 @@
         const v = {}; for (const el of combo.querySelectorAll('input,select')) if (el.id && el.id.startsWith('c-')) v[el.id.slice(2)] = el.value;
         const q2 = comboQuery(v);
         location.hash = q2 ? '#/search/' + enc(q2) : '#/search';
+        return;
+      }
+      const rk = e.target.closest('#rank-form');
+      if (rk) {
+        e.preventDefault();
+        const g2 = rk.querySelector('#rank-g')?.value || '', f2 = rk.querySelector('#rank-f')?.value || '';
+        location.hash = '#/rank?g=' + enc(g2) + (f2 ? '&f=' + enc(f2) : '');
         return;
       }
       const plan = e.target.closest('#plan-form');
