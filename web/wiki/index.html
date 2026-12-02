@@ -33,11 +33,12 @@
   <nav></nav>
 </header>
 <main></main>
+<!--__GAMES__-->
 <script src="wiki.js"></script>
 <script>
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').then(function () {
   return navigator.serviceWorker.ready;
-}).then(function (r) { if (r.active) r.active.postMessage({ type: 'cache-game', game: 'wiki', files: ['wiki/index.html', 'wiki/wiki.js', 'wiki/wiki.css', 'wiki/og.png'] }); }).catch(function () {});
+}).then(function (r) { if (r.active) r.active.postMessage({ type: 'cache-game', game: 'wiki', files: ['wiki/index.html', 'wiki/wiki.js', 'wiki/wiki.css', 'wiki/og.png'].concat(['index','catalog','meta','rooms','skills','npcs','items'].map(function (k) { return 'wiki/' + WIKI_GAMES[0].id + '.' + k + '.json'; })) }); }).catch(function () {});
 </script>
 </body>
 </html>

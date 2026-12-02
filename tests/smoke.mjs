@@ -465,6 +465,47 @@ async function zjmudExtras(page, ctx) {
   const askGuideTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
   check('zjmud: wiki 任务向导 aggregates NPC questions and next steps', askGuideOk && /目标关键词/.test(askGuideTxt) && (await p2.evaluate(() => document.querySelectorAll('main table.decision tbody tr').length)) >= 1, askGuideTxt.replace(/\s+/g, ' ').slice(0, 140));
 
+  // 阶段4：数据拆包——首屏只拿名字，房间/人物/物品详情按需再拉（新开一个上下文，免得前面的页面已经把包拉完）
+  {
+    const ctx4 = await phone(), p4 = await ctx4.newPage();
+    const reqs = [];
+    p4.on('request', (r) => { const u = r.url(); if (/zjmud\.(index|catalog|meta|rooms|skills|npcs|items)\.json/.test(u)) reqs.push(u.split('/').pop()); });
+    await p4.goto(BASE + 'wiki/?g=zjmud#/');
+    await until(p4, () => /百科/.test(document.querySelector('main')?.innerText || '') && !/正在载入/.test(document.querySelector('main')?.innerText || ''), 20000);
+    await p4.waitForTimeout(600);
+    const atHome = reqs.slice();
+    await p4.evaluate(() => { location.hash = '#/item/%2Fclone%2Fgift%2Fagate'; });
+    const itemOk = await until(p4, () => /玛瑙/.test(document.querySelector('main')?.innerText || ''), 15000);
+    const itemTxt = await p4.evaluate(() => document.querySelector('main')?.innerText || '');
+    const atItem = reqs.slice();
+    await p4.evaluate(() => { location.hash = '#/rooms'; });
+    await until(p4, () => /地点/.test(document.querySelector('main')?.innerText || ''), 15000);
+    const atRooms = reqs.slice();
+    await ctx4.close();
+    check('zjmud: wiki 首屏只拿名字，详情和房间按需再拉',
+      !atHome.includes('zjmud.rooms.json') && !atHome.includes('zjmud.npcs.json') && atHome.includes('zjmud.catalog.json') &&
+      itemOk && /黄金/.test(itemTxt) && atItem.includes('zjmud.items.json') && atRooms.includes('zjmud.rooms.json'),
+      'home=' + atHome.join(',') + ' item=' + itemOk + ' rooms=' + atRooms.includes('zjmud.rooms.json'));
+  }
+
+  // 阶段4：页面之间的链接都能落地（抽查一批列表页里的链接，不能出现「没有这个条目」）
+  {
+    const roots = ['#/', '#/npcs?f=teach', '#/items', '#/skills', '#/fams', '#/shops', '#/power', '#/quest', '#/atlas', '#/learn', '#/find', '#/place', '#/companies'.replace('companies', 'mark')];
+    const picked = new Set();
+    for (const h of roots) {
+      await p2.evaluate((x) => { location.hash = x; }, h); await p2.waitForTimeout(450);
+      for (const x of await p2.evaluate(() => [...document.querySelectorAll('main a')].map((a) => a.getAttribute('href')).filter((x) => x && x.startsWith('#/')))) picked.add(x);
+    }
+    const list = [...picked].slice(0, 60);
+    let broken = [];
+    for (const h of list) {
+      await p2.evaluate((x) => { location.hash = x; }, h); await p2.waitForTimeout(110);
+      const t = await p2.evaluate(() => document.querySelector('main')?.innerText || '');
+      if (/没有这个条目|\[object Object\]|>undefined</.test(t)) broken.push(h);
+    }
+    check('zjmud: wiki 页面互链都点得通', list.length > 30 && broken.length === 0, list.length + ' links, broken=' + broken.slice(0, 4).join(','));
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

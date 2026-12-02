@@ -116,8 +116,9 @@
   function buildIndex() {
     IDX = [];
     for (const [k, s] of Object.entries(D.skills)) IDX.push(['skill', k, s.name, k, s.name + ' ' + k]);
-    for (const [k, n] of Object.entries(D.npcs)) IDX.push(['npc', k, n.name, (n.fam ? n.fam.n + ' ' : '') + (n.at[0] ? roomLabel(n.at[0]) : ''), n.name + ' ' + n.id + ' ' + n.nick + ' ' + n.title]);
-    for (const [k, i] of Object.entries(D.items)) IDX.push(['item', k, i.name, money(i.value), i.name + ' ' + k.split('/').pop()]);
+    // 首屏只有名字：at/fam/value 这些要等详情包到了才有，取不到就当空
+    for (const [k, n] of Object.entries(D.npcs)) IDX.push(['npc', k, n.name, (n.fam ? n.fam.n + ' ' : '') + (n.at && n.at[0] ? roomLabel(n.at[0]) : ''), n.name + ' ' + (n.id || '') + ' ' + (n.nick || '') + ' ' + (n.title || '')]);
+    for (const [k, i] of Object.entries(D.items)) IDX.push(['item', k, i.name, i.value ? money(i.value) : '', i.name + ' ' + k.split('/').pop()]);
     for (const [k, r] of Object.entries(D.rooms)) IDX.push(['room', k, r.s, regionName(regionOf(k)), r.s + ' ' + regionName(regionOf(k))]);
     for (const k of Object.keys(D.fams)) IDX.push(['fam', k, k, D.fams[k].length + ' 人', k]);
   }
@@ -2694,6 +2695,21 @@
 
 
 
+  // ---------- 详情包：首屏只拿名字，点进某个条目/列表需要数值时再补 ----------
+  let detailsLoading = null;
+  function ensureDetails() {
+    if (D.__details) return Promise.resolve();
+    if (!detailsLoading) detailsLoading = Promise.all(['skills', 'npcs', 'items'].map((k) =>
+      fetch(enc(game) + '.' + k + '.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .catch((e) => { console.warn('DETAIL_LOAD', k, e && e.message); return null; }))).then((ds) => {
+          for (const d of ds) { if (!d) continue; for (const [field, m] of Object.entries(d)) { const block = D[field]; if (!block) continue; for (const [id, v] of Object.entries(m || {})) if (block[id]) block[id] = Object.assign(block[id], v); } }
+          D.__details = 1; IDX = null; RD = null; buildIndex();
+        });
+    return detailsLoading;
+  }
+  // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about'];
+
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
     // 下拉框里的选项从数据里取：门派、地方（区域名）、兵器类型
@@ -3605,7 +3621,10 @@
     const f = prm.get('f') || '', page = +prm.get('p') || 0;
     const slash = p.indexOf('/');
     const kind = slash < 0 ? p : p.slice(0, slash), key = slash < 0 ? '' : decodeURIComponent(p.slice(slash + 1));
-    if (['rooms', 'room', 'region', 'atlas', 'place', 'check', 'gates', 'stats', 'find', 'walk', 'net', 'search'].includes(kind)) {
+    if (DETAIL_KINDS.includes(kind)) {
+      try { await ensureDetails(); } catch (e) { main.innerHTML = '<p class=\"muted\">详情数据载入失败（' + esc(e.message) + '）。</p>'; return; }
+    }
+    if (['rooms', 'room', 'region', 'atlas', 'place', 'check', 'gates', 'stats', 'find', 'walk', 'net', 'search', 'route', 'combo', 'labels', 'power', 'stats'].includes(kind)) {
       try { await ensureRooms(); } catch (e) { main.innerHTML = '<p class=\"muted\">地点数据载入失败（' + esc(e.message) + '）。</p>'; return; }
     }
     let html;

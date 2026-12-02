@@ -197,8 +197,19 @@ for (const g of GAMES) {
     const catalog = { skills: data.skills, npcs: data.npcs, items: data.items };
     const meta = Object.fromEntries(Object.entries(data).filter(([k]) => !['skills', 'npcs', 'items', 'rooms', 'title', 'made'].includes(k)));
     const counts = Object.fromEntries(Object.entries(data).filter(([, v]) => v && typeof v === 'object' && !Array.isArray(v)).map(([k, v]) => [k, Object.keys(v).length]));
-    fs.writeFileSync(path.join(wdir, g.id + '.index.json'), JSON.stringify({ title: data.title, made: data.made, counts, sizes: { catalog: JSON.stringify(catalog).length, meta: JSON.stringify(meta).length } }));
+    // 首屏先只拿名字（几百 KB），点进具体条目时再拉对应的一份详情（名字相同，后到的覆盖上去）。
+    const parts = {};
+    let sizes;
+    // 详情包整份发：{ skills: { id: {...} } }，字段和原来完全一样，页面后到的覆盖上去
+    const take = (pack, obj) => { parts[pack] = { [pack]: obj }; };
+    for (const [pack, kind] of [['skills', 'skills'], ['npcs', 'npcs'], ['items', 'items']]) {
+      catalog[kind] = Object.fromEntries(Object.entries(catalog[kind] || {}).map(([id, e]) => [id, { name: e.name }]));
+      take(pack, data[kind]);
+    }
+    sizes = { catalog: JSON.stringify(catalog).length, meta: JSON.stringify(meta).length, parts: Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, JSON.stringify(v).length])) };
+    fs.writeFileSync(path.join(wdir, g.id + '.index.json'), JSON.stringify({ title: data.title, made: data.made, counts, sizes }));
     fs.writeFileSync(path.join(wdir, g.id + '.catalog.json'), JSON.stringify(catalog));
+    for (const [k, v] of Object.entries(parts)) fs.writeFileSync(path.join(wdir, g.id + '.' + k + '.json'), JSON.stringify(v));
     fs.writeFileSync(path.join(wdir, g.id + '.rooms.json'), JSON.stringify(data.rooms));
     fs.writeFileSync(path.join(wdir, g.id + '.meta.json'), JSON.stringify(meta));
     // 全景图的布局离线算好，页面只当图片画（几 KB，手机上也不卡）
@@ -207,8 +218,9 @@ for (const g of GAMES) {
     console.log(`wiki ${g.id}: ${Object.keys(data.skills).length} skills, ${Object.keys(data.npcs).length} npcs, ${Object.keys(data.items).length} items, ${Object.keys(data.rooms).length} rooms (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
   }
   const html = fs.readFileSync(path.join(root, 'web/wiki/index.html'), 'utf8')
-    .replace('<!--__HEAD__-->', pwaHead('index', '游戏百科', '../').replace('href="manifest.webmanifest"', 'href="../manifest.webmanifest"') +
-      `<script>window.WIKI_GAMES = ${JSON.stringify(list)};</script>`);
+    .replace('<!--__HEAD__-->', pwaHead('index', '游戏百科', '../').replace('href="manifest.webmanifest"', 'href="../manifest.webmanifest"'))
+    .replace('<!--__GAMES__-->', `<script>window.WIKI_GAMES = ${JSON.stringify(list)};</script>`)
+    .replace('<!--__HEAD__-->', '<!--head-->');   // 万一模板里还留着老的占位，清掉免得把注释露出页面
   fs.writeFileSync(path.join(wdir, 'index.html'), html);
 }
 
