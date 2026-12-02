@@ -2183,13 +2183,20 @@
     const delta = (x) => (x > 0 ? '<b class="up">+' + n2(x) + '</b>' : x < 0 ? '<b class="down">−' + n2(-x) + '</b>' : '<span class="muted">没变</span>');
 
     let total = 0;
-    h0: for (const k of Object.keys(KN)) {
+    for (const k of Object.keys(KN)) {
       const c = F.counts[k];
       if (!c) continue;
       total += c.added + c.removed + c.renamed;
     }
 
-    let h = '<h2>版本变化</h2><div class="muted">这一版的数据（' + esc(when(F.made)) + '）和上一版（' + esc(when(F.base) || '仓库快照') + '）比，多了什么、少了什么、哪些改了名。构建时把上一版的包留在 <code>site/wiki/zjmud.json</code> 就能对比；CI 里没有上一版，因此对着仓库里的 <code>web/wiki/snapshot.json</code> 比。</div>';
+    const SRC = {
+      local: '上一次本地构建留在 <code>site/wiki/zjmud.json</code> 的包',
+      snapshot: '仓库里提交的快照 <code>web/wiki/snapshot.json</code>',
+      live: '线上那一版（<code>zjmud.catalog.json</code> + <code>zjmud.index.json</code>）',
+    };
+    const srcNote = SRC[F.baseFrom] || '仓库里提交的快照';
+    let h = '<h2>版本变化</h2><div class="muted">这一版的数据（' + esc(when(F.made)) + '）和上一版（' + esc(when(F.base) || '线上') + '）比，多了什么、少了什么、哪些改了名。基准是' + srcNote + '。</div>'
+      + (F.renameSkipped ? '<p class="muted">这一版的基准是线上的名字目录，里面没有「名字是随机取的吗」这个标记，所以只比总量与新增/删除，<b>改名不参与对比</b>；地点明细线上也没有，只比总数。</p>' : '');
 
     h += section('四类条目的数量',
       '<table class="verify"><tbody>' +

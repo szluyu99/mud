@@ -705,8 +705,8 @@ async function zjmudExtras(page, ctx) {
       return m ? +m[2].replace(/,/g, '') : 0;
     };
     const cgSkills = cgNum('武功'), cgNpcs = cgNum('人物'), cgItems = cgNum('物品'), cgRooms = cgNum('地点');
-    check('zjmud: wiki 版本变化页对着快照给出四类数量',
-      cgOk && cgSkills && cgNpcs && cgItems && cgRooms && /snapshot.json/.test(cgTxt) && /random\(\)/.test(cgTxt) && !cgErr.length,
+    check('zjmud: wiki 版本变化页对着线上/快照给出四类数量',
+      cgOk && cgSkills && cgNpcs && cgItems && cgRooms && /基准是/.test(cgTxt) && /random\(\)/.test(cgTxt) && !cgErr.length,
       cgErr[0] || [cgSkills, cgNpcs, cgItems, cgRooms].join('/'));
     check('zjmud: wiki 数据没塌（武功/人物/物品/地点都在线）',
       cgSkills >= 380 && cgNpcs >= 1350 && cgItems >= 1490 && cgRooms >= 3300, [cgSkills, cgNpcs, cgItems, cgRooms].join('/'));

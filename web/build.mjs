@@ -194,18 +194,57 @@ for (const g of GAMES) {
     const data = await genWiki({ driverDir, mudlibDir: gameDir(g, 'mudlib'), config: g.config, title: g.title });
     // 与上一版数据对比（本地有上次的包就用它，否则用仓库里的快照）
     let base = null;
+    let baseFrom = '';
     const snapPath = path.join(root, 'web/wiki/snapshot.json');
-    try { base = JSON.parse(fs.readFileSync(path.join(wdir, g.id + '.json'), 'utf8')); } catch {}
-    if (!base) { try { base = JSON.parse(fs.readFileSync(snapPath, 'utf8')); } catch {} }
+    try { base = JSON.parse(fs.readFileSync(path.join(wdir, g.id + '.json'), 'utf8')); baseFrom = 'local'; } catch {}
+    // CI 里既没有上次的包、仓库快照也过期，就去线上拿一份「名字目录」当基准，
+    // 这样每次部署都能真的和线上那一版比，而不是永远显示「没变」。
+    if (!base) {
+      try {
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), 8000);
+        const grab = async (name) => {
+          const res = await fetch('https://szluyu99.github.io/mud/wiki/' + g.id + '.' + name + '.json', { signal: ctl.signal });
+          if (!res.ok) throw new Error(name + ' ' + res.status);
+          return res.json();
+        };
+        const [cat, idx] = await Promise.all([grab('catalog'), grab('index')]);
+        clearTimeout(timer);
+        base = {
+          live: 1,
+          made: (idx && idx.made) || '',
+          skills: (cat && cat.skills) || {},
+          npcs: (cat && cat.npcs) || {},
+          items: (cat && cat.items) || {},
+          countsRooms: idx && idx.counts ? idx.counts.rooms : 0,
+        };
+        baseFrom = 'live';
+      } catch (e) {
+        baseFrom = '';
+      }
+    }
+    if (!base) { try { base = JSON.parse(fs.readFileSync(snapPath, 'utf8')); baseFrom = 'snapshot'; } catch {} }
     const dataDiff = (prev, cur) => {
-      const out = { base: prev ? (prev.made || '') : '', made: cur.made || '', counts: {}, added: {}, removed: {}, renamed: {} };
+      const live = prev && prev.live;
+      const out = { base: prev ? (prev.made || '') : '', made: cur.made || '', baseFrom: '', counts: {}, added: {}, removed: {}, renamed: {} };
       for (const k of ['skills', 'npcs', 'items', 'rooms']) {
         const a = (prev && prev[k]) || {}, b = cur[k] || {};
         const ak = Object.keys(a), bk = Object.keys(b);
         out.counts[k] = { before: ak.length, after: bk.length };
+        if (live && k === 'rooms') {
+          // 线上目录里没有房间明细，只能比总量
+          out.counts[k].before = (prev.countsRooms || 0);
+          out.counts[k].added = null;
+          out.counts[k].removed = null;
+          out.counts[k].renamed = null;
+          out.added[k] = [];
+          out.removed[k] = [];
+          out.renamed[k] = [];
+          continue;
+        }
         const added = bk.filter((id) => !(id in a));
         const removed = ak.filter((id) => !(id in b));
-        const renamed = bk.filter((id) => a[id] && a[id].name && b[id].name && a[id].name !== b[id].name && !b[id].rand)
+        const renamed = live ? [] : bk.filter((id) => a[id] && a[id].name && b[id].name && a[id].name !== b[id].name && !b[id].rand)
           .map((id) => ({ id, from: a[id].name, to: b[id].name }));
         out.added[k] = added.slice(0, 300);
         out.removed[k] = removed.slice(0, 300);
@@ -218,6 +257,8 @@ for (const g of GAMES) {
           out.randSkipped[k] = bk.filter((id) => b[id] && b[id].rand).length;
         }
       }
+      out.baseFrom = baseFrom;
+      out.renameSkipped = !!(base && base.live);
       return out;
     };
     const diff = dataDiff(base, data);
