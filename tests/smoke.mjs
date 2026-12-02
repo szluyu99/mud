@@ -506,6 +506,31 @@ async function zjmudExtras(page, ctx) {
     check('zjmud: wiki 页面互链都点得通', list.length > 30 && broken.length === 0, list.length + ' links, broken=' + broken.slice(0, 4).join(','));
   }
 
+  // 内容接线：招式描写、门派/武功/系统说明、没有问话的 NPC
+  {
+    await p2.evaluate(() => { location.hash = '#/skill/taiji-jian'; });
+    const mvOk = await until(p2, () => /出招时打出来的话/.test(document.querySelector('main')?.innerText || ''), 9000);
+    const mvTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
+    const mvCells = await p2.evaluate(() => document.querySelectorAll('main table.moves td.mv').length);
+    // 描写单元格里不能再留 $N/$n/$w/$l 这类源码占位符
+    const mvTxtOnly = await p2.evaluate(() => [...document.querySelectorAll('main table.moves td.mv')].map((td) => td.textContent).join('|'));
+    check('zjmud: wiki 武功页有招式动作描写', mvOk && mvCells > 20 && /你.*一招「.*」/.test(mvTxtOnly) && !/\$[Nnwl]/.test(mvTxtOnly), 'cells=' + mvCells + ' placeholders=' + (/\$[Nnwl]/.test(mvTxtOnly)));
+    await p2.evaluate(() => { location.hash = '#/fam/' + encodeURIComponent('少林派'); });
+    const famOk = await until(p2, () => /游戏里的门派介绍/.test(document.querySelector('main')?.innerText || ''), 9000);
+    const famTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
+    check('zjmud: wiki 门派页有游戏里的门派介绍', famOk && /少林寺坐落于/.test(famTxt) && /help menpai\/shaolin/.test(famTxt), famTxt.replace(/\s+/g, ' ').slice(0, 90));
+    await p2.evaluate(() => { location.hash = '#/skill/lonely-sword'; });
+    const skOk = await until(p2, () => /游戏里的说法/.test(document.querySelector('main')?.innerText || ''), 9000);
+    const skTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
+    check('zjmud: wiki 武功页有公共武学专题', skOk && /风清扬/.test(skTxt) && /独孤九剑/.test(skTxt), '');
+    await p2.evaluate(() => { location.hash = '#/make'; });
+    const mk2Ok = await until(p2, () => /配药的丹药说明/.test(document.querySelector('main')?.innerText || ''), 9000);
+    check('zjmud: wiki 配药页链到系统说明', mk2Ok, '');
+    await p2.evaluate(() => { location.hash = '#/npc/' + encodeURIComponent('/d/baituo/npc/menwei'); });
+    const nqOk = await until(p2, () => /没有登记他能回答的话头/.test(document.querySelector('main')?.innerText || ''), 9000);
+    check('zjmud: wiki 没有问话的 NPC 会说明白', nqOk, '');
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

@@ -425,6 +425,7 @@
     const fams = {};
     for (const [f] of s.teach) { const n = D.npcs[f]; if (n && n.fam) fams[n.fam.n] = 1; }
     return '<h2>' + esc(s.name) + '</h2><div class="muted">' + esc(id) + ' · ' + esc(TYPE[s.type] || s.type) + '</div>' +
+      section('游戏里的说法', helpSkillArts(id, s)) +
       section('门派', Object.keys(fams).length ? '<div class="tags">' + Object.keys(fams).map((n) => link('fam', n, n).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
       section('可以激发为', s.enable.length ? '<div class="tags">' + s.enable.map((e) => skLink(e).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
       section('学和练', skillGates(s)) +
@@ -704,7 +705,8 @@
 
   function askTable(n) {
     const qa = (n.qa || []).filter((e) => e && e.k);
-    if (!qa.length && !(n.ask || []).length) return '';
+    // 资料里查不到问话的 NPC：说明白是「没有」还是「查不到」，别让人以为百科漏了
+    if (!qa.length && !(n.ask || []).length) return noAskNote(n);
     const rows = (qa.length ? qa : (n.ask || []).map(([k, v]) => ({ k, a: v, ans: v ? [v] : [], cond: [], give: [] }))).map((e) => {
       const ans = e.ans && e.ans.length ? e.ans : (e.a ? [e.a] : []);
       let body = '';
@@ -729,6 +731,23 @@
     const first = qa[0] ? qa[0].k : (n.ask && n.ask[0] ? n.ask[0][0] : '…');
     return '<div class="ask-sim"><label>问话模拟 <input data-ask-filter type="search" placeholder="输入关键词筛问法" autocomplete="off"></label><span class="muted">输入关键词后只显示匹配的话题；下面是源码中可能的回答和前提。</span></div>' +
       '<table class="ask">' + rows + '</table><p class="muted">游戏里直接说「ask ' + esc(Array.isArray(id) ? id[0] : id || '…') + ' ' + esc(first) + '」。</p>';
+  }
+
+  // 一句话说清这个 NPC 为什么没有问话
+  function noAskNote(n) {
+    if ((n.story || []).length) return '';
+    const sell = (n.sell || []).length, teach = !!n.teach, fam = n.fam && n.fam.n;
+    const bits = [];
+    if (fam) bits.push('门派「' + fam + '」');
+    if (teach) bits.push('能收徒');
+    if (sell) bits.push('卖 ' + sell + ' 样东西');
+    if (n.nick) bits.push('绰号「' + n.nick + '」');
+    else if (n.title) bits.push('身份「' + n.title + '」');
+    if (n.sk && Object.keys(n.sk).length) bits.push('会 ' + Object.keys(n.sk).length + ' 门功夫');
+    const body = bits.length
+      ? '<p class="muted">这个人' + esc(bits.join('、')) + '，但资料里没有登记他能回答的话头（<code>ask</code> 话题表里没有他）。可能是靠剧情动作对话，也可能真的只能看、不能问。<a href="#/ask/' + enc(n.name) + '">用任务向导找和他有关的下一步 →</a></p>'
+      : '<p class="muted">资料里没有登记这个人的任何问话，也没有门派、武功、买卖：多半是场景里的路人。<a href="#/npcs?f=noat">看看还有哪些查不到位置的人</a></p>';
+    return '<div class="noask">' + body + '</div>';
   }
 
   // ---------- 问话/任务决策：把所有 NPC 的话头、前提和奖励聚合成下一步 ----------
@@ -1004,6 +1023,7 @@
       })()) +
       section('药方', i.recipe ? recipeCard(recipeOf(f)) : '') +
       section('说明里提到它', itemInHelp(i, f)) +
+      section('相关的说明', helpSysLinks(itemKind(i) === '秘籍' ? 'item' : 'item', itemKind(i) === '秘籍' ? '秘籍、丹药、兵器各有整篇说明' : '这类东西的整篇说明')) +
       section('能配什么药', i.use && i.use.length ? rows(i.use.map((mf) => {
         const m = D.items[mf], r = recipeOf(mf);
         return row('#/item/' + enc(mf), m ? m.name : mf, r ? r.herbs.length + ' 味药材' : '', r ? reqText(r) : '');
@@ -1031,6 +1051,7 @@
       '<div class="muted">耗内力 ' + r.neili + ' · 精力 ' + r.jing + ' · 需要 ' + r.time + ' 分' + (it.value ? ' · 成品值 ' + it.value : '') + '</div></div>';
   }
   function makePage(page) {
+    const sysNote = helpSysLinks('item', '配药的丹药说明');
     const rs = (D.recipes || []).slice().sort((a, b) => ((a.reqs[0] || [0, 0])[1] - (b.reqs[0] || [0, 0])[1]) || a.f.localeCompare(b.f));
     if (!rs.length) return '<h2>配药</h2><div class="muted">这版数据里没解析到药方。</div>';
     const herbCount = new Map();
@@ -1038,6 +1059,7 @@
     const hot = [...herbCount].sort((a, b) => b[1] - a[1]).slice(0, 12);
     const P = 12, end = Math.min(rs.length, (page + 1) * P);
     return '<h2>配药</h2><div class="muted">' + rs.length + ' 张药方，靠「炼丹术」按方下药（游戏里 make 药名）。药材多在野外采、药铺买；点药材看它谁卖、哪里能采。</div>' +
+      sysNote +
       section('最常用的药材', '<div class="tags">' + hot.map(([h, n]) => (D.items[h] ? itemLink(h) : esc(h)).replace('<a ', '<a class="tag" ') + ' <span class="muted">' + n + ' 张方子</span>').join('') + '</div>') +
       rs.slice(0, end).map(recipeCard).join('') +
       (rs.length > end ? '<a class="more" href="#/make?p=' + (page + 1) + '">再看 ' + (rs.length - end) + ' 张药方</a>' : '');
@@ -1311,10 +1333,12 @@
     const H = { damage: '伤害', force: '力道', attack: '命中', dodge: '躲闪', parry: '招架' };
     const best = {};
     for (const k of cols) best[k] = Math.max(...a.map((x) => x[k] || 0));
-    return '<div class="tw"><table class="moves"><thead><tr><th class="n">等级</th><th>招式</th>' + cols.map((k) => '<th class="n">' + H[k] + '</th>').join('') + '<th>伤害类型</th></tr></thead><tbody>' +
+    const hasSay = a.some((x) => x.a);
+    return '<div class="tw"><table class="moves"><thead><tr><th class="n">等级</th><th>招式</th>' + (hasSay ? '<th>出招时打出来的话</th>' : '') + cols.map((k) => '<th class="n">' + H[k] + '</th>').join('') + '<th>伤害类型</th></tr></thead><tbody>' +
       a.map((x) => '<tr><td class="n">' + (x.lvl || 0) + '</td><td>' + esc(x.n || '—') + '</td>' +
+        (hasSay ? '<td class="mv">' + (x.a ? esc(x.a) : '<span class="muted">没写</span>') + '</td>' : '') +
         cols.map((k) => '<td class="n' + (x[k] === best[k] && best[k] ? ' hi' : '') + '">' + (x[k] == null ? '' : x[k]) + '</td>').join('') + '<td>' + esc(x.t || '') + '</td></tr>').join('') +
-      '</tbody></table></div><p class="muted">等级到了就会解锁那一招，出招时从已解锁的招里随机挑（越高级的越容易挑中）。数值是加成，不是最终伤害，最终伤害见<a href="#/rules">规则</a>页。</p>';
+      '</tbody></table></div><p class="muted">等级到了就会解锁那一招，出招时从已解锁的招里随机挑（越高级的越容易挑中）。数值是加成，不是最终伤害，最终伤害见<a href="#/rules">规则</a>页。' + (hasSay ? '「出招时打出来的话」是游戏里原样的文字，<code>$N</code>/<code>$n</code>/<code>$w</code>/<code>$l</code> 已经换成了「你 / 对手 / 兵器 / 要害」。' : '') + '</p>';
   }
   function pfmTable(s) {
     return '<table class="pfm">' + s.pfm.filter((p) => p.name).map((p) => {
@@ -1824,6 +1848,44 @@
     const es = Object.entries(D.fams).sort((a, b) => b[1].length - a[1].length);
     return rows(es.map(([k, l]) => row('#/fam/' + enc(k), k, l.length + ' 人', l.filter((f) => D.npcs[f].teach).length + ' 位可拜师')));
   }
+  // ---------- help 篇章挂到门派页/武功页/物品页 ----------
+  // 游戏 help 里本来就有「少林寺简介」这样的整篇介绍，之前只在帮助页按目录排着，
+  // 点进少林派看不到。这里把它挂回来：门派页显示正文，武功页显示专题，物品/装备页链到系统说明。
+  function helpIdxData() { return D.helpIdx || null; }
+  function helpFamArts(k, isNpc) {
+    const hx = helpIdxData();
+    if (!hx || !hx.fam) return '';
+    const es = hx.fam.filter((x) => (x.fam || []).includes(k) && !!x.isNpc === !!isNpc);
+    if (!es.length) return '';
+    return es.map((x) => '<div class="helpinline"><div class="muted">游戏里 <a href="#/help/' + enc(x.k) + '">help ' + esc(x.k) + '</a>　原文 ' + x.n + ' 字</div>' +
+      x.para.map((pp) => '<p>' + esc(pp) + '</p>').join('') + helpItemLinks(x.para.join('')) + '</div>').join('');
+  }
+  function helpSkillArts(id, s) {
+    const hx = helpIdxData();
+    if (!hx || !hx.skill) return '';
+    const es = hx.skill[id] || [];
+    return es.map((x) => '<div class="helpinline"><div class="muted">游戏里的说明</div>' +
+      (x.t ? '<p><b>' + esc(x.t) + '</b></p>' : '') + x.para.map((pp) => '<p>' + esc(pp) + '</p>').join('') + helpItemLinks(x.para.join('')) + '</div>').join('');
+  }
+  const HELP_SYS_CN = { skill: '武学体系', item: '物品与丹药秘籍', room: '房屋', life: '婚姻结义', misc: '任务与杂项' };
+  // help 正文里点到的物品：正文按格子折行，先把换行去掉再找词干
+  function helpItemLinks(txt, cap) {
+    const map = D.itemStem;
+    if (!map || !txt) return '';
+    const flat = String(txt).replace(/\n/g, '');
+    const hit = [];
+    const seen = new Set();
+    for (const [c, nm] of Object.entries(map)) if (flat.indexOf(c) >= 0 && !seen.has(nm)) { seen.add(nm); hit.push([c, nm]); }
+    if (!hit.length) return '';
+    return '<div class="muted">这篇里点到的东西：' + hit.slice(0, cap || 24).map(([, nm]) =>
+      '<a class="tag" href="#/find/' + enc(nm) + '">' + esc(nm) + '</a>').join(' ') + (hit.length > (cap || 24) ? ' 等 ' + hit.length + ' 件' : '') + '</div>';
+  }
+  function helpSysLinks(sec, why) {
+    const hx = helpIdxData();
+    if (!hx || !hx.sys || !hx.sys[sec]) return '';
+    return '<div class="muted">' + esc(why || '游戏里还有这些说明') + '：' + hx.sys[sec].map((x) => '<a class="tag" href="#/help/' + enc(x.k) + '">' + esc(x.t || x.k) + '</a>').join(' ') + '</div>';
+  }
+
   function fam(k) {
     const l = D.fams[k];
     if (!l) return notFound();
@@ -1832,7 +1894,11 @@
     const teachList = ns.filter(([, n]) => n.teach && n.fam);
     const sks = {};
     for (const [, n] of ns) if (n.teach) for (const s of Object.keys(n.sk)) if (D.skills[s] && D.skills[s].enable.length) sks[s] = Math.max(sks[s] || 0, n.sk[s]);
+    const npcArt = helpFamArts(k, true);
+    const famArt = helpFamArts(k, false);
     return '<h2>' + esc(k) + '</h2>' +
+      section('游戏里的门派介绍', famArt || npcArt) +
+      section('人物简介（游戏原文）', famArt && npcArt ? npcArt : '') +
       section('门派武功（师父会的特殊武功）', Object.keys(sks).length ? '<div class="tags">' + Object.keys(sks).sort((a, b) => sks[b] - sks[a]).map((s) => skLink(s).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
       section('人物（按辈分）', rows(ns.map(([f, n]) => row('#/npc/' + enc(f), n.name, '第 ' + n.fam.g + ' 代' + (n.teach ? ' · 收徒' : ''), n.at[0] ? roomLabel(n.at[0]) : n.fam.t)))) +
       cmpLink +
@@ -2705,7 +2771,15 @@
           for (const d of ds) { if (!d) continue; for (const [field, m] of Object.entries(d)) { const block = D[field]; if (!block) continue; for (const [id, v] of Object.entries(m || {})) if (block[id]) block[id] = Object.assign(block[id], v); } }
           D.__details = 1; IDX = null; RD = null; buildIndex();
         });
-    return detailsLoading;
+    return Promise.all([detailsLoading, ensureHelp()]);
+  }
+  // help 篇章包（门派简介、公共武学专题、系统说明）也跟着详情一起要
+  let helpLoading = null;
+  function ensureHelp() {
+    if (D.helpIdx) return Promise.resolve();
+    if (!helpLoading) helpLoading = fetch(enc(game) + '.help.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then((d) => { D.helpIdx = d || {}; }).catch((e) => { console.warn('HELP_LOAD', e && e.message); });
+    return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
   const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about'];
@@ -3664,7 +3738,7 @@
       case 'start': html = startPage(); break;
       case 'events': html = eventsPage(); break;
       case 'fuben': html = fubenPage(page); break;
-      case 'make': html = makePage(page); break;
+      case 'make': html = (await ensureHelp(), makePage(page)); break;
       case 'tree': html = key ? treePage(key) : treeIndex(); break;
       case 'quest': html = questPage(); break;
       case 'region': html = region(key, page); break;

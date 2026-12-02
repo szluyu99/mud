@@ -492,6 +492,7 @@ ol.walk .wwhy { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--
 /* 出处（源码反查）、招式数值、绝招、装备对比、规则 */
 table.orig td.n { color: var(--gold); white-space: nowrap; width: 8em; }
 table.moves td.hi { color: var(--gold); font-weight: 600; }
+table.moves td.mv { color: var(--fg-soft); font-size: 13px; line-height: 1.7; min-width: 18em; }
 table.pfm td:first-child { white-space: nowrap; vertical-align: top; width: 9em; }
 table.pfm td { line-height: 1.7; }
 table.slot tr.top td { background: rgba(214, 176, 92, .07); }
@@ -535,3 +536,7 @@ li.pstep .ph { display: flex; gap: 8px; justify-content: space-between; align-it
 li.pstep .pw, li.pstep .pn, li.pstep .pc { margin-top: 4px; font-size: 14px; line-height: 1.7; }
 li.pstep .pn { color: var(--gold); }
 li.pstep .pc { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.helpinline { border-left: 2px solid var(--line); padding: 2px 0 2px 14px; margin: 6px 0 14px; }
+.helpinline p { margin: 0 0 8px; line-height: 1.9; color: var(--fg-soft); }
+.helpinline p b { color: var(--fg); }
+.noask p { margin: 0 0 6px; }

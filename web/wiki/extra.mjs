@@ -140,9 +140,20 @@ function actionsOf(src) {
     for (const k of ['force', 'attack', 'dodge', 'parry', 'damage', 'lvl']) { const v = numField(b, k); if (v !== null) a[k] = v; }
     const dt = /"damage_type"\s*:\s*"([^"]+)"/.exec(b);
     if (dt) a.t = dt[1];
+    const ac = /"action"\s*:\s*"([^"]*)"/.exec(b);
+    if (ac) a.a = ac[1];
     out.push(a);
   }
   return out;
+}
+// 招式描写里的 LPC 占位符换成看得懂的字，顺带去掉颜色标记和行内多余空白
+function sayable(t) {
+  return String(t)
+    .replace(/\$N/g, '你').replace(/\$n/g, '对手').replace(/\$w/g, '兵器').replace(/\$l/g, '要害')
+    .replace(/\$[A-Za-z]/g, '')
+    .replace(/\$[a-z]+#/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 // 函数体（到第一个顶格的 }）
 function fnBody(src, name) {
@@ -191,7 +202,8 @@ export function skillStats(mudlibDir, skillIds, skName) {
     if (!src) continue;
     const e = {};
     const acts = actionsOf(src);
-    if (acts.length) e.act = acts.slice(0, 24);
+    // 招式描写里的占位符换成玩家看得懂的字（源码里 $N 是出手的人、$n 是对手、$w 是兵器、$l 是部位）
+    if (acts.length) e.act = acts.slice(0, 40).map((x) => { if (x.a) x.a = sayable(x.a); return x; });
     const vl = fnBody(src, 'valid_learn');
     if (vl) { const g = gates(vl, skName); if (g.length) e.learn = g; }
     const ps = fnBody(src, 'practice_skill');
@@ -309,4 +321,97 @@ export function toughTable(mudlibDir) {
   const desc = [...(/tough_level_desc\s*=\s*\(\{([\s\S]*?)\}\);/.exec(src) || ['', ''])[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
   const exp = ((/look_exp\s*=\s*\(\{([\s\S]*?)\}\);/.exec(src) || ['', ''])[1].match(/\d+/g) || []).map(Number);
   return desc.length && exp.length ? { desc, exp } : null;
+}
+
+// ---------- 帮助篇章接到页面上 ----------
+// 游戏 help 里有一批「讲哪个门派」「讲哪门武功」的篇章，现在只在 help 页按目录排着。
+// 这里给每篇标一个归属，页面就能在门派页/武功页/物品页里直接链过去。
+const HELP_FAM = {
+  'menpai/shaolin': ['少林派', '少林寺'], 'menpai/wudang': ['武当派'], 'menpai/huashan': ['华山派', '华山剑宗'],
+  'menpai/emei': ['峨嵋派'], 'menpai/quanzhen': ['全真教'], 'menpai/xingxiu': ['星宿派'], 'menpai/xueshan': ['雪山寺'],
+  'menpai/gumu': ['古墓派'], 'menpai/taohua': ['桃花岛'], 'menpai/xiaoyao': ['逍遥派'], 'menpai/lingjiu': ['灵鹫宫'],
+  'menpai/murong': ['慕容世家'], 'menpai/duan': ['段氏皇族', '大理段家'], 'menpai/gaibang': ['丐帮'],
+  'menpai/hu': ['关外胡家'], 'menpai/ouyang': ['欧阳世家'], 'menpai/shenlong': ['神龙教'],
+  'menpai/xuedao': ['血刀门'], 'menpai/mizong': ['密宗'], 'menpai/wuguan': ['金牛武馆'],
+};
+// 讲一门具体武功的篇章（公共武学）
+const HELP_SKILL = { 'skills/dragon': 'dragon-strike', 'skills/hubo': 'zuoyou-hubo', 'skills/jiujian': 'lonely-sword', 'skills/liumai': 'six-finger', 'skills/pixie': 'pixie-jian', 'pixie-jian': 'pixie-jian' };
+// 讲武学体系/系统的篇章（武功页、物品页挂）
+const HELP_SYS = {
+  skill: ['skills/skills', 'skills/skills2', 'skills/skills3', 'force', 'cmdskill'],
+  item: ['system/baowu', 'system/miji', 'system/armor', 'system/weapon', 'system/poison', 'system/product'],
+  room: ['system/room', 'system/building'], life: ['system/marry', 'system/league'], misc: ['system/quest', 'system/work', 'system/closed', 'system/challenge', 'system/event', 'system/transport', 'system/meridian', 'system/settings', 'system/backup', 'system/intro'],
+};
+// 篇章标题：门派简介的「标题」字段被装饰线占着，真正的标题在正文第一行【…】里
+export function helpTitle(h) {
+  const first = String(h.x || '').split('\n').map((s) => s.trim()).find((s) => s && !/^[一─—－\-\s]+$/.test(s)) || '';
+  const m = /^【([^】]{2,20})】$/.exec(first.replace(/\s+/g, ''));
+  if (m) return m[1];
+  const t = String(h.t || '').trim();
+  return /^[一─—－\-\s]+$/.test(t) ? '' : t;
+}
+// help 正文是等宽排版的硬换行：把被折断的一句话接回去，空行当分段
+export function helpPara(x) {
+  const out = [];
+  let buf = '';
+  for (const raw of String(x || '').split('\n')) {
+    const line = raw.replace(/\s+$/, '');
+    if (!line.trim()) { if (buf) { out.push(buf); buf = ''; } continue; }
+    if (/^[一─—－\-\s]+$/.test(line)) { if (buf) { out.push(buf); buf = ''; } continue; }
+    buf = buf ? buf + line.trim() : line.trim();
+  }
+  if (buf) out.push(buf);
+  return out;
+}
+// 分类表：items 里每条 {k, sec, cat(门派/武功/人物), para(段落), n(字数)}
+export function helpIndex(help) {
+  const out = [];
+  const byKey = {};
+  for (const h of help || []) byKey[h.k] = h;
+  for (const [k, fams] of Object.entries(HELP_FAM)) {
+    const h = byKey[k];
+    if (!h) continue;
+    // 「人物简介」的篇章按人物挂到门派，「门派简介」的按门派挂
+    const isNpc = /人物/.test(helpTitle(h));
+    out.push({ k, fam: fams, isNpc, para: helpPara(h.x).slice(1), n: String(h.x || '').length });
+  }
+  // 专题按武功 id 挂（页面拿 id 找，不靠名字对不对得上）
+  const sk = {};
+  for (const [k, sid] of Object.entries(HELP_SKILL)) {
+    const h = byKey[k];
+    if (!h) continue;
+    (sk[sid] = sk[sid] || []).push({ k, t: helpTitle(h), para: helpPara(h.x), n: String(h.x || '').length });
+  }
+  const sys = {};
+  for (const [sec, ks] of Object.entries(HELP_SYS)) {
+    for (const k of ks) {
+      const h = byKey[k];
+      if (!h) continue;
+      (sys[sec] = sys[sec] || []).push({ k, t: helpTitle(h), n: String(h.x || '').length });
+    }
+  }
+  return { fam: out, skill: sk, sys };
+}
+
+// ---------- help 正文里的物品名 → 物品页 ----------
+// 正文是按格子排的，东西可能被折两行，所以先把换行去掉再找；名字只认「物品名里去掉修饰词的词干」，
+// 免得把「剑」这种通用字全连过去：词干至少两个字，且在全表里只指向一个名字。
+const ITEM_STRIP = /^(普通|破旧|精致|上品|中品|下品|大|小|粗|细|旧|新|脏|乾|干|湿|生|熟|青|白|红|碧|紫|黑|金|银|铁|铜|钢|木|竹|石|布|皮|革|玉|药|一|两|三|四|五|六|七|八|九|十|几|半|把|柄|张|块|个|条|只|件|副)/;
+export function itemStems(items) {
+  // 物品名 → 词干列表；词干 → 名字集合（只保留唯一指向的）
+  const stemNames = new Map();
+  const stemOf = {};
+  for (const [f, it] of Object.entries(items || {})) {
+    const nm = it && it.name;
+    if (!nm || nm.length < 2) continue;
+    const t = nm.replace(ITEM_STRIP, '').replace(ITEM_STRIP, '');
+    const cands = new Set();
+    if (t.length >= 2 && t !== nm) cands.add(t);
+    if (nm.length >= 2) cands.add(nm);
+    for (const c of cands) { if (!stemNames.has(c)) stemNames.set(c, new Set()); stemNames.get(c).add(nm); }
+    if (t.length >= 2 && t !== nm) stemOf[f] = t;
+  }
+  const uniq = new Map();
+  for (const [c, ns] of stemNames) if (ns.size === 1) uniq.set(c, [...ns][0]);
+  return { uniq: Object.fromEntries(uniq), stemOf };
 }

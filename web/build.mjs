@@ -212,6 +212,8 @@ for (const g of GAMES) {
     for (const [k, v] of Object.entries(parts)) fs.writeFileSync(path.join(wdir, g.id + '.' + k + '.json'), JSON.stringify(v));
     fs.writeFileSync(path.join(wdir, g.id + '.rooms.json'), JSON.stringify(data.rooms));
     fs.writeFileSync(path.join(wdir, g.id + '.meta.json'), JSON.stringify(meta));
+    // 门派/武功/物品页要挂的 help 篇章正文（按需拉，不占首屏）
+    if (data.helpIdx) fs.writeFileSync(path.join(wdir, g.id + '.help.json'), JSON.stringify(data.helpIdx));
     // 全景图的布局离线算好，页面只当图片画（几 KB，手机上也不卡）
     fs.writeFileSync(path.join(wdir, g.id + '.atlas.json'), JSON.stringify({ ...buildAtlas(data), fam: buildFamPins(data) }));
     list.push({ id: g.id, title: g.title });
