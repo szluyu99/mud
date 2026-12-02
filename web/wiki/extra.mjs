@@ -1956,3 +1956,47 @@ export function casinoTable(mudlibDir) {
     files: { dice: '/d/changan/duchang.c', bigsmall: '/d/city/daxiao.c' },
   };
 }
+
+// 护镖：福州福威镖局的队伍任务（接镖、押金、劫匪机率、真实奖励）。
+export function escortTable(mudlibDir) {
+  const H = rd(path.join(mudlibDir, 'd/fuzhou/hubiao/hubiao.h'));
+  const C = rd(path.join(mudlibDir, 'd/fuzhou/hubiao/obj/cart.c'));
+  const num = (re, d, s) => {
+    const m = (s || '').match(re);
+    return m ? Number(m[1]) : d;
+  };
+  const targets = [...H.matchAll(/"(\/d\/[a-z0-9_]+(?:\/[a-z0-9_]+)*)"/g)].map((m) => m[1]).filter((x) => x.startsWith('/d/xiangyang') || x.startsWith('/d/beijing'));
+  const gold = rd(path.join(mudlibDir, 'clone/money/gold.c'));
+  const goldVal = num(/set\("base_value",\s*(\d+)/, 10000, gold);
+  return {
+    giver: '/d/fuzhou/hubiao/linzhennan',
+    room: '/d/fuzhou/biaojuzt',
+    ask: 'ask lin zhennan about 护镖',
+    askRefuse: 19,
+    askRefuseRule: 'random(100) > 80',
+    team: { min: 2, max: 4, mustBeLeader: true },
+    dailyJobs: 5,
+    perPlayer: {
+      expMin: 500000,
+      ultrap: true,
+      balanceMin: 1000000,
+      noQuestBusy: true,
+    },
+    totalExpMin: 1000000,
+    spreadGate: { totalBelow: 20000000, maxSpread: 5000000 },
+    cartsAtOnce: 4,
+    depositGold: 50,
+    depositWen: 50 * goldVal,
+    cartExp: 80,
+    destinations: ['/d/xiangyang/biaoju', '/d/beijing/haibin'],
+    targetWander: 5,
+    robber: { chance: 6, chanceBase: 10, baseExp: 5000000, qi: 20000, skills: 500, safeWindow: [5, 8], titles: 11 },
+    idleFailSeconds: 300,
+    deliver: 'finish',
+    reward: { expMin: 2000, expRand: 1001, potDiv: 9, refundGold: 50, bonusGold: 5, danChance: 60, dan: '/clone/vip/dan_chongmai2' },
+    unused: 'cart.c 里算了路程、劫匪人数、绕路惩罚和每小时 8.5K 的上限，但玩家实际拿的是固定的 2000+random(1001)，那套公式只写进巫师日志',
+    deadRooms: [{ room: '/d/changan/biaoju-dayuan', why: '长安镖局只有布景和几句闲聊，没有接镖动作' }],
+    files: { header: 'd/fuzhou/hubiao/hubiao.h', cart: 'd/fuzhou/hubiao/obj/cart.c', robber: 'd/fuzhou/hubiao/obj/cateran.c', npc: 'd/fuzhou/hubiao/linzhennan.c' },
+    targets,
+  };
+}

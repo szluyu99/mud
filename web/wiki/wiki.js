@@ -420,6 +420,8 @@
       c('#/marry', '婚配', '证婚人、夫妻武功、出家限制') +
       c('#/penalty', '通缉悬赏', '杀手值怎么涨、怎么洗') +
       c('#/tops', '排行', '六个榜怎么算') +
+      c('#/casino', '赌场', '两处赌局的赔率与庄家抽水') +
+      c('#/escort', '护镖', '2–4 人押镖车、劫匪与真实奖励') +
       c('#/title', '称号', '称号与绰号怎么改') +
       c('#/jj', '门派竞技', '周末什么时候开打') +
       c('#/auto', '挂机', '自动修炼与自动师门') +
@@ -2552,6 +2554,49 @@
       section('出处', '<p class="muted"><code>' + esc(P.files.daemon) + '</code>（两场时间表、准备时长、积分规则、冠军奖励）、<code>' + esc(P.files.npc) + '</code>（报名与兑换）、<code>' + esc(P.files.entry) + '</code>（入口与那扇被堵住的门）。</p>');
   }
 
+  function escortPage() {
+    const E = D.escort;
+    if (!E) return '<h2>护镖</h2><p class="muted">这一版数据里没有护镖的配置。</p>';
+    const n = (x) => (+x || 0).toLocaleString('en-US');
+    const DN = { '/d/xiangyang/biaoju': '襄阳镖局', '/d/beijing/haibin': '北京海滨' };
+    const rm = (path0, text) => '<a href="#/room/' + encodeURIComponent(path0) + '">' + esc(text) + '</a>';
+    const gateRows = [
+      ['队伍人数', '2 到 4 人'],
+      ['谁去接', '只有队伍首领能提，其他队员得站在林震南面前'],
+      ['每人一天几次', E.dailyJobs + ' 次（按自然日重置）'],
+      ['每人经验', '至少 ' + n(E.perPlayer.expMin) + '，而且得是「超脱」以上'],
+      ['每人存款', '至少 ' + n(E.perPlayer.balanceMin) + ' 文（' + n(E.depositWen) + ' 文押金的一半门槛，防止赔不起）'],
+      ['队伍总经验', '至少 ' + n(E.totalExpMin)],
+      ['实力差距', '总经验低于 ' + n(E.spreadGate.totalBelow) + ' 时，队里最高和最低相差不能超过 ' + n(E.spreadGate.maxSpread)],
+      ['身上不能有', '正在护的镖、别的 quest、job_busy、正在解密'],
+      ['同时几支镖', '全场最多 ' + E.cartsAtOnce + ' 支，满了林震南会说「你来晚了」'],
+    ].map((r) => '<tr><td><b>' + r[0] + '</b></td><td>' + r[1] + '</td></tr>').join('');
+    const rewardRows = [
+      ['经验', n(E.reward.expMin) + ' + random(' + n(E.reward.expRand) + ')，也就是 ' + n(E.reward.expMin) + '–' + n(E.reward.expMin + E.reward.expRand - 1)],
+      ['潜能', '经验 ÷ ' + E.reward.potDiv + '，约 ' + n(Math.floor(E.reward.expMin / E.reward.potDiv)) + '–' + n(Math.floor((E.reward.expMin + E.reward.expRand - 1) / E.reward.potDiv))],
+      ['押金', '退回 ' + n(E.reward.refundGold) + ' 两黄金，另外再给 ' + n(E.reward.bonusGold) + ' 两黄金'],
+      ['丹药', E.reward.danChance + '% 概率再拿一颗冲脉丹[中品]（' + esc(E.reward.dan) + '）'],
+      ['其它', '清掉 job_busy；有精英之书（db_exp）的话经验翻倍；全服传闻一支镖队平安到达'],
+    ].map((r) => '<tr><td><b>' + r[0] + '</b></td><td>' + r[1] + '</td></tr>').join('');
+    return '<h2>护镖</h2>' +
+      '<p class="muted">福州福威镖局接的活：一队人押着镖车把镖银送到外地，路上会有人来抢。这是游戏里少数必须 <b>2–4 人组队</b>才能做的任务。</p>' +
+      section('接镖门槛', '<p>走到 ' + rm(E.room, '福威镖局大厅') + '，对林震南说 <code>' + esc(E.ask) + '</code>（每条命令有 ' + E.askRefuse + '% 概率说「现在没镖」——源码是 <code>' + esc(E.askRefuseRule) + '</code>，多问两次）。满足下面全部条件才会真派活：</p><table class="verify"><thead><tr><th>条件</th><th>要求</th></tr></thead><tbody>' + gateRows + '</tbody></table>') +
+      section('押金与失败代价', '<p>接镖时每人交 <b>' + E.depositGold + ' 两黄金</b>（' + n(E.depositWen) + ' 文，直接从存款里扣）。送到目的地，押金原样退回再补 5 两；失败的话这笔钱就赔给镖局，全服还会传一句「…及其镖队护镖失败！」。</p>' +
+        '<p>什么算失败：镖车走一步之后 <b>' + E.idleFailSeconds + ' 秒</b>内既没人跟着护，也没有劫匪在打它，镖车就当丢了。</p>') +
+      section('路上会发生什么', '<ul class="plainlist">' +
+        '<li>镖车从内院驶出，跟着一名镖头——镖头的气血、内力、经验是<b>照着队里最强的那个队员复制的</b>，所以带个高手压阵很实在。</li>' +
+        '<li>目的地只有两个：' + E.destinations.map((d) => rm(d, DN[d] || d)).join('、') + ' 随机一个（源码里就写死这两处）。</li>' +
+        '<li>收货人是个随机生成的 NPC，接镖时先在地图上<b>随便走 5 步</b>，所以你到地方不一定一眼看见他——按名字找。</li>' +
+        '<li>镖车每往一个房间走一步、且那个房间不是 <code>no_fight</code>，有 <b>' + E.robber.chance + '/' + E.robber.chanceBase + '（' + Math.round(100 * E.robber.chance / E.robber.chanceBase) + '%）</b>概率跳出劫匪。刚进一个房间的头 ' + E.robber.safeWindow[0] + '–' + E.robber.safeWindow[1] + ' 秒是安全窗口，这段时间不刷。</li>' +
+        '<li>劫匪来自 ' + E.robber.titles + ' 个黑道帮派（天河帮、长鲸岛、神农帮…），实力跟着队里最强的人走，底子是 <b>' + n(E.robber.baseExp) + ' 经验、' + n(E.robber.qi) + ' 气血、各项武功 ' + E.robber.skills + ' 级</b>。</li>' +
+        '<li>镖车本身装 <b>1,000–1,100 两镖银</b>——真被抢走也算护镖失败。</li>' +
+        '</ul>') +
+      section('交付与奖励', '<p>全队到齐、把镖车推到目的地、收货人也在场，队长用 <code>' + esc(E.deliver) + '</code> 交货。每人拿到：</p><table class="verify"><thead><tr><th>拿什么</th><th>多少</th></tr></thead><tbody>' + rewardRows + '</tbody></table>') +
+      section('源码里那段算了半天的公式没人用', '<p class="muted">' + esc(E.unused) + '。所以<b>路程远近、打了几批劫匪、走错几步，对玩家实际到手的经验没有影响</b>——都是 ' + n(E.reward.expMin) + ' 到 ' + n(E.reward.expMin + E.reward.expRand - 1) + '。想多拿只能多做、带精英之书。</p>') +
+      (E.deadRooms.length ? section('别找错镖局', '<ul class="plainlist">' + E.deadRooms.map((d) => '<li>' + rm(d.room, d.room.replace(/^\/d\//, '')) + '：' + esc(d.why) + '</li>').join('') + '</ul>') : '') +
+      section('出处', '<p class="muted"><code>' + esc(E.files.header) + '</code>（接镖门槛、押金、目的地）、<code>' + esc(E.files.cart) + '</code>（镖车行进、劫匪概率、交付与奖励）、<code>' + esc(E.files.robber) + '</code>（劫匪实力与帮派名）、<code>' + esc(E.files.npc) + '</code>（林震南的问话与随机拒绝）。</p>');
+  }
+
   function mallPage() {
     const M = D.mall;
     if (! M) return notFound();
@@ -4401,7 +4446,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -5303,8 +5348,8 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', pk: '屠人赛', shimen: '师门任务', casino: '赌场', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
@@ -5312,7 +5357,7 @@
     { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['org', '帮会'], ['tree', '师承'], ['school', '师徒'], ['attr', '属性'], ['mall', '元宝商城'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
     { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['cmp', '武功对比'], ['meridian', '经脉'], ['gear', '装备'], ['slot', '装备对比'], ['gem', '宝石'], ['make', '配药']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给'], ['sale', '黑市寄售'], ['trade', '买卖']] },
-    { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['pk', '屠人赛'], ['shimen', '师门任务'], ['casino', '赌场'], ['auto', '挂机'], ['penalty', '通缉悬赏'], ['fuben', '副本'], ['stats', '统计']] },
+    { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['pk', '屠人赛'], ['shimen', '师门任务'], ['casino', '赌场'], ['escort', '护镖'], ['auto', '挂机'], ['penalty', '通缉悬赏'], ['fuben', '副本'], ['stats', '统计']] },
     { label: '资料', items: [['start', '新手指引'], ['rules', '规则'], ['verify', '实测'], ['changes', '版本变化'], ['help', '帮助'], ['cmd', '指令'], ['gap', '缺口说明'], ['about', '关于']] },
   ];
   let TABS_CUR = '';
@@ -5403,6 +5448,7 @@
       case 'pk': html = pkPage(); break;
       case 'shimen': html = shimenPage(); break;
       case 'casino': html = casinoPage(); break;
+      case 'escort': html = escortPage(); break;
       case 'cmp': html = skillComparePage(key); break;
       case 'changes': html = changesPage(); break;
       case 'jj': html = jjPage(); break;

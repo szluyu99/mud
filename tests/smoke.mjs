@@ -1138,6 +1138,22 @@ async function zjmudExtras(page, ctx) {
     await ctxC.close();
   }
 
+  // 护镖
+  {
+    const ctxE = await phone(), pge = await ctxE.newPage();
+    const eErr = [];
+    pge.on('pageerror', (e) => eErr.push(e.message));
+    await pge.goto(BASE + 'wiki/?g=zjmud#/escort', { waitUntil: 'domcontentloaded' });
+    const eOk = await until(pge, () => /护镖/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const eTxt = await pge.evaluate(() => document.querySelector('main')?.innerText || '');
+    const eRows = await pge.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 护镖页写清组队门槛与押金',
+      eOk && eRows >= 14 && /2 到 4 人/.test(eTxt) && /50 两黄金/.test(eTxt) && /500,000/.test(eTxt) && /最多 4 支/.test(eTxt) && !eErr.length, eErr[0] || 'rows=' + eRows);
+    check('zjmud: wiki 护镖页点明那套路程公式只进日志',
+      /6\/10（60%）/.test(eTxt) && /只写进巫师日志/.test(eTxt) && /2,000–3,000/.test(eTxt) && /长安镖局/.test(eTxt), '');
+    await ctxE.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);
