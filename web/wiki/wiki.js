@@ -2114,6 +2114,73 @@
   }
 
   // ---------- 指令手册：188 条玩家命令，用法从源码 @HELP 里抄 ----------
+  function penaltyPage() {
+    const P = D.penalty;
+    if (!P || !P.pk) return '<h2>通缉与悬赏</h2><p class="muted">这版数据里没解析到通缉规则。</p>';
+    const S = (t, m) => t * P.pk.tickSec;
+    const mins = (t) => {
+      const sec = S(t);
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      if (m < 60) return m + ' 分' + (s ? ' ' + s + ' 秒' : '钟');
+      return Math.floor(m / 60) + ' 小时 ' + (m % 60) + ' 分';
+    };
+    const gold = (n) => n + ' 两黄金';
+
+    let h = '<h2>通缉与悬赏</h2><div class="muted">杀了别的玩家，官府就给你记一笔「红名值」（<code>killer</code> 状态），这段时间里你退不了游戏、进不了副本，赏金越高越容易被火手判官抓进大牢。这一页把红名怎么算、悬赏怎么花、什么时候被抓、牢里怎么打点都按源码写清楚。</div>';
+
+    h += section('怎么变成红名',
+      '<table class="verify"><tbody>' +
+      '<tr><td class="n">杀一个玩家</td><td><code>apply_condition("killer", ' + P.pk.ticks + ')</code>——' + P.pk.ticks + ' × ' + P.pk.tickSec + ' 秒 = <b>' + mins(P.pk.ticks) + '</b>，同时全服播报「听说官府发下海捕文书，缉拿杀人凶手…」</td></tr>' +
+      '<tr><td class="n">继续杀</td><td>' + (P.pk.again ? '在前面剩下的时间上再加一次：<code>900 + 现有值</code>，所以杀得越多红得越久' : '叠加计算') + '</td></tr>' +
+      '<tr><td class="n">跟侍卫动手</td><td>' + P.guards.files.length + ' 个侍卫、官兵，只要你和他们 <code>fight</code> 一下就给你 ' + P.guards.ticks + ' 点（<b>' + mins(P.guards.ticks) + '</b>）：' + P.guards.files.map((g) => esc(g.name || g.file)).join('、') + '</td></tr>' +
+      '<tr><td class="n">杀红名的人</td><td>不背红名——红名者被杀时只播报「杀人凶手X被Y在<地点>就地正法了」，杀人者干净</td></tr>' +
+      '<tr><td class="n">时辰</td><td>一格 = ' + P.pk.tickSec + ' 秒，所以 <code>killer</code> 的数值除 30 就是分钟数（<code>finger</code> 里直接显示「红名值：N」）</td></tr>' +
+      '</tbody></table>');
+
+    h += section('红名期间的硬限制',
+      '<table class="verify"><tbody>' +
+      '<tr><td class="n">不能退出</td><td><code>quit</code> 直接被拒：「你现在正在被通缉，不能正常退出游戏！」</td></tr>' +
+      '<tr><td class="n">安全区照样挨刀</td><td><code>no_fight</code> 的房间对红名不设防（<code>combatd</code> 里三处判定都是「除非动手的人或挨打的人是红名」）</td></tr>' +
+      '<tr><td class="n">进不了副本</td><td><code>fuben</code> 组队时检查，队里有红名就进不去</td></tr>' +
+      '<tr><td class="n">回不了家</td><td>家园开了「谢绝参观」还硬闯，提示「通缉状态还敢回家？」</td></tr>' +
+      '<tr><td class="n">巡捕盯着</td><td><code>clone/npc/xunbu.c</code> 这类 NPC 会专门找红名</td></tr>' +
+      '</tbody></table>');
+
+    h += section('悬赏：花钱给别人加刑期',
+      '<table class="verify"><tbody>' +
+      '<tr><td class="n">在哪</td><td><code>' + esc(P.bounty.room) + '</code>（扬州衙门大门），动作「悬赏通缉」，指令 <code>' + P.bounty.cmd + '</code></td></tr>' +
+      '<tr><td class="n">谁能被悬赏</td><td>只列<b>当前在线且在通缉中</b>的玩家，每条后面写着「通缉时间：N 分钟」</td></tr>' +
+      '<tr><td class="n">花多少</td><td>' + P.bounty.min + '–' + P.bounty.max + ' 两黄金，从钱庄存款里扣（<code>balance − 金 × 10000</code> 文）；不够就「你钱庄里没有那么多的黄金去悬赏人！」</td></tr>' +
+      '<tr><td class="n">加多少</td><td>每 1 两黄金 = ' + P.bounty.ticksPerGold + ' 格 = <b>' + (P.bounty.ticksPerGold * P.pk.tickSec) + ' 秒</b>；顶格 ' + P.bounty.max + ' 两 ≈ ' + mins(P.bounty.max * P.bounty.ticksPerGold) + '</td></tr>' +
+      '<tr><td class="n">没有上限</td><td>源码只做累加、不检查上限，几人合力可以把一个人顶到远超 150 分钟</td></tr>' +
+      '<tr><td class="n">钱去哪了</td><td><b>没有收款人</b>：全库只有这一处扣钱，没有任何把赏金付给「抓到他的人」的代码。狱卒那句「只要犯人被带来，我保证让他把牢底坐穿」是纯气氛</td></tr>' +
+      '</tbody></table>');
+
+    h += section('红到 ' + Math.round(P.catcher.above * P.pk.tickSec / 60) + ' 分钟：捕快上门',
+      '<table class="verify"><tbody>' +
+      '<tr><td class="n">扫描</td><td><code>punishd</code> 每 ' + P.catcher.scan + '+random(' + P.catcher.scanJitter + ') 秒扫一遍在线玩家，把 <code>killer > ' + P.catcher.above + '</code>（≈' + (P.catcher.above * P.pk.tickSec / 60).toFixed(1) + ' 分钟）的人交给捕快</td></tr>' +
+      '<tr><td class="n">谁来</td><td>火手判官张召重（<code>' + esc(P.catcher.npc) + '</code>）直接挪到你身边，说一句「你为非作歹，官府已经下了海捕文书，你就乖乖的跟我回去吧！」</td></tr>' +
+      '<tr><td class="n">然后</td><td><code>catch_ob</code> 把你拎走押入 <code>' + esc(P.catcher.prison) + '</code>，全服播报「因为妄杀无辜，现已被火手判官张召重缉拿归案，押入大牢」</td></tr>' +
+      '<tr><td class="n">刑期</td><td>剩下的 <code>killer / 30</code> 分钟，押进去的同时红名被清空——所以「150 分钟」只是触发抓捕，不是固定刑期</td></tr>' +
+      '<tr><td class="n">注意</td><td>抓捕是「派人来抓」，不是到点瞬移；扫描间隔最长约 ' + (P.catcher.scan + P.catcher.scanJitter) + ' 秒</td></tr>' +
+      '</tbody></table>');
+
+    h += section('大牢里怎么早点出去',
+      '<table class="verify"><tbody>' +
+      '<tr><td class="n">环境</td><td>黑乎乎的 <code>no_fight</code> 房间，动作「打点狱卒」「查看时间」；<code>' + P.prison.cmdTime + '</code> 报「你还有…才能出去」</td></tr>' +
+      '<tr><td class="n">打点</td><td><code>' + P.prison.cmdBribe + ' 现金|存款 [金]</code>，最少 ' + P.prison.minGold + ' 两黄金，现金或钱庄存款都收</td></tr>' +
+      '<tr><td class="n">全款</td><td>默认金额 = 剩余秒数 ÷ ' + P.prison.goldPerTenMin + ' 两黄金，付够就直接放人（也就是 10 两金 = 100 秒刑期）</td></tr>' +
+      '<tr><td class="n">部分</td><td>少给就按 1 两 = 10 秒减刑（源码 <code>leave_prison(0, cost/' + P.prison.minPerGold + ')</code>，单位是分钟），提示「你的坐牢时间缩短了 N 分钟！」；给的钱少于 10 两会先被顶回「起码也得 10 个金币才拿得出手吧」</td></tr>' +
+      '<tr><td class="n">出狱</td><td>两个狱卒架出来，落在 <code>' + esc(P.prison.out) + '</code>；如果已经是鬼魂则落在死门</td></tr>' +
+      '</tbody></table>');
+
+    h += section('出处',
+      '<p class="muted">通缉计时：<code>' + esc(P.src.combatd) + '</code>；悬赏：<code>' + esc(P.src.yamen) + '</code>；抓捕：<code>' + esc(P.src.punishd) + '</code>、<code>' + esc(P.src.zhang) + '</code>；大牢：<code>' + esc(P.src.prison) + '</code>、<code>clone/user/user.c</code>。红名值单位换算依据 <code>d/city/yamen.c</code> 里「1 两黄金 20 秒」与 <code>killer/30</code> 两处写法互证。</p>');
+
+    return h;
+  }
+
   function mountPage() {
     const M = D.mount;
     if (!M || !M.places || !M.places.length) return '<h2>车马坐骑</h2><p class="muted">这版数据里没解析到交通与坐骑。</p>';
@@ -3544,7 +3611,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount'];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty'];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -4429,8 +4496,8 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
@@ -4438,7 +4505,7 @@
     { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['org', '帮会'], ['tree', '师承'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
     { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['meridian', '经脉'], ['gear', '装备'], ['slot', '装备对比'], ['gem', '宝石'], ['make', '配药']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给'], ['trade', '买卖']] },
-    { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['fuben', '副本'], ['stats', '统计']] },
+    { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['penalty', '通缉悬赏'], ['fuben', '副本'], ['stats', '统计']] },
     { label: '资料', items: [['start', '新手指引'], ['rules', '规则'], ['verify', '实测'], ['help', '帮助'], ['cmd', '指令'], ['about', '关于']] },
   ];
   let TABS_CUR = '';
@@ -4509,6 +4576,7 @@
       case 'cmd': html = cmdPage(key); break;
       case 'forge': html = forgePage(); break;
       case 'mount': html = mountPage(); break;
+      case 'penalty': html = penaltyPage(); break;
       case 'jj': html = jjPage(); break;
       case 'tree': html = key ? treePage(key) : treeIndex(); break;
       case 'quest': html = questPage(); break;

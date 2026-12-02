@@ -676,6 +676,22 @@ async function zjmudExtras(page, ctx) {
     await ctxM.close();
   }
 
+  // 通缉悬赏：红名计时、悬赏、抓捕、大牢
+  {
+    const ctxP = await phone(), pgp = await ctxP.newPage();
+    const pnErr = [];
+    pgp.on('pageerror', (e) => pnErr.push(e.message));
+    await pgp.goto(BASE + 'wiki/?g=zjmud#/penalty', { waitUntil: 'domcontentloaded' });
+    const pnOk = await until(pgp, () => /通缉与悬赏/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const pnTxt = await pgp.evaluate(() => document.querySelector('main')?.innerText || '');
+    const pnRows = await pgp.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 通缉页列出红名计时与抓捕门槛',
+      pnOk && pnRows >= 25 && /killer", 900/.test(pnTxt) && /4499/.test(pnTxt) && /\/d\/changan\/prison/.test(pnTxt) && /xuanshang/.test(pnTxt) && !pnErr.length, pnErr[0] || 'rows=' + pnRows);
+    check('zjmud: wiki 通缉页写清悬赏没收款人、牢里打点换算',
+      /没有收款人/.test(pnTxt) && /10 格 = 20 秒/.test(pnTxt) && /1 两 = 10 秒/.test(pnTxt) && /火手判官张召重/.test(pnTxt), '');
+    await ctxP.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

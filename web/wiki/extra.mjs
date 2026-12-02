@@ -1167,6 +1167,57 @@ export function mountTable(mudlibDir) {
   };
 }
 
+// 通缉、悬赏与坐牢：combatd / yamen / punishd / prison
+export function penaltyTable(mudlibDir) {
+  const c = rd(path.join(mudlibDir, 'adm', 'daemons', 'combatd.c'));
+  const ym = rd(path.join(mudlibDir, 'd', 'city', 'yamen.c'));
+  const pu = rd(path.join(mudlibDir, 'adm', 'daemons', 'punishd.c'));
+  const zh = rd(path.join(mudlibDir, 'kungfu', 'class', 'misc', 'zhang.c'));
+  const pr = rd(path.join(mudlibDir, 'd', 'changan', 'prison.c'));
+  const user = rd(path.join(mudlibDir, 'clone', 'user', 'user.c'));
+  const num = (re, txt) => { const m = re.exec(txt || ''); return m ? +m[1] : 0; };
+  const cn2 = (t) => { const m = /"([^"]*[\u4e00-\u9fff][^"]*)"/.exec(t || ''); return m ? stripAnsi(m[1]).replace(/\$[A-Z_]+?\$/g, '').trim() : ''; };
+  const guardFiles = [];
+  for (const f of walkC(path.join(mudlibDir, 'd'))) {
+    const rel = path.relative(mudlibDir, f).split(path.sep).join('/');
+    if (rel.indexOf('/npc/') > 0 && /apply_condition\("killer",\s*500\)/.test(rd(f))) {
+      const t = rd(f);
+      guardFiles.push({ file: rel, name: cn2((/set_name\(([\s\S]{0,120}?)\)\s*;/.exec(t) || [])[1] || '') });
+    }
+  }
+  return {
+    pk: {
+      ticks: num(/apply_condition\("killer",\s*(\d+)\)/, c),
+      again: /apply_condition\("killer",\s*900 \+/.test(c),
+      tickSec: 2
+    },
+    guards: { ticks: 500, files: guardFiles },
+    bounty: {
+      min: num(/money>1000\|\|money<(\d+)/, ym),
+      max: num(/money>(\d+)\|\|money<1/, ym),
+      ticksPerGold: num(/apply_condition\("killer",killer->query_condition\("killer"\)\+money\*(\d+)\)/, ym),
+      room: '/d/city/yamen',
+      cmd: 'xuanshang'
+    },
+    catcher: {
+      above: num(/query_condition\("killer"\)>(\d+)/, pu),
+      scan: num(/call_out\("monitor",\s*(\d+)\s*\+\s*random/, pu),
+      scanJitter: num(/call_out\("monitor",\s*\d+ \+ random\((\d+)\)/, pu),
+      npc: 'kungfu/class/misc/zhang.c',
+      prison: (/get_into_prison\(this_object\(\),\s*"([^"]+)"/.exec(zh) || [0, '', '/d/changan/prison'])[1]
+    },
+    prison: {
+      cmdBribe: 'maitong',
+      cmdTime: 'ptime',
+      minGold: num(/if\s*\(\s*cost\s*<\s*(\d+)\s*\)/, pr),
+      goldPerTenMin: num(/query_time_to_leave\(\)\s*\/\s*(\d+)/, pr),
+      minPerGold: num(/cost\/(\d+)\)/, pr),
+      out: (/"([^"]*baihu[^"]*)"/.exec(pr) || [0, ''])[1] || '/d/changan/baihu1'
+    },
+    src: { combatd: 'adm/daemons/combatd.c', yamen: 'd/city/yamen.c', punishd: 'adm/daemons/punishd.c', zhang: 'kungfu/class/misc/zhang.c', prison: 'd/changan/prison.c' }
+  };
+}
+
 export function makerTiers(levels) {
   if (!levels || !levels.length) return [];
   const lvlOf = (att) => {
