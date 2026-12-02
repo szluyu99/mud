@@ -618,6 +618,24 @@ async function zjmudExtras(page, ctx) {
     await ctxG.close();
   }
 
+  // 指令手册：玩家命令的用法和源码说明
+  {
+    const ctxC = await phone(), pcm = await ctxC.newPage();
+    const cmErr = [];
+    pcm.on('pageerror', (e) => cmErr.push(e.message));
+    await pcm.goto(BASE + 'wiki/?g=zjmud#/cmd', { waitUntil: 'domcontentloaded' });
+    const cmOk = await until(pcm, () => /指令手册/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const cmTxt = await pcm.evaluate(() => document.querySelector('main')?.innerText || '');
+    const cmRows = await pcm.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 指令手册列出所有玩家命令',
+      cmOk && cmRows >= 150 && /玩家能按出来的命令一共/.test(cmTxt) && /@HELP/.test(cmTxt) && /cmds\/std/.test(cmTxt) && !cmErr.length, cmErr[0] || 'rows=' + cmRows);
+    await pcm.goto(BASE + 'wiki/?g=zjmud#/cmd/' + encodeURIComponent('买卖'), { waitUntil: 'domcontentloaded' });
+    const cmF = await until(pcm, () => /筛选「买卖」/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const cmFTxt = await pcm.evaluate(() => document.querySelector('main')?.innerText || '');
+    check('zjmud: wiki 指令手册能按日常说法筛', cmF && /paimai/.test(cmFTxt) && /sellob/.test(cmFTxt) && cmFTxt.length < cmTxt.length, '');
+    await ctxC.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

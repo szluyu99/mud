@@ -1038,3 +1038,49 @@ export function gemTable(mudlibDir) {
     },
   };
 }
+
+// ---------- 指令手册：玩家能按出来的每一条命令，用法和说明都从源码的 @HELP 里抠出来 ----------
+export function cmdTable(mudlibDir) {
+  const GROUPS = [['std', '常用'], ['usr', '系统'], ['skill', '技艺'], ['std/team', '组队']];
+  const out = [];
+  const seen = new Set();
+  for (const [dir, label] of GROUPS) {
+    const d = path.join(mudlibDir, 'cmds', dir);
+    let ents = [];
+    try { ents = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { continue; }
+    for (const e of ents) {
+      if (!e.isFile() || !e.name.endsWith('.c')) continue;
+      const id = path.basename(e.name, '.c');
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const src = rd(path.join(d, e.name));
+      const hm = /@HELP([\s\S]*?)\n\s*HELP\s*\)/.exec(src);
+      let lines = hm ? hm[1].split('\n').map((x) => x.replace(/\s+$/, '')) : [];
+      while (lines.length && !lines[0].trim()) lines.shift();
+      while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+      let usage = '';
+      let briefLines = [];
+      const ui = lines.findIndex((x) => /^(指令格式|用法|命令格式|格式|使用|用法示例)\s*[:：]/.test(x.trim()));
+      if (ui >= 0) {
+        usage = lines[ui].replace(/^[^:：]*[:：]\s*/, '').trim();
+        briefLines = lines.slice(ui + 1);
+      } else {
+        briefLines = lines.slice();
+      }
+      const brief = briefLines.map((x) => x.trim()).filter(Boolean).join(' ').replace(/\s+/g, ' ');
+      out.push({
+        id,
+        label,
+        file: '/cmds/' + dir + '/' + e.name,
+        usage: usage || id,
+        brief: brief.slice(0, 220),
+        hasHelp: !!hm,
+        // 只给巫师用的命令：主函数第一句就是 wizardp 拦下来
+        wiz: /if\s*\(\s*!\s*wizardp\s*\(\s*me\s*\)\s*\)/.test(src) || /secure\/master/.test(src) && false,
+        alias: fs.existsSync(path.join(d, id + '.alias')),
+      });
+    }
+  }
+  out.sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
+  return out;
+}

@@ -1978,6 +1978,53 @@
   // ---------- 买卖与货币：钱怎么换、东西卖给谁 ----------
   // 当铺那条线在源码里是断的（每间当铺的 set("objects") 都被注释掉，F_DEALER 的五个函数又是空壳），
   // 所以这一页的重点是「别去当铺」：把三条真能换钱的路和它们各自的手续费写清楚。
+  // ---------- 指令手册：188 条玩家命令，用法从源码 @HELP 里抄 ----------
+  function cmdPage(k) {
+    const C = D.cmd || [];
+    if (!C.length) return '<h2>指令手册</h2><p class="muted">这版数据里没解析到指令。</p>';
+    const kw = (k || '').trim();
+    const kk = kw.toLowerCase();
+    // 平时挂在嘴边的说法，指到具体的指令上
+    const SYN = {
+      '买卖': ['buy', 'sell', 'list', 'value', 'pawn', 'jishou', 'jybuy', 'jylist', 'paimai', 'myshop', 'sellob'],
+      '交易': ['buy', 'sell', 'paimai', 'jishou', 'jybuy', 'give', 'trade'],
+      '组队': ['team', 'follow', 'come'],
+      '飞行': ['fly', 'flyon'],
+      '吃东西': ['eat', 'drink'],
+      '打架': ['fight', 'kill', 'hit', 'ansuan', 'berserk', 'crattack'],
+      '练功': ['exercise', 'practice', 'learn', 'study', 'dazuo'],
+      '打坐': ['dazuo', 'exercise'],
+      '疗伤': ['heal', 'bandage', 'exert'],
+      '偷东西': ['steal', 'thief'],
+      '骑马': ['qi', 'ride', 'xia', 'unride'],
+      '白天黑夜': ['time', 'date'],
+    };
+    const synIds = SYN[kw] || [];
+    const hit = (c) => !kk || synIds.indexOf(c.id) >= 0 || c.id.indexOf(kk) >= 0 || c.usage.toLowerCase().indexOf(kk) >= 0 || c.brief.indexOf(kw) >= 0 || c.brief.toLowerCase().indexOf(kk) >= 0;
+    const list = C.filter(hit);
+    const HELPSET = new Set((D.help || []).map((x) => x.k));
+    const LAB = ['常用', '系统', '技艺', '组队'];
+    let h = '<h2>指令手册</h2><div class="muted">玩家能按出来的命令一共 <b>' + C.length + '</b> 条，其中 <b>' + C.filter((c) => c.hasHelp).length +
+      '</b> 条在源码里自带说明。下面的「用法」和「说明」都是从 <code>cmds/</code> 下每个文件末尾的 <code>@HELP</code> 原文抄的，没改写。' +
+      (kw ? '　筛选「' + esc(kw) + '」：<b>' + list.length + '</b> 条。' : '') + '</div>' +
+      '<form id="cmd-form" class="searchbar"><input id="cmd-q" type="search" placeholder="按名字或说明筛，例如 买卖、组队、飞行、疗伤" value="' + esc(kw) + '">' +
+      '<button type="submit">筛选</button>' + (kw ? '<a class="tag" href="#/cmd">清空</a>' : '') + '</form>';
+    if (!list.length) return h + '<p class="muted">没有匹配的指令。可以用这些说法：' + Object.keys(SYN).join('、') + '；或者去 <a href="#/help">帮助</a> 里看看。</p>';
+    h += LAB.map((lab) => {
+      const es = list.filter((c) => c.label === lab);
+      if (!es.length) return '';
+      return '<h3>' + lab + '（' + es.length + '）</h3><table class="verify"><thead><tr><th>指令</th><th>用法</th><th>说明</th></tr></thead><tbody>' +
+        es.map((c) => '<tr><td><b>' + (HELPSET.has(c.id) ? '<a href="#/help/' + enc(c.id) + '">' + esc(c.id) + '</a>' : esc(c.id)) + '</b>' +
+          (c.alias ? ' <span class="muted">别名</span>' : '') + (c.wiz ? ' <span class="muted">巫师</span>' : '') + '</td>' +
+          '<td><code>' + esc(c.usage) + '</code></td>' +
+          '<td>' + (c.brief ? esc(c.brief) : '<span class="muted">源码里没写说明</span>') + '</td></tr>').join('') +
+        '</tbody></table>';
+    }).join('');
+    h += '<p class="muted">出处：<code>cmds/std</code>（' + C.filter((c) => c.label === '常用').length + ' 条）、<code>cmds/usr</code>（' + C.filter((c) => c.label === '系统').length +
+      ' 条）、<code>cmds/skill</code>（' + C.filter((c) => c.label === '技艺').length + ' 条）。巫师、管理、聊天频道那一层没有列，玩家按不出来。</p>';
+    return h;
+  }
+
   // ---------- 宝石与神器：宝石只镶在自制兵器上，先圣化、再浸入、最后才镶 ----------
   function gemPage() {
     const G = D.gem;
@@ -3274,7 +3321,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem'];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd'];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -4159,8 +4206,8 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
@@ -4169,7 +4216,7 @@
     { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['meridian', '经脉'], ['gear', '装备'], ['slot', '装备对比'], ['gem', '宝石'], ['make', '配药']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给'], ['trade', '买卖']] },
     { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['fuben', '副本'], ['stats', '统计']] },
-    { label: '资料', items: [['start', '新手指引'], ['rules', '规则'], ['verify', '实测'], ['help', '帮助'], ['about', '关于']] },
+    { label: '资料', items: [['start', '新手指引'], ['rules', '规则'], ['verify', '实测'], ['help', '帮助'], ['cmd', '指令'], ['about', '关于']] },
   ];
   let TABS_CUR = '';
   const TAB_OF = { skill: 'skills', fam: 'fams', npc: 'npcs', item: 'items', room: 'rooms', region: 'rooms' };
@@ -4236,6 +4283,7 @@
       case 'org': html = orgPage(); break;
       case 'trade': html = tradePage(); break;
       case 'gem': html = gemPage(); break;
+      case 'cmd': html = cmdPage(key); break;
       case 'jj': html = jjPage(); break;
       case 'tree': html = key ? treePage(key) : treeIndex(); break;
       case 'quest': html = questPage(); break;
@@ -4435,6 +4483,8 @@
         location.hash = '#/rank?g=' + enc(g2) + (f2 ? '&f=' + enc(f2) : '');
         return;
       }
+      const cmdF = e.target.closest('#cmd-form');
+      if (cmdF) { e.preventDefault(); location.hash = '#/cmd/' + enc(cmdF.querySelector('#cmd-q')?.value || ''); return; }
       const plan = e.target.closest('#plan-form');
       if (plan) { e.preventDefault(); location.hash = '#/plan/' + enc(plan.querySelector('#plan-q')?.value || ''); return; }
       const form = e.target.closest('#route-form');
