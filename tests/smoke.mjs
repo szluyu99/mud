@@ -636,6 +636,30 @@ async function zjmudExtras(page, ctx) {
     await ctxC.close();
   }
 
+  // 铸造：原料、报价、18 种类型、开光没人提供
+  {
+    const ctxF = await phone(), pfg = await ctxF.newPage();
+    const fgErr = [];
+    pfg.on('pageerror', (e) => fgErr.push(e.message));
+    await pfg.goto(BASE + 'wiki/?g=zjmud#/forge', { waitUntil: 'domcontentloaded' });
+    const fgOk = await until(pfg, () => /铸剑室/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const fgTxt = await pfg.evaluate(() => document.querySelector('main')?.innerText || '');
+    const fgRows = await pfg.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 铸造页列出原料与 18 种类型',
+      fgOk && fgRows >= 50 && /寰宇天晶/.test(fgTxt) && /百炼精铁/.test(fgTxt) && /18 种/.test(fgTxt) && /answer/.test(fgTxt) && !fgErr.length, fgErr[0] || 'rows=' + fgRows);
+    check('zjmud: wiki 铸造页点明开光没人提供、等级门槛',
+      /张天师/.test(fgTxt) && /没有任何房间放张天师/.test(fgTxt) && /最大内力永久 −200/.test(fgTxt) && /2,500,000/.test(fgTxt) && /apply_damage/.test(fgTxt), '');
+    await ctxF.close();
+  }
+  {
+    const ctxG2 = await phone(), pgg = await ctxG2.newPage();
+    await pgg.goto(BASE + 'wiki/?g=zjmud#/gem', { waitUntil: 'domcontentloaded' });
+    const ggOk = await until(pgg, () => /宝石与神器/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const ggTxt = await pgg.evaluate(() => document.querySelector('main')?.innerText || '');
+    check('zjmud: wiki 宝石页的兵器等级门槛对得上源码', ggOk && /5 万 2 级/.test(ggTxt) && /250 万 9 级/.test(ggTxt) && /2 级 20 颗/.test(ggTxt), '');
+    await ctxG2.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

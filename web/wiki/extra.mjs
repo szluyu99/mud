@@ -1031,6 +1031,7 @@ export function gemTable(mudlibDir) {
       resetJingli: 90000,
     },
     enhance: { exp: 2500, cap: 8, ownerCap: 12, jinsha: ['/clone/vip/jinsha', '/clone/shizhe/jinsha'] },
+    tiers: makerTiers(levelsOf(mudlibDir)),
     magic: {
       types: Object.keys(TYPE_CN).map((k) => ({ k, cn: TYPE_CN[k] })),
       formula: '(威力 + 真气加成) × 100 / (100 + 抗性)',
@@ -1083,4 +1084,111 @@ export function cmdTable(mudlibDir) {
   }
   out.sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
   return out;
+}
+
+
+
+function levelsOf(mudlibDir) {
+  const im = rd(path.join(mudlibDir, 'feature', 'itemmake.c'));
+  const lv = {};
+  for (const mm of im.matchAll(/#define\s+LEVEL(\d)\s+(\d+)/g)) lv['LEVEL' + mm[1]] = +mm[2];
+  const body = (/nosave int \*levels = \(\{([\s\S]*?)\}\)/.exec(im) || [0, ''])[1];
+  return body.split(',').map((x) => x.trim()).map((x) => (/^LEVEL\d$/.test(x) ? lv[x] : +x)).filter((x) => x > 0);
+}
+
+// 兵器/防具等级：owner 经验总和 ÷ 100 去比 levels[]，第一个够得上的档就是等级
+export function makerTiers(levels) {
+  if (!levels || !levels.length) return [];
+  const lvlOf = (att) => {
+    let l = levels.length;
+    while (--l) { if (att >= levels[l]) break; }
+    l++;
+    return l > 9 ? 9 : l;
+  };
+  const tiers = [];
+  let sum = 0;
+  for (let lv = 1; lv <= 9; lv++) {
+    while (lvlOf(Math.floor(sum / 100)) < lv) sum += 500;
+    tiers.push({ lv, sum });
+  }
+  return tiers;
+}
+
+// ---------- 铸造：找原料、找莫邪报价、干将问类型、命名、开光 ----------
+export function forgeTable(mudlibDir) {
+  const bare = (s) => s.replace(/\$[A-Z]+\$/g, '').replace(/\s+/g, ' ').trim();
+  const nameOf = (file) => {
+    const src = rd(path.join(mudlibDir, file.replace(/^\//, '')));
+    if (!src) return '';
+    const m = /set_name\(\s*(?:"([^"]*)"|([A-Z_]+)\s*"([^"]*)")/.exec(src);
+    if (!m) return '';
+    return bare(m[1] || m[3] || '');
+  };
+
+  // 原料：带 power_point + material_attrib 的东西
+  const mats = [];
+  const dirs = ['d/item/obj', 'clone/vip', 'clone/shizhe', 'd/beijing/npc/obj'];
+  for (const dir of dirs) {
+    for (const f of walkC(path.join(mudlibDir, dir))) {
+      const src = rd(f);
+      if (!/set\("power_point"/.test(src) || !/set\("material_attrib"/.test(src)) continue;
+      const nm = /set_name\(([\s\S]*?)\)\s*;/.exec(src);
+      const q = nm ? [...nm[1].matchAll(/"([^"]*)"/g)].map((x) => bare(x[1])).filter(Boolean) : [];
+      const pp = +(/(?:set\("power_point"|power_point)\D+(\d+)/.exec(src) || [0, 0])[1];
+      const at = (/set\("material_attrib",\s*"([^"]*)"/.exec(src) || [0, ''])[1];
+      const yb = +(/(?:set\("yuanbao"|yuanbao)\D+(\d+)/.exec(src) || [0, 0])[1];
+      const rel = '/' + path.relative(mudlibDir, f).split(path.sep).join('/');
+      mats.push({ file: rel, name: q[0] || rel, alias: q.slice(1).join('/'), pp, attrib: at, yuanbao: yb, quote: pp * 2 + 10 });
+    }
+  }
+  mats.sort((a, b) => b.pp - a.pp || a.name.localeCompare(b.name));
+
+  // 18 种可打造的类别
+  const moye = rd(path.join(mudlibDir, 'adm', 'npc', 'moye.c'));
+  const block = (/nosave mapping item_type = \(\[([\s\S]*?)\n\]\);/.exec(moye) || [0, ''])[1];
+  const types = [];
+  const re = /"([^"]+)"\s*:\s*\(\{\s*"(\w+)",\s*"(\w+)",\s*"([^"]+)",\s*(\d+),\s*(\d+),\s*(0|\(\[)([\s\S]*?)\}\),/g;
+  let m;
+  while ((m = re.exec(block))) {
+    const propKeys = m[7] === '([' ? [...m[8].matchAll(/"(\w+)"\s*:/g)].map((x) => x[1]) : [];
+    types.push({ key: m[1], type: m[2], stype: m[3], unit: m[4], wscale: +m[5], pct: +m[6], prop: propKeys });
+  }
+
+  // search 的五档掉落表
+  const sc = rd(path.join(mudlibDir, 'cmds', 'std', 'search.c'));
+  const search = [];
+  const sre = /if \(score < (\d+)\)\s*return \(\[([\s\S]*?)\]\);/g;
+  let sm;
+  while ((sm = sre.exec(sc))) {
+    const items = [...sm[2].matchAll(/"(\/[\w\/]+)"\s*:\s*(\d+)/g)].map((x) => ({ file: x[1], w: +x[2], name: nameOf(x[1] + '.c') }));
+    const tot = items.reduce((a, b) => a + b.w, 0);
+    items.forEach((x) => { x.p = x.w / tot; });
+    search.push({ lt: +sm[1], items: items.sort((a, b) => b.w - a.w) });
+  }
+  const last = /else\s*\n\s*return \(\[([\s\S]*?)\]\);/.exec(sc);
+  if (last) {
+    const items = [...last[1].matchAll(/"(\/[\w\/]+)"\s*:\s*(\d+)/g)].map((x) => ({ file: x[1], w: +x[2], name: nameOf(x[1] + '.c') }));
+    const tot = items.reduce((a, b) => a + b.w, 0);
+    items.forEach((x) => { x.p = x.w / tot; });
+    search.push({ lt: 0, items: items.sort((a, b) => b.w - a.w) });
+  }
+
+  // 张天师有没有被放进任何一个房间
+  let zhangPlaced = false;
+  for (const f of walkC(path.join(mudlibDir, 'd'))) {
+    if (/d\/item\/npc\/zhang/.test(rd(f))) { zhangPlaced = true; break; }
+  }
+
+  const levels = levelsOf(mudlibDir);
+
+  return {
+    mats,
+    types,
+    search,
+    zhang: { placed: zhangPlaced, fee: 10, feeText: '10 两黄金', file: '/d/item/npc/zhang.c' },
+    room: { forge: '/d/item/xiaowu', short: '铸剑室', path: ['/d/suzhou/road5', '/d/item/road5', '/d/item/xiaowu'] },
+    gates: { quote: 'power_point × 2 + 10 两黄金', timeout: 30, helpNeili: 200, helpGain: 1.2, nameCn: 14, nameEn: 8 },
+    levels,
+    tiers: makerTiers(levels),
+  };
 }

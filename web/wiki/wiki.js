@@ -1978,6 +1978,141 @@
   // ---------- 买卖与货币：钱怎么换、东西卖给谁 ----------
   // 当铺那条线在源码里是断的（每间当铺的 set("objects") 都被注释掉，F_DEALER 的五个函数又是空壳），
   // 所以这一页的重点是「别去当铺」：把三条真能换钱的路和它们各自的手续费写清楚。
+  // ---------- 铸造：从一块原料到一件只写着你名字的兵器 ----------
+  function forgePage() {
+    const F = D.forge;
+    if (!F || !F.types || !F.types.length) return '<h2>铸造</h2><p class="muted">这版数据里没解析到铸造流程。</p>';
+    const n2 = (x) => Number(x).toLocaleString('en-US');
+    const lvName = ['', '一级', '二级', '三级', '四级', '五级', '六级', '七级', '八级', '九级'];
+    const ATT = { weapon: '兵器', armor: '防具' };
+    const ATTR = { iron: '铁', steel: '钢', silk: '丝', 'magic stone': '灵石' };
+    const PROPTXT = {
+      parry: '拆招 armour_prop/parry = 防御/15+1',
+      armor: '护体 armour_prop/armor = 防御',
+      dodge: '轻功 armour_prop/dodge = 防御/10+1',
+      hand: '手法 +10', strike: '掌法 +10', claw: '爪法 +10', finger: '指法 +10',
+      unarmed_damage: '拳脚伤害 = 防御',
+    };
+    const propText = (t) => {
+      const keys = t.prop.filter((k) => k !== 'armor_prop');
+      if (!keys.length) return '—';
+      const per6 = keys.filter((k) => !PROPTXT[k]);
+      const named = keys.filter((k) => PROPTXT[k]);
+      const parts = [];
+      if (per6.length > 6) parts.push('所有兵器武功 + 防御/6+1（' + per6.length + ' 种）');
+      else if (per6.length) parts.push(per6.map((k) => esc(k) + ' + 防御/6+1').join('、'));
+      if (named.length) parts.push(named.map((k) => PROPTXT[k]).join('、'));
+      return parts.join('、');
+    };
+    const pointOf = (mat, t) => Math.floor(mat.pp * t.pct / 100);
+    const dmgOf = (p) => p / 2;
+
+    let h = '<h2>铸造</h2><div class="muted">在苏州城外的铸剑室，把一块原料交给莫邪，付钱、选个类型、起个名字，干将就给你打一件只写着你名字的兵器或防具。' +
+      '新打出来的是「胚子」：初始一级、点数就是它的底子，之后要么自己打怪往上喂（<a href="#/gem">宝石与神器</a>里写了强化、圣化、浸入、镶嵌四步），要么就这样用。</div>';
+
+    h += section('怎么走到铸剑室',
+      '<table class="verify"><tbody>' +
+      '<tr><td class="n">路线</td><td>苏州城 <code>青石官道</code> → <code>东</code> 小径 → <code>东</code> 铸剑室（<code>/d/item/xiaowu</code>）</td></tr>' +
+      '<tr><td class="n">一步到位</td><td><code>goto /d/item/xiaowu</code></td></tr>' +
+      '<tr><td class="n">屋里是谁</td><td>莫邪（报价、收钱、问你要打什么）、干将（动手打、让你命名）。两个都不在就没法做——莫邪会直接说「干将呢？他不在，没办法做了…你改天再来吧。」</td></tr>' +
+      '<tr><td class="n">实测</td><td>房间描述「屋角有一个炉子，里面燃着熊熊火光」；进屋莫邪会说「你好，你是想打造道具吗？」，头顶菜单直接给出 <code>武器命名</code>／<code>设定描述</code>／<code>装上描述</code>／<code>放下描述</code>／<code>结束设定</code></td></tr>' +
+      '</tbody></table>');
+
+    h += section('第一步 弄一块原料：能挖到，也能买',
+      '<p class="muted">只有带 <code>power_point</code>（点数）和 <code>material_attrib</code>（材质）的东西能打。同一个名字在不同文件里点数还不一样，下面按点数从高到低排。</p>' +
+      '<table class="verify"><thead><tr><th>原料</th><th>点数</th><th>材质</th><th>莫邪报价</th><th>从哪来</th></tr></thead><tbody>' +
+      F.mats.map((m) => '<tr><td><b>' + esc(m.name) + '</b>' + (m.alias ? ' <span class="muted">' + esc(m.alias.split('/')[0]) + '</span>' : '') + '</td>' +
+        '<td class="n">' + m.pp + '</td><td>' + esc(ATTR[m.attrib] || m.attrib) + '</td>' +
+        '<td class="n">' + m.quote + ' 两黄金</td>' +
+        '<td>' + (m.yuanbao ? '商城 ' + n2(m.yuanbao) + ' 元宝' : '挖（<code>search</code>）或掉') + '<div class="muted">' + esc(m.file) + '</div></td></tr>').join('') +
+      '</tbody></table>' +
+      '<h3>挖：<code>search</code></h3>' +
+      '<p class="muted">只在户外能挖。每轮消耗气血和精神各 25 点，最多挖 6 轮就放弃；找到东西的机率按阅历算：<code>sum = 阅历 >> 7</code>（最大 30），判定 <code>if (random(sum + 100) &lt; 93) return 0;</code>，' +
+        '所以阅历 0 时 7%、满 30 时约 28%，同一个房间挖过还会往下扣（<code>been/searched</code>）。找到时一次给 1–5 件。</p>' +
+      '<table class="verify"><thead><tr><th>江湖阅历</th><th>能挖到什么（按权重排前几位）</th></tr></thead><tbody>' +
+      F.search.map((b) => '<tr><td class="n">' + (b.lt ? b.lt + ' 以下' : b.lt === 0 ? '1 万以上' : '—') + '</td><td>' +
+        b.items.slice(0, 8).map((i) => esc(i.name || i.file) + ' <span class="muted">' + (i.p * 100).toFixed(1) + '%</span>').join('、') +
+        (b.items.length > 8 ? ' …' : '') + '</td></tr>').join('') +
+      '</tbody></table>' +
+      '<p class="muted">阅历越高，铜钱和伤药越少、兵器越多；<code>百炼精铁</code>（30 点）和 <code>缠魂丝</code>（35 点）在每一档都只有 1000 的权重，属于难挖的。房间还可以用 <code>search_objects</code> 加自己的掉落、用 <code>no_search</code> 把某些东西按阅历锁掉。</p>');
+
+    h += section('第二步 报价，付钱',
+      '<table class="verify"><tbody>' +
+      '<tr><td class="n">先问价</td><td><code>show &lt;原料&gt;</code>：只报价，不交东西。莫邪会说「这种原料打造道具，只需要 N 两黄金」</td></tr>' +
+      '<tr><td class="n">价钱</td><td>点数 × 2 + 10，单位<b>两黄金</b>（1 两黄金 = 1 万文）。所以百炼精铁 70 两黄金、寰宇天晶 610 两黄金</td></tr>' +
+      '<tr><td class="n">怎么付</td><td>把原料和钱一起给莫邪（<code>give</code>）。钱不够她不收：「本店开张一千多年来，还没有打过折扣。」</td></tr>' +
+      '<tr><td class="n">等太久</td><td>给了原料 30 秒不付钱，她就把原料还你（<code>time_out</code>）；打造过程中人走了，胚子直接销毁，「恕不退款」</td></tr>' +
+      '</tbody></table>');
+
+    h += section('第三步 选类型：18 种，点数按比例折算',
+      '<p class="muted">付钱后莫邪列出可以打的类型（原料可以用 <code>can_make</code>／<code>not_make</code> 限制范围），你回答 <code>answer &lt;类型&gt;</code>。' +
+      '点数是「原料点数 × 比例」，重量是「原料重量 × 分量」，剩下的肉搏/防御属性由类型自带的 <code>prop</code> 决定。</p>' +
+      '<table class="verify"><thead><tr><th>类型</th><th>类别</th><th>继承</th><th>单位</th><th>分量</th><th>点数比例</th><th>额外属性</th></tr></thead><tbody>' +
+      F.types.map((t) => '<tr><td><b>' + esc(t.key) + '</b></td><td>' + esc(ATT[t.type] || t.type) + '</td><td><code>' + esc(t.stype) + '</code></td>' +
+        '<td>' + esc(t.unit) + '</td><td class="n">' + t.wscale + '%</td><td class="n">' + t.pct + '%</td><td>' + propText(t) + '</td></tr>').join('') +
+      '</tbody></table>' +
+      '<p class="muted">「铁掌」「指套」都是 <code>hands</code>，只是额外属性不同；「护甲」的点数只算 80%，但会按防御给你拆招和护体。</p>');
+
+    h += section('第四步 帮忙添一把火：用最大内力换品质',
+      '<table class="verify"><tbody>' +
+      '<tr><td class="n">什么时候</td><td>干将在炉子前动手、你在旁边等着的时候，会给你一次机会（<code>help</code>／<code>帮助</code>）</td></tr>' +
+      '<tr><td class="n">门槛</td><td>当前内力和最大内力都要 ≥ 200，否则「你感到内力枯竭」，这次白费</td></tr>' +
+      '<tr><td class="n">换来什么</td><td>点数 ×1.2（<code>item/point * 6 / 5</code>），代价是<b>最大内力永久 −200</b></td></tr>' +
+      '<tr><td class="n">能做几次</td><td>一次。用过就 <code>delete_temp("item/can_help")</code></td></tr>' +
+      '</tbody></table>' +
+      '<p class="muted">算不算划算：200 点最大内力换 20% 点数，点数 300 的寰宇天晶多出 60 点；点数 30 的百炼精铁只多 6 点，不值。</p>');
+
+    h += section('第五步 起名字、写描述、收工',
+      '<table class="verify"><tbody>' +
+      '<tr><td class="n">必须做</td><td><code>name &lt;中文名&gt; &lt;英文id&gt;</code>：中文名最长 14 字（可以带颜色），英文 id 最长 8 位（不能带颜色）</td></tr>' +
+      '<tr><td class="n">不行的名字</td><td>英文 id 不能和你自己的 id 一样，也不能和已经打过的重名；中文会过滤 <code>你/我/他/她/它/爸/妈/爷/屎/尿/粪</code> 这些词</td></tr>' +
+      '<tr><td class="n">可选的</td><td><code>desc</code> 描述、<code>wieldmsg</code> 装上的话、<code>unwieldmsg</code> 收起的话；不写就套默认的（「$N一声清啸，抖出一柄$n」）</td></tr>' +
+      '<tr><td class="n">收工</td><td><code>finish</code>／<code>完成</code>，再 <code>y</code> 确认，干将把东西交给你。名字会刻在柄上：<code>某某(玩家id)</code></td></tr>' +
+      '<tr><td class="n">成品长什么样</td><td>一句话描述是「这是由&lt;原料名&gt;炼制而成的一&lt;单位&gt;&lt;类型&gt;。」，下面接你写的描述，末行刻名字</td></tr>' +
+      '</tbody></table>');
+
+    h += section('点数到底值多少：伤害和防御',
+      '<table class="verify"><tbody>' +
+      '<tr><td class="n">兵器伤害</td><td><code>apply_damage() = 等级 × (点数/2) / 25000 + 点数/2</code>，刚打出来 owner 里没人，等级为 0，所以就是<b>点数的一半</b></td></tr>' +
+      '<tr><td class="n">防具防御</td><td><code>apply_armor() = 等级 × 点数 / 25000 + 点数</code>，同样刚做出来就是点数本身</td></tr>' +
+      '<tr><td class="n">等级怎么涨</td><td>等级看 <code>owner</code> 里所有人贡献的经验总和（除以 100 再比 <code>levels[]</code>）：' + (F.tiers || []).slice(1).map((t) => lvName[t.lv] + ' ' + n2(t.sum)).join('、') + '</td></tr>' +
+      '</tbody></table>' +
+      '<table class="verify"><thead><tr><th>用这块原料打一把剑</th><th>点数</th><th>刚出炉伤害</th><th>喂到九级伤害</th></tr></thead><tbody>' +
+      F.mats.filter((m, i, a) => a.findIndex((x) => x.name === m.name) === i).slice(0, 8).map((m) => {
+        const p = pointOf(m, F.types.find((t) => t.key === '剑'));
+        return '<tr><td>' + esc(m.name) + '</td><td class="n">' + p + '</td><td class="n">' + dmgOf(p) + '</td><td class="n">' +
+          Math.floor(25000 * (p / 2) / 25000 + p / 2) + '</td></tr>';
+      }).join('') + '</tbody></table>');
+
+    h += section('开光：让这件东西能存下来、能召唤',
+      '<p class="muted">干将交货时会提一句「只有开光后的装备才可以保存并召唤(summon)，隔壁的张天师提供开光服务」。</p>' +
+      '<table class="verify"><tbody>' +
+      '<tr><td class="n">谁做</td><td><code>d/item/npc/zhang.c</code>（张天师），收 ' + F.zhang.feeText + '</td></tr>' +
+      '<tr><td class="n">条件</td><td>是打造出来的（<code>is_item_make()</code>）、主人是你、并且等级还是一级（<code>weapon_level() == 1</code>）；开过的不再开</td></tr>' +
+      '<tr><td class="n">效果</td><td>把东西记进 <code>can_summon/&lt;id&gt;</code>，之后能保存、能 <code>summon</code> 召回</td></tr>' +
+      '<tr><td class="n">现状</td><td><b>' + (F.zhang.placed ? '张天师在游戏里能遇到' : '整个 mudlib 没有任何房间放张天师') + '</b>' +
+        (F.zhang.placed ? '' : '——文件在、服务写得完整，但没有一个房间 clone 他，所以现在打出来的兵器都是「未开光」，只能用和强化，想保存召唤得等有人把这个 NPC 摆出来') + '</td></tr>' +
+      '</tbody></table>');
+
+    h += section('做完之后',
+      '<div class="muted">' +
+      '<p>· 想往上堆：先自己打怪或喂金砂把等级喂上去，再按 <a href="#/gem">宝石与神器</a> 的圣化 → 浸入 → 镶嵌走，最后能镶一颗宝石；摘下来时宝石会碎。</p>' +
+      '<p>· 不想要了：找干将 <code>discard</code> 销毁，文件也会一起清掉。</p>' +
+      '<p>· 打坏了：生成档案失败会写「无法生成档案，请通知巫师处理。」，这时东西不会给你。</p>' +
+      '</div>');
+
+    h += section('源码里对不上的地方',
+      '<table class="verify"><thead><tr><th>现象</th><th>说明</th></tr></thead><tbody>' +
+      '<tr><td>同名原料点数差一倍</td><td><code>d/beijing/npc/obj/stone.c</code> 的补天石是 200 点，<code>d/item/obj/butian.c</code> 只有 100 点；<code>stone2.c</code> 的冰蚕丝 250 点，<code>tiancs.c</code> 只有 100 点。挖到哪种看你运气</td></tr>' +
+      '<tr><td>缠魂丝只能挖</td><td>35 点、丝质，商城没有卖，五个档次里都只有 1000 权重</td></tr>' +
+      '<tr><td>帮工只有一次</td><td><code>can_help</code> 用完就删，靠重进房间也刷不回来</td></tr>' +
+      '<tr><td>张天师没人摆</td><td>开光代码完整，但没有任何房间放这个 NPC，等于开光入口丢了</td></tr>' +
+      '</tbody></table>');
+
+    h += '<p class="muted">出处：<code>adm/npc/moye.c</code>（报价、类型表、30 秒退料）、<code>adm/npc/ganjiang.c</code>（生成道具文件、命名规则、帮工、开光提示）、<code>cmds/std/search.c</code>（挖矿档位）、<code>feature/itemmake.c</code>（等级与伤害/防御公式）、<code>d/item/npc/zhang.c</code>（开光）。</p>';
+    return h;
+  }
+
   // ---------- 指令手册：188 条玩家命令，用法从源码 @HELP 里抄 ----------
   function cmdPage(k) {
     const C = D.cmd || [];
@@ -2114,7 +2249,8 @@
       en.bands.map((b) => '<tr><td class="n">' + b.power + '</td><td class="n">' + (b.needLevel || '不限') + '</td><td class="n">' + b.from + ' ~ ' + (b.from + b.span - 1) + '</td></tr>').join('') +
       '</tbody></table>' +
       '<p class="muted">兵器等级是把 <code>owner</code> 里所有人贡献的经验加起来除以 100 得来的（<code>feature/itemmake.c</code>），到 ' +
-      '5 万就 3 级、10 万 4 级、30 万 5 级、100 万 7 级、200 万 9 级。所以「上帝之眼」得先把兵器喂到 9 级。</p>');
+      (G.tiers || []).slice(1).map((t) => (t.sum / 10000) + ' 万 ' + t.lv + ' 级').join('、') +
+      '。所以「上帝之眼」得先把兵器喂到 9 级。</p>');
 
     // ---- 镶上之后 ----
     h += section('镶上之后：每一下都带魔法伤害', '<table class="verify"><tbody>' +
@@ -2137,8 +2273,8 @@
       '<tr><td class="n">材料</td><td>金砂（<code>' + G.enhance.jinsha.join('</code> / <code>') + '</code>，元宝 10 一颗，每颗 <code>item_exp ' + w(G.enhance.exp) + '</code>）</td></tr>' +
       '<tr><td class="n">命令</td><td><code>enhance &lt;金砂id&gt; with &lt;兵器id&gt;</code></td></tr>' +
       '<tr><td class="n">上限</td><td>兵器等级到 <b>' + G.enhance.cap + '</b> 就不让强化了；一件兵器最多记 ' + G.enhance.ownerCap + ' 个人的贡献，满了会踢掉贡献最低的那个</td></tr>' +
-      '<tr><td class="n">只算金砂</td><td>' + [2, 3, 4, 5, 6, 7, 8].map((lv) => lv + ' 级 ' + w(Math.ceil([0, 5000, 50000, 100000, 300000, 600000, 1000000, 1500000][lv - 1] / G.enhance.exp)) + ' 颗').join('　') + '</td></tr>' +
-      '<tr><td class="n">8 级以后</td><td>强化到 8 级就不给用了，<b>9 级只能靠自己打怪</b>攒 <code>owner</code>（要 200 万，差不多 800 颗金砂的量）</td></tr>' +
+      '<tr><td class="n">只算金砂</td><td>' + (G.tiers || []).slice(1, 8).map((t) => t.lv + ' 级 ' + w(Math.ceil(t.sum / G.enhance.exp)) + ' 颗').join('　') + '</td></tr>' +
+      '<tr><td class="n">8 级以后</td><td>强化到 8 级就不给用了，<b>9 级只能靠自己打怪</b>攒 <code>owner</code>（要 ' + (((G.tiers || [])[8] || {}).sum || 0).toLocaleString('en-US') + '，差不多 1000 颗金砂的量）</td></tr>' +
       '</tbody></table><p class="muted">出处：<code>adm/daemons/itemd.c:678 do_enhance</code>、<code>feature/itemmake.c</code>。' +
       '亲手打的怪也会给 <code>owner</code> 加分（<code>killer_reward</code>），所以上表的金砂数是「只靠买金砂」的最贵算法。</p>');
 
@@ -3321,7 +3457,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd'];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge'];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -4206,8 +4342,8 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
@@ -4216,7 +4352,7 @@
     { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['meridian', '经脉'], ['gear', '装备'], ['slot', '装备对比'], ['gem', '宝石'], ['make', '配药']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给'], ['trade', '买卖']] },
     { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['fuben', '副本'], ['stats', '统计']] },
-    { label: '资料', items: [['start', '新手指引'], ['rules', '规则'], ['verify', '实测'], ['help', '帮助'], ['cmd', '指令'], ['about', '关于']] },
+    { label: '资料', items: [['start', '新手指引'], ['rules', '规则'], ['verify', '实测'], ['help', '帮助'], ['cmd', '指令'], ['forge', '铸造'], ['about', '关于']] },
   ];
   let TABS_CUR = '';
   const TAB_OF = { skill: 'skills', fam: 'fams', npc: 'npcs', item: 'items', room: 'rooms', region: 'rooms' };
@@ -4284,6 +4420,7 @@
       case 'trade': html = tradePage(); break;
       case 'gem': html = gemPage(); break;
       case 'cmd': html = cmdPage(key); break;
+      case 'forge': html = forgePage(); break;
       case 'jj': html = jjPage(); break;
       case 'tree': html = key ? treePage(key) : treeIndex(); break;
       case 'quest': html = questPage(); break;
