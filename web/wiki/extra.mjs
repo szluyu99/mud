@@ -1513,3 +1513,24 @@ export function marryTable(mudlibDir) {
     files: { engage: '/cmds/usr/engage.c', divorce: '/cmds/usr/divorce.c' },
   };
 }
+
+// 称号与外号：自定义称号要多少钱、能写多长、绰号有哪几种颜色。
+export function titleTable(mudlibDir) {
+  const t = rd(path.join(mudlibDir, 'cmds/usr/title.c'));
+  const nk = rd(path.join(mudlibDir, 'cmds/usr/nick.c'));
+  const num = (src, re, d) => { const m = re.exec(src); return m ? Number(m[1]) : d; };
+  const colors = [];
+  const re = /replace_string\(arg,\s*"\$([A-Z]+)\$",\s*([A-Z]+)\)/g;
+  let m;
+  const CN = { BLK: '黑色', RED: '红色', GRN: '绿色', YEL: '土黄色', BLU: '深蓝色', MAG: '浅紫色', CYN: '蓝绿色', WHT: '浅灰色', HIR: '亮红色', HIG: '亮绿色', HIY: '黄色', HIB: '蓝色', HIM: '粉红色', HIC: '天青色', HIW: '白色', NOR: '恢复正常' };
+  while ((m = re.exec(nk))) if (!colors.some((c) => c.key === m[1])) colors.push({ key: m[1], cn: CN[m[1]] || m[1] });
+  return {
+    fee: num(t, /query\("balance"\)\s*<\s*(\d+)/, 3000000),
+    feeGold: num(t, /缴纳(\S+?)两黄金/, 0) || 300,
+    freeMinutes: Math.round(num(t, /time\(\)\s*-\s*me->query_temp\("last\/set_title"\)\s*>\s*(\d+)/, 3600) / 60),
+    titleMax: num(t, /strlen\(filter_color\(arg\)\)\s*>\s*(\d+)/, 30),
+    nickMax: num(nk, /strlen\(filter_color\(arg\)\)\s*>\s*(\d+)/, 10),
+    colors,
+    files: { title: '/cmds/usr/title.c', nick: '/cmds/usr/nick.c' },
+  };
+}

@@ -929,6 +929,21 @@ async function zjmudExtras(page, ctx) {
     await ctxM.close();
   }
 
+  // 称号与外号
+  {
+    const ctxTi = await phone(), pgt = await ctxTi.newPage();
+    const tiErr = [];
+    pgt.on('pageerror', (e) => tiErr.push(e.message));
+    await pgt.goto(BASE + 'wiki/?g=zjmud#/title', { waitUntil: 'domcontentloaded' });
+    const tiOk = await until(pgt, () => /称号与外号/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const tiTxt = await pgt.evaluate(() => document.querySelector('main')?.innerText || '');
+    check('zjmud: wiki 称号页写清价格、字数与确认两次',
+      tiOk && /300 两黄金/.test(tiTxt) && /3,000,000 文/.test(tiTxt) && /60 分钟/.test(tiTxt) && /30 个可见字/.test(tiTxt) && /再打一次同样的命令/.test(tiTxt) && !tiErr.length, tiErr[0] || '');
+    check('zjmud: wiki 称号页写清绰号与颜色代码',
+      /nick none/.test(tiTxt) && /10 个可见字/.test(tiTxt) && /\$HIY\$/.test(tiTxt) && /不显示绰号/.test(tiTxt), '');
+    await ctxTi.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

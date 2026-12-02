@@ -2378,6 +2378,32 @@
   }
 
   // ---------- 缺口说明：哪些东西源码里就查不到，为什么 ----------
+  function titlePage() {
+    const W = D.title;
+    if (! W) return notFound();
+    const gold = Math.round(W.fee / 10000);
+    const colors = (W.colors || []).filter((c) => c.key !== 'NOR').map((c) => '<tr><td><code>$' + c.key + '$</code></td><td>' + esc(c.cn) + '</td></tr>').join('');
+    return '<h2>称号与外号</h2><div class="muted">名字前后能出现的字一共三样：系统按你的正气和等级给的名号（见<a href="#/rank">名号</a>）、自己花钱设的<b>江湖称号</b>、以及几乎不用花钱的<b>绰号</b>。它们显示的地方不一样。</div>' +
+      section('显示成什么样', '<p>别人 <code>look</code> 你时，你会被念成 <code>【剑客】「小李飞刀」李青云(lqc)</code>——最前面是称号，引号里是绰号，最后是名字和 id。</p>' +
+        '<p><code>who</code> 列表里只显示<b>称号 + 名字 + id</b>，不显示绰号。两样都没设，就只剩名字和 id。</p>') +
+      section('江湖称号：花钱自己设', '<table class="verify"><thead><tr><th>项目</th><th>数值</th></tr></thead><tbody>' +
+        '<tr><td>手续费</td><td>' + gold + ' 两黄金（' + Number(W.fee).toLocaleString('en-US') + ' 文，直接从<b>钱庄存款</b>扣）</td></tr>' +
+        '<tr><td>确认</td><td>第一次只提示要收钱，<b>再打一次同样的命令</b>才真的扣</td></tr>' +
+        '<tr><td>能写多长</td><td>' + W.titleMax + ' 个可见字（颜色代码也算在 100 字节里）</td></tr>' +
+        '<tr><td>改一次能管多久</td><td>交一次钱，之后 ' + W.freeMinutes + ' 分钟内随便改不再收费</td></tr>' +
+        '<tr><td>命令</td><td><code>title &lt;称号&gt;</code>；不打参数就显示现在的称号</td></tr>' +
+        '</tbody></table><p class="muted">称号可以用颜色代码（见下表）。存款不够时提示「你钱庄的存款不够」。</p>') +
+      section('绰号：免费，但要短', '<table class="verify"><thead><tr><th>项目</th><th>数值</th></tr></thead><tbody>' +
+        '<tr><td>能写多长</td><td>' + W.nickMax + ' 个可见字（颜色代码不算长度，但整串最多 80 字节）</td></tr>' +
+        '<tr><td>费用</td><td>不要钱</td></tr>' +
+        '<tr><td>命令</td><td><code>nick &lt;绰号&gt;</code>；<code>nick none</code> 取消</td></tr>' +
+        '</tbody></table>') +
+      section('能用的颜色代码', '<table class="verify cols2"><thead><tr><th>代码</th><th>颜色</th></tr></thead><tbody>' + colors + '</tbody></table>' +
+        '<p class="muted">写在称号或绰号里就会被换成对应颜色；<code>$NOR$</code> 恢复默认。系统会在结尾自动补一个恢复色。</p>') +
+      section('巫师那边', '<p class="muted">有权限的人还能用 <code>title -c 称号 [数量]</code> 新建、<code>-d</code> 删除、<code>-g</code> 授予、<code>-r</code> 替换、<code>-s</code> 直接设、<code>-l</code> 列出所有称号。普通玩家只能设自己的那一个。</p>') +
+      section('出处', '<p class="muted"><code>' + esc(W.files.title) + '</code>（' + gold + ' 两黄金、' + W.freeMinutes + ' 分钟、' + W.titleMax + ' 字上限与巫师命令）、<code>' + esc(W.files.nick) + '</code>（绰号长度与颜色表）、<code>/inherit/char/char.c</code>（称号「绰号」名字的拼接顺序）、<code>/cmds/usr/who.c</code>（列表里只放称号）。</p>');
+  }
+
   function marryPage() {
     const W = D.marry;
     if (! W) return notFound();
@@ -3947,7 +3973,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -4849,8 +4875,8 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
@@ -4936,6 +4962,7 @@
       case 'sale': html = salePage(); break;
       case 'swear': html = swearPage(); break;
       case 'marry': html = marryPage(); break;
+      case 'title': html = titlePage(); break;
       case 'cmp': html = skillComparePage(key); break;
       case 'changes': html = changesPage(); break;
       case 'jj': html = jjPage(); break;
