@@ -1902,6 +1902,79 @@
       '<p><a class="tag" href="#/meridian">看经脉和冲脉规则</a>　用法：<code>beat 经脉名 with ' + esc(p2.name) + '</code></p>';
   }
 
+  // ---------- 帮会 / 同盟 ----------
+  function orgPage() {
+    const o = D.org;
+    if (!o) return '<h2>帮会</h2><p class="muted">这版数据里没解析到帮会。</p>';
+    const rm = (id) => (D.rooms && D.rooms[id]) ? '<a href="#/room/' + enc(id) + '">' + esc(D.rooms[id].name || id) + '</a>' : '<code>' + esc(id) + '</code>';
+    const it = (id) => (D.items && D.items[id]) ? '<a href="#/item/' + enc(id) + '">' + esc(D.items[id].name || id) + '</a>' : '<code>' + esc(id) + '</code>';
+    let h = '<h2>帮会与同盟</h2><div class="muted">帮会是能玩的；<b>同盟（结义）在源码里根本没做完</b>——下面把两边都写清楚，包括哪些命令现在按不出来。</div>';
+
+    h += section('建一个帮会', '<table class="verify"><tbody>' +
+      '<tr><td class="n">去哪</td><td>' + rm(o.create.room) + '（扬州广场西北），玩家流程是 <code>banghui create</code></td></tr>' +
+      '<tr><td class="n">花多少</td><td><b>' + o.create.yuanbao + ' 元宝</b>，从发起人身上扣</td></tr>' +
+      '<tr><td class="n">几个人</td><td>至少 <b>' + o.create.team + ' 人</b>组队，而且队友必须都在同一个房间、都还没帮会，只有队长能按下确认</td></tr>' +
+      '<tr><td class="n">名字</td><td>' + o.create.nameMax + ' 个字以内，还要过名字合法性检查</td></tr>' +
+      '<tr><td class="n">结果</td><td>同行的人都挂上「元老」，发起人是「帮主」，频道播一句「歃血为盟」</td></tr>' +
+      '</tbody></table>');
+
+    h += section('职位和权限', '<table class="verify"><thead><tr><th>职位</th><th>能做什么</th></tr></thead><tbody>' +
+      '<tr><td><b>帮主</b></td><td>审批入帮、踢人、任命、改公告、发起帮战、解散（成员只剩自己时才行）</td></tr>' +
+      '<tr><td><b>副帮主</b></td><td>审批入帮、踢人、发起帮战</td></tr>' +
+      '<tr><td><b>元老</b></td><td>建帮时一起组队的人自动拿到；也能审批入帮</td></tr>' +
+      '<tr><td><b>长老</b></td><td>帮主任命出来的称谓；副帮主有人数上限，满了会退成长老</td></tr>' +
+      '<tr><td><b>帮众</b></td><td>申请入帮、看信息、自己脱离（<code>banghui quit</code> 要按两次确认）</td></tr>' +
+      '</tbody></table>');
+
+    h += section('等级怎么算', '<p>' + esc(o.level.formula) + '。源码里是 <code>update_blv()</code> 按帮会经验自动算。</p>' +
+      '<table><thead><tr><th class="n">等级</th><th class="n">要多少帮会经验</th><th>这一级的兑换清单</th></tr></thead><tbody>' +
+      o.level.thresh.map((t) => '<tr><td class="n">' + t.level + '</td><td class="n">' + t.exp.toLocaleString() + '</td><td>' +
+        (o.shop[t.level] ? o.shop[t.level].length + ' 件（见下表）' : '—') + '</td></tr>').join('') +
+      '</tbody></table>');
+
+    const lvs = Object.keys(o.shop).map(Number).sort((a, b) => a - b);
+    if (lvs.length) {
+      const flat = lvs.reduce((a, lv) => a.concat(o.shop[lv]), []);
+      const gone = flat.filter((x) => !x.exists).length;
+      h += section('贡献度能换什么（按帮会等级解锁）',
+        '<p class="muted">清单从源码 <code>lista/listb/listc/listd</code> 四张表读出来，一共 ' + flat.length + ' 件。' +
+        '<b>但兑换命令 <code>banghui dhlist</code> 现在被整段注释掉了</b>；而且这 ' + flat.length + ' 件里有 <b>' + gone + ' 件的物品文件在 mudlib 里已经不存在</b>' +
+        '（<code>new()</code> 会直接失败），只剩 ' + (flat.length - gone) + ' 件还在。两重原因叠在一起，这条路现在是死的。</p>' +
+        '<table class="verify"><thead><tr><th class="n">帮会等级</th><th>物品</th><th class="n">贡献度</th><th>现在能换吗</th></tr></thead><tbody>' +
+        lvs.map((lv) => o.shop[lv].map((x, i) => '<tr>' + (i === 0 ? '<td class="n" rowspan="' + o.shop[lv].length + '">' + lv + ' 级</td>' : '') +
+          '<td>' + (x.name ? (x.exists ? it(x.id) : esc(x.name)) : '<code>' + esc(x.id.split('/').pop()) + '</code>') +
+          (x.name && x.exists ? '' : ' <span class="muted">' + esc(x.id) + '</span>') + '</td>' +
+          '<td class="n">' + x.pt + '</td><td>' + (x.exists ? '<span class="muted">文件还在，但命令关着</span>' : '<span class="muted">文件已不存在</span>') + '</td></tr>').join('')).join('') + '</tbody></table>');
+    }
+
+    h += section('帮战', '<table class="verify"><tbody>' +
+      '<tr><td class="n">谁能发起</td><td>帮主或副帮主，命令 <code>banghui attack &lt;对方帮会&gt;</code></td></tr>' +
+      '<tr><td class="n">条件</td><td>对方<b>必须已经有驻地</b>，自家帮会储备要 ≥ <b>' + o.war.chubei.toLocaleString() + '</b></td></tr>' +
+      '<tr><td class="n">结果</td><td>把自家帮会名记进对方的「被打」名单，等对方接</td></tr>' +
+      '</tbody></table>');
+
+    if (o.deadCmds && o.deadCmds.length) {
+      const uniq = [...new Set(o.deadCmds)];
+      h += section('这些命令源码里被注释掉了（按不出来）', '<p><code>banghui</code> 有整段命令被 <code>/* */</code> 关掉了，' +
+        '按下去没有反应也不报错，很容易以为是自己打错：</p><p>' +
+        uniq.map((c) => '<code>banghui ' + esc(c) + '</code>').join('　') + '</p>' +
+        '<p class="muted">其中「捐献（gx）」原本是拿钱庄存款换贡献度和帮会经验，关了以后帮会经验没有正常来源，等级也就停在 1 级。</p>');
+    }
+
+    h += section('同盟（结义）为什么玩不了', '<table class="verify"><tbody>' +
+      '<tr><td class="n">命令</td><td><code>team swear &lt;名字&gt;</code>，在队伍里发起，全队同意后结盟</td></tr>' +
+      '<tr><td class="n">门槛</td><td>经验 ≥ ' + (o.league.exp || '10000') + '、名字 ≤ ' + (o.league.nameMax || '10') + ' 字、队长发起</td></tr>' +
+      '<tr><td class="n">实际</td><td>命令第一行就是 <code>if (!wizardp(me)) return "稍后开放！！！"</code>——' +
+        (o.league.wizardOnly ? '<b>普通玩家直接被挡</b>' : '') + '；它要求的房间 <code>' + esc(o.league.room) + '</code> ' +
+        (o.league.roomExists ? '存在' : '<b>在源码里根本不存在</b>') + '</td></tr>' +
+      '<tr><td class="n">做了一半的东西</td><td>声望上限 ' + (+(o.league.fameCap || 0)).toLocaleString() + '、仇人上限 ' + (o.league.hatredCap || '100') +
+        ' 人、逐日声望快照、背叛一次扣 10% 声望——逻辑都写了，就是没有入口</td></tr>' +
+      '</tbody></table><p class="muted">结论：想组固定队只能用 <code>team</code> 和好友，同盟这一层别指望。</p>');
+
+    h += '<p class="muted">数据来源：<code>cmds/usr/banghui.c</code>、<code>adm/daemons/banghuid.c</code>、<code>adm/daemons/leagued.c</code>、<code>cmds/std/team/swear.c</code>。</p>';
+    return h;
+  }
+
   // ---------- 奇经八脉：一条一条冲开，每穴加固定属性 ----------
   const MER_SRC = 'adm/daemons/meridiand.c + cmds/skill/beat.c';
   function meridianPage(which) {
@@ -2929,7 +3002,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian'];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org'];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -3814,13 +3887,13 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
     { label: '江湖', items: [['atlas', '全景图'], ['route', '路线规划'], ['place', '哪一带'], ['rooms', '地点'], ['check', '地图纠错'], ['gates', '进不去的地方']] },
-    { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['tree', '师承'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
+    { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['org', '帮会'], ['tree', '师承'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
     { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['meridian', '经脉'], ['gear', '装备'], ['slot', '装备对比'], ['make', '配药']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给']] },
     { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['fuben', '副本'], ['stats', '统计']] },
@@ -3888,6 +3961,7 @@
       case 'make': html = (await ensureHelp(), makePage(page)); break;
       case 'rank': html = rankPage(prm.get('g') || '', prm.get('f') || ''); break;
       case 'meridian': html = meridianPage(key); break;
+      case 'org': html = orgPage(); break;
       case 'jj': html = jjPage(); break;
       case 'tree': html = key ? treePage(key) : treeIndex(); break;
       case 'quest': html = questPage(); break;

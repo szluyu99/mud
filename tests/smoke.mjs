@@ -551,6 +551,21 @@ async function zjmudExtras(page, ctx) {
     await ctx5.close();
   }
 
+  // 帮会：建帮条件、等级公式、兑换清单（含源码里注释掉/文件已删的实情）
+  {
+    const ctxO = await phone(), po = await ctxO.newPage();
+    const oErr = [];
+    po.on('pageerror', (e) => oErr.push(e.message));
+    await po.goto(BASE + 'wiki/?g=zjmud#/org', { waitUntil: 'domcontentloaded' });
+    const oOk = await until(po, () => /帮会与同盟/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const oTxt = await po.evaluate(() => document.querySelector('main')?.innerText || '');
+    check('zjmud: wiki 帮会页给出建帮条件与等级公式',
+      oOk && /200 元宝/.test(oTxt) && /立方根/.test(oTxt) && /1,250,000/.test(oTxt) && /稍后开放/.test(oTxt) && !oErr.length, oErr[0] || '');
+    check('zjmud: wiki 帮会页点明被注释掉的命令与失效物资',
+      /banghui gx/.test(oTxt) && /公告|注释掉/.test(oTxt) && /文件已不存在/.test(oTxt) && /24/.test(oTxt), '');
+    await ctxO.close();
+  }
+
   // 经脉：8 条 174 穴，每穴加成的数字要和源码算式对得上
   {
     const ctxM = await phone(), pm = await ctxM.newPage();

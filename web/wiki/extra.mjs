@@ -672,3 +672,78 @@ export function meridianTable(mudlibDir) {
   pills.sort((a, b) => a.lvl - b.lvl || a.id.localeCompare(b.id));
   return { mais, req, rate, pills, allFull: allFull ? { neili: +allFull[1], ap: +allFull[2] } : null, total: mais.reduce((n, m) => n + m.count, 0) };
 }
+
+
+// 从物品源码里抠出中文名：set_name(HIY "冲脉丹[极品]" NOR, ({ "chongmai dan4" }))
+function itemFileName(mudlibDir, id) {
+  const f = path.join(mudlibDir, id.replace(/^\//, '') + '.c');
+  const t = rd(f);
+  if (!t) return '';
+  const m = /set_name\(([\s\S]{0,200}?)\)\s*;/.exec(t);
+  if (!m) return '';
+  // 取第一个中文串，跳过颜色宏
+  const c = /"([^"]*[\u4e00-\u9fff][^"]*)"/.exec(m[1]);
+  return c ? c[1] : '';
+}
+
+// ---------- 帮会 / 同盟（cmds/usr/banghui.c + adm/daemons/banghuid.c + leagued.c） ----------
+// 帮会是真的能玩的，同盟是半成品（命令里写着「稍后开放」，而且要求的房间根本不存在）。
+// 源码里有两段被 /* */ 注释掉的命令（捐献、贡献兑换、升级），玩家现在按不出来——这也要写清楚。
+export function orgTable(mudlibDir) {
+  const src = rd(path.join(mudlibDir, 'cmds/usr/banghui.c')) || '';
+  const dao = rd(path.join(mudlibDir, 'adm/daemons/banghuid.c')) || '';
+  const swear = rd(path.join(mudlibDir, 'cmds/std/team/swear.c')) || '';
+  const league = rd(path.join(mudlibDir, 'adm/daemons/leagued.c')) || '';
+  // 被注释掉的代码块区间：块内的命令玩家按不出来
+  const deadCmds = [];
+  for (const m of src.matchAll(/\/\*([\s\S]*?)\*\//g)) {
+    const body = m[1];
+    // 只认「命令分派」的那两种写法，别把字符串常量当成命令
+    for (const c of body.matchAll(/arg\s*==\s*"([a-z]+)"/g)) deadCmds.push(c[1]);
+    for (const c of body.matchAll(/sscanf\(arg,\s*"([a-z]+)/g)) deadCmds.push(c[1]);
+  }
+  const num = (re, def) => { const m = re.exec(src); return m ? +m[1] : def; };
+  return {
+    // 建帮：聚义厅、200 元宝、至少两人组队、队长确认、名字 10 字以内
+    create: {
+      room: (/"([^"]+)"\s*\)\s*;/.exec(/base_name\(env\)!=\s*"([^"]+)"/.exec(src) || []) || [])[1] || '/d/city/banghui',
+      yuanbao: num(/me->query\("yuanbao"\)<\s*(\d+)/, 200),
+      team: num(/sizeof\(t\)<\s*(\d+)/, 2),
+      nameMax: 10,
+    },
+    // 等级：update_blv 里 level = (exp/10000)^(1/3) + 1，封顶 6
+    level: {
+      cap: num(/query_banghui\(name\+"\/level"\)>=\s*(\d+)/, 6),
+      formula: '等级 = 取整(（帮会经验 ÷ 10000）的立方根) + 1，最高 6 级',
+      expDriven: /update_blv/.test(dao),
+      thresh: [1, 2, 3, 4, 5, 6].map((n) => ({ level: n, exp: Math.pow(n - 1, 3) * 10000 })),
+    },
+    // 贡献度兑换清单（源码 lista/listb/listc/listd 四张表，按帮会等级解锁）
+    shop: (() => {
+      const out = {};
+      for (const m of src.matchAll(/mapping\s+list([a-d])\s*=\s*\(\[\s*\/\/(\d)级帮([\s\S]*?)\]\);/g)) {
+        const lv = +m[2];
+        out[lv] = [...m[3].matchAll(/"([^"]+)"\s*:\s*(\d+)/g)].map((x) => ({
+          id: x[1], pt: +x[2],
+          name: itemFileName(mudlibDir, x[1]),
+          // 兑换表里不少路径在 mudlib 里已经不存在了，new() 会失败——这个也要标出来
+          exists: !!rd(path.join(mudlibDir, x[1].replace(/^\//, '') + '.c')),
+        }));
+      }
+      return out;
+    })(),
+    war: { chubei: num(/query_banghui\(short\+"\/chubei"\)<\s*(\d+)/, 10000), needTargetZhuDi: /对方连驻地都没有/.test(src) },
+    ranks: ['帮主', '副帮主', '元老', '长老', '帮众'],
+    deadCmds,
+    // 同盟/结义：wizard-only + 房间不存在
+    league: {
+      wizardOnly: /if \(!wizardp\(me\)\)/.test(swear),
+      room: (/base_name\(environment\(me\)\)!=\s*"([^"]+)"/.exec(swear) || [])[1] || '',
+      roomExists: (() => { const r = (/base_name\(environment\(me\)\)!=\s*"([^"]+)"/.exec(swear) || [])[1]; return r ? !!rd(path.join(mudlibDir, r.slice(1) + '.c')) : false; })(),
+      exp: (/combat_exp"\)\s*<\s*(\d+)/.exec(swear) || [])[1] || '',
+      fameCap: (/MAX_LEAGUE_FAME\s+(\d+)/.exec(league) || [])[1] || '',
+      hatredCap: (/MAX_HATRED_PERSON\s+(\d+)/.exec(league) || [])[1] || '',
+      nameMax: (/strlen\(pure_name\)\s*>\s*(\d+)/.exec(swear) || [])[1] || '',
+    },
+  };
+}
