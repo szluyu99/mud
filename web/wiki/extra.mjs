@@ -1861,3 +1861,48 @@ export function pkTable(mudlibDir) {
     files: { daemon: '/adm/daemons/pkd.c', npc: '/d/pk/npc/wu.c', entry: '/d/pk/entry.c' },
   };
 }
+
+// 师门任务：怎么领、多长时间、奖励怎么按连续次数和难度加码。
+export function shimenTable(mudlibDir) {
+  const src = rd(path.join(mudlibDir, 'adm/daemons/questd.c'));
+  const qcmd = rd(path.join(mudlibDir, 'cmds/usr/quest.c'));
+  const num = (re, d) => Number((src.match(re) || [])[1] || d);
+  const mudDay = num(/#define\s+ONE_DAY\s+\(?\s*86400\s*\/\s*(\d+)/, 365);
+  const realPerMudDay = 86400 / mudDay;
+  return {
+    once: { mudDay, realPerMudDay },
+    gates: {
+      letterMax: num(/if\s*\(exp\s*<\s*(\d+)\)/, 30000),
+      noQuestMax: num(/else\s*if\s*\(exp\s*<\s*(\d+)\)/, 50000),
+      minScore: num(/query\("score"\)\s*<\s*(\d+)\)/, 2000),
+      minWeiwang: num(/query\("weiwang"\)\s*<\s*(\d+)\)/, 20),
+      weeklyCap: num(/query\("shimen\/today"\)\s*>=\s*(\d+)/, 3500),
+      maxLevel: num(/#define\s+MAX_QUEST_LEVEL\s+(\d+)/, 3),
+    },
+    limits: {
+      mudDays: 4,
+      westMudDays: 8,
+      multiply: 15 / 6,
+      expDiv: 110,
+    },
+    base: { exp: 10, expRand: 5, pot: 5, potRand: 3, weiwang: 2, weiwangRand: 3, weiwangDiv: 2, score: 2, scoreRand: 3, scoreDiv: 2 },
+    tiers: [
+      { at: 10, exp: 45, pot: 25, weiwang: 1, score: 1, mar: 0 },
+      { at: 100, exp: 70, pot: 30, weiwang: 3, score: 2, mar: 0 },
+      { at: 200, exp: 80, pot: 40, weiwang: 5, score: 3, mar: 20 },
+      { at: 500, exp: 90, pot: 50, weiwang: 10, score: 10, mar: 40 },
+    ],
+    levels: [
+      { level: 0, exp: 0.5, pot: 0.5, weiwang: 1 / 3, score: 0.25, note: '容易，奖励减半，威望除以三，阅历除以四' },
+      { level: 1, exp: 1, pot: 1, weiwang: 1, score: 1, note: '正常' },
+      { level: 2, exp: 1.25, pot: 1.25, weiwang: 1.25, score: 1.25, note: '加四分之一' },
+      { level: 3, exp: 1.5, pot: 1.5, weiwang: 1.5, score: 1.5, note: '加一半' },
+    ],
+    over: { exp: 2, pot: 3, weiwang: 4, score: 4 },
+    assistDiv: 2,
+    escapeBoost: 0.5,
+    special: { every: 50, at: 1000, item: '/clone/vip/dan_jiuzhuan' },
+    cmd: { file: '/cmds/usr/quest.c', cancelNeedsMasterHere: /present\(master/.test(qcmd) },
+    files: { daemon: '/adm/daemons/questd.c', cmd: '/cmds/usr/quest.c' },
+  };
+}

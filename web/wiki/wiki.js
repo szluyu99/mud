@@ -2449,6 +2449,43 @@
       section('出处', '<p class="muted"><code>' + esc(F.files.combat) + '</code>（躲闪/招架/伤害/经验奖励、PVP ' + F.pvpDamage + '%）、<code>' + esc(F.files.damage) + '</code>（死亡、尸体、鬼魂与 ' + F.dieProtect + ' 小时保护）、<code>' + esc(F.files.attribute) + '</code>（臂力/身法进到攻击与防御）。</p>');
   }
 
+  function shimenPage() {
+    const S = D.shimen;
+    if (! S) return notFound();
+    const n = (x) => Number(x).toLocaleString('en-US');
+    const secs = (days) => {
+      const t = Math.round(days * S.once.realPerMudDay);
+      return Math.floor(t / 60) + ' 分 ' + (t % 60) + ' 秒';
+    };
+    const tierRows = S.tiers.map((t) => '<tr><td class="n">' + n(t.at) + ' 次以上</td><td class="n">+' + t.exp + '</td><td class="n">+' + t.pot + '</td><td class="n">+' + t.weiwang + '</td><td class="n">+' + t.score + '</td><td class="n">' + (t.mar ? '+' + t.mar : '—') + '</td></tr>').join('');
+    const lvRows = S.levels.map((l) => '<tr><td class="n">第 ' + l.level + ' 档</td><td>' + esc(l.note) + '</td><td class="n">×' + l.exp + '</td></tr>').join('');
+    const expScale = (S.limits.multiply * 100 / S.limits.expDiv).toFixed(2);
+    return '<h2>师门任务</h2><div class="muted">拜了师以后，师父会给你派活：要么送一封信，要么去杀一个人。活儿有小有大，交差越快、连着做得越多，给的东西越多。这是前期除了打坐之外最主要的经验来源。</div>' +
+      section('怎么领、怎么交', '<ul class="plainlist">' +
+        '<li>走到自己师父面前，输入 <code>quest &lt;师父的 id&gt;</code> 领任务；交差也是同一个命令。</li>' +
+        '<li>送信：把信交给指定的收信人，拿到回执，再回来交给师父。</li>' +
+        '<li>追杀：把指定那个人打倒（源码里还留了个 <code>auto_kill_quest_npc</code> 开关，装着目标走进同一个房间会自动动手）。</li>' +
+        '<li>不想要了可以 <code>quest cancel</code>，但师父必须站在你面前——跑远了取消不了。</li>' +
+        '</ul>') +
+      section('派什么活', '<table class="verify"><thead><tr><th>你的经验</th><th>师父给什么</th></tr></thead><tbody>' +
+        '<tr><td class="n">不到 ' + n(S.gates.letterMax) + '</td><td>只让送信：收信人随机在 大理 / 关外 / 星宿海 / 天山 / 终南山 / 西域 一带，而且自己会乱走几步，得按名字去找。</td></tr>' +
+        '<tr><td class="n">' + n(S.gates.letterMax) + ' – ' + n(S.gates.noQuestMax) + '</td><td><b>不给活</b>：师父会说送信委屈了你、闯江湖又不放心，让你先练到五万经验。</td></tr>' +
+        '<tr><td class="n">' + n(S.gates.noQuestMax) + ' 以上</td><td>开始派追杀，但要先满足：已经出师（历练过）、江湖阅历 ≥' + n(S.gates.minScore) + '、威望 ≥' + n(S.gates.minWeiwang) + '，而且正邪立场跟师父对得上（好人不去坏人门下，反之亦然）。</td></tr>' +
+        '</tbody></table><p>追杀的对手分 ' + (S.gates.maxLevel + 1) + ' 档难度，档位跟着你上一次的完成情况往上爬；另有约一成的机会目标听到风声跑掉，会告诉你一个新地方，得自己去找。</p>') +
+      section('多长时间', '<p>师父给的是<b>游戏里的天数</b>：一般 ' + S.limits.mudDays + ' 天，目标在西域时 ' + S.limits.westMudDays + ' 天。这个世界的日子过得很快（1 个游戏日 ≈ ' + Math.round(S.once.realPerMudDay) + ' 秒），换算过来就是：</p>' +
+        '<table class="verify"><tbody>' +
+        '<tr><td>普通地点</td><td class="n">' + S.limits.mudDays + ' 个游戏日</td><td class="n">约 ' + secs(S.limits.mudDays) + '</td></tr>' +
+        '<tr><td>西域</td><td class="n">' + S.limits.westMudDays + ' 个游戏日</td><td class="n">约 ' + secs(S.limits.westMudDays) + '</td></tr>' +
+        '</tbody></table><p>超时不会白干，但打折很狠：经验 ÷' + S.over.exp + '、潜能 ÷' + S.over.pot + '、威望 ÷' + S.over.weiwang + '、阅历 ÷' + S.over.score + '。</p>') +
+      section('奖励怎么算', '<p>基础是随等级涨的一小笔：经验 <code>10 + random(5) + 等级</code>、潜能 <code>5 + random(3) + 等级</code>、威望和阅历各 <code>2 + random(3) + 等级÷2</code>。然后按三件事加码。</p>' +
+        '<h4>连着做没断，每档往上加</h4><table class="verify"><thead><tr><th>连做</th><th>经验</th><th>潜能</th><th>威望</th><th>阅历</th><th>实战体会</th></tr></thead><tbody>' + tierRows + '</tbody></table>' +
+        '<h4>难度越高给得越多</h4><table class="verify"><thead><tr><th>档位</th><th>说明</th><th>倍数</th></tr></thead><tbody>' + lvRows + '</tbody></table>' +
+        '<p>还有两个小加成：目标带了帮手、或者目标跑掉过一次，每样再多 ' + Math.round(S.escapeBoost * 100) + '% 的经验与潜能。最后师父结算时还会乘一道系数：<b>经验 ×' + expScale + '</b>，潜能、威望、阅历各 ×' + S.limits.multiply + '（源码里那句「在原来 2*percent 的基础上再提高 60%」）。</p>' +
+        '<p>别人帮打的（你是协助者）只拿一半。每 ' + S.special.every + ' 次连续完成还有一次额外奖励，连做 ' + n(S.special.at) + ' 次不失手直接给一颗<a href="#/item/' + encodeURIComponent(S.special.item) + '">九转金丹</a>，连续次数清零重算。</p>') +
+      section('一周能做几次', '<p>师父那边一周最多派 <b>' + n(S.gates.weeklyCap) + '</b> 次；跨周之后计数才清零（按自然周判断，不是按 7 天滚动）。页面上的「连续完成多少次」是另一套计数，失败或间隔太久会断。</p>') +
+      section('出处', '<p class="muted"><code>' + esc(S.files.daemon) + '</code>（派活条件、时限、奖励档位、超时折扣、九转金丹）、<code>' + esc(S.files.cmd) + '</code>（<code>quest</code> 与 <code>quest cancel</code> 的用法）。</p>');
+  }
+
   function pkPage() {
     const P = D.pk;
     if (! P) return notFound();
@@ -4326,7 +4363,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -5228,8 +5265,8 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', pk: '屠人赛', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', pk: '屠人赛', shimen: '师门任务', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
@@ -5237,7 +5274,7 @@
     { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['org', '帮会'], ['tree', '师承'], ['school', '师徒'], ['attr', '属性'], ['mall', '元宝商城'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
     { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['cmp', '武功对比'], ['meridian', '经脉'], ['gear', '装备'], ['slot', '装备对比'], ['gem', '宝石'], ['make', '配药']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给'], ['sale', '黑市寄售'], ['trade', '买卖']] },
-    { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['pk', '屠人赛'], ['auto', '挂机'], ['penalty', '通缉悬赏'], ['fuben', '副本'], ['stats', '统计']] },
+    { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['pk', '屠人赛'], ['shimen', '师门任务'], ['auto', '挂机'], ['penalty', '通缉悬赏'], ['fuben', '副本'], ['stats', '统计']] },
     { label: '资料', items: [['start', '新手指引'], ['rules', '规则'], ['verify', '实测'], ['changes', '版本变化'], ['help', '帮助'], ['cmd', '指令'], ['gap', '缺口说明'], ['about', '关于']] },
   ];
   let TABS_CUR = '';
@@ -5326,6 +5363,7 @@
       case 'attr': html = attrPage(); break;
       case 'mall': html = mallPage(); break;
       case 'pk': html = pkPage(); break;
+      case 'shimen': html = shimenPage(); break;
       case 'cmp': html = skillComparePage(key); break;
       case 'changes': html = changesPage(); break;
       case 'jj': html = jjPage(); break;

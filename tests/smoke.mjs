@@ -1106,6 +1106,22 @@ async function zjmudExtras(page, ctx) {
     await ctxP.close();
   }
 
+  // 师门任务
+  {
+    const ctxS = await phone(), pgs = await ctxS.newPage();
+    const sErr = [];
+    pgs.on('pageerror', (e) => sErr.push(e.message));
+    await pgs.goto(BASE + 'wiki/?g=zjmud#/shimen', { waitUntil: 'domcontentloaded' });
+    const sOk = await until(pgs, () => /师门任务/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const sTxt = await pgs.evaluate(() => document.querySelector('main')?.innerText || '');
+    const sRows = await pgs.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 师门任务页写清派活门槛与时限',
+      sOk && sRows >= 10 && /30,000 – 50,000/.test(sTxt) && /15 分 47 秒/.test(sTxt) && /西域/.test(sTxt) && !sErr.length, sErr[0] || 'rows=' + sRows);
+    check('zjmud: wiki 师门任务页写清连做档位与结算倍数',
+      /×2.27/.test(sTxt) && /九转金丹/.test(sTxt) && /3,500/.test(sTxt) && /÷4/.test(sTxt), '');
+    await ctxS.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);
