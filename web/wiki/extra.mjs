@@ -2708,3 +2708,38 @@ export function natureTable(mudlibDir) {
     files: { daemon: '/adm/daemons/natured.c', table: '/adm/etc/nature/day_phase', weatherDir: '/adm/etc/nature/' },
   };
 }
+
+// 节日礼包（adm/daemons/giftd.c）
+export function giftTable(mudlibDir) {
+  const raw = fs.readFileSync(path.join(mudlibDir, 'adm/daemons/giftd.c'), 'utf8');
+  const src = raw.replace(/\/\*[\s\S]*?\*\//g, '');
+  const gifts = [];
+  for (const m of src.matchAll(/"name"\s*:\s*"([^"]+)"\s*,\s*\n\s*"month"\s*:\s*(\d+)\s*,\s*\n\s*"daymin"\s*:\s*(\d+)\s*,\s*\n\s*"daymax"\s*:\s*(\d+)[\s\S]{0,400}?"items"\s*:\s*\(\{([^}]*)\}\)/g)) {
+    gifts.push({
+      name: m[1], month: Number(m[2]), dayMin: Number(m[3]), dayMax: Number(m[4]),
+      items: [...m[5].matchAll(/"([^"]+)"/g)].map((x) => x[1]),
+    });
+  }
+  const online = /mapping chunjie_online\s*=\s*\(\[([\s\S]*?)\]\);/.exec(src);
+  const o = online ? online[1] : '';
+  const on = (k, d) => { const m = new RegExp('"' + k + '"\\s*:\\s*(\\d+)').exec(o); return m ? Number(m[1]) : d; };
+  const itemsExist = [];
+  for (const g of gifts) for (const it of g.items) {
+    const rel = it.replace(/^\//, '');
+    let has = false;
+    try { has = fs.existsSync(path.join(mudlibDir, rel + '.c')); } catch (e) { has = false; }
+    itemsExist.push({ gift: g.name, id: it, exists: has });
+  }
+  return {
+    gifts,
+    online: {
+      month: on('month', 2), dayMin: on('daymin', 4), dayMax: on('daymax', 10),
+      hourMin: on('hmin', 18), hourMax: on('hmax', 22), yuanbao: on('yuanbao', 200),
+      need: ['force', 'dodge', 'parry'], needLv: 200, wizardSkip: true,
+    },
+    heartbeat: Number((/set_heart_beat\((\d+)\)/.exec(src) || [, 20])[1]),
+    oncePerDay: /holiday\/"\+gift_data\[i\]\["name"\]\+"\/day/.test(raw) || /"holiday\/"\+/.test(raw),
+    itemsExist,
+    files: { daemon: '/adm/daemons/giftd.c' },
+  };
+}

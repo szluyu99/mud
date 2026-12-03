@@ -473,6 +473,7 @@
       c('#/settings', '设置', '43 个 set 开关、alias、nick，以及哪些设了没人读') +
       c('#/exp', '武功升级', '每级要多少熟练度、多少经验才让涨、死一次掉几级') +
       c('#/nature', '天时', '一天只有 4 分钟、十二套天气、正午为什么会生病') +
+      c('#/gift', '节日礼包', '哪几天上线会白拿东西、春节在线抽 200 元宝') +
       c('#/heal', '恢复', '每秒回多少、断水断粮会怎样') +
       c('#/attr', '属性', '面板上的臂力悟性怎么被武功垫高') +
       c('#/school', '师徒', '怎么拜师、判师和被逐出门的代价') +
@@ -3174,6 +3175,43 @@
     return h;
   }
 
+  function giftPage() {
+    const G = D.gift;
+    if (!G) return notFound();
+    const it = (id) => {
+      const e = (D.items && D.items[id]) || null;
+      return e && e.name ? '<a href="#/item/' + enc(id) + '">' + esc(e.name) + '</a>' : '<code>' + esc(id.split('/').pop()) + '</code>';
+    };
+    const span = (g) => (g.dayMin === g.dayMax ? g.month + ' 月 ' + g.dayMin + ' 日' : g.month + ' 月 ' + g.dayMin + '–' + g.dayMax + ' 日');
+    const sorted = G.gifts.slice().sort((a, b) => a.month - b.month || a.dayMin - b.dayMin);
+    let h = '<h2>节日礼包</h2>' +
+      '<p class="muted">游戏按<b>现实日历</b>发节日礼物：到日子上线就自动塞进背包，每个节日每天一次。这一页把日期、礼物和「春节在线抽奖」的规则列清楚。</p>';
+
+    h += section('哪些日子有礼包', '<div class="tw"><table class="verify"><thead><tr><th>节日</th><th class="n">现实日期</th><th>给什么</th></tr></thead><tbody>' +
+      sorted.map((g) => '<tr><td>' + esc(g.name) + '</td><td class="n">' + esc(span(g)) + '</td><td>' + g.items.map(it).join('、') + '</td></tr>').join('') +
+      '</tbody></table></div>' +
+      '<p class="muted">一共 <b>' + sorted.length + '</b> 个节日。礼物是从该节日的清单里<b>随机取一件</b>，清单只有一件时就是它。</p>');
+
+    h += section('怎么发', '<ul class="plainlist">' +
+      '<li>心跳每 <b>' + G.heartbeat + ' 秒</b>检查一次，<b>不需要打命令</b>；节日当天上线就会被塞进背包，同时提示「你获得了一…」。</li>' +
+      '<li>同一个节日、同一天只给一次（存档里记 <code>holiday/节日名/day日期</code>），同一个角色当天不会重复拿。</li>' +
+      '<li>节日过完，这条标记会被清掉——<b>明年还能再领</b>。</li>' +
+      '<li>日期用的是<b>现实时间</b>（<code>localtime</code>），不是游戏里的春夏秋冬（游戏里一天 4 分钟，见 <a href="#/nature">天时</a>）。</li>' +
+      '</ul>' +
+      '<p class="muted">源码里还有一条「春节2（2 月 1–3 日）」被 <code>/* */</code> 注释掉了，所以那几天没有礼包。</p>');
+
+    h += section('春节在线抽奖（在线的才有）', '<table class="verify"><tbody>' +
+      '<tr><td class="n">时间</td><td>' + G.online.month + ' 月 ' + G.online.dayMin + '–' + G.online.dayMax + ' 日，每天 <b>' + G.online.hourMin + ':00–' + G.online.hourMax + ':00</b></td></tr>' +
+      '<tr><td class="n">谁有资格</td><td>在线、活着、非巫师，并且<b>' + G.online.need.join('／') + ' 三项都 ≥ ' + G.online.needLv + ' 级</b></td></tr>' +
+      '<tr><td class="n">给什么</td><td>从合格玩家里随机挑 <b>1 个</b>，加 <b>' + G.online.yuanbao + ' 元宝</b>，全服公告</td></tr>' +
+      '<tr><td class="n">多久一次</td><td><b>每天最多一次</b>：要在 ' + G.online.hourMin + ':00–' + G.online.hourMax + ':00 之间、且服务器时间正好落在整分（<code>localtime</code> 的秒数为 0）时抽；<code>chunjie_flag</code> 出了时段才复位，所以整个活动最多 ' + (G.online.dayMax - G.online.dayMin + 1) + ' 次</td></tr>' +
+      '</tbody></table>' +
+      '<p class="muted">这个抽奖只发元宝、不发文凭，且<b>只看抽奖那一刻在不在线</b>——挂机也有机会，但技能不到 ' + G.online.needLv + ' 级就进不了候选池。因为一天只抽一次，中奖概率大致等于「你在那个整分在线」的概率乘上「被随机挑中」。</p>');
+
+    h += section('出处', '<p class="muted"><code>' + esc(G.files.daemon) + '</code>：<code>gift_data</code>（' + sorted.length + ' 个节日）、<code>chunjie_online</code>（春节在线奖励）、<code>check_gift()</code>（每天一次）、心跳 ' + G.heartbeat + ' 秒。</p>');
+    return h;
+  }
+
   function naturePage() {
     const N = D.nature;
     if (!N) return notFound();
@@ -5434,7 +5472,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings', 'exp', 'nature' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings', 'exp', 'nature', 'gift' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -6426,8 +6464,8 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, league: 1, deep: 1, fame: 1, news: 1, chat: 1, settings: 1, exp: 1, nature: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', league: '结义同盟', deep: '练功之外', fame: '门派声望', news: '新闻', chat: '聊天', settings: '设置', exp: '武功升级', nature: '天时', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, league: 1, deep: 1, fame: 1, news: 1, chat: 1, settings: 1, exp: 1, nature: 1, gift: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', league: '结义同盟', deep: '练功之外', fame: '门派声望', news: '新闻', chat: '聊天', settings: '设置', exp: '武功升级', nature: '天时', gift: '节日礼包', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['chat', '聊天'], ['settings', '设置'], ['ask', '向导'], ['plan', '规划'], ['me', '角色']] },
@@ -6531,6 +6569,7 @@
       case 'news': html = newsPage(); break;
       case 'exp': html = expPage(); break;
       case 'nature': html = naturePage(); break;
+      case 'gift': html = giftPage(); break;
       case 'chat': html = chatPage(); break;
       case 'settings': html = settingsPage(); break;
       case 'league': html = leaguePage(); break;

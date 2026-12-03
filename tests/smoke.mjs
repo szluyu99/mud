@@ -1368,6 +1368,23 @@ async function zjmudExtras(page, ctx) {
     check('zjmud: 百科数据自洽（商城、经脉、等级、实测、缺口）', bad.length === 0, bad.slice(0, 3).join('；'));
   }
 
+  // 节日礼包
+  {
+    const ctxG = await phone(), pgg = await ctxG.newPage();
+    const gErr = [];
+    pgg.on('pageerror', (e) => gErr.push(e.message));
+    await pgg.goto(BASE + 'wiki/?g=zjmud#/gift', { waitUntil: 'domcontentloaded' });
+    const gOk = await until(pgg, () => document.querySelectorAll('main table.verify tbody tr').length >= 12, 12000);
+    const gTxt = await pgg.evaluate(() => document.querySelector('main')?.innerText || '');
+    const gRows = await pgg.evaluate(() => document.querySelectorAll('main table.verify tbody tr').length);
+    check('zjmud: wiki 节日礼包页列出九个节日与日期',
+      gOk && gRows >= 12 && /元旦/.test(gTxt) && /腊八/.test(gTxt) && /中秋节/.test(gTxt) && /圣诞节/.test(gTxt) &&
+      /一共 9 个节日/.test(gTxt) && !gErr.length, 'rows=' + gRows);
+    check('zjmud: wiki 节日礼包页说清春节在线抽奖与每天一次',
+      /200 元宝/.test(gTxt) && /每天最多一次/.test(gTxt) && /chunjie_flag/.test(gTxt) && /春节2/.test(gTxt), '');
+    await ctxG.close();
+  }
+
   // 搜索纠错：错一个字、两个字颠倒
   {
     const ctxSr = await phone(), pgsr = await ctxSr.newPage();
