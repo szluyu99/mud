@@ -1277,6 +1277,22 @@ async function zjmudExtras(page, ctx) {
     await ctxV.close();
   }
 
+  // 全部页面
+  {
+    const ctxA = await phone(), pga = await ctxA.newPage();
+    const aErr = [];
+    pga.on('pageerror', (e) => aErr.push(e.message));
+    await pga.goto(BASE + 'wiki/?g=zjmud#/all', { waitUntil: 'domcontentloaded' });
+    const aOk = await until(pga, () => /全部页面/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const aRows = await pga.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    const aTxt = await pga.evaluate(() => document.querySelector('main')?.innerText || '');
+    const aLinks = await pga.evaluate(() => [...document.querySelectorAll('main a')].map((a) => a.getAttribute('href')));
+    check('zjmud: wiki 全部页面把系统和资料页都列出来了',
+      aOk && aRows >= 55 && aLinks.includes('#/fight') && aLinks.includes('#/today') && aLinks.includes('#/gap') && /共 \d+ 条路由/.test(aTxt) && !aErr.length,
+      'rows=' + aRows + (aErr[0] ? ' ' + aErr[0] : ''));
+    await ctxA.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);
