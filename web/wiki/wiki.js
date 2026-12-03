@@ -3776,6 +3776,20 @@
     return '<div class="muted">' + esc(why || '游戏里还有这些说明') + '：' + hx.sys[sec].map((x) => '<a class="tag" href="#/help/' + enc(x.k) + '">' + esc(x.t || x.k) + '</a>').join(' ') + '</div>';
   }
 
+  // 门派页把「入门实测」直接摆出来：这一门到底有没有人走进去敲过 apprentice、师父回了什么
+  function famProbe(famName) {
+    const V = D.verify;
+    if (!V || !V.items) return '';
+    const rowsV = V.items.filter((x) => x.kind === '门派入门' && String(x.target).indexOf(famName + '：') === 0);
+    if (!rowsV.length) return '';
+    return section('入门实测（新号真的走进去敲过 apprentice）',
+      '<table class="verify"><thead><tr><th>师父</th><th>结果</th><th>师父回的话 / 记下的门槛</th></tr></thead><tbody>' +
+      rowsV.map((x) => '<tr><td><b>' + esc(String(x.target).split('：')[1] || '') + '</b></td><td><span class="conf ' + (x.status === 'pass' ? 'ok' : 'mid') + '">' +
+        (x.status === 'pass' ? '回话了' : '部分核对') + '</span></td><td class="ev">' + esc(String(x.evidence || '').slice(0, 220)) + '</td></tr>').join('') +
+      '</tbody></table>' +
+      '<p class="muted">这是 <a href="#/verify?k=' + enc('门派入门') + '">实测记录</a> 里跑出来的原话，不是源码推的。</p>');
+  }
+
   function fam(k) {
     const l = D.fams[k];
     if (!l) return notFound();
@@ -3791,6 +3805,7 @@
       section('人物简介（游戏原文）', famArt && npcArt ? npcArt : '') +
       section('门派武功（师父会的特殊武功）', Object.keys(sks).length ? '<div class="tags">' + Object.keys(sks).sort((a, b) => sks[b] - sks[a]).map((s) => skLink(s).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
       section('人物（按辈分）', rows(ns.map(([f, n]) => row('#/npc/' + enc(f), n.name, '第 ' + n.fam.g + ' 代' + (n.teach ? ' · 收徒' : ''), n.at[0] ? roomLabel(n.at[0]) : n.fam.t)))) +
+      famProbe(k) +
       cmpLink +
       section('入门', '<div class="muted">点师父那一行进去，能看到拜师条件、「差的条件怎么补」和「去拜师」。' +
         '下面这些门槛是不是真的拦人，看 <a href="#/verify?k=' + enc('门派入门') + '">实测记录里的「门派入门」</a>：让新号走到师父屋里敲 <code>apprentice</code>，师父回话就是活证据。</div>' +

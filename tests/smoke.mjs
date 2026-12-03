@@ -1308,6 +1308,9 @@ async function zjmudExtras(page, ctx) {
     await pgk.goto(BASE + 'wiki/?g=zjmud#/fam/' + encodeURIComponent('华山派'), { waitUntil: 'domcontentloaded' });
     const fOk = await until(pgk, () => /实测记录/.test(document.querySelector('main')?.textContent || ''), 12000);
     check('zjmud: wiki 门派页链到入门实测', fOk && /%E9%97%A8%E6%B4%BE%E5%85%A5%E9%97%A8/.test(await pgk.evaluate(() => document.querySelector('main').innerHTML)));
+    const fTxt = await pgk.evaluate(() => document.querySelector('main')?.innerText || '');
+    const fRows = await pgk.evaluate(() => document.querySelectorAll('main table.verify tbody tr').length);
+    check('zjmud: wiki 门派页把入门实测的原话摆出来', /入门实测/.test(fTxt) && /回话了|部分核对/.test(fTxt) && fRows >= 1, 'rows=' + fRows);
     await ctxK.close();
   }
 
