@@ -1,8 +1,305 @@
 {
- "made": "2026-12-02",
- "method": "wasm harness：新角色（男性 李青云，出生扬州）从客栈出发，只发玩家能打的命令（goto / fly / look / ask），把窗口里真实出现的内容跟百科数据对上；这次抽样 65/75 条通过，逐条记证据。静态反查类条目（物品来源、残留）只标「部分核对」，不冒充实测。",
- "sample": 85,
+ "made": "2026-12-03",
+ "method": "wasm harness：新角色（男性 李青云，出生扬州）从客栈出发，只发玩家能打的命令（goto / fly / look / ask / apprentice），把窗口里真实出现的内容跟百科数据对上；这次抽样 85/95 条通过，逐条记证据。静态反查类条目（物品来源、残留）只标「部分核对」，不冒充实测。",
+ "sample": 109,
  "items": [
+  {
+   "id": "auto-问话--d-quanzhen-jiaobei",
+   "kind": "问话",
+   "target": "周伯通：「全真教」",
+   "status": "pass",
+   "command": "ask zhou about 全真教",
+   "source": "wasm harness",
+   "evidence": "你向周伯通打听有关『全真教』的消息。 周伯通说道：我全真教是天下道家玄门正宗。 $5,5,28,45#李青云:100/100:#000000║气血.100:100/100/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.89:89/100/100:#996600CC:exert regenerate║精力.0:0/0/200:#9900660"
+  },
+  {
+   "id": "auto-问话--d-shaolin-damodong",
+   "kind": "问话",
+   "target": "达摩老祖：「绝招」",
+   "status": "pass",
+   "command": "ask da about 绝招",
+   "source": "wasm harness",
+   "evidence": "你向达摩老祖打听有关『绝招』的消息。 达摩老祖说道：你想学什么绝招？ $5,5,28,45#李青云:100/100:#000000║气血.100:100/100/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.73:73/100/100:#996600CC:exert regenerate║精力.0:0/0/200:#99006600║怒气."
+  },
+  {
+   "id": "auto-问话--d-guanwai-jishi",
+   "kind": "问话",
+   "target": "哈达尼：「钢锯」",
+   "status": "pass",
+   "command": "ask ha about 钢锯",
+   "source": "wasm harness",
+   "evidence": "你向哈达尼打听有关『钢锯』的消息。 哈达尼说道：我这里有上好的钢锯，你要不要买一条？ $5,5,28,45#李青云:100/100:#000000║气血.100:100/100/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.58:58/100/100:#996600CC:exert regenerate║精力.0:0/0/200:#9900"
+  },
+  {
+   "id": "auto-问话--d-quanzhen-rongwutang",
+   "kind": "问话",
+   "target": "谭处端：「全真教」",
+   "status": "pass",
+   "command": "ask tan about 全真教",
+   "source": "wasm harness",
+   "evidence": "你向谭处端打听有关『全真教』的消息。 谭处端说道：我全真教是天下道家玄门正宗。 $5,5,28,45#李青云:100/100:#000000║气血.100:100/100/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.51:51/100/100:#996600CC:exert regenerate║精力.0:0/0/200:#9900660"
+  },
+  {
+   "id": "auto-问话--d-emei-hcaguangchang",
+   "kind": "问话",
+   "target": "静虚师太：「还俗」",
+   "status": "pass",
+   "command": "ask jingxu about 还俗",
+   "source": "wasm harness",
+   "evidence": "你向静虚师太打听有关『还俗』的消息。 静虚师太说道：峨嵋弟子，不能还俗。你找掌门师太吧。 $5,5,28,45#李青云:100/100:#000000║气血.100:100/100/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.34:34/100/100:#996600CC:exert regenerate║精力.0:0/0/200:#99"
+  },
+  {
+   "id": "auto-问话--d-city-postofficer",
+   "kind": "问话",
+   "target": "杜宽：「驿站」",
+   "status": "pass",
+   "command": "ask post about 驿站",
+   "source": "wasm harness",
+   "evidence": "你向杜宽打听有关『驿站』的消息。 杜宽说道：是啊... 这里就是扬州驿，你要寄信吗？ $5,5,28,45#李青云:100/100:#000000║气血.100:100/100/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.31:31/100/100:#996600CC:exert regenerate║精力.0:0/0/200:#9900"
+  },
+  {
+   "id": "auto-问话--d-xiakedao-neiting",
+   "kind": "问话",
+   "target": "石破天：「石中玉」",
+   "status": "pass",
+   "command": "ask shi about 石中玉",
+   "source": "wasm harness",
+   "evidence": "你向石破天打听有关『石中玉』的消息。 石破天说道：他是我的兄弟，他现在在摩天崖。 $5,5,28,45#李青云:100/100:#000000║气血.100:100/100/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.28:28/100/100:#996600CC:exert regenerate║精力.0:0/0/200:#990066"
+  },
+  {
+   "id": "auto-问话--d-city-pomiao",
+   "kind": "问话",
+   "target": "奚长老：「伏魔杖」",
+   "status": "fail",
+   "command": "ask xi about 伏魔杖",
+   "source": "wasm harness",
+   "evidence": "没等到「自己好好多练习吧！」：你向奚长老打听有关『伏魔杖』的消息。\n奚长老说道：小兄弟何出此言？\n 李青云:100/100:#000000║气血.100:100/100/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.27:27/100/100:#996"
+  },
+  {
+   "id": "auto-问话--d-village-temple2",
+   "kind": "问话",
+   "target": "王小二：「王小二」",
+   "status": "pass",
+   "command": "ask wang about 王小二",
+   "source": "wasm harness",
+   "evidence": "你向王小二打听有关『王小二』的消息。 王小二说道：那就是我啊... $5,5,28,45#李青云:100/100:#000000║气血.100:100/100/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.20:20/100/100:#996600CC:exert regenerate║精力.0:0/0/200:#99006600║怒气.0"
+  },
+  {
+   "id": "auto-问话--d-quanzhen-jingxiushi",
+   "kind": "问话",
+   "target": "刘处玄：「全真教」",
+   "status": "fail",
+   "command": "ask liu about 全真教",
+   "source": "wasm harness",
+   "evidence": "没等到「我全真教是天下道家玄」：你现在的精神不太好，没法和别人套瓷。\n 李青云:100/100:#000000║气血.100:100/100/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.20:20/100/100:#996600CC:exert reg"
+  },
+  {
+   "id": "auto-人物--d-shaolin-fumoquan",
+   "kind": "人物",
+   "target": "渡厄（/kungfu/class/shaolin/du-e）",
+   "status": "pass",
+   "command": "goto /d/shaolin/fumoquan",
+   "source": "wasm harness",
+   "evidence": "你化作长虹而去。 金刚伏魔圈 三棵大松树的树干上各挖了个可容身一人的大洞，有个洞口露出黑色僧袍一角，似乎住得有人。中央是一片大草坪，中心处光秃秃的，似乎经常受大力击打，以致寸草不生。 out:青云坪 渡难:look /kungfu/class/shaolin/du-nan#288 渡劫:look /kungfu/class/shaolin/du-jie#284 渡厄:look /kungfu/cl"
+  },
+  {
+   "id": "auto-人物--d-xiangyang-juyiyuan",
+   "kind": "人物",
+   "target": "朱子柳（/d/xiangyang/npc/zhuziliu）",
+   "status": "fail",
+   "command": "goto /d/xiangyang/juyiyuan",
+   "source": "wasm harness",
+   "evidence": "房间里没有出现 /d/xiangyang/npc/zhuziliu：你吐了几口鲜血，在地上抽动了几下就死了！\n【谣言】某人：听说李青云被渡劫杀死了。\n李青云的尸体:look /clone/misc/corpse#294\nlook /clone/misc/corpse#294\n李青云的尸体:look /clone/misc/corpse#294\n鬼"
+  },
+  {
+   "id": "auto-人物--d-shaolin-banruo8",
+   "kind": "人物",
+   "target": "澄欲（/kungfu/class/shaolin/cheng-yu）",
+   "status": "pass",
+   "command": "goto /d/shaolin/banruo8",
+   "source": "wasm harness",
+   "evidence": "你化作长虹而去。 般若堂八部 这是一间极为简陋的禅房。环视四周，除了几幅佛竭外，室内空荡荡地别无他物。地上整齐的摆放着几个破烂且发黑的黄布蒲团，几位须发花白的老僧正在坐在上面闭目入定。这里是本寺十八罗汉参禅修行的地方，不少绝世武功便是在此悟出。 south:般若堂七部 north:般若堂九部 澄欲:look /kungfu/class/shaolin/cheng-yu#299 你到了地方，落下遁光"
+  },
+  {
+   "id": "auto-人物--d-gumu-mishi8",
+   "kind": "人物",
+   "target": "林朝英（/kungfu/class/gumu/lin）",
+   "status": "pass",
+   "command": "goto /d/gumu/mishi8",
+   "source": "wasm harness",
+   "evidence": "你化作长虹而去。 密室 这里是古墓中的密室，四周密不透风，你只能借着墙上昏暗的灯光来勉强分辨方向。墙是用整块的青石砌合起来的，接合的甚是完美，你难以从中找出一丝缝隙。密室中摆放着一些简单的家居用具，原来这是古墓派祖师林朝英的居室。 west:密室 out:中央广场 林朝英:look /kungfu/class/gumu/lin#340 你到了地方，落下遁光，收住身形。"
+  },
+  {
+   "id": "auto-人物--d-changan-yaopu",
+   "kind": "人物",
+   "target": "时九公（/d/changan/npc/doctor）",
+   "status": "pass",
+   "command": "goto /d/changan/yaopu",
+   "source": "wasm harness",
+   "evidence": "你化作长虹而去。 回春堂药铺 这是长安城一家刚刚开张不久的药铺，相传原来的老板是江湖中最神秘的医谷中的神医，手段可知一二。药铺中的摆设也十分考究，桌椅被勤快的伙计擦的干干净净。墙上挂满了别人送来的谢匾(bian)。 south:麒祥街 时九公:look /d/changan/npc/doctor#349 bian:look bian 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云:"
+  },
+  {
+   "id": "auto-人物--d-city-dayuan",
+   "kind": "人物",
+   "target": "管家（/d/city/npc/guanjia）",
+   "status": "pass",
+   "command": "goto /d/city/dayuan",
+   "source": "wasm harness",
+   "evidence": "你化作长虹而去。 财主大院 你走进大院，迎面是一个假山水池，池上摆着一块奇形怪状的石头，据说是当年花石纲的遗石。水池的两旁种满了花草。东边是一棵槐树，郁郁葱葱，遮盖了大半个院子，显得阴森恐怖。一条长廊走道通往后院，有几个家丁把守。 south:财主后院 north:财主大门 管家:look /d/city/npc/guanjia#371 家丁:look /d/city/npc/jiading#36"
+  },
+  {
+   "id": "auto-人物--d-changan-bridge1",
+   "kind": "人物",
+   "target": "御林军（/d/changan/npc/yulinjun）",
+   "status": "pass",
+   "command": "goto /d/changan/bridge1",
+   "source": "wasm harness",
+   "evidence": "你化作长虹而去。 金水桥 金水桥是一条直通皇宫的大石桥，宽敞可容四马并驰，建造得鬼斧神功，气势磅礴，使人生起一夫当关万夫莫敌的感觉。桥下有一条清澈见底、蜿蜒地川流的小河，河水有时撞在石上，发出淙淙的流水声，悦耳动听。桥北通向白虎街，南面是故皇宫。 south:皇宫大殿 north:白虎街 御林军:look /d/changan/npc/yulinjun#392 御林军:look /d/changa"
+  },
+  {
+   "id": "auto-人物--d-city-yaopu_neishi1",
+   "kind": "人物",
+   "target": "东药铺伙计（/d/city/npc/sell_yao1）",
+   "status": "pass",
+   "command": "goto /d/city/yaopu_neishi1",
+   "source": "wasm harness",
+   "evidence": "你化作长虹而去。 东药室 这是药铺的药室，一股浓浓的药味让你几欲窒息，那是从药柜上的几百个小抽屉里散发出来的。一名小伙计站在柜台后招呼着顾客。 west:中央药材室 东药铺伙计:look /d/city/npc/sell_yao1#415 你到了地方，落下遁光，收住身形。"
+  },
+  {
+   "id": "auto-人物--d-register-entry",
+   "kind": "人物",
+   "target": "狄云（/d/register/npc/diyun）",
+   "status": "pass",
+   "command": "goto /d/register/entry",
+   "source": "wasm harness",
+   "evidence": "你化作长虹而去。 世外桃源 这里桃花如画，春意盎然。小桥流水，落英缤纷，好一番诗情雅意。河边有一块大石，一女子轻妆素裹，倚石凝眉，说不尽的哀思。旁边一男子英武挺拔，傲然而立。旁边有一个牌子，你也许应该仔细看看。 east:光明磊落 west:阴险奸诈 south:狡黠多变 north:心狠手辣 水笙:look /d/register/npc/shuisheng#7 狄云:look /d/regis"
+  },
+  {
+   "id": "auto-人物--d-xiangyang-bingying1",
+   "kind": "人物",
+   "target": "偏将（/d/xiangyang/npc/pian）",
+   "status": "pass",
+   "command": "goto /d/xiangyang/bingying1",
+   "source": "wasm harness",
+   "evidence": "你化作长虹而去。 兵营 这里是兵营，密密麻麻到处都是官兵，有的在武将的指挥下列队操练，有的独自在练功，有的坐着、躺着正在休息。南墙下坐着主帅，不动声色地寻视着四周。看到你进来，他们全都向你瞪大眼睛盯着你。 east:北大街 偏将:look /d/xiangyang/npc/pian#443 佐将:look /d/xiangyang/npc/zuo#438 宋兵:look /d/xiangyang/"
+  },
+  {
+   "id": "auto-人物--d-wanjiegu-riverside1",
+   "kind": "人物",
+   "target": "野鸭（/d/wanjiegu/npc/duck）",
+   "status": "pass",
+   "command": "goto /d/wanjiegu/riverside1",
+   "source": "wasm harness",
+   "evidence": "你化作长虹而去。 江边小路 这是澜沧江边的一条小路，江水滔滔，从下面奔腾而过，江面上不时传来艄公的号子声，与江风的呼啸声形成一曲动人的交响乐。 northup:江边小路 野鸭:look /d/wanjiegu/npc/duck#447 野鸭:look /d/wanjiegu/npc/duck#446 你到了地方，落下遁光，收住身形。"
+  },
+  {
+   "id": "auto-人物--d-dali-biluoshan",
+   "kind": "人物",
+   "target": "农夫（/d/dali/npc/nongfu）",
+   "status": "pass",
+   "command": "goto /d/dali/biluoshan",
+   "source": "wasm harness",
+   "evidence": "你化作长虹而去。 碧罗山下 此间正处碧罗山脚下，几层梯田沿山坡而上，土地看来一点也不肥沃，作物较稀疏。乌夷地区农业颇落后，行换季轮耕，村民在不同的季节耕作不同的田地，许多附近的梯田正荒芜着无人耕作。 west:易溪部 农夫:look /d/dali/npc/nongfu#449 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云:100/100:#000000║气血.2:2/3/100"
+  },
+  {
+   "id": "auto-人物--d-songshan-taishique",
+   "kind": "人物",
+   "target": "乐厚（/d/songshan/npc/yao）",
+   "status": "pass",
+   "command": "goto /d/songshan/taishique",
+   "source": "wasm harness",
+   "evidence": "你化作长虹而去。 太室阙 嵩山古称方外，又称崇山，为五岳中的中岳，由太室少室二山沿绵而成。汉武帝时称 \"嵩高\" ，取自诗经 \"嵩岳维高，峻极于天\" ，道教以之为第六小洞天。阕高丈余，南面刻 \"中岳太室阳城\" 六字，篆文古朴，苍劲有力。向西就是去少室山少林寺的路，北走一里许便是中岳庙了，南面有一小屋。 east:汝州城 south:茅屋 west:石阶 north:天中阁 拾荒者:look /clo"
+  },
+  {
+   "id": "auto-人物--d-shaolin-putiyuan",
+   "kind": "人物",
+   "target": "玄寂大师（/kungfu/class/shaolin/xuan-ji）",
+   "status": "pass",
+   "command": "goto /d/shaolin/putiyuan",
+   "source": "wasm harness",
+   "evidence": "你化作长虹而去。 菩提院 这里是少林寺的菩提院。殿上并列这三尊铜像，佛像之前安着一座屏风，屏风上装着一面极大的铜镜，擦得晶光净亮，镜中将你的人影照了出来，铜镜(jing)上镌着四句经偈，佛像前点着几盏油灯，昏黄的灯光之下，依稀看到的是：“一切有为法，如梦幻泡影，如露亦如电，当作如是观。” southdown:精进场 玄寂大师:look /kungfu/class/shaolin/xuan-ji#4"
+  },
+  {
+   "id": "auto-人物--d-beijing-hai_dayuan",
+   "kind": "人物",
+   "target": "骁骑营侍卫（/d/beijing/npc/yuqian2）",
+   "status": "pass",
+   "command": "goto /d/beijing/hai_dayuan",
+   "source": "wasm harness",
+   "evidence": "你化作长虹而去。 海澄公府大院 这是进门后的一个不大的花园。西面是一个厢房，东面是一扇月形门通往海澄公府的花厅，北面是海澄公府的大门，南面就是大厅了。 east:花厅 west:厢房 south:海澄公府大厅 north:海澄公府 御前侍卫:look /d/beijing/npc/yuqian1#482 骁骑营侍卫:look /d/beijing/npc/yuqian2#477 你到了地方，落下遁"
+  },
+  {
+   "id": "auto-人物--d-shaolin-banruo3",
+   "kind": "人物",
+   "target": "澄思（/kungfu/class/shaolin/cheng-si）",
+   "status": "pass",
+   "command": "goto /d/shaolin/banruo3",
+   "source": "wasm harness",
+   "evidence": "你化作长虹而去。 般若堂三部 这是一间极为简陋的禅房。环视四周，除了几幅佛竭外，室内空荡荡地别无他物。地上整齐的摆放着几个破烂且发黑的黄布蒲团，几位须发花白的老僧正在坐在上面闭目入定。这里是本寺十八罗汉参禅修行的地方，不少绝世武功便是在此悟出。 south:般若堂二部 north:般若堂四部 澄思:look /kungfu/class/shaolin/cheng-si#506 你到了地方，落下遁光"
+  },
+  {
+   "id": "auto-人物--d-baituo-cao1",
+   "kind": "人物",
+   "target": "金环蛇（/clone/beast/jinshe）",
+   "status": "fail",
+   "command": "goto /d/baituo/cao1",
+   "source": "wasm harness",
+   "evidence": "房间里没有出现 /clone/beast/jinshe：你化作长虹而去。\n草丛\n这里是乱草丛。东边是扇拱月形小敞门。其余三面都是齐腰高的蒿草，常有蛇出没。\neast:西门 south:草丛 west:草丛 north:草丛\n黑冠巨蟒:look /clone/beast/snake#514\n你到了地方，落下遁光，收住身形。\n看起来黑冠巨"
+  },
+  {
+   "id": "auto-人物--d-city-liaotian",
+   "kind": "人物",
+   "target": "包打听（/adm/npc/bao）",
+   "status": "pass",
+   "command": "goto /d/city/liaotian",
+   "source": "wasm harness",
+   "evidence": "你化作长虹而去。 客店茶房 这里是扬州客栈的茶楼，许多无所事事的人在这里聊天，店小二穿梭在众多客人中间，忙个不停。旁边有一个小门，隐隐有一些花香传进来，沁人心肺。 west:小花园 south:宝昌客栈 包打听:look /adm/npc/bao#524 戚长发:look /d/city/npc/qi#522 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云:100/100:#000"
+  },
+  {
+   "id": "auto-人物--d-city-guest",
+   "kind": "人物",
+   "target": "云游仙人（/clone/npc/learn_fly）",
+   "status": "pass",
+   "command": "goto /d/city/guest",
+   "source": "wasm harness",
+   "evidence": "你化作长虹而去。 东客房 这里是扬州广场大榕树上的树屋--东客房，angelus请来的客人都住在这里，这里仙气环绕，隐隐可见一些精灵飞来飞去，真是人间胜地。 west:树屋 云游仙人:look /clone/npc/learn_fly#240 你到了地方，落下遁光，收住身形。"
+  },
+  {
+   "id": "auto-人物--d-mingjiao-tianweitang",
+   "kind": "人物",
+   "target": "殷无福（/d/mingjiao/npc/yinwufu）",
+   "status": "pass",
+   "command": "goto /d/mingjiao/tianweitang",
+   "source": "wasm harness",
+   "evidence": "你化作长虹而去。 天微堂 这里就是明教的天微堂，堂主就是威名远波的殷野王。他是白眉鹰王的独子和教主张无忌的舅舅。堂内陈设鲜丽奢华，显然甚是兴旺，往来教众进进出出，看他们各执兵刃，似乎是守总舵的卫士。 east:天市堂 southdown:栈道 west:紫微堂 north:大院 殷无福:look /d/mingjiao/npc/yinwufu#535 殷野王:look /d/mingjiao/np"
+  },
+  {
+   "id": "auto-人物--d-city-zuixianlou3",
+   "kind": "人物",
+   "target": "桃枝仙（/d/city/npc/tao3）",
+   "status": "pass",
+   "command": "goto /d/city/zuixianlou3",
+   "source": "wasm harness",
+   "evidence": "你化作长虹而去。 醉仙楼三楼 这里是三楼，一上来就觉得喧闹无比，和二楼的清雅恰成反比，简直让你不能相信。几张原本干净整洁的桌子也被糟蹋的一塌糊涂。汤水淌得满地，酒呃臭屁堆得满屋都是。地上还有残留的血迹。 down:醉仙楼二楼 桃枝仙:look /d/city/npc/tao3#563 桃干仙:look /d/city/npc/tao2#562 桃花仙:look /d/city/npc/tao5#5"
+  },
+  {
+   "id": "auto-人物--d-qingcheng-tingquanting",
+   "kind": "人物",
+   "target": "罗人杰（/d/qingcheng/npc/luo）",
+   "status": "pass",
+   "command": "goto /d/qingcheng/tingquanting",
+   "source": "wasm harness",
+   "evidence": "你化作长虹而去。 听泉亭 沿石梯向下，就是海棠溪。这里是溪上的听泉亭，四顾山环水绕，古藤蔓蔓，飞泉溅落池中，如琴弦轻拨，如珠落玉盘，清绝幽绝。 westup:三岛石 罗人杰:look /d/qingcheng/npc/luo#566 你到了地方，落下遁光，收住身形。"
+  },
+  {
+   "id": "auto-人物--d-guiyun-huating",
+   "kind": "人物",
+   "target": "小兰（/d/guiyun/npc/xiaolan）",
+   "status": "pass",
+   "command": "goto /d/guiyun/huating",
+   "source": "wasm harness",
+   "evidence": "你化作长虹而去。 花厅 这是一间四方型的厅亭，没有牌匾，正面两方木柱，柱上挂了幅缺了半阙的『诗词』(poem)。厅内摆设了几张桌椅。一个丫环正在抹拭桌面。 east:男厢房 west:女厢房 south:大厅 north:花园 小兰:look /d/guiyun/npc/xiaolan#571 poem:look poem 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云:100/1"
+  },
   {
    "id": "auto-房间--d-xiakedao-shidong2",
    "kind": "房间",
@@ -10,7 +307,7 @@
    "status": "pass",
    "command": "goto /d/xiakedao/shidong2",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 石洞 这是一个石洞，四周点着八盏油灯，使得整个房间非常明亮。山洞中支路甚多，你可要小心，别走错了路。 east:石洞 south:石洞 west:石洞 north:迎宾馆 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云:100/100:#000000║气血.100:100/100/100:#99FF0000:exert recover║内力.0:0/0/0:#99"
+   "evidence": "你化作长虹而去。 石洞 这是一个石洞，四周点着八盏油灯，使得整个房间非常明亮。山洞中支路甚多，你可要小心，别走错了路。 east:石洞 south:石洞 west:石洞 north:迎宾馆 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云:100/100:#000000║气血.6:6/7/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF"
   },
   {
    "id": "auto-房间--d-changan-tea-shop",
@@ -19,7 +316,7 @@
    "status": "pass",
    "command": "goto /d/changan/tea-shop",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 茶馆 这间茶房是长安的闲人杂聚的场所，里面横七竖八的百放着一些木制的桌椅。一个说书的老人正在滔滔不绝的讲着什么。一些茶客一边品茶，一边听书，一边绘声绘色交头接耳，如果你要想打听江湖掌故和谣言，来这里准没错。 south:麒祥街 说书老人:look /d/changan/npc/laoren#69 茶馆小二:look /d/changan/npc/teawaiter#66 你到了地"
+   "evidence": "你化作长虹而去。 茶馆 这间茶房是长安的闲人杂聚的场所，里面横七竖八的百放着一些木制的桌椅。一个说书的老人正在滔滔不绝的讲着什么。一些茶客一边品茶，一边听书，一边绘声绘色交头接耳，如果你要想打听江湖掌故和谣言，来这里准没错。 south:麒祥街 说书老人:look /d/changan/npc/laoren#634 茶馆小二:look /d/changan/npc/teawaiter#631 你到"
   },
   {
    "id": "auto-房间--d-city-xidajie1",
@@ -28,7 +325,7 @@
    "status": "pass",
    "command": "goto /d/city/xidajie1",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 西大街 这是一条宽阔的青石板街道，向东西两头延伸。西大街是衙门所在，行人稀少，静悄悄地很是冷清。东边是一个热闹的广场。南边是兵营。北边就是衙门了。 east:中央广场 west:西大街 south:兵营大门 north:衙门大门 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云:100/100:#000000║气血.100:100/100/100:#99FF0000"
+   "evidence": "你化作长虹而去。 西大街 这是一条宽阔的青石板街道，向东西两头延伸。西大街是衙门所在，行人稀少，静悄悄地很是冷清。东边是一个热闹的广场。南边是兵营。北边就是衙门了。 east:中央广场 west:西大街 south:兵营大门 north:衙门大门 你到了地方，落下遁光，收住身形。"
   },
   {
    "id": "auto-房间--d-beijing-dongchang_men",
@@ -37,7 +334,7 @@
    "status": "pass",
    "command": "goto /d/beijing/dongchang_men",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 东厂大门 这里就是京城的特务机构——东厂的大门。这里警备深严，不时有穿着制服的东厂官兵进进出出，望大门里望去，可以望见大门里面有许多太监。大门两旁的东厂官兵正如狼似虎的盯着你看，如果你不想找死的话，最好还是赶快离开的好。 south:东厂 north:地东大街 太监:look /d/beijing/npc/taijian#101 东厂官兵:look /d/beijing/npc/"
+   "evidence": "你化作长虹而去。 东厂大门 这里就是京城的特务机构——东厂的大门。这里警备深严，不时有穿着制服的东厂官兵进进出出，望大门里望去，可以望见大门里面有许多太监。大门两旁的东厂官兵正如狼似虎的盯着你看，如果你不想找死的话，最好还是赶快离开的好。 south:东厂 north:地东大街 太监:look /d/beijing/npc/taijian#647 东厂官兵:look /d/beijing/npc/"
   },
   {
    "id": "auto-房间--d-changan-qixiang6",
@@ -46,7 +343,7 @@
    "status": "pass",
    "command": "goto /d/changan/qixiang6",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 麒祥街 麒祥街是长安城北一条东西向的大道，街面宽敞洁净，街上十分热闹，人来人往川流不息。大街的两旁商家云集，大大小小的店铺比邻而立。北边是一家药店，往东就到了和连德大道交叉的连德北口。 east:连德北口 west:麒祥街 south:兵器店 north:回春堂药铺 你到了地方，落下遁光，收住身形。"
+   "evidence": "你化作长虹而去。 麒祥街 麒祥街是长安城北一条东西向的大道，街面宽敞洁净，街上十分热闹，人来人往川流不息。大街的两旁商家云集，大大小小的店铺比邻而立。北边是一家药店，往东就到了和连德大道交叉的连德北口。 east:连德北口 west:麒祥街 south:兵器店 north:回春堂药铺 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云:100/100:#000000║气血.7:7/8/"
   },
   {
    "id": "auto-房间--d-emei-dgtsheshenya",
@@ -64,7 +361,7 @@
    "status": "pass",
    "command": "goto /d/xiangyang/walle5",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 石阶 这是登向城头的石阶，因为城墙很高，所以很陡。石阶两侧有可供拉车上下的斜坡道。 southup:东城头 northdown:石阶 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云:100/100:#000000║气血.100:100/100/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.100:100/1"
+   "evidence": "你化作长虹而去。 石阶 这是登向城头的石阶，因为城墙很高，所以很陡。石阶两侧有可供拉车上下的斜坡道。 southup:东城头 northdown:石阶 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云:100/100:#000000║气血.7:7/8/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.7:7/8/100:#9966"
   },
   {
    "id": "auto-房间--d-shenlong-haitan",
@@ -73,7 +370,7 @@
    "status": "pass",
    "command": "goto /d/shenlong/haitan",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 海滩 这里就是神龙岛了。南边是一望无际的大海；往北则是一片灌木林。岛上的空气似乎又热又闷, 咸湿的海风中带着一股腥臭，又夹杂了一缕奇特的花香，闻起来十分怪异。海边泊着一艘大船(chuan)。 north:灌木林 【大船】:look 【大船】 你到了地方，落下遁光，收住身形。"
+   "evidence": "你化作长虹而去。 海滩 这里就是神龙岛了。南边是一望无际的大海；往北则是一片灌木林。岛上的空气似乎又热又闷, 咸湿的海风中带着一股腥臭，又夹杂了一缕奇特的花香，闻起来十分怪异。海边泊着一艘大船(chuan)。 north:灌木林 【大船】:look 【大船】 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云:100/100:#000000║气血.8:8/9/100:#99FF0000"
   },
   {
    "id": "auto-房间--d-guanwai-xuedi3",
@@ -82,7 +379,7 @@
    "status": "pass",
    "command": "goto /d/guanwai/xuedi3",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 雪地 这里是一片白茫茫的雪地，一眼望不到边际。四周一个人影也没有，厚厚的积雪踩起来发出咯吱的响声，大地上留下一串孤独的脚印。寒冷的北风呼啸而过，吹得脸生痛。暗淡的太阳低悬在天边，显得那么苍白。 west:雪地 north:船厂 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云:100/100:#000000║气血.100:100/100/100:#99FF0000:"
+   "evidence": "你化作长虹而去。 雪地 这里是一片白茫茫的雪地，一眼望不到边际。四周一个人影也没有，厚厚的积雪踩起来发出咯吱的响声，大地上留下一串孤独的脚印。寒冷的北风呼啸而过，吹得脸生痛。暗淡的太阳低悬在天边，显得那么苍白。 west:雪地 north:船厂 你到了地方，落下遁光，收住身形。"
   },
   {
    "id": "auto-房间--d-beijing-road7",
@@ -91,7 +388,7 @@
    "status": "pass",
    "command": "goto /d/beijing/road7",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 大驿道 你走在一条尘土飞扬的大驿道上。四周人来人往。挑担子的、行商的、赶着大车的马夫、上京赶考的书生，熙熙攘攘，非常热闹。不时还有两三骑快马从身边飞驰而过，扬起一路尘埃。道路两旁是整整齐齐的杨树林。 east:大驿道 northwest:大驿道 江湖豪客:look /d/huashan/npc/haoke#180 你到了地方，落下遁光，收住身形。"
+   "evidence": "你化作长虹而去。 大驿道 你走在一条尘土飞扬的大驿道上。四周人来人往。挑担子的、行商的、赶着大车的马夫、上京赶考的书生，熙熙攘攘，非常热闹。不时还有两三骑快马从身边飞驰而过，扬起一路尘埃。道路两旁是整整齐齐的杨树林。 east:大驿道 northwest:大驿道 江湖豪客:look /d/huashan/npc/haoke#718 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云:1"
   },
   {
    "id": "auto-房间--d-lingzhou-jiangjunyuan",
@@ -100,7 +397,7 @@
    "status": "pass",
    "command": "goto /d/lingzhou/jiangjunyuan",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 将军府大院 这里是将军府的大院，当面一堵宽阔的白玉照壁，上书“忠心报国”四个大字，落款是当今西夏皇帝李元昊。一色的青砖铺地，有几个仆役正在院中洒扫，南面是内宅，东面是个小院。 east:将军府小院 south:将军府内宅 north:大将军府 家丁:look /d/city/npc/jiading#194 家丁:look /d/city/npc/jiading#191 【油木大门"
+   "evidence": "你化作长虹而去。 将军府大院 这里是将军府的大院，当面一堵宽阔的白玉照壁，上书“忠心报国”四个大字，落款是当今西夏皇帝李元昊。一色的青砖铺地，有几个仆役正在院中洒扫，南面是内宅，东面是个小院。 east:将军府小院 south:将军府内宅 north:大将军府 家丁:look /d/city/npc/jiading#741 家丁:look /d/city/npc/jiading#738 【油木大门"
   },
   {
    "id": "auto-房间--d-dali-yujia",
@@ -109,7 +406,7 @@
    "status": "pass",
    "command": "goto /d/dali/yujia",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 渔家 休猎部专事渔猎，很少蓄养牲畜或耕作。这是一座普通的竹楼，下层通常的牲畜圈是修补竹筏渔网的工棚，一位台夷妇女正在细心地\"编织渔网。楼边有一排木架，挂满开过膛的鱼，正在凉晒鱼干。 east:河西镇 台夷妇女:look /d/dali/npc/funu#211 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云:100/100:#000000║气血.100:100/1"
+   "evidence": "你化作长虹而去。 渔家 休猎部专事渔猎，很少蓄养牲畜或耕作。这是一座普通的竹楼，下层通常的牲畜圈是修补竹筏渔网的工棚，一位台夷妇女正在细心地\"编织渔网。楼边有一排木架，挂满开过膛的鱼，正在凉晒鱼干。 east:河西镇 台夷妇女:look /d/dali/npc/funu#758 你到了地方，落下遁光，收住身形。"
   },
   {
    "id": "auto-房间--d-quanzhen-jingji-west",
@@ -118,16 +415,16 @@
    "status": "pass",
    "command": "goto /d/quanzhen/jingji/west",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 竞技场西 这里是门派竞技场的西部。 southeast:竞技场南 east:竞技场中 northeast:竞技场北 你到了地方，落下遁光，收住身形。"
+   "evidence": "你化作长虹而去。 竞技场西 这里是门派竞技场的西部。 southeast:竞技场南 east:竞技场中 northeast:竞技场北 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云:100/100:#000000║气血.9:9/10/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.9:9/10/100:#996600CC:ex"
   },
   {
    "id": "auto-房间--d-shenlong-damen",
    "kind": "房间",
    "target": "大门（/d/shenlong/damen）",
-   "status": "fail",
+   "status": "pass",
    "command": "goto /d/shenlong/damen",
    "source": "wasm harness",
-   "evidence": "房间里没有出现 /d/shenlong/npc/girl：你化作长虹而去。\n大门\n这是间很大的竹屋。门外站着几个年轻弟子.再住北就是神龙教大厅，隔得虽远，却也可以听得到厅上众人齐声念颂之声。\nsouth:山道 north:神龙教大厅\n年轻弟子:look /d/shenlong/npc/boy3#237 年轻弟子:look /d/shen"
+   "evidence": "你化作长虹而去。 大门 这是间很大的竹屋。门外站着几个年轻弟子.再住北就是神龙教大厅，隔得虽远，却也可以听得到厅上众人齐声念颂之声。 south:山道 north:神龙教大厅 年轻弟子:look /d/shenlong/npc/boy4#779 年轻女弟子:look /d/shenlong/npc/girl#771 你到了地方，落下遁光，收住身形。"
   },
   {
    "id": "auto-房间--d-xiakedao-road1",
@@ -136,7 +433,7 @@
    "status": "pass",
    "command": "goto /d/xiakedao/road1",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 山路 走在青石铺成的小路上，脚步十分轻捷。两旁都是密林，枝叶遮天蔽日，阴沉沉的很不舒服。林中鸟雀叽喳，与呼呼的风声混成一片。 southup:山路 northdown:山门 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云:100/100:#000000║气血.100:100/100/100:#99FF0000:exert recover║内力.0:0/0/0:#9"
+   "evidence": "你化作长虹而去。 山路 走在青石铺成的小路上，脚步十分轻捷。两旁都是密林，枝叶遮天蔽日，阴沉沉的很不舒服。林中鸟雀叽喳，与呼呼的风声混成一片。 southup:山路 northdown:山门 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云:100/100:#000000║气血.9:9/10/100:#99FF0000:exert recover║内力.0:0/0/0:#990066"
   },
   {
    "id": "auto-房间--d-xueshan-shanjiao",
@@ -145,7 +442,7 @@
    "status": "pass",
    "command": "goto /d/xueshan/shanjiao",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 山脚 这里是山脚下的一片平地，山上不远处，皑皑白雪映照下的一大片红墙金瓦处，就是远近闻名的雪山寺。 westup:山路 south:湖边小路 你到了地方，落下遁光，收住身形。"
+   "evidence": "你化作长虹而去。 山脚 这里是山脚下的一片平地，山上不远处，皑皑白雪映照下的一大片红墙金瓦处，就是远近闻名的雪山寺。 westup:山路 south:湖边小路 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云:100/100:#000000║气血.10:10/11/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.10:10/11"
   },
   {
    "id": "auto-房间--d-beijing-zhuang9",
@@ -154,7 +451,7 @@
    "status": "pass",
    "command": "goto /d/beijing/zhuang9",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 小房间 这是一个小房间，桌上点着蜡烛。房中只有一桌一床，陈设简单，却十分干净。床上铺着被褥。 south:长廊 庄夫人:look /d/beijing/npc/furen#306 双儿:look /d/beijing/npc/shuanger#301 你到了地方，落下遁光，收住身形。 太阳已经高高地挂在东方的碧蓝的天空中散射着柔和的光芒，轻轻洒在嫩绿的枝芽上。 $5,5,28,4"
+   "evidence": "你化作长虹而去。 小房间 这是一个小房间，桌上点着蜡烛。房中只有一桌一床，陈设简单，却十分干净。床上铺着被褥。 south:长廊 庄夫人:look /d/beijing/npc/furen#835 双儿:look /d/beijing/npc/shuanger#830 你到了地方，落下遁光，收住身形。 庄夫人说道：很久没有人来了，这位小兄弟，可知道我相公的下落吗？"
   },
   {
    "id": "auto-房间--d-shaolin-gulou1",
@@ -163,7 +460,7 @@
    "status": "pass",
    "command": "goto /d/shaolin/gulou1",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 鼓楼一层 这里是塔楼的底层，一缕缕阳光从墙上的花砖缝隙里透射进来，在青砖地上投下别致的光影，如同一格格棋盘相似。往上看，长长的木楼梯盘绕而上，似乎永无尽头。墙角，梯级都相当洁净，看来经常有僧人打扫。 up:鼓楼二层 out:鼓楼小院 扫地僧:look /d/shaolin/npc/saodi-seng#313 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云:100"
+   "evidence": "你化作长虹而去。 鼓楼一层 这里是塔楼的底层，一缕缕阳光从墙上的花砖缝隙里透射进来，在青砖地上投下别致的光影，如同一格格棋盘相似。往上看，长长的木楼梯盘绕而上，似乎永无尽头。墙角，梯级都相当洁净，看来经常有僧人打扫。 up:鼓楼二层 out:鼓楼小院 扫地僧:look /d/shaolin/npc/saodi-seng#863 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云:100"
   },
   {
    "id": "auto-房间--d-taishan-wudafu",
@@ -172,7 +469,7 @@
    "status": "pass",
    "command": "goto /d/taishan/wudafu",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 五大夫松 相传当年秦始皇上泰山，来到这里下起雨来，他就到两棵松树底下避雨，结果没淋着。因此，他就封这两棵松树为「五大夫」。后来不知从哪里来了一块巨大的飞来石把两棵松树砸死了。后人再在旁补种五株松树。在不远处还有一个御帐坪，据说就是秦始皇当年结帐的位置。从这里再往山上走便会到达十八盘的入口。 northup:龙门 southdown:二天门 你到了地方，落下遁光，收住身形。"
+   "evidence": "你化作长虹而去。 五大夫松 相传当年秦始皇上泰山，来到这里下起雨来，他就到两棵松树底下避雨，结果没淋着。因此，他就封这两棵松树为「五大夫」。后来不知从哪里来了一块巨大的飞来石把两棵松树砸死了。后人再在旁补种五株松树。在不远处还有一个御帐坪，据说就是秦始皇当年结帐的位置。从这里再往山上走便会到达十八盘的入口。 northup:龙门 southdown:二天门 你到了地方，落下遁光，收住身形。 $5,"
   },
   {
    "id": "auto-房间--d-heimuya-dukou2",
@@ -181,7 +478,7 @@
    "status": "pass",
    "command": "goto /d/heimuya/dukou2",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 龙门渡口 渡口前就是汹涌澎湃的黄河(he)了。浊流滚滚，泥沙俱下，声震数里。两岸渡船来来往往，在波谷中穿行，甚为凶险。过了黄河，对面就是山西了。 southwest:渭汾流域 【黄河】:look 【黄河】 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云:100/100:#000000║气血.100:100/100/100:#99FF0000:exert recov"
+   "evidence": "你化作长虹而去。 龙门渡口 渡口前就是汹涌澎湃的黄河(he)了。浊流滚滚，泥沙俱下，声震数里。两岸渡船来来往往，在波谷中穿行，甚为凶险。过了黄河，对面就是山西了。 southwest:渭汾流域 【黄河】:look 【黄河】 你到了地方，落下遁光，收住身形。"
   },
   {
    "id": "auto-房间--d-xiakedao-shimen",
@@ -190,7 +487,7 @@
    "status": "pass",
    "command": "goto /d/xiakedao/shimen",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 石门 这里已是甬道尽头，面前一道厚重的石门。门上刻着三个斗大的古篆：「侠客行」。年深日久，那笔划的凹下之处都积满了青苔，越发显得沧桑，你心中的敬意油然而生。 里面是一块大石壁，在石壁下好象有很多人。 north:甬道 enter:石壁 青衣弟子:look /d/xiakedao/npc/dizi3#341 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云:100/1"
+   "evidence": "你化作长虹而去。 石门 这里已是甬道尽头，面前一道厚重的石门。门上刻着三个斗大的古篆：「侠客行」。年深日久，那笔划的凹下之处都积满了青苔，越发显得沧桑，你心中的敬意油然而生。 里面是一块大石壁，在石壁下好象有很多人。 north:甬道 enter:石壁 青衣弟子:look /d/xiakedao/npc/dizi3#889 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云:100/1"
   },
   {
    "id": "auto-房间--d-city3-southroad2",
@@ -199,7 +496,7 @@
    "status": "pass",
    "command": "goto /d/city3/southroad2",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 南大街 你正走在成都府的南大街上，这是一条宽敞开阔的大路，一直向两边延伸。路上行人来来往往，好不热闹。一些小商小贩常在这里做些小买卖。南面是南门，北边一条大道名叫提督街，你一看就知到为啥那麽安静了。 east:南大街 west:南大街 south:南城门 north:提督街 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云:100/100:#000000║气血.10"
+   "evidence": "你化作长虹而去。 南大街 你正走在成都府的南大街上，这是一条宽敞开阔的大路，一直向两边延伸。路上行人来来往往，好不热闹。一些小商小贩常在这里做些小买卖。南面是南门，北边一条大道名叫提督街，你一看就知到为啥那麽安静了。 east:南大街 west:南大街 south:南城门 north:提督街 蔡独都:look /kungfu/class/generate/questnpc#322 你到了地方，落下"
   },
   {
    "id": "auto-房间--d-mingjiao-foshe",
@@ -226,304 +523,205 @@
    "status": "pass",
    "command": "goto /d/mingjiao/fangtang",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 明教饭堂 这里便是明教的饭堂。摆满了长长的餐桌和长凳，几位年轻教众正来回忙碌着布置。桌上摆了几盆豆腐，花生，青菜以及大鱼，大肉，鸡，酒等美味食。东边的走廊通向广场。 east:大院 菠菜粉条:look /d/emei/obj/bocai-fentiao#448 酒瓶:look /d/hangzhou/npc/obj/jiuping#447 百果油包:look /d/hangzho"
+   "evidence": "你化作长虹而去。 明教饭堂 这里便是明教的饭堂。摆满了长长的餐桌和长凳，几位年轻教众正来回忙碌着布置。桌上摆了几盆豆腐，花生，青菜以及大鱼，大肉，鸡，酒等美味食。东边的走廊通向广场。 east:大院 珊瑚白菜:look /d/emei/obj/shanhu-baicai#972 叫化童鸡:look /d/hangzhou/npc/obj/chicken#971 菠菜粉条:look /d/emei/"
   },
   {
-   "id": "auto-人物--d-beijing-zhuang9",
-   "kind": "人物",
-   "target": "双儿（/d/beijing/npc/shuanger）",
+   "id": "auto-门派入门--d-shaolin-damodong",
+   "kind": "门派入门",
+   "target": "少林派：达摩老祖",
    "status": "pass",
-   "command": "goto /d/beijing/zhuang9",
+   "command": "apprentice da",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 小房间 这是一个小房间，桌上点着蜡烛。房中只有一桌一床，陈设简单，却十分干净。床上铺着被褥。 south:长廊 庄夫人:look /d/beijing/npc/furen#306 双儿:look /d/beijing/npc/shuanger#301 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云:100/100:#000000║气血.100:100/100/10"
+   "evidence": "大师父回话：达摩老祖说道：小兄弟与本派素无来往，不知此话从何谈起？｜百科第一条门槛：须先拜入少林派（找辈分低的师父）"
   },
   {
-   "id": "auto-人物--d-xiakedao-haitan",
-   "kind": "人物",
-   "target": "黄衣使者（/d/xiakedao/npc/shizhe）",
+   "id": "auto-门派入门--d-huashan-chaoyang",
+   "kind": "门派入门",
+   "target": "华山派：矮老者",
    "status": "pass",
-   "command": "goto /d/xiakedao/haitan",
+   "command": "apprentice ai",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 海滩 这里就是侠客岛了。北边是一望无际的大海；往南则是一片树林。岛上的空气似乎非常新鲜，咸湿的海风中带着一股花香，这是好大的一片沙滩，东首石崖下停着四十多艘大小的船只(boat)。 south:树林 黄衣使者:look /d/xiakedao/npc/shizhe#464 【大船】:look 【大船】 你到了地方，落下遁光，收住身形。"
+   "evidence": "大师父回话：矮老者说道：我看你的内功还没学到家，好好练练。｜百科第一条门槛：基本内功（基本等级）≥ 150"
   },
   {
-   "id": "auto-人物--d-changan-xiaojia-pianting",
-   "kind": "人物",
-   "target": "丫环（/d/changan/npc/yahuan）",
+   "id": "auto-门派入门--d-xuedao-shandong2",
+   "kind": "门派入门",
+   "target": "血刀门：宝象",
    "status": "pass",
-   "command": "goto /d/changan/xiaojia-pianting",
+   "command": "apprentice bao",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 Æ«Ìü Ã»ÏëºÃÄØ!ºÇºÇ! south:萧家大厅 丫环:look /d/changan/npc/yahuan#466 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云:100/100:#000000║气血.100:100/100/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.100:100/100"
+   "evidence": "大师父回话：宝象说道：你不是出家人，我们血刀门是不会收留的。如果你要出家，请找善勇师侄。｜百科第一条门槛：身份必须是和尚"
   },
   {
-   "id": "auto-人物--d-quanzhen-guanritai",
-   "kind": "人物",
-   "target": "香客（/d/quanzhen/npc/xiangke）",
+   "id": "auto-门派入门--d-xingxiu-riyuedong",
+   "kind": "门派入门",
+   "target": "星宿派：丁春秋",
    "status": "pass",
-   "command": "goto /d/quanzhen/guanritai",
+   "command": "apprentice ding",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 观日台 这里是终南山上的观日台，不知哪朝哪代何人在这里修筑了这个平台，用来观瞻日出的美景。这里的山势非常陡峻，往下一看，悬崖壁立，脚下白云飘过，真不知身在何境。 north:石阶 游客:look /d/quanzhen/npc/youke#478 香客:look /d/quanzhen/npc/xiangke#473 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云"
+   "evidence": "大师父回话：丁春秋说道：老仙我越看你越象白道派来卧底的。｜百科第一条门槛：邪气 ≥ 1000"
   },
   {
-   "id": "auto-人物--d-lingjiu-dadao1",
-   "kind": "人物",
-   "target": "松鼠（/d/lingjiu/npc/songshu）",
+   "id": "auto-门派入门--d-emei-qfadadian",
+   "kind": "门派入门",
+   "target": "峨嵋派：静慧师太",
    "status": "pass",
-   "command": "goto /d/lingjiu/dadao1",
+   "command": "apprentice jinghui",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 青石大道 这是一条青石铺成的宽敞大道，每块青石都是长约八尺，宽约三尺，甚是整齐，堪称巧夺天工。道旁是郁郁葱葱的松树林，不时可以看到一两只松鼠蹦蹦跳跳地跃向树林深处。往北望去，一座巨大的石堡巍然耸立。 westdown:仙愁门 north:青石大道 松鼠:look /d/lingjiu/npc/songshu#494 松鼠:look /d/lingjiu/npc/songshu#4"
+   "evidence": "大师父回话：静慧师太说道：你若想继续学峨嵋派的功夫，还是去找我俗家师妹吧。｜百科第一条门槛：正气 ≥ 1000"
   },
   {
-   "id": "auto-人物--d-heimuya-shijie1",
-   "kind": "人物",
-   "target": "范松（/d/heimuya/npc/fansong）",
+   "id": "auto-门派入门--d-gaibang-mishi",
+   "kind": "门派入门",
+   "target": "丐帮：白世镜",
    "status": "pass",
-   "command": "goto /d/heimuya/shijie1",
+   "command": "apprentice bai",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 石阶 山路突然陡峭，两旁山峰笔立，中间留出一条窄窄的石阶，仅能两人并肩而行。 eastdown:山道 westup:石阶 范松:look /d/heimuya/npc/fansong#499 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云:100/100:#000000║气血.100:100/100/100:#99FF0000:exert recover║内力.0"
+   "evidence": "大师父回话：白世镜说道：我们丐帮的武艺一向以刚猛为主，小兄弟臂力太弱，似乎不宜学丐帮的功夫？｜百科第一条门槛：膂力 ≥ 26"
   },
   {
-   "id": "auto-人物--d-register-roomw",
-   "kind": "人物",
-   "target": "花铁干（/d/register/npc/hua）",
+   "id": "auto-门派入门--d-gumu-mishi8",
+   "kind": "门派入门",
+   "target": "古墓派：林朝英",
    "status": "pass",
-   "command": "goto /d/register/roomw",
+   "command": "apprentice lin",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 阴险奸诈 这里是一间小石屋，看不出有什么特别，屋中立着一位正气凛然的大汉，正盯着你看。从此方向进入阎罗殿转生将决定你今后的性格为【阴险狡诈】。 east:世外桃源 out:阎罗殿 花铁干:look /d/register/npc/hua#13 你到了地方，落下遁光，收住身形。 花铁干正在上下打量着你。 花铁干说道：这位小兄弟，这年头做那种什么正人君子太吃亏啦，看看我？看看岳不群老"
+   "evidence": "大师父回话：林朝英说道：我古墓派的功夫最讲一个悟字，你的资质不够。｜百科第一条门槛：悟性 ≥ 35"
   },
   {
-   "id": "auto-人物--d-quanzhen-guchang",
-   "kind": "人物",
-   "target": "男孩（/d/quanzhen/npc/boy）",
+   "id": "auto-门派入门--d-lingjiu-damen",
+   "kind": "门派入门",
+   "target": "灵鹫宫：梅剑",
    "status": "pass",
-   "command": "goto /d/quanzhen/guchang",
+   "command": "apprentice mei",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 晒谷场 这里是村庄中心的晒谷场，地方不大，不过村里也就五、六户人家，种的谷子也够晒了。现在正是收获的季节，谷场中堆满了谷子，几个男女童子正在场中嬉闹，不时地扬起一捧谷子相互撒去。 southeast:小村庄 northwest:民居 southwest:民居 north:村长家 男孩:look /d/quanzhen/npc/boy#520 男孩:look /d/quanzhen"
+   "evidence": "大师父回话：梅剑瞪着你看了半天,说道：“阁下是否该去做做手术?”｜百科第一条门槛：性别不能是女性"
   },
   {
-   "id": "auto-人物--d-city-nanmen",
-   "kind": "人物",
-   "target": "史松（/d/city/npc/shisong）",
+   "id": "auto-门派入门--d-quanzhen-guangning",
+   "kind": "门派入门",
+   "target": "全真教：郝大通",
    "status": "pass",
-   "command": "goto /d/city/nanmen",
+   "command": "apprentice hao",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 南门 这是南城门，城墙被当成了广告牌，贴满了花花绿绿各行各业的广告，官府的告示因此不太显目。官兵们被近处的欢声笑语所吸引，似乎不是很认真在执勤。一条笔直的青石板大道向南北两边延伸。 east:草地 west:草地 south:青石大道 north:南大街 史松:look /d/city/npc/shisong#417 武将:look /d/city/npc/wujiang#411"
+   "evidence": "大师父回话：郝大通说道：你的本门内功心法火候不足，难以领略更高深的武功。｜百科第一条门槛：全真心法（基本等级）≥ 50"
   },
   {
-   "id": "auto-人物--d-huashan-husun",
-   "kind": "人物",
-   "target": "小猴（/d/wudang/npc/little_monkey）",
+   "id": "auto-门派入门--d-taohua-dating",
+   "kind": "门派入门",
+   "target": "桃花岛：黄药师",
    "status": "pass",
-   "command": "goto /d/huashan/husun",
+   "command": "apprentice huang",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 猢狲愁 前面又是一处十分陡峭的山岭，上面有四只铁猿，盘踞台畔，据说以前从华山水帘洞出来的猿猴，每到这里就要返回去，连它们也感到难于超越，此岭因而得名。 southup:上天梯 northdown:老君沟 猴子:look /d/wudang/npc/monkey#547 小猴:look /d/wudang/npc/little_monkey#546 小猴:look /d/wudan"
+   "evidence": "大师父回话：黄药师说道：我不收资质差的弟子，您请回吧！｜百科第一条门槛：悟性 ≥ 28"
   },
   {
-   "id": "auto-人物--d-shaolin-banruo5",
-   "kind": "人物",
-   "target": "澄志（/kungfu/class/shaolin/cheng-zhi2）",
+   "id": "auto-门派入门--d-mingjiao-tianshitang",
+   "kind": "门派入门",
+   "target": "明教：李天垣",
    "status": "pass",
-   "command": "goto /d/shaolin/banruo5",
+   "command": "apprentice li",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 般若堂五部 这是一间极为简陋的禅房。环视四周，除了几幅佛竭外，室内空荡荡地别无他物。地上整齐的摆放着几个破烂且发黑的黄布蒲团，几位须发花白的老僧正在坐在上面闭目入定。这里是本寺十八罗汉参禅修行的地方，不少绝世武功便是在此悟出。一位小沙弥在一边垂手站立。 east:练武场 south:般若堂四部 north:般若堂六部 小沙弥:look /d/shaolin/npc/xiao-na"
+   "evidence": "大师父回话：李天垣说道：我不收徒。｜百科第一条门槛：须先拜入明教（找辈分低的师父）"
   },
   {
-   "id": "auto-人物--d-xiangyang-guofugate",
-   "kind": "人物",
-   "target": "家丁（/d/xiangyang/npc/jiading）",
+   "id": "auto-门派入门--d-dali-yuxuguan",
+   "kind": "门派入门",
+   "target": "段氏皇族：刀白凤",
    "status": "pass",
-   "command": "goto /d/xiangyang/guofugate",
+   "command": "apprentice dao",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 郭府大门 一座建筑古朴的大宅院出现在你的眼前。只见门楼高挑，上书两个大字 郭 府 全真教第二代弟子耶律齐和几个家丁站在门前接待前来保卫襄阳的各方义士。 south:西大街 north:郭府大院 耶律齐:look /d/xiangyang/npc/yelvqi#584 家丁:look /d/xiangyang/npc/jiading#579 家丁:look /d/xiangyang"
+   "evidence": "大师父回话：刀白凤说道：我只收女弟子。｜百科第一条门槛：性别必须是女性"
   },
   {
-   "id": "auto-人物--d-dali-bingying",
-   "kind": "人物",
-   "target": "黄衣卫士（/d/dali/npc/weishi1）",
+   "id": "auto-门派入门--d-yanziwu-shangyu",
+   "kind": "门派入门",
+   "target": "慕容世家：慕容博",
    "status": "pass",
-   "command": "goto /d/dali/bingying",
+   "command": "apprentice murong",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 兵营 大理国虽小，却重视精兵良将。然屈人必先屈志，兵戈乃下下之策，段氏大理先与北邻宋朝修和，再以姻亲拉拢当地人，多年无战事。这是城里的铁骑营，为皇族的嫡系，装备给养无不优于中原地方。军士们严缜以待，盔甲鲜明，刀剑锋利。 west:马厩 north:大和街 士兵:look /d/dali/npc/bing#600 士兵:look /d/dali/npc/bing#597 黄衣卫士:"
+   "evidence": "大师父回话：慕容博说道：你的经验还不够，先和我儿慕容复学习吧！｜百科第一条门槛：经验 ≥ 200000"
   },
   {
-   "id": "auto-人物--d-xingxiu-xxh1",
-   "kind": "人物",
-   "target": "摘星子（/kungfu/class/xingxiu/zhaixing）",
+   "id": "auto-门派入门--d-baituo-dating",
+   "kind": "门派入门",
+   "target": "欧阳世家：欧阳锋",
    "status": "pass",
-   "command": "goto /d/xingxiu/xxh1",
+   "command": "apprentice ouyang",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 星宿海 这里是星宿海边。说是海，其实是片湖泊和沼泽，地形十分险恶。东面石壁上一道裂缝通到一个山洞。 east:竞技场 southup:天山山路 westup:天山山路 north:星宿海 星宿派鼓手:look /d/xingxiu/npc/gushou#618 星宿派钹手:look /d/xingxiu/npc/boshou#615 星宿派号手:look /d/xingxiu/n"
+   "evidence": "大师父回话：欧阳锋说道：你的经验还不够，先和我的侄儿欧阳克学习武功吧。｜百科第一条门槛：经验 ≥ 200000"
   },
   {
-   "id": "auto-人物--d-beijing-liandan_lin4",
-   "kind": "人物",
-   "target": "拾荒者（/clone/npc/walker）",
+   "id": "auto-门派入门--d-shenlong-dating",
+   "kind": "门派入门",
+   "target": "神龙教：洪安通",
    "status": "pass",
-   "command": "goto /d/beijing/liandan_lin4",
+   "command": "apprentice hong",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 城西后林 这是一片茂密的树林。很多棵几十丈高的大树聚在一块，象一把把琼天大伞，连日月都被遮蔽得暗然无光。树林中还不时可以听到大自然发出的声响。 east:城西后林 拾荒者:look /clone/npc/walker#634 【草药】:look 【草药】 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云:100/100:#000000║气血.100:100/100/"
+   "evidence": "大师父回话：洪安通说道：你不是本教教众, 想来找死啊!｜百科第一条门槛：邪气 ≥ 1000"
   },
   {
-   "id": "auto-人物--d-fuzhou-laozhai",
-   "kind": "人物",
-   "target": "卜沉（/d/songshan/npc/bo）",
+   "id": "auto-门派入门--d-wudang-sanqingdian",
+   "kind": "门派入门",
+   "target": "武当派：谷虚道长",
    "status": "pass",
-   "command": "goto /d/fuzhou/laozhai",
+   "command": "apprentice guxu",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 向阳老宅 这里是福威镖局总镖头林震南在福建的旧居。室内的家具横七竖八地倒在地上。房间的一角结着一张蜘蛛网，屋里到处是尘土，显然是已经很久没有人住了。房间的尽头有一扇门(men)， 但已被坍塌的砖瓦挡住了。 south:向阳巷 卜沉:look /d/songshan/npc/bo#638 men:look men 你到了地方，落下遁光，收住身形。"
+   "evidence": "大师父回话：你跪了下来向谷虚道长恭恭敬敬地磕了四个响头，叫道：「师父！」｜百科第一条门槛：正气 ≥ 0"
   },
   {
-   "id": "auto-人物--d-dali-nongtian1",
-   "kind": "人物",
-   "target": "台夷农妇（/d/dali/npc/nongfu1）",
+   "id": "auto-门派入门--d-xiaoyao-muwu3",
+   "kind": "门派入门",
+   "target": "逍遥派：冯阿三",
+   "status": "partial",
+   "command": "apprentice feng",
+   "source": "wasm harness",
+   "evidence": "这次测试号前面已经拜入过别家，师父是被「你已经有师父」挡下的，本门派自己的门槛没看到：冯阿三说道：你既然已经有了名师指点，不好好学习，来我们逍遥派作甚？｜百科第一条门槛：悟性 ≥ 26"
+  },
+  {
+   "id": "auto-门派入门--d-guanwai-xiaowu",
+   "kind": "门派入门",
+   "target": "关外胡家：胡斐",
+   "status": "partial",
+   "command": "apprentice hu",
+   "source": "wasm harness",
+   "evidence": "这次测试号前面已经拜入过别家，师父是被「你已经有师父」挡下的，本门派自己的门槛没看到：胡斐对你道：你虽然是胡家的人，但你入了其他门派，我不能收你为徒！"
+  },
+  {
+   "id": "auto-门派入门--d-huashan-jzroad6",
+   "kind": "门派入门",
+   "target": "华山剑宗：成不忧",
    "status": "pass",
-   "command": "goto /d/dali/nongtian1",
+   "command": "apprentice cheng",
    "source": "wasm harness",
-   "evidence": "你化作长虹而去。 农田 一小片在山坡下的竹林里开垦出来的农田，临有溪流，种植着水稻。台夷生活很大程度上依靠农业，从事农业的却基本上是妇女。男子大都专司狩猎和捕鱼。 north:武定镇 台夷农妇:look /d/dali/npc/nongfu1#642 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云:100/100:#000000║气血.100:100/100/100:#99FF00"
+   "evidence": "大师父回话：成不忧说道：老夫从不收徒，你找我封师兄好了。"
   },
   {
-   "id": "auto-人物--d-emei-hcazhengdian",
-   "kind": "人物",
-   "target": "静心师太（/kungfu/class/emei/xin）",
-   "status": "pass",
-   "command": "goto /d/emei/hcazhengdian",
-   "source": "wasm harness",
-   "evidence": "你化作长虹而去。 华藏庵正殿 这里是峨嵋山金顶华藏庵的正殿。华藏庵规模宏大，殿内青砖铺地，中间有普贤菩萨像，两旁列有万佛。正前方放一红木供桌，陈列香烛，以供叩拜。自此左右各有一间侧殿，是接待香客的地方。南面是通往一个大广场，只有峨嵋弟子才能过去。 east:华藏庵侧殿 south:华藏庵广场 west:华藏庵侧殿 out:华藏庵 静心师太:look /kungfu/class/emei/xin#6"
-  },
-  {
-   "id": "auto-人物--d-henshan-hsroad7",
-   "kind": "人物",
-   "target": "野狗（/d/village/npc/dog）",
-   "status": "pass",
-   "command": "goto /d/henshan/hsroad7",
-   "source": "wasm harness",
-   "evidence": "你化作长虹而去。 林间大道 这里是一条林间大道，在树丛中蜿蜒。这里是湖北境内。南边是湖南。 south:林间大道 north:林间道 野狗:look /d/village/npc/dog#679 你到了地方，落下遁光，收住身形。"
-  },
-  {
-   "id": "auto-人物--d-tianlongsi-ta1",
-   "kind": "人物",
-   "target": "护塔僧（/d/tianlongsi/npc/hutaseng1）",
-   "status": "pass",
-   "command": "goto /d/tianlongsi/ta1",
-   "source": "wasm harness",
-   "evidence": "你化作长虹而去。 舍利塔 这是天龙三塔中最高的一座，高约三百余尺，共有十六级。相传塔顶原本供奉着一颗前代高僧的舍利子，但在当年奸臣杨义贞弑上德帝篡位以至天下大乱时，舍利子不知何因而失踪了，这也成为天龙寺历代主持的心腹大事。这个传言也不知是真是假。 east:无我阁 west:无净阁 south:崇圣宝殿 north:塔林 护塔僧:look /d/tianlongsi/npc/hutaseng1#6"
-  },
-  {
-   "id": "auto-人物--d-fuzhou-gushan",
-   "kind": "人物",
-   "target": "猴子（/d/wudang/npc/monkey）",
-   "status": "pass",
-   "command": "goto /d/fuzhou/gushan",
-   "source": "wasm harness",
-   "evidence": "你化作长虹而去。 鼓山 鼓山以山上有石形如鼓，扣之如擂鼓而得名，非只山势如鼓覆地。山上苍松滴翠，岩秀谷幽，风景秀丽，四季如春。有晋以来，即为“八闽二绝”之一。 westdown:树林 north:涌泉寺 猴子:look /d/wudang/npc/monkey#702 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云:100/100:#000000║气血.100:100/100/10"
-  },
-  {
-   "id": "auto-人物--d-xiakedao-xkroad5",
-   "kind": "人物",
-   "target": "男孩（/d/xiakedao/npc/boy）",
-   "status": "pass",
-   "command": "goto /d/xiakedao/xkroad5",
-   "source": "wasm harness",
-   "evidence": "你化作长虹而去。 渔村晒网场 小村不大，却有个好大的晒网场。几个小孩在场中无忧地玩耍，声音喧闹。靠南海边上，有个渔夫面向大海，悠然垂钓。 west:南海渔村 north:渔村小屋 渔夫:look /d/xiakedao/npc/yufu#718 男孩:look /d/xiakedao/npc/boy#715 女孩:look /d/xiakedao/npc/girl#710 你到了地方，落下遁光，收"
-  },
-  {
-   "id": "auto-人物--d-fuzhou-biaojunz",
-   "kind": "人物",
-   "target": "王夫人（/d/fuzhou/npc/wang）",
-   "status": "pass",
-   "command": "goto /d/fuzhou/biaojunz",
-   "source": "wasm harness",
-   "evidence": "你化作长虹而去。 内宅 福威镖局内宅装点的十分华贵。花梨木桌上放着一尊精致的振鬃长嘶的玉马，右首太师椅上好大一张豹皮把整张椅子遮得严严实实。 east:正厅 王夫人:look /d/fuzhou/npc/wang#726 你到了地方，落下遁光，收住身形。 $5,5,28,45#李青云:100/100:#000000║气血.100:100/100/100:#99FF0000:exert recove"
-  },
-  {
-   "id": "auto-人物--d-shaolin-wuchang",
-   "kind": "人物",
-   "target": "道觉禅师（/kungfu/class/shaolin/dao-jue）",
-   "status": "pass",
-   "command": "goto /d/shaolin/wuchang",
-   "source": "wasm harness",
-   "evidence": "你化作长虹而去。 练武场 这里是少林寺的练武场。由无数块巨大的花岗岩石板铺就。上千年的踩踏已使得这些石板如同镜子般平整光滑。西边角上还有两个大大的沙坑，十来个僧人正在练习武艺。东西两面各都有一练武场。 east:练武场 west:练武场 south:后殿 north:方丈楼 道觉禅师:look /kungfu/class/shaolin/dao-jue#735 你到了地方，落下遁光，收住身形。 $"
-  },
-  {
-   "id": "auto-人物--d-xingxiu-tianroad2",
-   "kind": "人物",
-   "target": "星宿派号手（/d/xingxiu/npc/haoshou）",
-   "status": "pass",
-   "command": "goto /d/xingxiu/tianroad2",
-   "source": "wasm harness",
-   "evidence": "你化作长虹而去。 天山山路 这里是天山东麓，山风从山上吹来，你冷得瑟瑟发抖。路边是一片草原。路尽头松林下一位壮汉正在长啸练功。北上就是人人害怕的灵鹫宫了. northwest:缥缈峰山脚 south:天山山路 northeast:星宿海 星宿派鼓手:look /d/xingxiu/npc/gushou#625 星宿派钹手:look /d/xingxiu/npc/boshou#623 星宿派号手:l"
-  },
-  {
-   "id": "auto-问话--d-gumu-zhengting",
-   "kind": "问话",
-   "target": "小龙女：「过儿」",
-   "status": "pass",
-   "command": "ask long about 过儿",
-   "source": "wasm harness",
-   "evidence": "你向小龙女打听有关『过儿』的消息。 小龙女说道：他就在正厅啊。 $5,5,28,45#李青云:100/100:#000000║气血.100:100/100/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.84:84/100/100:#996600CC:exert regenerate║精力.0:0/0/200:#99006600║怒气.0:0"
-  },
-  {
-   "id": "auto-问话--d-suzhou-shuyuan",
-   "kind": "问话",
-   "target": "老夫子：「书」",
-   "status": "pass",
-   "command": "ask lao about 书",
-   "source": "wasm harness",
-   "evidence": "你向老夫子打听有关『书』的消息。 老夫子说道：唉!书到用时方恨少。 $5,5,28,45#李青云:100/100:#000000║气血.100:100/100/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.79:79/100/100:#996600CC:exert regenerate║精力.0:0/0/200:#99006600║怒气.0"
-  },
-  {
-   "id": "auto-问话--d-yanziwu-shangyu",
-   "kind": "问话",
-   "target": "慕容博：「斗转星移」",
-   "status": "fail",
-   "command": "ask murong about 斗转星移",
-   "source": "wasm harness",
-   "evidence": "没等到「你还不快去练功去？光」：你现在的精神不太好，没法和别人套瓷。\n 李青云:100/100:#000000║气血.1:1/2/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.1:1/2/100:#996600CC:exert regenerate║精力"
-  },
-  {
-   "id": "auto-问话--d-quanzhen-yaojishi",
-   "kind": "问话",
-   "target": "掌药道长：「全真教」",
-   "status": "fail",
-   "command": "ask zhangyao about 全真教",
-   "source": "wasm harness",
-   "evidence": "没等到「我全真教是天下道家玄」：你现在的精神不太好，没法和别人套瓷。\n 李青云:100/100:#000000║气血.1:1/2/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.1:1/2/100:#996600CC:exert regenerate║精力"
-  },
-  {
-   "id": "auto-问话--d-city-lichunyuan",
-   "kind": "问话",
-   "target": "茅十八：「史松」",
-   "status": "fail",
-   "command": "ask mao about 史松",
-   "source": "wasm harness",
-   "evidence": "没等到「杀了史松这奸贼，可以」：你现在的精神不太好，没法和别人套瓷。\n 李青云:100/100:#000000║气血.2:2/3/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.2:2/3/100:#996600CC:exert regenerate║精力"
-  },
-  {
-   "id": "auto-问话--d-city-liaotian",
-   "kind": "问话",
-   "target": "戚长发：「天王保命丹」",
-   "status": "fail",
-   "command": "ask qi about 天王保命丹",
-   "source": "wasm harness",
-   "evidence": "没等到「卖！卖！五百两黄金一」：你现在的精神不太好，没法和别人套瓷。\n 李青云:100/100:#000000║气血.2:2/3/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.2:2/3/100:#996600CC:exert regenerate║精力"
-  },
-  {
-   "id": "auto-问话--d-emei-qingyinge",
-   "kind": "问话",
-   "target": "静闲师太：「还俗」",
-   "status": "fail",
-   "command": "ask jingxian about 还俗",
-   "source": "wasm harness",
-   "evidence": "没等到「峨嵋弟子，不能还俗。」：你现在的精神不太好，没法和别人套瓷。\n 李青云:100/100:#000000║气血.2:2/3/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.2:2/3/100:#996600CC:exert regenerate║精力"
-  },
-  {
-   "id": "auto-飞行-jinding-",
+   "id": "auto-飞行-hs-",
    "kind": "飞行",
-   "target": "jinding → 金顶",
+   "target": "hs → 莎萝坪",
    "status": "pass",
-   "command": "fly jinding",
+   "command": "fly hs",
    "source": "wasm harness",
-   "evidence": "你猛吹一声口哨，从空中招来一只白雕。 你跃上白雕，直上云霄向金顶方向飞去。 空中 这是万丈高空，周围飘浮着几朵白云。偶尔飞过几只白雕。 $5,5,28,45#李青云:100/100:#000000║气血.3:3/4/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.3:3/4/100:#996600CC:exert regenerate║精力."
+   "evidence": "你猛吹一声口哨，从空中招来一只白雕。 你跃上白雕，直上云霄向莎萝坪方向飞去。 空中 这是万丈高空，周围飘浮着几朵白云。偶尔飞过几只白雕。 $5,5,28,45#李青云:100/100:#000000║气血.21:21/22/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.21:21/22/100:#996600CC:exert regener"
+  },
+  {
+   "id": "auto-飞行-qzj-",
+   "kind": "飞行",
+   "target": "qzj → 全真教大门",
+   "status": "pass",
+   "command": "fly qzj",
+   "source": "wasm harness",
+   "evidence": "你现在正在飞行中！ 莎萝坪 沿着玉泉，踏过累累石涧，由山径迤逦而上，就来到了莎萝坪。从这里山路开始陡峭，南面一条迂回盘旋的山道，称作「十八盘」，通往山上。 northwest:华山脚下 southup:云门 northeast:山洪瀑布 north:竞技场 江湖豪客:look /d/huashan/npc/haoke#1287 江湖豪客:look /d/huashan/npc/haoke#1285"
+  },
+  {
+   "id": "auto-飞行-wugong-",
+   "kind": "飞行",
+   "target": "wugong → 中心广场",
+   "status": "pass",
+   "command": "fly wugong",
+   "source": "wasm harness",
+   "evidence": "你猛吹一声口哨，从空中招来一只白雕。 你跃上白雕，直上云霄向中心广场方向飞去。 空中 这是万丈高空，周围飘浮着几朵白云。偶尔飞过几只白雕。 太阳挂在东方的蔚蓝的天空中散射着金色的光芒。 $5,5,28,45#李青云:100/100:#000000║气血.22:22/23/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.22:22/23/100"
   },
   {
    "id": "auto-飞行-gm-",
@@ -532,7 +730,7 @@
    "status": "pass",
    "command": "fly gm",
    "source": "wasm harness",
-   "evidence": "你猛吹一声口哨，从空中招来一只白雕。 你跃上白雕，直上云霄向墓门方向飞去。 空中 这是万丈高空，周围飘浮着几朵白云。偶尔飞过几只白雕。 $5,5,28,45#李青云:100/100:#000000║气血.3:3/4/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.3:3/4/100:#996600CC:exert regenerate║精力."
+   "evidence": "你现在正在飞行中！ 中心广场 这里是武功镇的中心广场，武功镇是个小镇，只有四条大街--分别是东街，西街，南街和北街，都在这里汇合。走到这里，路上的行人多了些，见了你都和和气气地拱手为礼。 east:东街 south:南街 west:西街 north:北街 流氓:look /d/quanzhen/npc/liumang#1299 流氓:look /d/quanzhen/npc/liumang#129"
   },
   {
    "id": "auto-飞行-ca-",
@@ -541,61 +739,43 @@
    "status": "pass",
    "command": "fly ca",
    "source": "wasm harness",
-   "evidence": "你现在正在飞行中！ 墓门 你走过了草地，眼前突然了一片开阔地，突兀地耸立着一座大墓，墓上砌的石头已经班驳了，看的出来这是座古墓。墓前没有立碑，也没有任何的标记，不知道这是前朝哪位王公大臣的墓穴。墓门口被一块黑黝黝的大石头(shi)封闭得丝毫不透。 east:竞技场 west:黄沙岭 north:草地 玉蜂:look /d/gumu/npc/yufeng#968 玉蜂:look /d/gumu/np"
+   "evidence": "你猛吹一声口哨，从空中招来一只白雕。 你跃上白雕，直上云霄向金水桥方向飞去。 空中 这是万丈高空，周围飘浮着几朵白云。偶尔飞过几只白雕。 $5,5,28,45#李青云:100/100:#000000║气血.23:23/24/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.23:23/24/100:#996600CC:exert regener"
   },
   {
-   "id": "auto-飞行-mj-",
+   "id": "auto-飞行-qz-",
    "kind": "飞行",
-   "target": "mj → 昆仑山下",
+   "target": "qz → 城中心",
    "status": "pass",
-   "command": "fly mj",
+   "command": "fly qz",
    "source": "wasm harness",
-   "evidence": "你猛吹一声口哨，从空中招来一只白雕。 你跃上白雕，直上云霄向昆仑山下方向飞去。 空中 这是万丈高空，周围飘浮着几朵白云。偶尔飞过几只白雕。 $5,5,28,45#李青云:100/100:#000000║气血.4:4/5/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.4:4/5/100:#996600CC:exert regenerate║精"
+   "evidence": "你猛吹一声口哨，从空中招来一只白雕。 你跃上白雕，直上云霄向城中心方向飞去。 空中 这是万丈高空，周围飘浮着几朵白云。偶尔飞过几只白雕。 $5,5,28,45#李青云:100/100:#000000║气血.24:24/25/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.24:24/25/100:#996600CC:exert regener"
   },
   {
-   "id": "auto-飞行-hy-",
+   "id": "auto-飞行-cd-",
    "kind": "飞行",
-   "target": "hy → 衡阳城",
+   "target": "cd → 广场",
    "status": "pass",
-   "command": "fly hy",
+   "command": "fly cd",
    "source": "wasm harness",
-   "evidence": "你现在正在飞行中！ 昆仑山下 这里是千里昆仑的东麓，远望苍天浩浩，白云悠悠。东方沃野千里，楚天辽阔；西面高山巍巍，迤逦万里。叱咤武林八百年的明教就座落在这群山之中。明教----是多少武林豪杰所向往的地方，在那里，有无数生死相许的好兄弟，无论是正是邪。就在这西方的群山之后，等待着你去谱写又一曲武林传奇。 east:戈壁滩 south:竞技场 west:青石阶 north:昆仑山麓 小贩:look /"
+   "evidence": "你现在正在飞行中！ 城中心 泉州是一个安静的港城。虽然这里是城中心，人们也只是脚步轻轻地过往，并不喧哗。东面是一个港口，从那里可以出海。西面有一条小巷。 southeast:马厩 east:海港 west:泉州西门 south:泉州南门 north:泉州北门 你一路驾御白雕飞行，终于赶到了城中心。 $5,5,28,45#李青云:100/100:#000000║气血.25:25/26/100:#99"
   },
   {
-   "id": "auto-飞行-mr-",
+   "id": "auto-飞行-fz-",
    "kind": "飞行",
-   "target": "mr → 太湖湖畔",
+   "target": "fz → 东街口",
    "status": "pass",
-   "command": "fly mr",
+   "command": "fly fz",
    "source": "wasm harness",
-   "evidence": "你猛吹一声口哨，从空中招来一只白雕。 你跃上白雕，直上云霄向太湖湖畔方向飞去。 空中 这是万丈高空，周围飘浮着几朵白云。偶尔飞过几只白雕。 $5,5,28,45#李青云:100/100:#000000║气血.6:6/7/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.6:6/7/100:#996600CC:exert regenerate║精"
+   "evidence": "你猛吹一声口哨，从空中招来一只白雕。 你跃上白雕，直上云霄向东街口方向飞去。 空中 这是万丈高空，周围飘浮着几朵白云。偶尔飞过几只白雕。 正午，太阳从正上方照耀大地，天气干热异常。 你偶感风寒，竟而发起烧来。 $5,5,28,45#李青云:100/100:#000000║气血.25:25/26/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神."
   },
   {
-   "id": "auto-飞行-fs-",
-   "kind": "飞行",
-   "target": "fs → 大镇街",
-   "status": "pass",
-   "command": "fly fs",
-   "source": "wasm harness",
-   "evidence": "你现在正在飞行中！ 太湖湖畔 太湖(hu)处江浙之间。她襟带三江，东南之水尽汇于此，周行五百里，古称五湖。矗立湖岸，唯见长天远波，放眼皆碧，七十二峰苍翠挺立在三万六千顷波涛之中，使人心襟大开，直欲仰天长啸，方能表此喜乐。 northeast:青石官道 north:竞技场 【太湖】:look 【太湖】 你一路驾御白雕飞行，终于赶到了太湖湖畔。 $5,5,28,45#李青云:100/100:#0000"
-  },
-  {
-   "id": "auto-飞行-jx-",
-   "kind": "飞行",
-   "target": "jx → 嘉兴城",
-   "status": "pass",
-   "command": "fly jx",
-   "source": "wasm harness",
-   "evidence": "你猛吹一声口哨，从空中招来一只白雕。 你跃上白雕，直上云霄向嘉兴城方向飞去。 空中 这是万丈高空，周围飘浮着几朵白云。偶尔飞过几只白雕。 $5,5,28,45#李青云:100/100:#000000║气血.7:7/8/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.7:7/8/100:#996600CC:exert regenerate║精力"
-  },
-  {
-   "id": "auto-路线门槛--d-huanghe-kedian3",
+   "id": "auto-路线门槛--d-huanghe-kedian2",
    "kind": "路线门槛",
    "target": "第 1 步被拦：客店二楼",
    "status": "fail",
    "command": "fly yd; west",
    "source": "wasm harness",
-   "evidence": "走过：什么？ › 客店 › ｜没等到「店小二一下挡」：什么？\n 李青云:100/100:#000000║气血.11:11/12/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.11:11/12/100:#996600CC:exert regenerate║精力.0:0/0/20"
+   "evidence": "走过：什么？ › 客店 › ｜没等到「店小二一下挡」：什么？\n【闲聊】任务精灵：武功镇的钟步不有货物要送给嵩山一带的段击疾。\n 李青云:100/100:#000000║气血.25:25/26/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.30:30/31/100:#99660"
   },
   {
    "id": "auto-路线门槛--d-shaolin-kedian2",
@@ -604,7 +784,7 @@
    "status": "fail",
    "command": "fly ny; east",
    "source": "wasm harness",
-   "evidence": "走过：什么？ › 悦来客栈 › ｜没等到「店小二一下挡」：什么？\n 李青云:100/100:#000000║气血.35:35/36/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.35:35/36/100:#996600CC:exert regenerate║精力.0:0/0/20"
+   "evidence": "走过：什么？ › 悦来客栈 › ｜没等到「店小二一下挡」：什么？\n 李青云:100/100:#000000║气血.25:25/26/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.47:47/48/100:#996600CC:exert regenerate║精力.0:0/0/20"
   },
   {
    "id": "route-baituo",
@@ -690,97 +870,117 @@
  "skipped": [
   {
    "kind": "问话",
-   "target": "血刀老祖：「祭血神刀」",
+   "target": "监工：「采矿」",
    "why": "房间里没找到这个 NPC，可能已经走开：这里没有这个人。\n$5,5,28,45#李青云:100/100:#000000║气血.100:100/100/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.100:100/100/1"
   },
   {
    "kind": "问话",
-   "target": "老大娘：「鸡」",
-   "why": "房间里没找到这个 NPC，可能已经走开：这里没有这个人。\n$5,5,28,45#李青云:100/100:#000000║气血.100:100/100/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.79:79/100/100"
-  },
-  {
-   "kind": "问话",
-   "target": "渡难：「菩提子」",
-   "why": "这条没跑起来（窗口里只有状态条），可能还在飞行或忙乱中，跳过不计"
-  },
-  {
-   "kind": "问话",
    "target": "监工：「采矿」",
-   "why": "回广场失败，跳过这条"
-  },
-  {
-   "kind": "问话",
-   "target": "监工：「采矿」",
-   "why": "这条没跑起来（窗口里只有状态条），可能还在飞行或忙乱中，跳过不计"
-  },
-  {
-   "kind": "问话",
-   "target": "静照师太：「还俗」",
-   "why": "回广场失败，跳过这条"
-  },
-  {
-   "kind": "问话",
-   "target": "静照师太：「还俗」",
-   "why": "房间里没找到这个 NPC，可能已经走开：这里没有这个人。\n$5,5,28,45#李青云:100/100:#000000║气血.1:1/1/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.1:1/1/100:#996600CC"
+   "why": "房间里没找到这个 NPC，可能已经走开：这里没有这个人。\n$5,5,28,45#李青云:100/100:#000000║气血.100:100/100/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.41:41/100/100"
   },
   {
    "kind": "问话",
    "target": "神秘商人：「回收」",
-   "why": "房间里没找到这个 NPC，可能已经走开：这里没有这个人。\n$5,5,28,45#李青云:100/100:#000000║气血.1:1/2/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.1:1/2/100:#996600CC"
+   "why": "房间里没找到这个 NPC，可能已经走开：这里没有这个人。\n$5,5,28,45#李青云:100/100:#000000║气血.100:100/100/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.38:38/100/100"
+  },
+  {
+   "kind": "人物",
+   "target": "澄心（/kungfu/class/shaolin/cheng-xin）",
+   "why": "回广场失败，跳过这条"
+  },
+  {
+   "kind": "人物",
+   "target": "澄心（/kungfu/class/shaolin/cheng-xin）",
+   "why": "这条没跑起来（窗口里只有状态条），可能还在飞行或忙乱中，跳过不计"
+  },
+  {
+   "kind": "人物",
+   "target": "嫖客（/d/beijing/npc/piaoke）",
+   "why": "回广场失败，跳过这条"
+  },
+  {
+   "kind": "人物",
+   "target": "嫖客（/d/beijing/npc/piaoke）",
+   "why": "这条没跑起来（窗口里只有状态条），可能还在飞行或忙乱中，跳过不计"
+  },
+  {
+   "kind": "人物",
+   "target": "朱子柳（/d/xiangyang/npc/zhuziliu）",
+   "why": "回广场失败，跳过这条"
+  },
+  {
+   "kind": "门派入门",
+   "target": "雪山寺：金轮法王",
+   "why": "这个 id 认不出来（多半是中文名或别名），命令没认到人，跳过不计"
+  },
+  {
+   "kind": "门派入门",
+   "target": "冥府地藏王殿前：地藏王",
+   "why": "这个 id 认不出来（多半是中文名或别名），命令没认到人，跳过不计"
   },
   {
    "kind": "路线门槛",
    "target": "第 6 步被拦：草丛",
-   "why": "没走到门卫那一间（西门），这一步算没跑起来：什么？ › 什么？ › 什么？ › 什么？ › 什么？ › 山路 › 东门 › ｜没等到「门卫把手一拦」：什么？\n 李青云:100/100:#000000║气血.8:8/9/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.8:8/9/100:#996600CC:exert regenerate║精力.0:0/0/200:#990"
+   "why": "没走到门卫那一间（西门），这一步算没跑起来：什么？ › 什么？ › 北大街 › 福州屏山 › 什么？ › 什么？ › 什么？ › ｜没等到「门卫把手一拦」：什么？\n 李青云:100/100:#000000║气血.25:25/26/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.26:26/27/100:#996600CC:exert regenerate║精力.0:0/0/20"
   },
   {
    "kind": "路线门槛",
-   "target": "第 1 步被拦：东厅",
-   "why": "没走到门卫那一间（衙门大门），这一步算没跑起来：什么？ › 西大街 › ｜没等到「衙役喝道“威」：什么？\n 李青云:100/100:#000000║气血.10:10/11/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.10:10/11/100:#996600CC:exert regenerate║精力.0:0/0/20"
+   "target": "第 3 步被拦：杂货铺",
+   "why": "没走到门卫那一间（向阳巷），这一步算没跑起来：什么？ › 南大街 › 提督衙门 › 什么？ › ｜没等到「你个大老爷们」：什么？\n东街口\n这里是福州的中心。向东通往鼓山，向南经泉州出海可去台湾，北去屏山，向西经延平府直达中原。街边沉沉郁郁的都是榕树，福州又称“榕城”即以其遍地植榕而名。    街上几个混混嬉皮笑脸地调戏过往行人。\neast:东大街 west:西大街 south:南大街 north:北"
   },
   {
    "kind": "路线门槛",
-   "target": "第 3 步被拦：后殿",
-   "why": "没走到门卫那一间（侧殿），这一步算没跑起来：什么？ › 大雪山北麓 › 什么？ › 什么？ › ｜没等到「嘉木活佛说道」：什么？\n 李青云:100/100:#000000║气血.12:12/13/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.12:12/13/100:#996600CC:exert regenerate║精力.0:0/0/20"
-  },
-  {
-   "kind": "路线门槛",
-   "target": "第 8 步被拦：鳌府大院",
-   "why": "没走到门卫那一间（鳌府大门），这一步算没跑起来：什么？ › 西长安广场 › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › ｜没等到「鳌府侍卫一把」：什么？\n天安门广场\n这里就是天安门广场，灰色的城墙给人以庄严肃穆之感，再往北通过金水桥就是皇宫紫禁城了。远远望去，紫禁城的轮廓益发显得雄伟高大，一条护城河绕城而过。一条笔直的青石大道横贯东西，东边是东长安街广场，西边是西长安街广场。南边是宽阔繁华的长安街广场，往南经过凡陛桥一直延"
-  },
-  {
-   "kind": "路线门槛",
-   "target": "第 18 步被拦：南岩迷宫",
-   "why": "没走到门卫那一间（南岩峰），这一步算没跑起来：什么？ › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › ｜没等到「莫声谷拦住你」：什么？\n 李青云:100/100:#000000║气血.17:17/18/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.17:17/18/100:#996600CC:exert regenerate║精力.0:0/0/20"
-  },
-  {
-   "kind": "路线门槛",
-   "target": "第 7 步被拦：密道",
-   "why": "没走到门卫那一间（密道），这一步算没跑起来：什么？ › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › ｜没等到「蒙面女郎伸手」：什么？\n 李青云:100/100:#000000║气血.24:24/25/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.24:24/25/100:#996600CC:exert regenerate║精力.0:0/0/20"
+   "target": "第 4 步被拦：康府走廊",
+   "why": "没走到门卫那一间（康府大门），这一步算没跑起来：什么？ › 西长安广场 › 什么？ › 什么？ › 什么？ › ｜没等到「康府侍卫一把」：什么？\n 李青云:100/100:#000000║气血.25:25/26/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.31:31/32/100:#996600CC:exert regenerate║精力.0:0/0/20"
   },
   {
    "kind": "路线门槛",
    "target": "第 12 步被拦：六和塔",
-   "why": "没走到门卫那一间（六和塔），这一步算没跑起来：什么？ › 青石大道 › 青石大道 › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › 青石大道 › 什么？ › 什么？ › 什么？ › ｜没等到「安健刚一把拦」：什么？\n 李青云:100/100:#000000║气血.27:27/28/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.27:27/28/100:#996600CC:exert regenerate║精力.0:0/0/20"
+   "why": "没走到门卫那一间（六和塔），这一步算没跑起来：什么？ › 青石大道 › 青石大道 › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › 青石大道 › 什么？ › 什么？ › 什么？ › ｜没等到「安健刚一把拦」：什么？\n已经是午夜了，隔河相望的牛郎织女分外明亮。\n 李青云:100/100:#000000║气血.25:25/26/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.33:33/34/100:#996600CC:exert "
   },
   {
    "kind": "路线门槛",
-   "target": "第 6 步被拦：峨嵋寝宫",
-   "why": "没走到门卫那一间（小树林），这一步算没跑起来：什么？ › 什么？ › 什么？ › 什么？ › 华藏庵 › 睹光台 › 什么？ › ｜没等到「你好大的胆子」：什么？\n如梦如幻的春雨淅沥沥地下着个不停，空气中弥漫着泥土的芳香。桃花开了。\n金顶\n这就是峨嵋山的主峰金顶了。此峰耸立大地，高入云表，秀丽而又壮美，李白赞颂它：『青冥倚天开，彩错疑画出。』登上金顶，视野豁然开朗，鸟看脚下，但见群峰涌绿叠翠，三江如丝如带；回首远眺，则见大雪山横亘天"
+   "target": "第 1 步被拦：兵营",
+   "why": "没走到门卫那一间（兵营大门），这一步算没跑起来：什么？ › 西大街 › ｜没等到「官兵拦住了你」：什么？\n中央广场\n这里是城市的正中心，一个很宽阔的广场。中央有一棵大榕树，据传已有千年的树龄，是这座城市的历史见证。树干底部有一个很大的树洞。\nsoutheast:黑市 east:东大街 northwest:聚义厅 southwest:垃圾场 west:西大街 south:南大街"
   },
   {
    "kind": "路线门槛",
-   "target": "第 3 步被拦：青竹林",
-   "why": "没走到门卫那一间（林间小屋），这一步算没跑起来：什么？ › 你说道：地狱无门你进来啊 › 什么？ › 什么？ › ｜没等到「洪七公拦住你」：什么？\n中央广场\n这里是城市的正中心，一个很宽阔的广场。中央有一棵大榕树，据传已有千年的树龄，是这座城市的历史见证。树干底部有一个很大的树洞。\nsoutheast:黑市 east:东大街 northwest:聚义厅 southwest:垃圾场 west:西大街 south:南大街"
+   "target": "第 1 步被拦：客房",
+   "why": "没走到门卫那一间（宝昌客栈），这一步算没跑起来：什么？ › 北大街 › ｜没等到「店小二一下挡」：什么？\n 李青云:100/100:#000000║气血.25:25/26/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.39:39/40/100:#996600CC:exert regenerate║精力.0:0/0/20"
   },
   {
    "kind": "路线门槛",
-   "target": "第 1 步被拦：客店二楼",
+   "target": "第 8 步被拦：鳌府走廊",
+   "why": "没走到门卫那一间（鳌府大门），这一步算没跑起来：什么？ › 西长安广场 › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › ｜没等到「鳌府侍卫一把」：什么？\n 李青云:100/100:#000000║气血.25:25/26/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.40:40/41/100:#996600CC:exert regenerate║精力.0:0/0/20"
+  },
+  {
+   "kind": "路线门槛",
+   "target": "第 10 步被拦：保国寺禅房",
+   "why": "没走到门卫那一间（大雄殿），这一步算没跑起来：什么？ › 蜀都道 › 东大街 › 东门 › 府河桥 › 什么？ › 青石大道 › 什么？ › 什么？ › 府河桥 › 东门 › ｜没等到「保国寺禅房只」：什么？\n广场\n这里是成都提督府前广场。好空旷的地方，只有稀稀落落几个没精打采的行人。北面就是提督府了，南边是提督街。广场周围种了一圈遮阳树，但骄阳仍把青石广场地面晒得滚烫冒烟。\neast:蜀都道 south:提督街 west:蜀都道 north:提督府门\n武将:look /d/c"
+  },
+  {
+   "kind": "路线门槛",
+   "target": "第 3 步被拦：土地庙",
+   "why": "没走到门卫那一间（林间小屋），这一步算没跑起来：什么？ › 你说道：地狱无门你进来啊 › 什么？ › 什么？ › ｜没等到「洪七公拦住你」：什么？\n 李青云:100/100:#000000║气血.25:25/26/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.48:48/49/100:#996600CC:exert regenerate║精力.0:0/0/20"
+  },
+  {
+   "kind": "路线门槛",
+   "target": "第 1 步被拦：雪山寺密道",
    "why": "回广场失败，跳过这条"
+  },
+  {
+   "kind": "路线门槛",
+   "target": "第 1 步被拦：雪山寺密道",
+   "why": "没走到门卫那一间（当铺），这一步算没跑起来：什么？ › 南大街 › ｜没等到「唐楠眼睛一翻」：什么？\n 李青云:100/100:#000000║气血.25:25/26/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.50:50/51/100:#996600CC:exert regenerate║精力.0:0/0/20"
+  },
+  {
+   "kind": "路线门槛",
+   "target": "第 5 步被拦：密室",
+   "why": "没走到门卫那一间（山洞），这一步算没跑起来：什么？ › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › ｜没等到「这么急的水你」：什么？\n 李青云:100/100:#000000║气血.26:26/27/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.51:51/52/100:#996600CC:exert regenerate║精力.0:0/0/20"
   }
  ],
- "pass": 65,
- "total": 75,
- "skip": 18,
+ "pass": 85,
+ "total": 95,
+ "skip": 22,
  "diffs": []
 }

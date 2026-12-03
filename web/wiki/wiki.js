@@ -1551,13 +1551,26 @@
   }
 
   // ---------- 实测记录：把“静态推导”和“真的进游戏看过”分开 ----------
+  // 实测各类别在核什么，写清楚读者才知道「25/25 房间」是什么意思
+  const VERIFY_WHY = {
+    '房间': 'goto 进去，看房间名、描述、出口和房间里该有的人对不对得上',
+    '人物': 'goto 到人物所在的房间，看那个 NPC 是不是真的站在那里',
+    '问话': 'ask <人物> about <话题>，看回答是不是源码里写的原文',
+    '门派入门': '走到收徒师父屋里敲 apprentice，看师父有没有回话、点出的第一条门槛是什么',
+    '飞行': '从室外起飞到指定落脚点，看飞行落地的提示与目标房间',
+    '路线': '从最近的飞行点按百科给的每一步走过去，看最后到没到地方',
+    '路线门槛': '按百科给的路线走，看第几步被谁拦下、拦人的话对不对得上',
+    '拜师条件': '静态解析 recruit/seek_apprentice 的判定，再和页面上的门槛对着核',
+    '物品来源': '按页面写的来源去找，看东西到底在不在这儿'
+  };
+
   function verifyPage(filter) {
     const V = D.verify;
     if (!V) return '<h2>实测记录</h2><p class="muted">这版数据还没有实测记录。</p>';
     const pass = V.items.filter((x) => x.status === 'pass').length;
     const groups = {};
     for (const x of V.items) (groups[x.kind] = groups[x.kind] || []).push(x);
-    const order = ['房间', '人物', '问话', '飞行', '路线', '路线门槛', '拜师条件', '物品来源'];
+    const order = ['房间', '人物', '问话', '门派入门', '飞行', '路线', '路线门槛', '拜师条件', '物品来源'];
     const kinds = order.filter((k) => groups[k]).concat(Object.keys(groups).filter((k) => order.indexOf(k) < 0));
     const rows = V.items.filter((x) => !filter || x.status === filter);
     const skipped = V.skipped || [];
@@ -1570,6 +1583,7 @@
       '<b class="plain">' + ((V.diffs || []).length) + '</b><span class="plain">与资料不一致</span>' +
       '</div>' +
       '<div class="muted">按类别：' + kinds.map((k) => esc(k) + ' ' + groups[k].filter((x) => x.status === 'pass').length + '/' + groups[k].length).join(' · ') + '</div>' +
+      section('这些类别在核什么', '<table class="verify"><thead><tr><th>类别</th><th>核的是什么</th><th>通过 / 总</th></tr></thead><tbody>' + kinds.map((k) => '<tr><td><b>' + esc(k) + '</b></td><td>' + esc(VERIFY_WHY[k] || '按页面写的去核对') + '</td><td class="n">' + groups[k].filter((x) => x.status === 'pass').length + ' / ' + groups[k].length + '</td></tr>').join('') + '</tbody></table>') +
       ((V.diffs || []).length ? section('与资料不一致（实测到的和百科写的不一样，值得改）', '<table class="verify"><thead><tr><th>类别</th><th>目标</th><th>资料里写的</th><th>实际看到</th></tr></thead><tbody>' +
         V.diffs.map((d) => '<tr><td>' + esc(d.kind) + '</td><td><b>' + esc(d.target) + '</b></td><td>' + esc(d.wiki) + '</td><td>' + esc(d.real) + '</td></tr>').join('') + '</tbody></table>') : '') +
       '<table class="verify"><thead><tr><th>类别</th><th>目标</th><th>结果</th><th>命令/核对方式</th><th>证据</th></tr></thead><tbody>' +

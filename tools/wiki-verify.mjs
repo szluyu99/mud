@@ -85,6 +85,22 @@ for (const f of pickR(qaPool, Math.max(6, Math.ceil(N / 2)))) {
   if (want.length < 4) continue;
   cases.push({ kind: '问话', target: n.name + '：「' + q.k + '」', cmd: 'ask ' + String(n.id).split(/\s+/)[0] + ' about ' + q.k, pre: ['goto ' + room], room, wantRoom: room, wantText: want, askTopic: q.k, askName: n.name, askId: String(n.id).split(/\s+/)[0] });
 }
+// 门派入门：每家挑一个「收徒的师父」，走到他屋子里敲 apprentice <id>。
+// 新号一定不够条件，师父会先点出「第一条没达标的门槛」（比如「是否还应该在武当心法上多下点功夫」），
+// 这句话既证明入口可达，也证明这门派的入门条件确实存在。一条家族只挑一个师父。
+const famSeen = new Set();
+const recruitList = [];
+for (const f of Object.keys(D.npcs)) {
+  const n = D.npcs[f];
+  if (!n.rc || !n.id || !n.at || !n.at.length || !npcRoom[f]) continue;
+  const fam = n.fam && typeof n.fam === 'object' ? n.fam.n : (typeof n.fam === 'string' ? n.fam : '');
+  if (!fam || famSeen.has(fam)) continue;
+  famSeen.add(fam);
+  const room = (npcRoom[f] || n.at)[0];
+  const req = (n.rc.req || []).map((r) => r.t).filter(Boolean);
+  cases.push({ kind: '门派入门', target: fam + '：' + n.name, cmd: 'apprentice ' + String(n.id).split(/\s+/)[0], pre: ['goto ' + room], room, wantRoom: room, master: n.name, reqTexts: req });
+}
+
 // 飞行/路线要用「室外、能起飞」的房间起步。fly 认的是 cmds/usr/fly.c 里的 places 表（只有它列出的落脚点能飞），
 // 所以起飞点也从这张表里挑：拿每个 key 的目标房间去对房间数据，确认 outdoors 才用
 const FLYPLACES = (() => {
@@ -123,6 +139,17 @@ for (const [f, r] of gateList) {
 // --dry 只列这次会跑多少条、都是哪类，不进游戏
 const DRY = args.includes('--dry');
 if (ONLY.length) cases = cases.filter((c) => ONLY.includes(c.kind));
+
+// 先跑「吃精神」的：ask 要精神，而新号食物只够撑三分钟（食物上限 = 臂力×10+100，每秒掉 1），
+// 跑到后面精神掉到个位数，师父只会说「你现在的精神不太好，没法和别人套瓷」。所以问话排最前。
+{ const PREF = { '问话': 0, '人物': 1, '房间': 2, '门派入门': 3, '飞行': 4, '路线门槛': 5 };
+  cases.sort((a, b) => (PREF[a.kind] ?? 9) - (PREF[b.kind] ?? 9)); }
+
+// 门派入门：门槛多的师父先跑（必然被拒），没有门槛的（比如关外胡家胡斐）最后跑——
+// 一旦有人当场收下，测试号就「已经有师父」了，后面几家只能看到「你既有了名师指点」。
+{ const ji = cases.filter((c) => c.kind === '门派入门').sort((a, b) => (b.reqTexts || []).length - (a.reqTexts || []).length);
+  let k = 0;
+  for (let i = 0; i < cases.length; i++) if (cases[i].kind === '门派入门') cases[i] = ji[k++]; }
 
 if (DRY) {
   const cnt = {};
@@ -180,6 +207,19 @@ function judge(c, txt) {
   // 窗口里除状态条外一个字都没有（没有报错、也没有描述）= 这条没跑起来（卡在飞行/忙乱里），不算通过也不算失败
   const real = t.replace(/^\$\d[\W\w]*$/gm, '').replace(/\$\d[\d,.\/:#$a-zA-Z]*/g, '').trim();
   if (real.length < 2) return ['skip', '这条没跑起来（窗口里只有状态条），可能还在飞行或忙乱中，跳过不计'];
+  // 门派入门：只要师父回一句「你想要拜…」就算这条路通；顺便把师父点出的第一条门槛记下来
+  if (c.kind === '门派入门') {
+    if (/你想拜谁为师/.test(t)) return ['skip', '这个 id 认不出来（多半是中文名或别名），命令没认到人，跳过不计'];
+    if (/这里没有这个人|没有这个人|什么？/.test(t) && !/你想要拜/.test(t)) return ['fail', '没找到收徒的师父：' + t.slice(0, 140)];
+    if (!/你想要拜/.test(t)) return ['fail', '拜师没有得到回应：' + t.slice(0, 140)];
+    const lines = t.split('\n').map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const polluted = /已经有了名师|有了师傅|有了名师指点|已经名师指点|大逆不道|不敢当|你既然已经有了|你既有了名师|但你入了其他门派|你虽然是.{0,6}家的人/.test(t);
+    const said = lines.filter((l) => /说道|道：|摇摇头|摆摆手|叹道|叹/.test(l) && !/判师/.test(l));
+    const hint = (said.length ? said[said.length - 1] : (lines[1] || '')).slice(0, 90);
+    const tail = c.reqTexts && c.reqTexts.length ? '｜百科第一条门槛：' + c.reqTexts[0] : '';
+    if (polluted) return ['partial', '这次测试号前面已经拜入过别家，师父是被「你已经有师父」挡下的，本门派自己的门槛没看到：' + hint + tail];
+    return ['pass', '大师父回话：' + hint + tail];
+  }
   // 问话时房间里没有这个 NPC（走开了、只在特定时辰出现），不是数据错，算没跑起来
   if (c.kind === '问话' && /这里没有这个人|没有这个人/.test(t)) return ['skip', '房间里没找到这个 NPC，可能已经走开：' + t.slice(0, 120)];
   if (/什么？|你怎么会不知道|没有这个|这里没有这个人/.test(t) && !c.wantText) return ['fail', t.slice(0, 160)];
@@ -212,7 +252,14 @@ const items = [];
 const diffs = [];
 if (cases.length) {
   const { send } = await runHarness(cases);
+  let fed = 0;
   for (const c of cases) {
+    // 每 20 条补一次吃喝：醉了饿了这个号只会越跑越虚，包子 50 铜一个，吃不饱也不影响别的判断
+    if (fed++ % 20 === 0) {
+      await send('goto /d/city/zuixianlou', 1100);
+      await send('buy 1 包子', 900);
+      await send('eat baozi', 900);
+    }
     // 每条独立：先单独 goto 回扬州广场（室外），确认到了再发这条自己的命令；
     // 这样哪条命令把人卡住了，就记在哪一条上，而不是连累后面全部
     const reset = await send('goto ' + (c.base || '/d/city/guangchang'), 1300);
@@ -270,6 +317,14 @@ if (cases.length) {
     }
     // 门槛类「最后一步」前面要等得住：连续几个方向要一站一站走，混在一起会把「正在忙乱」当成被拦
     if (process.env.DUMP) console.log('DUMP', c.kind, JSON.stringify(c.cmd), JSON.stringify(strip(txt).slice(0, 600)));
+    // 门派入门：上一家真的收下了，再拜别家会问「你是打算判师嘛」——测试号是一次性的，就照它说的再敲两次，
+    // 判师之后才能看到这一家真正的门槛回话。判师只影响这个一次性测试号，不影响任何人。
+    if (c.kind === '门派入门') {
+      for (let k = 0; k < 3 && /判师/.test(strip(txt)); k++) {
+        txt += await send(c.cmd, 1600);
+        if (!/判师/.test(strip(txt).slice(-300))) break;
+      }
+    }
     let [status, evidence] = judge(c, txt);
     // 门槛类：走不到门卫那一间（路上被忙乱反复吃掉步子）= 这条没跑起来，不是数据错。
     // 走到了却没被拦，或者被拦说的话对不上，才算真的对不上。
@@ -281,7 +336,7 @@ if (cases.length) {
   }
 }
 const skip = items.filter((x) => x.status === 'skip').length;
-const METHOD = (ok, n) => `wasm harness：新角色（男性 李青云，出生扬州）从客栈出发，只发玩家能打的命令（goto / fly / look / ask），把窗口里真实出现的内容跟百科数据对上；这次抽样 ${ok}/${n} 条通过，逐条记证据。静态反查类条目（物品来源、残留）只标「部分核对」，不冒充实测。`;
+const METHOD = (ok, n) => `wasm harness：新角色（男性 李青云，出生扬州）从客栈出发，只发玩家能打的命令（goto / fly / look / ask / apprentice），把窗口里真实出现的内容跟百科数据对上；这次抽样 ${ok}/${n} 条通过，逐条记证据。静态反查类条目（物品来源、残留）只标「部分核对」，不冒充实测。`;
 const report = { made: new Date().toISOString().slice(0, 10), method: '',
   sample: items.length, items: [...items, ...keep] };
 const pass = report.items.filter((x) => x.status === 'pass').length;

@@ -1257,6 +1257,20 @@ async function zjmudExtras(page, ctx) {
     await ctxN.close();
   }
 
+  // 实测页：类别图例与门派入门
+  {
+    const ctxV = await phone(), pgv = await ctxV.newPage();
+    const vErr = [];
+    pgv.on('pageerror', (e) => vErr.push(e.message));
+    await pgv.goto(BASE + 'wiki/?g=zjmud#/verify', { waitUntil: 'domcontentloaded' });
+    const vOk = await until(pgv, () => document.querySelectorAll('main table tbody tr').length > 60, 12000);
+    const vTxt = await pgv.evaluate(() => document.querySelector('main')?.innerText || '');
+    const vRows = await pgv.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 实测页有类别图例、含门派入门',
+      vOk && vRows >= 100 && /这些类别在核什么/.test(vTxt) && /门派入门/.test(vTxt) && /走进去|goto/.test(vTxt) && !vErr.length, vErr[0] || 'rows=' + vRows);
+    await ctxV.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);
