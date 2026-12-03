@@ -1368,6 +1368,23 @@ async function zjmudExtras(page, ctx) {
     check('zjmud: 百科数据自洽（商城、经脉、等级、实测、缺口）', bad.length === 0, bad.slice(0, 3).join('；'));
   }
 
+  // 聊天与频道
+  {
+    const ctxC = await phone(), pgc = await ctxC.newPage();
+    const cErr = [];
+    pgc.on('pageerror', (e) => cErr.push(e.message));
+    await pgc.goto(BASE + 'wiki/?g=zjmud#/chat', { waitUntil: 'domcontentloaded' });
+    const cOk = await until(pgc, () => document.querySelectorAll('main table.verify tbody tr').length >= 10, 12000);
+    const cTxt = await pgc.evaluate(() => document.querySelector('main')?.innerText || '');
+    const cRows = await pgc.evaluate(() => document.querySelectorAll('main table.verify tbody tr').length);
+    check('zjmud: wiki 聊天页列出频道条件与发言代价',
+      cOk && cRows >= 10 && /【闲聊】/.test(cTxt) && /tune chat/.test(cTxt) && /一句话说这么长/.test(cTxt) &&
+      /300\+random\(200\)/.test(cTxt) && /help\/channels/.test(cTxt) && /chat\* hi/.test(cTxt) && !cErr.length, 'rows=' + cRows);
+    check('zjmud: wiki 聊天页写清私聊三种与封闭设置',
+      /whisper/.test(cTxt) && /jam_talk/.test(cTxt) && /chblk_tell/.test(cTxt) && /no_emote/.test(cTxt) && /couple\/id/.test(cTxt), '');
+    await ctxC.close();
+  }
+
   // 新闻与公告
   {
     const ctxN = await phone(), pgn = await ctxN.newPage();

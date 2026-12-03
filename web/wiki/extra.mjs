@@ -2459,3 +2459,72 @@ export function newsTable(mudlibDir) {
     files: { daemon: '/adm/daemons/newsd.c', cmd: '/cmds/usr/news.c', system: '/cmds/usr/system.c', combat: '/adm/daemons/combatd.c' },
   };
 }
+
+// 聊天频道（channeld.c / liaotian.c / tune.c / tell.c / reply.c / whisper.c / say.c / emote.c / help/channels）
+export function chatTable(mudlibDir) {
+  const rd = (p) => fs.readFileSync(path.join(mudlibDir, p), 'utf8');
+  const num = (src, re, dflt) => { const m = re.exec(src); return m ? Number(m[1]) : dflt; };
+  const cd = rd('adm/daemons/channeld.c');
+  const lt = rd('cmds/usr/liaotian.c');
+  const tn = rd('cmds/std/tune.c');
+  const tl = rd('cmds/std/tell.c');
+  const rp = rd('cmds/std/reply.c');
+  const ws = rd('cmds/std/whisper.c');
+  const sy = rd('cmds/std/say.c');
+  const em = rd('adm/daemons/emoted.c');
+  const hc = rd('help/channels');
+
+  // 频道表：从 mapping channels = ([ ... ]); 里逐段读
+  const chans = [];
+  const body = (/mapping channels = \(\[([\s\S]*?)\n\]\);/.exec(cd) || [, ''])[1];
+  const segs = body.split(/\n\t"/).slice(0);
+  for (const seg of segs) {
+    const idm = /^([a-z]+)"\s*:?\s*\(\s*\[/.exec(seg.replace(/^\n/, ''));
+    if (!idm) continue;
+    const id = idm[1];
+    const nameM = /"name"\s*:\s*"([^"]+)"/.exec(seg);
+    const onlyM = /"only"\s*:\s*"([^"]+)"/.exec(seg);
+    const speakM = /"msg_speak"\s*:\s*[^"]*"([^"]*)"/.exec(seg);
+    chans.push({
+      id,
+      name: nameM ? nameM[1] : id,
+      only: onlyM ? onlyM[1] : '',
+      intermud: /"intermud"\s*:/.test(seg),
+      anonymous: /"anonymous"\s*:/.test(seg),
+      listenOnly: /"for_listen"\s*:\s*1/.test(seg),
+      emotable: /"msg_emote"\s*:/.test(seg),
+      noLog: /"omit_log"\s*:\s*1/.test(seg),
+      sample: speakM ? speakM[1].replace(/%s/g, '…') : '',
+    });
+  }
+
+  const menu = [...lt.matchAll(/"([^"]+):liaotian ([a-z]+)"/g)].map((m) => ({ label: m[1], id: m[2] }));
+
+  return {
+    maxLen: num(cd, /strlen\(arg\)\s*>\s*(\d+)\)\s*\n?\s*return notify_fail\("一句话说这么长/, 60),
+    cooldown: num(cd, /last_use_channel"\)\s*<\s*(\d+)/, 4),
+    rumorJing: num(cd, /add\("jing",\s*-(\d+)\)/, 150),
+    rumorJingNeed: num(cd, /query\("jing"\)\s*>\s*(\d+)\)/, 200),
+    shoutNeed: num(cd, /query\("neili"\)\s*<\s*(\d+)\)/, 500),
+    shoutCost: [num(cd, /random\((\d+)\)\s*\+\s*300/, 200), 300],
+    icAge: num(cd, /verb == "ic" && me->query\("age"\)\s*<\s*(\d+)/, 18),
+    wizLevel: num(cd, /case "wiz":\s*\n\s*if \(wiz_level\(me\)\s*<\s*(\d+)/, 3),
+    archLevel: num(cd, /case "arch":\s*\n\s*if \(wiz_level\(me\)\s*<\s*(\d+)/, 4),
+    tellIdleWarn: num(tl, /query_idle\(obj\)\s*>\s*(\d+)/, 120),
+    tellBurst: num(tl, /tell_msg_cnt"\)\s*>\s*(\d+)/, 5),
+    tellBurstWin: num(tl, /time\(\)\s*-\s*me->query_temp\("tell_time"\)\s*<\s*(\d+)/, 2),
+    chans,
+    menu,
+    tuneAuto: /要打开某个频道只要用该频道说话即可/.test(tn),
+    helpDoc: /【交流和聊天频道】/.test(hc) ? '/help/channels' : '',
+    noSayRoom: /query\("no_say"\)/.test(sy),
+    whisperSameRoom: /present\(dest,\s*env\)/.test(ws),
+    jamTalk: /env\/jam_talk/.test(rp),
+    emoteSpouse: /couple\/id/.test(em),
+    files: {
+      daemon: '/adm/daemons/channeld.c', cmd: '/cmds/usr/liaotian.c', tune: '/cmds/std/tune.c',
+      tell: '/cmds/std/tell.c', reply: '/cmds/std/reply.c', whisper: '/cmds/std/whisper.c',
+      say: '/cmds/std/say.c', emote: '/adm/daemons/emoted.c', help: '/help/channels',
+    },
+  };
+}

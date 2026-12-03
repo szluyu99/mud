@@ -2940,6 +2940,85 @@
         esc(F.files.top) + '</code>（<code>top family</code>）、<code>' + esc(F.files.hatred) + '</code>（仇人榜）、<code>' + esc(F.files.friend) + '</code>（好友系统）。</p>');
   }
 
+  function chatPage() {
+    const C = D.chat;
+    if (!C) return notFound();
+    const how = (c) => {
+      if (c.only === 'wiz') return '巫师（至少 ' + (c.id === 'wiz' ? C.wizLevel : C.wizLevel) + ' 级）';
+      if (c.only === 'arch') return '只有 (arch)';
+      if (c.only === 'party') return '已加入帮派';
+      if (c.only === 'family') return '同门（拜同一个师父）';
+      if (c.only === 'league') return '同盟成员';
+      if (c.id === 'ic') return '成年（' + C.icAge + ' 岁以上）';
+      if (c.id === 'ultra') return '大宗师（否则「等你成了大宗师再使用这个频道吧」）';
+      if (c.id === 'jiaoyi') return '<b>玩家用不了</b>（源码直接拒绝，只有系统在用）';
+      if (c.id === 'shout') return '内力 ≥ ' + C.shoutNeed + '，每次扣 ' + C.shoutCost[1] + '+random(' + C.shoutCost[0] + ')';
+      if (c.id === 'rumor') return '精神 > ' + C.rumorJingNeed + '，每次扣 ' + C.rumorJing;
+      return '所有玩家';
+    };
+    const note = (c) => {
+      const a = [];
+      if (c.intermud) a.push('跨站');
+      if (c.anonymous) a.push('匿名');
+      if (c.listenOnly) a.push('只能听');
+      if (!c.emotable) a.push('不支持 <code>chat* 动作</code>');
+      if (c.noLog) a.push('不写频道日志');
+      return a.join('、') || '—';
+    };
+    const pub = C.chans.filter((c) => ['chat', 'rumor', 'sos', 'party', 'family', 'inter', 'bill', 'ultra', 'ic', 'rultra', 'shout', 'jiaoyi'].includes(c.id));
+
+    let h = '<h2>聊天与频道</h2>' +
+      '<p class="muted">说话分三层：<b>房间里</b>（say／whisper／emote）、<b>全服频道</b>（chat／rumor／sos…）、<b>隔空私聊</b>（tell／reply）。这一页把每一层的限制、代价和源码里的数字都列出来。</p>';
+
+    h += section('全服频道一览', '<div class="tw"><table class="verify"><thead><tr><th>打什么</th><th>显示成</th><th>谁能用</th><th>备注</th></tr></thead><tbody>' +
+      pub.map((c) => '<tr><td><code>' + esc(c.id) + ' 内容</code></td><td>' + esc(c.sample) + '</td><td>' + how(c) + '</td><td>' + note(c) + '</td></tr>').join('') +
+      '</tbody></table></div>' +
+      '<p class="muted">源码里其实还有 <code>sys</code>、<code>wiz</code>、<code>debug</code> 三条巫师专用线，玩家打不出去。</p>');
+
+    h += section('频道是「说过才订」', '<ul class="plainlist">' +
+      '<li>第一次在某个频道说话，会自动订上，并提示「<b>你打开了X频道</b>」。订了才收得到别人的消息。</li>' +
+      '<li><code>tune</code> 不带参数列出你在听哪些频道；<code>tune chat</code> 把闲聊关掉。想重新打开，<b>在那个频道说一句话就行</b>——没有单独的「打开」命令。</li>' +
+      (C.chans.some((c) => c.listenOnly) ? '<li><code>rultra</code>（塞外宗师）是<b>只能听</b>的：对它说话会回「这个频道只能用来听取别人的交谈」。</li>' : '') +
+      '<li>大宗师在 <code>chat</code> 里说话会被自动转到 <code>ultra</code>（设了 <code>env/no_autoultra</code> 才保留在原频道）。</li>' +
+      '</ul>');
+
+    h += section('发不出去、或者要付代价的情况', '<table class="verify"><tbody>' +
+      '<tr><td class="n">还没出生／没注册</td><td>「你还没出生呢。。。」「你必须在注册以后才能够使用各种频道」</td></tr>' +
+      '<tr><td class="n">一句话太长</td><td>超过 <b>' + C.maxLen + '</b> 个字：「一句话说这么长不累么？」</td></tr>' +
+      '<tr><td class="n">刷屏</td><td>' + C.cooldown + ' 秒内发<b>完全相同</b>的内容会被拒：「不要在短期内使用频道发布重复的信息」</td></tr>' +
+      '<tr><td class="n">频道被关</td><td>身上有 <code>chblk_on</code> 标记时一律「你的频道被关闭了！」；被禁言（<code>ban_say</code>）则直接没反应</td></tr>' +
+      '<tr><td class="n">造谣</td><td>扣 <b>' + C.rumorJing + '</b> 点精神（不足 ' + C.rumorJingNeed + ' 就不行）；身上带 <code>rumor generator</code> 可以免扣</td></tr>' +
+      '<tr><td class="n">造谣的后果</td><td>源码里谣言带 <code>anonymous</code>：全服看到的署名是「某人」，但会同时给巫师频道发一条「谁谁正在向 rumor 频道发出信息」，并记进 NPC 的报告</td></tr>' +
+      '<tr><td class="n">长啸</td><td>内力不到 <b>' + C.shoutNeed + '</b> 喊不出来；喊一次扣 <b>' + C.shoutCost[1] + ' + random(' + C.shoutCost[0] + ')</b> 点内力</td></tr>' +
+      '<tr><td class="n">不许说话的屋子</td><td>房间设了 <code>no_say</code> 时，<code>say</code>／<code>whisper</code>／<code>emote</code> 都会被拦，提示房间里写好的那句话（比如「这个地方不能讲话」）</td></tr>' +
+      '</tbody></table>');
+
+    h += section('私聊：tell／reply／whisper', '<div class="tw"><table class="verify"><thead><tr><th>命令</th><th>范围</th><th>注意</th></tr></thead><tbody>' +
+      '<tr><td><code>tell &lt;id&gt; 内容</code></td><td>全服，隔空</td><td>对方把 <code>tell</code> 频道关了（<code>tune tell</code>）就发不出去：「但某某已经把tell频道关掉了」；巫师不受此限。对方设了 <code>env/no_tell</code> 匹配你的 id 也会被拒</td></tr>' +
+      '<tr><td><code>reply 内容</code></td><td>回上一条 tell 的人</td><td>没人和你说过话会提示「刚才没有人和你说过话」；<code>env/jam_talk</code> 设成 <code>2</code> 是阻塞式，答完才显示下一条</td></tr>' +
+      '<tr><td><code>whisper &lt;id&gt; 内容</code></td><td><b>同一间屋</b>，人和 NPC 都行</td><td>旁人只看到「某某在某某耳边小声地说了些话」</td></tr>' +
+      '<tr><td><code>say 内容</code>（输入 <code>&#39;</code> 或单引号也行）</td><td>同一间屋</td><td>不写内容就是「你自言自语不知道在说些什么」</td></tr>' +
+      '</tbody></table></div>' +
+      '<p class="muted">tell 还有两个软钉子：同一对象 <b>' + C.tellBurst + '</b> 条以上且间隔不到 <b>' + C.tellBurstWin + ' 秒</b>会给自己打上 <code>chblk_tell</code>；对方发呆超过 <b>' + C.tellIdleWarn + ' 秒</b>会提醒「恐怕不会马上回答你」。对方正在编辑器里则会提示「对方好像正在编辑档案」。</p>');
+
+    h += section('表情动作：`chat* hi`', '<ul class="plainlist">' +
+      '<li>频道里带动作：<code>chat* hi</code>；房间里：<code>emote hi</code> / <code>hi</code>。<code>semote</code> 列动作表。</li>' +
+      '<li>对别人做动作时，对方设了 <code>env/no_emote</code>（`all` 或你的 id）就会被挡：「这个人不想接受你的动作」——<b>但配偶例外</b>（<code>couple/id</code> 相等时照做）。</li>' +
+      '<li>对方可以用 <code>env/can_emote</code> 单独放行某些 id。</li>' +
+      (C.helpDoc ? '<li>官方帮助：<code>help channels</code> 列了 10 个公开频道和 6 条私人频道，<code>help settings</code> 讲 <code>no_tell</code>／<code>can_tell</code>／<code>jam_talk</code> 这些设置。</li>' : '') +
+      '</ul>');
+
+    h += section('客户端里的频道菜单', '<p><code>liaotian pindao</code> 会弹一个 11 项的选单，选完直接在输入框里填内容：</p>' +
+      '<p>' + C.menu.map((m) => '<code>liaotian ' + esc(m.id) + '</code>（' + esc(m.label) + '）').join('、') + '</p>' +
+      '<p class="muted">只打 <code>liaotian</code> 默认是闲聊频道；<code>liaotian voice …</code> 发语音，客户端不支持时提示「你的客户端版本不支持语音消息」。</p>');
+
+    h += section('出处', '<p class="muted"><code>' + esc(C.files.daemon) + '</code>（频道表、长度 ' + C.maxLen + '、冷却 ' + C.cooldown + ' 秒、谣言/长啸代价、<code>only</code> 过滤）、<code>' +
+      esc(C.files.cmd) + '</code>（<code>liaotian</code>）、<code>' + esc(C.files.tune) + '</code>（<code>tune</code>）、<code>' + esc(C.files.tell) + '</code>、<code>' +
+      esc(C.files.reply) + '</code>、<code>' + esc(C.files.whisper) + '</code>、<code>' + esc(C.files.say) + '</code>、<code>' + esc(C.files.emote) + '</code>、<code>' +
+      esc(C.files.help) + '</code>。</p>');
+    return h;
+  }
+
   function newsPage() {
     const W = D.news;
     if (!W) return notFound();
@@ -5092,7 +5171,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -6084,11 +6163,11 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, league: 1, deep: 1, fame: 1, news: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', league: '结义同盟', deep: '练功之外', fame: '门派声望', news: '新闻', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, league: 1, deep: 1, fame: 1, news: 1, chat: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', league: '结义同盟', deep: '练功之外', fame: '门派声望', news: '新闻', chat: '聊天', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
-    { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
+    { label: '常用', items: [['', '首页'], ['find', '寻物'], ['chat', '聊天'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
     { label: '江湖', items: [['atlas', '全景图'], ['news', '新闻'], ['mount', '车马坐骑'], ['route', '路线规划'], ['place', '哪一带'], ['rooms', '地点'], ['check', '地图纠错'], ['gates', '进不去']] },
     { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['org', '帮会'], ['tree', '师承'], ['school', '师徒'], ['attr', '属性'], ['mall', '元宝商城'], ['vip', 'VIP'], ['invent', '自创武功'], ['league', '结义同盟'], ['fame', '门派声望'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
     { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['cmp', '武功对比'], ['meridian', '经脉'], ['gear', '装备'], ['slot', '装备对比'], ['gem', '宝石'], ['make', '配药'], ['deep', '练功之外']] },
@@ -6187,6 +6266,7 @@
     case 'deep': html = deepPage(); break;
     case 'fame': html = famePage(); break;
       case 'news': html = newsPage(); break;
+      case 'chat': html = chatPage(); break;
       case 'league': html = leaguePage(); break;
       case 'pk': html = pkPage(); break;
       case 'shimen': html = shimenPage(); break;
