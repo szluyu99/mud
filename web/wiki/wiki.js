@@ -479,6 +479,7 @@
       c('#/poison', '毒药与涂毒', '三种毒、涂毒会不会先毒到自己、命中怎么传毒、驱毒要多少内力') +
       c('#/beg', '乞讨', '丐帮专属：skill 立方对精神，能向玩家要，失手最多挨一句滚') +
       c('#/breakup', '任督二脉', '两段闭关烧潜能换永久属性：精神翻倍、内力 +30%') +
+      c('#/combine', '组合拳术', 'prepare/bei 两门空手功夫怎么配、哪些只能单向、连击怎么触发') +
       c('#/heal', '恢复', '每秒回多少、断水断粮会怎样') +
       c('#/attr', '属性', '面板上的臂力悟性怎么被武功垫高') +
       c('#/school', '师徒', '怎么拜师、判师和被逐出门的代价') +
@@ -3512,6 +3513,72 @@ function changesPage() {
     return parts.join('');
   }
 
+  // ---------- 组合拳术：prepare / bei ----------
+  function combinePage() {
+    const C = D.combine || {};
+    const types = C.types || [];
+    const TL = {};
+    types.forEach(([k, v]) => { TL[k] = v; });
+    const sk = (id) => D.skills[id] || null;
+    const nm = (id) => (sk(id) ? sk(id).name : id);
+    const link = (id) => (sk(id) ? '<a href="#/skill/' + enc(id) + '">' + esc(sk(id).name) + '</a>' : '<code>' + esc(id) + '</code>');
+    const typeTxt = (id) => (((sk(id) || {}).enable) || []).filter((t) => TL[t]).map((t) => TL[t]).join('、') || '—';
+    const edges = C.edges || {};
+    const has = (id) => !!sk(id);
+    const pairs = [];
+    const seen = new Set();
+    const dangling = [];
+    for (const [a, bs] of Object.entries(edges)) for (const b of bs) {
+      if (!has(b)) { dangling.push([a, b]); continue; }
+      const key = [a, b].sort().join('|');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      pairs.push({ a, b, mutual: (edges[b] || []).includes(a) });
+    }
+    pairs.sort((x, y) => nm(x.a).localeCompare(nm(y.a), 'zh') || nm(x.b).localeCompare(nm(y.b), 'zh'));
+    const oneWay = pairs.filter((p) => !p.mutual);
+    const tbl = (head, rows) => '<table class="verify"><thead><tr>' + head.map((h) => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' + rows + '</tbody></table>';
+
+    const parts = [];
+    parts.push('<h2>组合拳术：prepare / bei</h2>');
+    parts.push('<p class="lead">拳脚功夫可以两门同时「准备」着：打起来默认用一门，连击时另一门补第二下。命令是 <code>prepare</code>，别名 <code>bei</code>。能不能配成一对，写在各门功夫自己的 <code>valid_combine()</code> 里——全库一共 ' + Object.keys(edges).length + ' 门功夫带这个函数。</p>');
+
+    parts.push(section('命令怎么写', tbl(['写法', '作用'], [
+      ['<code>prepare</code> / <code>bei</code>', '列出你现在准备着的空手功夫'],
+      ['<code>prepare ?</code>', '列出能准备哪几类功夫'],
+      ['<code>prepare none</code>', '取消全部准备'],
+      ['<code>prepare &lt;功夫一&gt; &lt;功夫二&gt;</code>', '准备两门；顺序有讲究，见下'],
+      ['<code>prepare &lt;功夫&gt;</code>', '只准备一门；已经准备了一门时，它必须能和现有那门配对'],
+    ].map((r) => '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>').join('')) +
+      '<p class="muted">参数既可以写武功 id，也可以写它激发到的基本类型（例如 <code>claw</code>）——源码里 <code>query_skill_mapped()</code> 会先把基本类型换成具体的特殊功夫。两门都必须在 <code>query_skill()</code> 里学得到，并且正激发在一类可准备的基本类型上。</p>'));
+
+    parts.push(section('能准备的六类', tbl(['基本类型', '中文'], types.map(([k, v]) => '<tr><td><code>' + esc(k) + '</code></td><td>' + esc(v) + '</td></tr>').join('')) +
+      '<p class="muted">只有这六类空手功夫能组合；剑法、刀法这些兵器功夫不在列。手里拿着武器时，战斗按武器的 <code>skill_type</code> 出招，准备好的拳脚不会生效。</p>'));
+
+    const pairRows = pairs.map((p) => '<tr><td>' + link(p.a) + '</td><td>' + esc(typeTxt(p.a)) + '</td><td>' + link(p.b) + '</td><td>' + esc(typeTxt(p.b)) + '</td><td>' + (p.mutual ? '双向' : '只能 <code>' + esc(p.a) + '</code> → <code>' + esc(p.b) + '</code>') + '</td></tr>').join('');
+    parts.push(section('能配成对的 ' + pairs.length + ' 组（双向 ' + (pairs.length - oneWay.length) + ' 组）', tbl(['功夫 A', '类型', '功夫 B', '类型', '方向'], pairRows) +
+      '<p class="muted">「方向」是说 <code>valid_combine()</code> 只查第一个参数：双向的两门都写了对方，怎么 <code>bei</code> 都行；单向的只有前一门认后一门。</p>'));
+
+    const owRows = oneWay.map((p) => '<tr><td>' + link(p.a) + '</td><td>' + link(p.b) + '</td><td><code>bei ' + esc(p.a) + ' ' + esc(p.b) + '</code> 成；反过来回「这两种拳术技能不能组合」</td></tr>').join('');
+    parts.push(section('只能单向配的 ' + oneWay.length + ' 组', tbl(['写在前面的功夫', '要配的功夫', '实际结果'], owRows) +
+      '<p>单向的原因分两种：<b>美女拳</b>自己没写 <code>valid_combine()</code>，所以它只能当第二个参数；<b>无相指法</b>只认一个不存在的 <code>xuni-zhang</code>，所以它也只能当第二个参数。<b>胡家拳法</b>同理，它只认天长掌法。</p>'));
+
+    parts.push(section('源码里还留了一个配不上的目标', dangling.length
+      ? '<p><code>' + esc(dangling[0][0]) + '</code> 的 <code>valid_combine()</code> 写的是 <code>' + esc(dangling[0][1]) + '</code>，但全库没有 <code>kungfu/skill/' + esc(dangling[0][1]) + '.c</code> 这个文件，也没有任何武功表里有它。真按这个组合去 <code>bei</code>，会先卡在「你至少不会这两种技能其中之一」。</p>'
+      : '<p class="muted">这次构建没有发现配不上的目标。</p>'));
+
+    parts.push(section('准备好了以后，战斗里发生什么', '<ul class="tight">' +
+      '<li><b>空手、一门都没准备</b>：按基本拳脚 <code>unarmed</code> 对应的功夫出招。</li>' +
+      '<li><b>准备一门</b>：按那一类出招。</li>' +
+      '<li><b>准备两门</b>：默认用映射里的第一门（<code>keys(prepare)[0]</code>，映射的键序，不保证是你输入的顺序）；触发连击时，另一门作为紧跟着的第二下打出去（<code>combatd.c</code> 用 <code>action_flag</code> 切换，文案前面多一个「紧跟着」）。</li>' +
+      '<li><b>连击怎么触发</b>：<code>random(身法) &gt;= ' + (C.doubleAttackDex || 8) + '</code>，并且空手、准备了两门，或者这门功夫本身带 <code>double_attack()</code>。身法越高越容易连。</li>' +
+      '<li><b>绝招也会查它</b>：不少 <code>perform</code> 要求「这门功夫正被准备着」（例如 <code>query_skill_prepared("claw")</code> 对不上就拒绝），所以准备不只影响普通出招，也决定一些绝招能不能放。</li>' +
+      '</ul>'));
+
+    parts.push('<p class="muted">源码：' + (C.files || []).map((f) => '<code>' + esc(f) + '</code>').join('、') + '；组合关系来自 <code>kungfu/skill/*.c</code> 里的 <code>valid_combine()</code>。</p>');
+    return parts.join('');
+  }
+
   function derivePage() {
     const V = D.derive;
     if (!V) return notFound();
@@ -5719,6 +5786,7 @@ function changesPage() {
     ['fame', '门派声望', 'top family 门派榜 仇人 hatred 声望 好友 friends', '门派声望怎么算、仇人怎么记、好友为什么用不了'],
     ['deep', '练功之外', '研究 演练 吐纳 静修 静坐 怒气 潜能 精力', 'learn/study/practice 之外的五条路'],
     ['invent', '自创武功', '自创 自创武功 invent 闭关 招式 宗师 潜能', '自创要什么门槛、闭关怎么悟、招式强弱怎么算'],
+    ['combine', '组合拳术', '组合 prepare bei 拳脚 空手 配对 连击 互搏 valid_combine', '两门空手功夫怎么配、哪些只能单向、连击怎么触发'],
     ['league', '结义同盟', '同盟 league 结义 声望 仇人 team swear  inter', '同盟怎么建、声望怎么涨跌、仇人怎么记'],
     ['org', '帮会', '帮会 帮派 建帮 帮主 结盟 帮会贡献', '建帮、帮会技能、帮会贡献与结盟'],
     ['swear', '结义', '结义 结拜 兄弟 义兄 义弟 散伙', '结拜条件、称呼与那三条实际影响'],
@@ -5810,7 +5878,7 @@ function changesPage() {
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings', 'exp', 'nature', 'gift', 'steal', 'breakup', 'derive', 'beg' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings', 'exp', 'nature', 'gift', 'steal', 'breakup', 'derive', 'beg', 'combine' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -6579,6 +6647,7 @@ function changesPage() {
       ['mall', '元宝商城', '六十四件标价、每月头三天八折'],
       ['vip', 'VIP 与会员', '等级门槛、成就奖励、会员特权'],
       ['invent', '自创武功', '闭关门槛、招式公式、13 种'],
+      ['combine', '组合拳术', 'prepare/bei 配对、单向组合与连击'],
       ['league', '结义同盟', '建盟条件、声望公式、仇人'],
       ['org', '帮会', '建帮、同盟、帮会任务'],
       ['swear', '结义', '结拜条件、称呼、散伙'],
@@ -6809,8 +6878,8 @@ function changesPage() {
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, league: 1, deep: 1, fame: 1, news: 1, chat: 1, settings: 1, exp: 1, nature: 1, gift: 1, steal: 1, breakup: 1, derive: 1, beg: 1, poison: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', league: '结义同盟', deep: '练功之外', fame: '门派声望', news: '新闻', chat: '聊天', settings: '设置', exp: '武功升级', nature: '天时', gift: '节日礼包', steal: '偷窃', breakup: '任督二脉', derive: '推演', poison: '毒药', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, league: 1, deep: 1, fame: 1, news: 1, chat: 1, settings: 1, exp: 1, nature: 1, gift: 1, steal: 1, breakup: 1, derive: 1, beg: 1, poison: 1, combine: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', league: '结义同盟', deep: '练功之外', fame: '门派声望', news: '新闻', chat: '聊天', settings: '设置', exp: '武功升级', nature: '天时', gift: '节日礼包', steal: '偷窃', breakup: '任督二脉', derive: '推演', poison: '毒药', combine: '组合拳术', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['chat', '聊天'], ['settings', '设置'], ['ask', '向导'], ['plan', '规划'], ['me', '角色']] },
@@ -6917,6 +6986,7 @@ function changesPage() {
       case 'derive': html = derivePage(); break;
       case 'beg': html = begPage(); break;
       case 'poison': html = poisonPage(); break;
+      case 'combine': html = combinePage(); break;
       case 'nature': html = naturePage(); break;
       case 'gift': html = giftPage(); break;
       case 'chat': html = chatPage(); break;

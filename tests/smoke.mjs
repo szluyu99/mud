@@ -1463,6 +1463,25 @@ async function zjmudExtras(page, ctx) {
     await ctxBg.close();
   }
 
+  // 组合拳术：prepare / bei
+  {
+    const ctxCb = await phone(), pgc = await ctxCb.newPage();
+    const cbErr = [];
+    pgc.on('pageerror', (e) => cbErr.push(e.message));
+    await pgc.goto(BASE + 'wiki/?g=zjmud#/combine', { waitUntil: 'domcontentloaded' });
+    const cbOk = await until(pgc, () => document.querySelectorAll('main table.verify tbody tr').length >= 40, 12000);
+    const cbTxt = await pgc.evaluate(() => document.querySelector('main')?.innerText || '');
+    const cbRows = await pgc.evaluate(() => document.querySelectorAll('main table.verify tbody tr').length);
+    check('zjmud: wiki 组合拳术页列出全部配对与方向',
+      cbOk && cbRows >= 40 && /组合拳术/.test(cbTxt) && /valid_combine/.test(cbTxt) &&
+      /云龙手/.test(cbTxt) && /云龙爪/.test(cbTxt) && /双向/.test(cbTxt),
+      'rows=' + cbRows);
+    check('zjmud: wiki 组合拳术页写清单向组合与连击条件',
+      /烈焰寒冰掌/.test(cbTxt) && /美女拳/.test(cbTxt) && /xuni-zhang/.test(cbTxt) &&
+      /random\(身法\) >= 8/.test(cbTxt) && /紧跟着/.test(cbTxt) && !cbErr.length, '');
+    await ctxCb.close();
+  }
+
   // 推演：实战体会换武学修养
   {
     const ctxDv = await phone(), pgd = await ctxDv.newPage();

@@ -2992,3 +2992,35 @@ export function poisonTable(mudlibDir) {
     files: ['/cmds/std/daub.c', '/adm/daemons/combatd.c', '/inherit/condition/poison.c', '/kungfu/skill/force/dispel.c'],
   };
 }
+
+// ---------- 组合拳术：prepare / bei ----------
+// prepare（别名 bei）能把两门空手功夫同时准备着。能不能配成一对，
+// 由第一门功夫自己的 valid_combine() 说了算；这条命令只查一个方向。
+export function combineTable(mudlibDir) {
+  const read = (rel) => { try { return fs.readFileSync(path.join(mudlibDir, rel), 'utf8'); } catch { return ''; } };
+  const src = read('cmds/skill/prepare.c');
+  const types = [['finger', '指法'], ['hand', '手法'], ['cuff', '拳法'], ['claw', '爪法'], ['strike', '掌法'], ['unarmed', '拳脚']];
+  let files = [];
+  try {
+    files = fs.readdirSync(path.join(mudlibDir, 'kungfu/skill')).filter((x) => x.endsWith('.c')).map((x) => x.slice(0, -2));
+  } catch (e) { files = []; }
+  const edges = {};
+  for (const id of files) {
+    const s = read('kungfu/skill/' + id + '.c');
+    const m = s.match(/int\s+valid_combine\s*\(string\s+combo\)\s*\{([^}]*)\}/);
+    if (!m) continue;
+    const targets = [...m[1].matchAll(/"([a-z0-9_-]+)"/g)].map((x) => x[1]);
+    if (targets.length) edges[id] = targets;
+  }
+  const num = (re, dv) => { const m = re.exec(src); return m ? Number(m[1]) : dv; };
+  const ddx = /random\(me->query_dex\(\)\)\s*>=\s*(\d+)/.exec(read('adm/daemons/combatd.c'));
+  return {
+    types,
+    maxPrepared: num(/sizeof\(pmap\)\s*>=\s*(\d+)/, 2),
+    edges,
+    onlyFirstChecked: /SKILL_D\(arg1\)->valid_combine\(arg2\)/.test(src),
+    showsMapped: /query_skill_mapped\(arg1\)/.test(src),
+    doubleAttackDex: ddx ? Number(ddx[1]) : 8,
+    files: ['/cmds/skill/prepare.c', '/adm/daemons/combatd.c', '/feature/attack.c', '/feature/skill.c'],
+  };
+}
