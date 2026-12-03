@@ -1,0 +1,81 @@
+import {textContrast} from './text-contrast.mjs';
+
+export async function wikiSearchInputChecks(browser, base, check) {
+  const context = (width = 390) => browser.newContext({viewport: {width, height: 844}, serviceWorkers: 'block'});
+  {
+    const ctx = await context(), page = await ctx.newPage();
+    try {
+      await page.goto(base + 'wiki/?g=zjmud#/'); await page.waitForSelector('main .homebar');
+      await page.focus('#q');
+      await page.evaluate(() => { const q = document.querySelector('#q'); q.dispatchEvent(new CompositionEvent('compositionstart', {bubbles: true})); q.value = 'dugu'; q.dispatchEvent(new InputEvent('input', {bubbles: true, isComposing: true, inputType: 'insertCompositionText'})); });
+      await page.waitForTimeout(350); // Negative assertion: outlast the 250ms debounce.
+      check('wiki: unfinished IME composition does not navigate to a search', await page.evaluate(() => location.hash === '#/' && document.querySelector('#q').value === 'dugu'));
+      await page.evaluate(() => { const q = document.querySelector('#q'); q.value = '独孤'; q.dispatchEvent(new CompositionEvent('compositionend', {bubbles: true, data: '独孤'})); q.dispatchEvent(new InputEvent('input', {bubbles: true, isComposing: false})); });
+      const committed = await page.waitForFunction(() => decodeURIComponent(location.hash) === '#/search/独孤' && document.querySelectorAll('main a.row').length > 0, null, {timeout: 12000}).then(() => true, () => false);
+      check('wiki: committed IME text performs the final search', committed && await page.inputValue('#q') === '独孤');
+    } finally { await ctx.close(); }
+  }
+  {
+    const ctx = await context(), page = await ctx.newPage(); let release, started;
+    const gate = new Promise((r) => { release = r; }), requested = new Promise((r) => { started = r; });
+    try {
+      await page.route('**/zjmud.skills.json', async (r) => { started(); await gate; await r.continue(); });
+      await page.goto(base + 'wiki/?g=zjmud#/'); await page.waitForSelector('main .homebar');
+      await page.fill('#q', '独孤'); await requested;
+      await page.evaluate(() => {
+        const q = document.querySelector('#q'), native = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+        // Observe writes, preserving the native setter rather than preventing an overwrite.
+        q.__writes = [];
+        Object.defineProperty(q, 'value', {configurable: true, get() { return native.get.call(this); }, set(v) { this.__writes.push(v); native.set.call(this, v); }});
+        q.dispatchEvent(new CompositionEvent('compositionstart', {bubbles: true})); q.value = 'duguz';
+        q.dispatchEvent(new InputEvent('input', {bubbles: true, isComposing: true, inputType: 'insertCompositionText'}));
+      });
+      release();
+      await page.waitForFunction(() => ['skills', 'npcs', 'items', 'rooms'].every((k) => performance.getEntriesByType('resource').some((r) => r.name.endsWith('zjmud.' + k + '.json'))), null, {timeout: 15000});
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const writes = await page.evaluate(() => document.querySelector('#q').__writes);
+      check('wiki: a delayed old search cannot overwrite composed input', writes.every((v) => v === 'duguz'), writes);
+      await page.evaluate(() => { const q = document.querySelector('#q'); q.value = '独孤'; q.dispatchEvent(new CompositionEvent('compositionend', {bubbles: true, data: '独孤'})); q.dispatchEvent(new InputEvent('input', {bubbles: true, isComposing: false})); });
+      const resumed = await page.waitForFunction(() => decodeURIComponent(location.hash) === '#/search/独孤' && document.querySelectorAll('main a.row').length > 0, null, {timeout: 12000}).then(() => true, () => false);
+      check('wiki: returning to the same query after composition still renders results', resumed);
+    } finally { release?.(); await ctx.close(); }
+  }
+  for (const width of [390, 1280]) {
+    const ctx = await context(width), page = await ctx.newPage();
+    try {
+      await page.goto(base + 'wiki/?g=zjmud#/'); await page.waitForSelector('main .homebar');
+      const dimensions = await page.locator('#q').boundingBox();
+      await page.click('#theme');
+      await page.waitForFunction(() => document.documentElement.dataset.theme === 'light', null, {timeout: 3000});
+      await page.fill('#q', '独孤');
+      await page.waitForFunction(() => decodeURIComponent(location.hash) === '#/search/独孤' && document.querySelectorAll('main a.row').length > 0, null, {timeout: 12000});
+      const focused = await page.evaluate(() => { const s = getComputedStyle(document.querySelector('#q')); return {fg: s.color, bg: s.backgroundColor, font: s.fontSize, label: document.querySelector('#q').getAttribute('aria-label')}; });
+      check('wiki: light search has readable focused text and a persistent name at ' + width, textContrast(focused.fg, focused.bg) >= 4.5 && focused.font === '16px' && !!focused.label, focused);
+      await page.keyboard.press('Tab');
+      check('wiki: search keyboard order follows visible controls at ' + width, await page.evaluate((width) => document.activeElement.id === (width < 860 ? 'navtoggle' : 'play'), width));
+      await page.waitForTimeout(180); // Let the focus background transition finish.
+      const blurred = await page.evaluate(() => { const q = document.querySelector('#q'), s = getComputedStyle(q); return {fg: s.color, bg: s.backgroundColor, value: q.value}; });
+      check('wiki: light search stays readable after blur at ' + width, textContrast(blurred.fg, blurred.bg) >= 4.5 && blurred.value === '独孤', blurred);
+      const play = await page.evaluate(() => ({fg: getComputedStyle(document.querySelector('#play')).color, bg: getComputedStyle(document.querySelector('header .top')).backgroundColor}));
+      check('wiki: light play link is readable at ' + width, textContrast(play.fg, play.bg) >= 4.5);
+      const row = page.locator('main a.row').first();
+      const normal = await row.evaluate((e) => ({fg: getComputedStyle(e.querySelector('b')).color, bg: getComputedStyle(document.body).backgroundColor}));
+      check('wiki: light search result names are readable at ' + width, textContrast(normal.fg, normal.bg) >= 4.5);
+      await row.hover(); await page.waitForTimeout(180); // Background transition is 120ms.
+      const hovered = await row.evaluate((e) => ({fg: getComputedStyle(e.querySelector('b')).color, bg: getComputedStyle(e).backgroundColor, under: getComputedStyle(document.body).backgroundColor}));
+      check('wiki: light hovered search results remain readable at ' + width, textContrast(hovered.fg, hovered.bg, hovered.under) >= 4.5);
+      const tag = await page.locator('main a.tag').first().evaluate((e) => ({fg: getComputedStyle(e).color, bg: getComputedStyle(e).backgroundColor, under: getComputedStyle(document.body).backgroundColor}));
+      check('wiki: light search filter tags are readable at ' + width, textContrast(tag.fg, tag.bg, tag.under) >= 4.5);
+      if (width < 860) await page.click('#navtoggle');
+      await page.click('nav a[data-t="skills"]');
+      await page.waitForFunction(() => document.querySelector('nav a[data-t="skills"]')?.getAttribute('aria-current') === 'page', null, {timeout: 10000});
+      if (width < 860) await page.click('#navtoggle');
+      await page.waitForTimeout(180); // Sample the final active navigation colors.
+      const nav = await page.evaluate(() => { const n = document.querySelector('nav'), a = n.querySelector('a[aria-current="page"]'), i = n.querySelector('a:not([aria-current])'); return {surface: getComputedStyle(n).backgroundColor, active: {fg: getComputedStyle(a).color, bg: getComputedStyle(a).backgroundColor}, inactive: {fg: getComputedStyle(i).color, bg: getComputedStyle(i).backgroundColor}}; });
+      check('wiki: light navigation is readable in active and inactive states at ' + width, textContrast(nav.active.fg, nav.active.bg, nav.surface) >= 4.5 && textContrast(nav.inactive.fg, nav.inactive.bg, nav.surface) >= 4.5, nav);
+      if (width < 860) await page.click('#navtoggle');
+      const after = await page.locator('#q').boundingBox();
+      check('wiki: search fixes preserve size and page width at ' + width, Math.abs(dimensions.height-after.height) < 1 && await page.evaluate(() => document.documentElement.scrollWidth-document.documentElement.clientWidth <= 1));
+    } finally { await ctx.close(); }
+  }
+}

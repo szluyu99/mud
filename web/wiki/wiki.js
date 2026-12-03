@@ -6992,9 +6992,10 @@ function changesPage() {
     return roomsLoading;
   }
   let routeRevision = 0;
+  let searchComposing = false, searchInputVersion = 0;
   async function route() {
     if (!D) return;
-    const revision = ++routeRevision;
+    const revision = ++routeRevision, searchVersion = searchInputVersion;
     const loadFailed = (label, e) => {
       if (revision !== routeRevision) return;
       main.classList.remove('cols');
@@ -7022,6 +7023,7 @@ function changesPage() {
       try { await ensureHelpText(); } catch (e) { loadFailed('帮助正文', e); return; }
       if (revision !== routeRevision) return;
     }
+    if (kind === 'search' && (searchComposing || searchVersion !== searchInputVersion)) return;
     let html;
     switch (kind) {
       case 'skills': html = skills(f, page, prm.get('s') || ''); break;
@@ -7305,10 +7307,22 @@ function changesPage() {
       const tag = (e.target && e.target.tagName) || '';
       if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) { e.preventDefault(); $('#q').focus(); }
     });
-    $('#q').addEventListener('input', (e) => {
+    const q = $('#q');
+    const queueSearch = () => {
       clearTimeout(t);
-      const v = e.target.value.trim();
-      t = setTimeout(() => { location.hash = v ? '#/search/' + enc(v) : '#/'; }, 250);
+      const v = q.value.trim();
+      t = setTimeout(() => {
+        if (searchComposing) return;
+        const hash = v ? '#/search/' + enc(v) : '#/';
+        if (location.hash === hash) route(); else location.hash = hash;
+      }, 250);
+    };
+    q.addEventListener('compositionstart', () => { searchComposing = true; searchInputVersion++; clearTimeout(t); });
+    q.addEventListener('compositionend', () => { searchComposing = false; searchInputVersion++; queueSearch(); });
+    q.addEventListener('input', (e) => {
+      searchInputVersion++;
+      if (searchComposing || e.isComposing) { clearTimeout(t); return; }
+      queueSearch();
     });
     if (EMBED) document.body.classList.add('embed');
     main.addEventListener('submit', (e) => {

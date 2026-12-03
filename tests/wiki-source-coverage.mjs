@@ -1,4 +1,6 @@
 // Evidence coverage is not proof that an item can be obtained or a skill learned.
+import {textContrast} from './text-contrast.mjs';
+
 export async function wikiSourceCoverageChecks(browser, base, check) {
   const json = async (file) => { const r = await fetch(base + 'wiki/' + file); if (!r.ok) throw new Error(file + ' HTTP ' + r.status); return r.json(); };
   const [{items}, {skills}] = await Promise.all([json('zjmud.items.json'), json('zjmud.skills.json')]);
@@ -57,9 +59,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.click('#theme');
     await page.waitForFunction(() => document.documentElement.dataset.theme === 'light' && getComputedStyle(document.querySelector('main h2')).color === getComputedStyle(document.body).color, null, {timeout: 5000});
     const colors = await page.evaluate(() => ({background: getComputedStyle(document.body).backgroundColor, labels: [document.querySelector('main h2'), document.querySelector('#coverage-table tbody tr td'), document.querySelector('main .muted')].map((e) => getComputedStyle(e).color)}));
-    const luminance = (color) => color.match(/\d+(?:\.\d+)?/g).slice(0, 3).map(Number).map((n) => n / 255).map((n) => n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4).reduce((n, c, i) => n + c * [0.2126, 0.7152, 0.0722][i], 0);
-    const background = luminance(colors.background);
-    const contrast = colors.labels.map((color) => { const l = luminance(color); return (Math.max(l, background) + 0.05) / (Math.min(l, background) + 0.05); });
+    const contrast = colors.labels.map((color) => textContrast(color, colors.background));
     check('wiki: light coverage heading, first row and notes meet text contrast', contrast.every((n) => n >= 4.5), {contrast: contrast.map((n) => Math.round(n * 100) / 100)});
     check('wiki: source evidence pages fit phones and have no page errors', errors.length === 0 && await page.evaluate(() => document.documentElement.scrollWidth-document.documentElement.clientWidth <= 1), errors);
   } finally { await ctx.close(); }
