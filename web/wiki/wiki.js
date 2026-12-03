@@ -327,6 +327,43 @@
     return res.map((r) => r[1]);
   }
 
+  // 名字只差一个字／顺序颠倒时给建议：搜索没结果多半是打错字
+  const nearSwap = (a, b) => {
+    if (a.length !== b.length) return false;
+    const d = [];
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) { d.push(i); if (d.length > 2) return false; }
+    return d.length === 2 && d[0] + 1 === d[1] && a[d[0]] === b[d[1]] && a[d[1]] === b[d[0]];
+  };
+  const nearEdit1 = (a, b) => {
+    if (a === b) return false;
+    const la = a.length, lb = b.length;
+    if (Math.abs(la - lb) > 1) return false;
+    if (la === lb) {
+      let d = 0;
+      for (let i = 0; i < la; i++) if (a[i] !== b[i]) { d++; if (d > 1) return false; }
+      return d === 1;
+    }
+    const s1 = la < lb ? a : b, l1 = la < lb ? b : a;
+    let i = 0, j = 0, skip = false;
+    while (i < s1.length && j < l1.length) {
+      if (s1[i] === l1[j]) { i++; j++; continue; }
+      if (skip) return false;
+      skip = true; j++;
+    }
+    return true;
+  };
+  function nearNames(q, cap) {
+    q = t2s(String(q || '')).trim();
+    if (q.length < 2) return [];
+    const out = [], seen = new Set();
+    for (const e of IDX) {
+      const nm = t2s(e[2] || '');
+      if (!nm || nm.length < 2 || seen.has(nm)) continue;
+      if (nearEdit1(q, nm) || nearSwap(q, nm)) { seen.add(nm); out.push(e); if (out.length >= (cap || 6)) break; }
+    }
+    return out;
+  }
+
   // ---------- rendering helpers ----------
   const card = (h, t, n) => '<a href="' + h + '"><b>' + esc(t) + '</b><span>' + (n || '') + '</span></a>';
   const rows = (items, more) => items.join('') + (more ? '<a class="more" href="' + more + '">更多…</a>' : '');
@@ -5366,7 +5403,11 @@
     const ph = pageHits(q);
     const pageBox = ph.length ? section('讲这个的页面', '<div class="cards2">' + ph.map((r) => '<a class="c2" href="#/' + r[0] + '"><b>' + esc(r[1]) + '</b><span>' + esc(r[3] || '') + '</span></a>').join('') + '</div>') : '';
     const comp = '<div class="combo"><b>组合筛</b>：<a class="tag" href="#/combo">用下面的下拉框拼条件</a> <span class="muted">（也可以直接在搜索框里写，例如「门派 少林 伤害>=100 剑」）</span></div>';
-    if (!res.length) return (hits.length || ph.length ? '' : '<p class="muted">没有找到「' + esc(q) + '」。</p>') + pageBox + hitBox + comp + eg;
+    const nearHits = res.length ? [] : nearNames(q);
+    const nearBox = nearHits.length ? section('你是不是想找',
+      '<div class="cards2">' + nearHits.map((e) => '<a class="c2" href="#/' + e[0] + '/' + enc(e[1]) + '"><b>' + esc(e[2]) + '</b><span>' + esc(KIND[e[0]] || '') + ' · ' + esc(e[3] || '') + '</span></a>').join('') + '</div>' +
+      '<p class="muted">差一个字或两个字打颠倒时，这里会猜你想找什么。</p>') : '';
+    if (!res.length) return nearBox + (hits.length || ph.length ? '' : '<p class="muted">没有找到「' + esc(q) + '」。' + (nearHits.length ? '' : '换个说法试试：门派名、武功名、人物名、或者「在哪 某地」。') + '</p>') + pageBox + hitBox + comp + eg;
     return pageBox + listPage(res, '#/search/' + enc(q), page, (e) => row('#/' + e[0] + '/' + enc(e[1]), e[2], KIND[e[0]], e[3])) + hitBox + comp + eg;
   }
 

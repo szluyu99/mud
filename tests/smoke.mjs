@@ -1368,6 +1368,27 @@ async function zjmudExtras(page, ctx) {
     check('zjmud: 百科数据自洽（商城、经脉、等级、实测、缺口）', bad.length === 0, bad.slice(0, 3).join('；'));
   }
 
+  // 搜索纠错：错一个字、两个字颠倒
+  {
+    const ctxSr = await phone(), pgsr = await ctxSr.newPage();
+    const srErr = [];
+    pgsr.on('pageerror', (e) => srErr.push(e.message));
+    await pgsr.goto(BASE + 'wiki/?g=zjmud#/search/' + encodeURIComponent('独孤九箭'), { waitUntil: 'domcontentloaded' });
+    const srOk = await until(pgsr, () => /你是不是想找/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const srTxt = await pgsr.evaluate(() => document.querySelector('main')?.innerText || '');
+    const srHref = await pgsr.evaluate(() => [...document.querySelectorAll('main .cards2 a')].map((a) => a.getAttribute('href')));
+    check('zjmud: 搜索打错一个字会猜你想找什么',
+      srOk && /独孤九剑/.test(srTxt) && srHref.some((h) => /lonely-sword/.test(h || '')) && !srErr.length, 'links=' + srHref.length);
+    await pgsr.goto(BASE + 'wiki/?g=zjmud#/search/' + encodeURIComponent('独孤剑九'), { waitUntil: 'domcontentloaded' });
+    const swOk = await until(pgsr, () => /独孤九剑/.test(document.querySelector('main')?.innerText || ''), 8000);
+    check('zjmud: 搜索两个字颠倒也能猜到', swOk, '');
+    await pgsr.goto(BASE + 'wiki/?g=zjmud#/search/' + encodeURIComponent('啊啊啊啊'), { waitUntil: 'domcontentloaded' });
+    const snOk = await until(pgsr, () => /没有找到/.test(document.querySelector('main')?.innerText || ''), 8000);
+    const snTxt = await pgsr.evaluate(() => document.querySelector('main')?.innerText || '');
+    check('zjmud: 搜索完全没有结果时给换说法提示', snOk && /换个说法试试/.test(snTxt) && !/你是不是想找/.test(snTxt), '');
+    await ctxSr.close();
+  }
+
   // 天时：昼夜、天气、正午生病
   {
     const ctxNa = await phone(), pgna = await ctxNa.newPage();
