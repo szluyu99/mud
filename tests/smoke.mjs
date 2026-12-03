@@ -167,9 +167,15 @@ async function zjmudExtras(page, ctx) {
   const hid = await page.evaluate(() => getComputedStyle(document.getElementById('mudwasm-bar')).visibility);
   check('zjmud: toolbar hidden while the wiki overlay is open', hid === 'hidden', hid);
   // 带我去 inside the overlay: overlay closes, the game walks there
+  // 浮层里的页面是异步渲染的：等「带我去」真的出现再点，别用固定 500 毫秒赌机器速度
+  for (let i = 0; i < 24 && fr; i++) {
+    const has = await fr.evaluate(() => !!document.querySelector('button[data-go]')).catch(() => false);
+    if (has) break;
+    await page.waitForTimeout(250);
+  }
   if (fr) await fr.evaluate(() => document.querySelector('button[data-go]')?.click()).catch(() => {});
-  await page.waitForTimeout(500);
-  check('zjmud: 带我去 closes the overlay', !(await page.$('[data-mm=wikiclose]')));
+  const closed = await until(page, () => !document.querySelector('[data-mm=wikiclose]'), 8000);
+  check('zjmud: 带我去 closes the overlay', closed);
   check('zjmud: 带我去 walks to 药铺', await waitRoom(page, '药铺', 15000), await room(page));
   // 查百科 button in the npc's action popup
   await page.evaluate(() => [...document.querySelectorAll('#obj button')].find((b) => b.textContent.includes('平一指'))?.click());
@@ -1907,8 +1913,9 @@ async function zjrogueExtras(page) {
   }
   const zs = await p.evaluate(() => { location.hash = '#/npc/' + encodeURIComponent('/kungfu/class/wudang/zhang'); return new Promise((r) => setTimeout(() => r(document.querySelector('main').innerText), 200)); });
   check('wiki: 张三丰 shows 拜师条件', /拜师条件/.test(zs) && /悟性 ≥ 32/.test(zs));
-  await p.fill('#q', '独孤'); await p.waitForTimeout(600);
-  check('wiki: search 独孤 finds 独孤九剑', /独孤九剑/.test(await p.textContent('main')));
+  await p.fill('#q', '独孤');
+  const sOk = await until(p, () => /独孤九剑/.test(document.querySelector('main')?.textContent || ''), 9000);
+  check('wiki: search 独孤 finds 独孤九剑', sOk);
   check('wiki: search box 16px (no iOS zoom)', (await p.evaluate(() => getComputedStyle(document.querySelector('#q')).fontSize)) === '16px');
   await p.evaluate(() => { location.hash = '#/room/' + encodeURIComponent('/d/quanzhen/damen'); }); await p.waitForTimeout(500);
   check('wiki: room page lists 特殊出入 (knock)', /(特殊出入|从这儿出去要先开门的)[\s\S]*knock/.test(await p.textContent('main')));
