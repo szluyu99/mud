@@ -1406,6 +1406,24 @@ async function zjmudExtras(page, ctx) {
     await ctxSr.close();
   }
 
+  // 任督二脉：两段闭关
+  {
+    const ctxBu = await phone(), pgb = await ctxBu.newPage();
+    const buErr = [];
+    pgb.on('pageerror', (e) => buErr.push(e.message));
+    await pgb.goto(BASE + 'wiki/?g=zjmud#/breakup', { waitUntil: 'domcontentloaded' });
+    const buOk = await until(pgb, () => document.querySelectorAll('main table.verify tbody tr').length >= 10, 12000);
+    const buTxt = await pgb.evaluate(() => document.querySelector('main')?.innerText || '');
+    const buRows = await pgb.evaluate(() => document.querySelectorAll('main table.verify tbody tr').length);
+    check('zjmud: wiki 任督二脉页写清两段闭关的门槛与烧潜能',
+      buOk && buRows >= 10 && /random\(40,000\)/.test(buTxt) && /5,000/.test(buTxt) && /400 级/.test(buTxt) &&
+      /只有 1\/10 的心跳才判定/.test(buTxt) && /2,000/.test(buTxt) && !buErr.length, 'rows=' + buRows);
+    check('zjmud: wiki 任督二脉页列出打通之后的实际加成',
+      /直接翻倍/.test(buTxt) && /\+ 30%/.test(buTxt) && /× 3/.test(buTxt) && /70%/.test(buTxt) &&
+      /疗神/.test(buTxt) && /250,000/.test(buTxt), '');
+    await ctxBu.close();
+  }
+
   // 天时：昼夜、天气、正午生病
   {
     const ctxNa = await phone(), pgna = await ctxNa.newPage();

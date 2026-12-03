@@ -2777,3 +2777,64 @@ export function stealTable(mudlibDir) {
     files: ['/cmds/std/steal.c', '/kungfu/skill/stealing.c', '/kungfu/class/gaibang/kongkong.c'],
   };
 }
+
+// ---------- 任督二脉 / 元婴出世（两段闭关） ----------
+export function breakupTable(mudlibDir) {
+  const M = (f) => {
+    const fp = path.join(mudlibDir, f);
+    return fs.existsSync(fp) ? fs.readFileSync(fp, 'utf8') : '';
+  };
+  const num = (src, re, dflt) => {
+    const m = re.exec(src);
+    return m ? Number(m[1]) : dflt;
+  };
+  const bu = M('cmds/skill/breakup.c');
+  const ao = M('cmds/skill/animaout.c');
+  const user = M('clone/user/user.c');
+  const human = M('adm/daemons/race/human.c');
+  const heal = M('kungfu/skill/force/heal.c');
+  const recover = M('kungfu/skill/force/recover.c');
+  const regen = M('kungfu/skill/force/regenerate.c');
+  const inspire = M('kungfu/skill/force/inspire.c');
+  const poison = M('inherit/condition/poison.c');
+  const tx = M('kungfu/skill/taixuan-gong/exert/powerup.c');
+  const score = M('cmds/usr/score.c');
+
+  const stage = (src, gainRe) => ({
+    potential: num(src, /query\("potential"\)\s*-\s*me->query\("learned_points"\)\s*<\s*(\d+)/, 0),
+    qiPct: num(src, /query\("qi"\)\s*\*\s*100\s*\/\s*me->query\("max_qi"\)\s*<\s*(\d+)/, 0),
+    jingPct: num(src, /query\("jing"\)\s*\*\s*100\s*\/\s*me->query\("max_jing"\)\s*<\s*(\d+)/, 0),
+    neili: num(src, /query\("max_neili"\)\s*<\s*(\d+)/, 0),
+    neiliPct: num(src, /query\("neili"\)\s*\*\s*100\s*\/\s*me->query\("max_neili"\)\s*<\s*(\d+)/, 0),
+    jingli: num(src, /query\("max_jingli"\)\s*<\s*(\d+)/, 0),
+    jingliPct: num(src, /query\("jingli"\)\s*\*\s*100\s*\/\s*me->query\("max_jingli"\)\s*<\s*(\d+)/, 0),
+    force: num(src, /query_skill\("force"\)\s*<\s*(\d+)/, 0),
+    tickDen: num(src, /if\s*\(\s*random\(\s*(\d+)\s*\)\s*\)\s*\n\s*return 1;/, 10),
+    roll: num(src, /random\(\s*(\d+)\s*\)\s*<\s*me->query\("con"\)/, 40000),
+    gain: num(src, gainRe, 0),
+  });
+
+  return {
+    cmd: 'breakup',
+    cmd2: 'animaout',
+    ctGain: 10,
+    breakup: stage(bu, /improve_skill\("force",\s*(\d+)\)/),
+    animaout: stage(ao, /improve_jingli\((\d+)\)/),
+    effects: {
+      neiliPct: num(user, /if\s*\(query\("breakup"\)\)\s*\n\s*neili_limit\s*\+=\s*neili_limit\s*\*\s*(\d+)\s*\/\s*100;/, 30),
+      jingliPct: num(user, /if\s*\(query\("animaout"\)\)\s*\n\s*limit\s*\+=\s*limit\s*\*\s*(\d+)\s*\/\s*100;/, 30),
+      jingMultiplier: 2,
+      healMult: num(heal, /if\s*\(me->query\("breakup"\)\)\s*\n\s*recover_points\s*\*=\s*(\d+);/, 3),
+      recoverCost: num(recover, /if\s*\(me->query\("breakup"\)\)\s*\n\s*n\s*=\s*n\s*\*\s*(\d+)\s*\/\s*10;/, 8),
+      regenCost: num(regen, /if\s*\(me->query\("breakup"\)\)\s*\n\s*neili_cost\s*=\s*neili_cost\s*\*\s*(\d+)\s*\/\s*10;/, 7),
+      dispelPct: num(poison, /if\s*\(ob->query\("breakup"\)\)\s*\n\s*power\s*\+=\s*power\s*\*\s*(\d+)\s*\/\s*100;/, 30),
+      inspireForce: num(inspire, /query_skill\(force,\s*1\)\s*<\s*(\d+)\)\s*\n\s*return notify_fail\("你的/, 200),
+      txAttack: num(tx, /\}\s*else\s*\{\s*\n\s*me->add_temp\("apply\/attack",\s*skill\s*\/\s*(\d+)\)/, 6),
+      txAttackUp: num(tx, /me->query\("breakup"\)\)\s*\n\s*\{\s*\n\s*me->add_temp\("apply\/attack",\s*skill\s*\/\s*(\d+)\)/, 3),
+    },
+    nightRoom: { needSleepRoom: /query\("sleep_room"\)/.test(bu), safeRoom: /no_fight|owner_special/.test(bu) },
+    scoreMarks: /任督二脉/.test(score) && /元婴出世/.test(score),
+    quitKick: /user_quit/.test(bu),
+    files: ['/cmds/skill/breakup.c', '/cmds/skill/animaout.c', '/clone/user/user.c', '/adm/daemons/race/human.c', '/kungfu/skill/force/heal.c', '/kungfu/skill/force/recover.c', '/kungfu/skill/force/regenerate.c', '/kungfu/skill/force/inspire.c', '/inherit/condition/poison.c', '/kungfu/skill/taixuan-gong/exert/powerup.c'],
+  };
+}

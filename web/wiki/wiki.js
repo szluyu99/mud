@@ -474,6 +474,8 @@
       c('#/exp', '武功升级', '每级要多少熟练度、多少经验才让涨、死一次掉几级') +
       c('#/nature', '天时', '一天只有 4 分钟、十二套天气、正午为什么会生病') +
       c('#/gift', '节日礼包', '哪几天上线会白拿东西、春节在线抽 200 元宝') +
+      c('#/steal', '偷窃', '只能偷 NPC、成功率 sp/(sp+dp)、失手会被当场抓住') +
+      c('#/breakup', '任督二脉', '两段闭关烧潜能换永久属性：精神翻倍、内力 +30%') +
       c('#/heal', '恢复', '每秒回多少、断水断粮会怎样') +
       c('#/attr', '属性', '面板上的臂力悟性怎么被武功垫高') +
       c('#/school', '师徒', '怎么拜师、判师和被逐出门的代价') +
@@ -3355,6 +3357,70 @@ function changesPage() {
     return h;
   }
 
+  function breakupPage() {
+    const B = D.breakup;
+    if (!B) return notFound();
+    const n = (x) => Number(x).toLocaleString('en-US');
+    const bu = B.breakup, ao = B.animaout, ef = B.effects;
+    const chance = (roll) => (1 / roll * 100).toFixed(4);
+    // 每 tick 只有 1/10 判定，判定里成功率 ~ con/40000；估一下「运气一般」需要烧掉多少潜能
+    const odds = (con) => {
+      const p = con / bu.roll;            // 单次判定成功率
+      const rounds = Math.log(0.5) / Math.log(1 - p / 10); // 到 50% 把握的 tick 数
+      return Math.round(rounds);
+    };
+    let h = '<h2>任督二脉与元婴出世</h2>' +
+      '<p class="muted">这是全游戏两段「闭关」修行：先打通任督二脉，再修成元婴出世。两段都不是练功练出来的，而是<b>拿潜能换、在休息的地方慢慢等</b>，而且是概率事件——有人一次就成，有人烧掉几十万潜能也没成。</p>';
+
+    h += section('怎么开始：两段闭关的门槛', '<div class="tw"><table class="verify"><thead><tr><th>条件</th><th class="n">任督二脉（<code>breakup</code>）</th><th class="n">元婴出世（<code>animaout</code>）</th></tr></thead><tbody>' +
+      '<tr><td>先决</td><td>无</td><td>必须先打通任督二脉</td></tr>' +
+      '<tr><td>所在房间</td><td>要能休息（<code>sleep_room</code>）且安全（<code>no_fight</code> 或 <code>owner_special</code>）</td><td>同上</td></tr>' +
+      '<tr><td>剩余潜能</td><td class="n">≥ ' + n(bu.potential) + '</td><td class="n">≥ ' + n(ao.potential) + '</td></tr>' +
+      '<tr><td>气血 / 精神</td><td class="n">各 ≥ ' + bu.qiPct + '% / ' + bu.jingPct + '%</td><td class="n">各 ≥ ' + ao.qiPct + '% / ' + ao.jingPct + '%</td></tr>' +
+      '<tr><td>内力 / 精力</td><td class="n">内力上限 ≥ ' + n(bu.neili) + '，当前 ≥ ' + bu.neiliPct + '%</td><td class="n">精力上限 ≥ ' + n(ao.jingli) + '，当前 ≥ ' + ao.jingliPct + '%</td></tr>' +
+      '<tr><td>基本内功</td><td class="n">≥ ' + bu.force + ' 级</td><td>无要求</td></tr>' +
+      '<tr><td>不能</td><td colspan="2">忙乱中、战斗中、正在拱猪时都不能开始</td></tr>' +
+      '</tbody></table></div>' +
+      '<p class="muted">两个门槛差得很远：任督二脉要 ' + n(bu.neili) + ' 内力上限 + ' + bu.force + ' 级基本内功，属于中期目标；元婴出世看的是精力上限 ' + n(ao.jingli) + '，属于后期。</p>');
+
+    h += section('开始之后：烧潜能，赌一次判定', '<p>按 <code>breakup</code>／<code>animaout</code> 之后人就盘膝坐下闭关，服务器每心跳做三件事：</p>' +
+      '<ol class="plainlist">' +
+      '<li><b>先烧一点潜能</b>：每次把你的「已花潜能」+1（这 1 点潜能就没了）。潜能见底自动结束，并发布「似乎没有太大的进展」。</li>' +
+      '<li><b>只有 1/' + bu.tickDen + ' 的心跳才判定</b>，其余心跳只是给你看一句运功描述。</li>' +
+      '<li><b>判定是 <code>random(' + n(bu.roll) + ') &lt; 体质</code></b>，也就是成功率 = 体质 ÷ ' + n(bu.roll) + '：体质 40 约 ' + (40 / bu.roll * 100).toFixed(3) + '%，体质 60 约 ' + (60 / bu.roll * 100).toFixed(3) + '%。</li>' +
+      '</ol>' +
+      '<table class="verify"><thead><tr><th class="n">体质</th><th class="n">判定成功率</th><th class="n">有 50% 把握约要烧掉的潜能</th></tr></thead><tbody>' +
+      [20, 30, 40, 50, 60].map((c) => '<tr><td class="n">' + c + '</td><td class="n">' + (c / bu.roll * 100).toFixed(3) + '%</td><td class="n">' + n(odds(c)) + '</td></tr>').join('') +
+      '</tbody></table>' +
+      '<p class="muted">这张表就是「为什么有人闭关一晚上什么都没成」：判定概率本身很低，体质越高越容易成功，所以想打通任督二脉，先把自己体质弄高是值得的。</p>');
+
+    h += section('成了之后到底多了什么', '<p>成功那一刻会给一条全服传闻，然后<b>立刻重算人物属性</b>。实际加成（都在源码里逐条对得上）：</p>' +
+      '<table class="verify"><tbody>' +
+      '<tr><td class="n">精神上限</td><td><b>直接翻倍</b>（<code>max_jing += max_jing</code>）；元婴出世再翻一次，两段都成就是 <b>4 倍</b></td></tr>' +
+      '<tr><td class="n">内力上限</td><td>打通任督二脉后 <b>+ ' + ef.neiliPct + '%</b></td></tr>' +
+      '<tr><td class="n">精力上限</td><td>元婴出世后 <b>+ ' + ef.jingliPct + '%</b></td></tr>' +
+      '<tr><td class="n">疗伤 <code>exert heal</code></td><td>每次回的气 <b>× ' + ef.healMult + '</b></td></tr>' +
+      '<tr><td class="n">回气 <code>exert recover</code></td><td>同样效果只需 <b>' + ef.recoverCost + '0%</b> 的内力</td></tr>' +
+      '<tr><td class="n">回精 <code>exert regenerate</code></td><td>同样效果只需 <b>' + ef.regenCost + '0%</b> 的内力</td></tr>' +
+      '<tr><td class="n">解毒</td><td>驱毒能力 <b>+ ' + ef.dispelPct + '%</b>；解毒所需技能等级降到 <b>70%</b></td></tr>' +
+      '<tr><td class="n">疗神 <code>exert inspire</code></td><td><b>只有打通任督二脉才能用</b>（另需内功 ≥ ' + ef.inspireForce + ' 级）</td></tr>' +
+      '<tr><td class="n">太玄经加力</td><td>攻击加成从 <code>skill/' + ef.txAttack + '</code> 提到 <code>skill/' + ef.txAttackUp + '</code>，翻一倍</td></tr>' +
+      '<tr><td class="n">元婴出世</td><td>只有打通任督二脉的人才谈得上修元婴</td></tr>' +
+      '</tbody></table>' +
+      '<p class="muted">成功还会送 <b>' + n(bu.gain) + '</b> 点基本内功熟练度（元婴出世是 <b>' + n(ao.gain) + '</b> 点精力）。<code>score</code> 里「任督二脉」「元婴出世」两行会从 × 变成 ○。</p>');
+
+    h += section('中途停下会怎样', '<p>闭关时打 <code>halt</code> 可以中止，但潜能是<b>先花后算</b>的：停下时按 <code>(已花潜能 − 剩余潜能) ÷ 2</code> 往潜能里补，</p>' +
+      '<ul class="plainlist">' +
+      '<li>如果已经烧掉的比剩下的多，会补回一半差额；</li>' +
+      '<li>如果烧掉的还少（刚坐下就停），这个式子是负数，<b>等于再扣一次</b>。</li>' +
+      '</ul>' +
+      '<p class="muted">另外闭关期间人处于「关闭」状态：掉线会被系统帮你 <code>quit</code>，所以别在快断网的时候开始。两段闭关都是<b>一次性</b>的，成了就不能再做。</p>');
+
+    h += section('和练功、升级的关系', '<p>闭关烧的是潜能，而潜能来自练功和任务；等级上限则受实战经验限制。三条线的关系：<a href="#/train">修炼</a> 攒潜能 → <a href="#/exp">武功升级</a> 把潜能变等级 → 这一页把潜能赌成永久属性。</p>' +
+      '<p class="muted">出处：' + B.files.slice(0, 2).map((f) => '<code>' + esc(f) + '</code>').join('、') + '（两段闭关的门槛、烧潜能与判定）、<code>/clone/user/user.c</code>（内力/精力上限加成）、<code>/adm/daemons/race/human.c</code>（精神翻倍）、<code>/kungfu/skill/force/{heal,recover,regenerate,inspire}.c</code>、<code>/inherit/condition/poison.c</code>（解毒）。</p>');
+    return h;
+  }
+
   function newsPage() {
     const W = D.news;
     if (!W) return notFound();
@@ -3681,7 +3747,8 @@ function changesPage() {
         '<li>出门打大架之前在背包里放几份干粮，饥饿状态是真实的掉血 debuff。</li>' +
         '<li>想回血快，堆根骨比堆内力上限更划算（内力上限只按 ÷' + H.qiNeili + ' 折算）。</li>' +
         '</ol>') +
-      section('出处', '<p class="muted"><code>' + esc(H.files.damage) + '</code>（每秒恢复与食物/水消耗、上限 <code>max_food_capacity</code>）、<code>' + esc(H.files.hunger) + '</code>（饥饿状态、天降烤鸭、扣血）、<code>' + esc(H.files.char) + '</code>（食物或水归零时上饥饿状态）、<code>' + esc(H.files.eat) + '</code> 与 <code>' + esc(H.files.drink) + '</code>（吃喝命令）。</p>');
+      section('出处', '<p class="muted"><code>' + esc(H.files.damage) + '</code>（每秒恢复与食物/水消耗、上限 <code>max_food_capacity</code>）、<code>' + esc(H.files.hunger) + '</code>（饥饿状态、天降烤鸭、扣血）、<code>' + esc(H.files.char) + '</code>（食物或水归零时上饥饿状态）、<code>' + esc(H.files.eat) + '</code> 与 <code>' + esc(H.files.drink) + '</code>（吃喝命令）。</p>') +
+      section('打通任督二脉以后', '<p>如果你已经打通了任督二脉（见 <a href="#/breakup">任督二脉</a>），这一页的几个动作都会变便宜：<code>exert heal</code> 每次回的气 <b>×3</b>，<code>exert recover</code> 和 <code>exert regenerate</code> 所需内力分别只要 <b>80%</b> 和 <b>70%</b>；<code>exert inspire</code>（疗神）更是只有打通之后才能用。</p>');
   }
 
   function trainPage() {
@@ -5513,7 +5580,7 @@ function changesPage() {
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings', 'exp', 'nature', 'gift', 'steal' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings', 'exp', 'nature', 'gift', 'steal', 'breakup' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -6505,8 +6572,8 @@ function changesPage() {
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, league: 1, deep: 1, fame: 1, news: 1, chat: 1, settings: 1, exp: 1, nature: 1, gift: 1, steal: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', league: '结义同盟', deep: '练功之外', fame: '门派声望', news: '新闻', chat: '聊天', settings: '设置', exp: '武功升级', nature: '天时', gift: '节日礼包', steal: '偷窃', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, league: 1, deep: 1, fame: 1, news: 1, chat: 1, settings: 1, exp: 1, nature: 1, gift: 1, steal: 1, breakup: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', league: '结义同盟', deep: '练功之外', fame: '门派声望', news: '新闻', chat: '聊天', settings: '设置', exp: '武功升级', nature: '天时', gift: '节日礼包', steal: '偷窃', breakup: '任督二脉', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['chat', '聊天'], ['settings', '设置'], ['ask', '向导'], ['plan', '规划'], ['me', '角色']] },
@@ -6609,6 +6676,7 @@ function changesPage() {
     case 'fame': html = famePage(); break;
       case 'news': html = newsPage(); break;
       case 'exp': html = expPage(); break;
+      case 'breakup': html = breakupPage(); break;
       case 'nature': html = naturePage(); break;
       case 'gift': html = giftPage(); break;
       case 'chat': html = chatPage(); break;
