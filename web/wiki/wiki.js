@@ -2713,6 +2713,7 @@
     const stageRows = stages.map((r) => '<tr><td><b>' + r[0] + '</b></td><td>' + r[1] + '</td><td class="muted">' + r[2] + '</td><td>' + r[3] + '</td></tr>').join('');
     return '<h2>成长路线</h2>' +
       '<p class="muted">「我这个经验现在该干什么」的答案：游戏把不同的活按经验分了档，有的档位是空的、有的档位会突然不给你派任务。下面按经验从低到高排，数字都出自源码。</p>' +
+      '<div class="chips"><a class="tag" href="#/today">按时间看：今天能做什么</a> <a class="tag" href="#/shimen">师门任务的奖励公式</a></div>' +
       section('按经验分段', '<table class="verify"><thead><tr><th>经验</th><th>这一段能做的事</th><th>卡在哪</th><th>看哪页</th></tr></thead><tbody>' + stageRows + '</tbody></table>') +
       section('几个容易踩的坑', '<ul class="plainlist">' +
         '<li>经验到 <b>3 万到 5 万</b>之间，师门任务会停：师父会说「先去练功吧」，这不是 bug。</li>' +
@@ -3004,6 +3005,7 @@
     const mins = Math.round(O.gate / 2 / 60), capH = Math.round(O.cap / 2 / 3600);
     const giftRow = (D0.holiday || []).map((h) => '<tr><td>' + esc(h.name.replace(/\d+$/, '')) + '</td><td>' + h.month + ' 月 ' + (h.daymin === h.daymax ? h.daymin : h.daymin + '–' + h.daymax) + ' 日</td></tr>').join('');
     return '<h2>每日与在线奖励</h2><div class="muted">这里的三样东西都是「一天一次」或「攒着领」，不用抢：武庙签到、连续签到、在线时长换经验。前两样是两套不同的代码，可以分别拿。</div>' +
+      '<div class="chips"><a class="tag" href="#/today">按时间看：今天能做什么</a> <a class="tag" href="#/roadmap">按经验看：成长路线</a></div>' +
       section('武庙签到（固定那一份）', '<p>去 ' + '<a href="#/room/' + encodeURIComponent(T.room) + '">武庙</a>' + goBtn(T.room) + ' 点「每日签到」或直接打 <code>day_sign</code>。一天只能签一次（按「时」判断，同一天再签会提示已签过）。</p>' +
         '<table class="verify"><thead><tr><th>拿到什么</th><th>数量</th></tr></thead><tbody>' +
         '<tr><td>实战经验</td><td>' + f2(T.exp) + '</td></tr>' +

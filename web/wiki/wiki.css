@@ -569,3 +569,6 @@ li.pstep .pc { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .helpinline p { margin: 0 0 8px; line-height: 1.9; color: var(--fg-soft); }
 .helpinline p b { color: var(--fg); }
 .noask p { margin: 0 0 6px; }
+
+/* 长路径、长键名在窄屏要能折行，否则整页横向溢出 */
+code { overflow-wrap: anywhere; word-break: break-word; }
