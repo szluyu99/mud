@@ -1706,6 +1706,7 @@
     const shops = Object.entries(D.npcs).filter(([, n]) => n.sell && n.sell.length && n.at[0] && regionOf(n.at[0]) === 'city');
     const step = (n, t, body) => section(n + '. ' + t, body);
     return '<h2>第一天怎么走</h2><p class="muted">这一页是把百科里的东西按「新手最先该干的几件事」排了一遍，都给出可直接点的路。</p>' +
+      '<div class="chips"><a class="tag" href="#/today">今天能做什么（按时间）</a> <a class="tag" href="#/roadmap">成长路线（按经验）</a> <a class="tag" href="#/shimen">师门任务怎么接</a></div>' +
       step('一', '先认路', '<p>出生在' + roomLink(city) + '一带。看路可以点 <a href="#/atlas/city">扬州全景图</a>；点地图上的格子会给出从最近的飞行点过去的走法，复制成指令就能走。</p>' +
         goBox(city)) +
       step('二', '把基本功练起来', '<p>基本功夫可以拿书读，先把这几本读了：</p><table>' +
