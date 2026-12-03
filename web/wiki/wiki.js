@@ -5863,25 +5863,33 @@ function changesPage() {
   // ---------- 详情包：首屏只拿名字，点进某个条目/列表需要数值时再补 ----------
   let detailsLoading = null;
   function ensureDetails() {
-    if (D.__details) return Promise.resolve();
-    if (!detailsLoading) detailsLoading = Promise.all(['skills', 'npcs', 'items'].map((k) =>
-      fetch(enc(game) + '.' + k + '.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
-        .catch((e) => { console.warn('DETAIL_LOAD', k, e && e.message); return null; }))).then((ds) => {
-          for (const d of ds) { if (!d) continue; for (const [field, m] of Object.entries(d)) { const block = D[field]; if (!block) continue; for (const [id, v] of Object.entries(m || {})) if (block[id]) block[id] = Object.assign(block[id], v); } }
-          D.__details = 1; IDX = null; RD = null; buildIndex();
-        });
-    return Promise.all([detailsLoading, ensureHelp()]);
+    if (!D.__details && !detailsLoading) detailsLoading = Promise.all(['skills', 'npcs', 'items'].map(async (k) => {
+      const r = await fetch(enc(game) + '.' + k + '.json');
+      if (!r.ok) throw new Error(k + ' HTTP ' + r.status);
+      const d = await r.json();
+      if (!d || !d[k] || typeof d[k] !== 'object' || Array.isArray(d[k])) throw new Error(k + ' 数据格式不正确');
+      return d;
+    })).then((ds) => {
+      // Only publish complete packs: a failed download is not a data gap.
+      for (const d of ds) for (const [field, m] of Object.entries(d)) {
+        const block = D[field];
+        if (!block) continue;
+        for (const [id, v] of Object.entries(m)) if (block[id]) block[id] = Object.assign(block[id], v);
+      }
+      D.__details = 1; IDX = null; RD = null; buildIndex();
+    }).catch((e) => { detailsLoading = null; throw e; });
+    return Promise.all([D.__details ? Promise.resolve() : detailsLoading, ensureHelp()]);
   }
   // help 篇章包（门派简介、公共武学专题、系统说明）也跟着详情一起要
   let helpLoading = null;
   function ensureHelp() {
     if (D.helpIdx) return Promise.resolve();
     if (!helpLoading) helpLoading = fetch(enc(game) + '.help.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then((d) => { D.helpIdx = d || {}; }).catch((e) => { console.warn('HELP_LOAD', e && e.message); });
+      .then((d) => { D.helpIdx = d || {}; }).catch((e) => { helpLoading = null; throw e; });
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings', 'exp', 'nature', 'gift', 'steal', 'breakup', 'derive', 'beg', 'combine' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings', 'exp', 'nature', 'gift', 'steal', 'breakup', 'derive', 'beg', 'poison', 'combine' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -6898,11 +6906,19 @@ function changesPage() {
   let roomsLoading = null;
   function ensureRooms() {
     if (D.rooms && Object.keys(D.rooms).length) return Promise.resolve();
-    if (!roomsLoading) roomsLoading = fetch(enc(game) + '.rooms.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((rooms) => { D.rooms = rooms; IDX = null; RD = null; GR = null; GROUND = null; GOUT = null; buildIndex(); });
+    if (!roomsLoading) roomsLoading = fetch(enc(game) + '.rooms.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((rooms) => { D.rooms = rooms; IDX = null; RD = null; GR = null; GROUND = null; GOUT = null; buildIndex(); })
+      .catch((e) => { roomsLoading = null; throw e; });
     return roomsLoading;
   }
+  let routeRevision = 0;
   async function route() {
     if (!D) return;
+    const revision = ++routeRevision;
+    const loadFailed = (label, e) => {
+      if (revision !== routeRevision) return;
+      main.classList.remove('cols');
+      main.innerHTML = '<p class="muted" role="alert">' + label + '载入失败（' + esc(e.message) + '）。数据尚未加载完整，不代表源码里没有。请检查网络后重试。</p><button type="button" class="mini" data-retry>重新载入</button>';
+    };
     const h = location.hash.replace(/^#\/?/, '');
     const [p, query] = h.split('?');
     const prm = new URLSearchParams(query || '');
@@ -6910,10 +6926,16 @@ function changesPage() {
     const slash = p.indexOf('/');
     const kind = slash < 0 ? p : p.slice(0, slash), key = slash < 0 ? '' : decodeURIComponent(p.slice(slash + 1));
     if (DETAIL_KINDS.includes(kind)) {
-      try { await ensureDetails(); } catch (e) { main.innerHTML = '<p class=\"muted\">详情数据载入失败（' + esc(e.message) + '）。</p>'; return; }
+      try { await ensureDetails(); } catch (e) { loadFailed('详情数据', e); return; }
+      if (revision !== routeRevision) return;
     }
     if (['rooms', 'room', 'region', 'atlas', 'place', 'check', 'gates', 'stats', 'find', 'walk', 'net', 'search', 'route', 'combo', 'labels', 'power', 'stats', 'jj', 'marry', 'level', 'daily'].includes(kind)) {
-      try { await ensureRooms(); } catch (e) { main.innerHTML = '<p class=\"muted\">地点数据载入失败（' + esc(e.message) + '）。</p>'; return; }
+      try { await ensureRooms(); } catch (e) { loadFailed('地点数据', e); return; }
+      if (revision !== routeRevision) return;
+    }
+    if (kind === 'make' || kind === 'help') {
+      try { await ensureHelp(); } catch (e) { loadFailed('帮助数据', e); return; }
+      if (revision !== routeRevision) return;
     }
     let html;
     switch (kind) {
@@ -6953,7 +6975,7 @@ function changesPage() {
       case 'start': html = startPage(); break;
       case 'events': html = eventsPage(); break;
       case 'fuben': html = fubenPage(page); break;
-      case 'make': html = (await ensureHelp(), makePage(page)); break;
+      case 'make': html = makePage(page); break;
       case 'rank': html = rankPage(prm.get('g') || '', prm.get('f') || ''); break;
       case 'meridian': html = meridianPage(key); break;
       case 'org': html = orgPage(); break;
@@ -7224,6 +7246,8 @@ function changesPage() {
       location.hash = '#/route?from=' + enc(a) + '&to=' + enc(b);
     });
     main.addEventListener('click', (e) => {
+      const retry = e.target.closest('button[data-retry]');
+      if (retry) { retry.disabled = true; retry.textContent = '正在重试…'; route(); return; }
       const g = e.target.closest('button[data-go]');
       if (g) { sendGo(g); return; }
       if (e.target.closest('a[data-reload]')) { e.preventDefault(); STATS = null; statsAt = 0; statsGot = 0; route(); return; }
