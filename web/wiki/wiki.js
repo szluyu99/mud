@@ -3449,12 +3449,15 @@ function changesPage() {
     const n2 = (x) => Number(x || 0).toLocaleString('en-US');
     const tbl = (head, rowsHtml) => '<table class="verify"><thead><tr>' + head.map((h) => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + rowsHtml + '</tbody></table>';
     const dmg = (lv) => { if (lv >= 64) return 24 + Math.floor((lv - 64) / 8); if (lv >= 32) return 16 + Math.floor((lv - 32) / 4); return Math.floor(lv / 2); };
-    const qi = (lv, remain) => Math.floor(lv / 2 + Math.sqrt(Math.max(0, remain)) / 2);
-    const fresh = (lv) => Math.floor(lv * (H.selfMul || 9) / (H.selfDiv || 10)) + (H.selfAdd || 1);
+    const qi = (lv, remain) => Math.floor(lv / 2) + Math.floor(Math.sqrt(Math.max(0, remain)) / 2);
+    const rates = { body: H.body || { mul: 9, div: 10, add: 1 }, weapon: H.weapon || { mul: 8, div: 10, add: 1 }, armor: H.armor || { mul: 7, div: 10, add: 1 } };
+    const transmitted = (lv, kind = 'weapon') => Math.floor(lv * rates[kind].mul / rates[kind].div) + rates[kind].add;
+    const snake = (P.items || []).find((i) => i.label === '蛇毒');
+    const snakeLevel = transmitted(snake ? snake.level : 250);
     const parts = [];
 
     parts.push('<h2>毒药与涂毒：把毒抹在兵器上</h2>');
-    parts.push('<p class="lead">游戏里的毒药有三种用法：吃药一样服下去、洒在房间里、还有这里要讲的<b>涂在武器或护甲上</b>。涂毒这件事看着简单，其实有三道暗坑——涂的时候可能自己先中毒、命中之后毒是按「存量」一点点用完的、中了毒如果不会运功驱毒就会一直掉气血。</p>');
+    parts.push('<p class="lead">毒药可服用、洒出或涂在武器、防具和身体上，但三种用法不一定每包毒都支持。这里说明涂毒自检、命中传毒和毒素消退。<b>普通毒并非必须主动驱散才会消失</b>：有效内功也会逐次消耗剩余毒素，不过消退前仍会造成气血和精神损伤。</p>');
 
     parts.push(section('命令与能涂什么', '<ul class="tight">' +
       '<li>三种写法：' + P.cmds.map((x) => '<code>' + esc(x) + '</code>').join('、') + '。<code>daub with <b>毒名</b></code> 默认涂到手上（空手战斗）。</li>' +
@@ -3464,65 +3467,76 @@ function changesPage() {
       '<li>一次涂一颗：' + (P.perUse ? '源码里有 <code>add_amount(-1)</code>，成叠的毒药涂一次少一颗' : '按整叠算') + '。</li>' +
       '</ul>'));
 
-    parts.push(section('涂的时候自己会不会中毒', '<p>这是最容易翻车的一步。涂完会走一次 <code>check_poison()</code>，判定用<b>基本内功 + 一半毒术</b>：</p>' +
+    parts.push(section('涂的时候自己会不会中毒', '<p><code>check_poison()</code> 看的是<b>有效内功和人物属性</b>，不是基本内功加毒术技能：</p>' +
       '<ul class="tight">' +
-      '<li><code>lvl = 基本内功等级 + 毒术等级 ÷ 2</code>。<code>lvl &lt; ' + (G.forceMin || 100) + '</code> <b>或</b> <code>lvl &lt; 这包毒的等级</code> —— 只要占一条就当场中毒：「忽然你觉得有点不对劲，不好，可能是中毒了。」</li>' +
-      '<li>也就是说，<b>内功不到 100 级的人碰任何毒都会中招</b>；内功够了还要看毒有多猛。</li>' +
+      '<li><code>lvl = 有效内功 + poison 属性 ÷ ' + (G.poisonDiv || 2) + '</code>。源码原式是 <code>query_skill("force") + query("poison", 1) / 2</code>；第二项是人物属性，不是 <code>query_skill("poison", 1)</code>。</li>' +
+      '<li>自检值必须同时达到 ' + (G.forceMin || 100) + ' 和毒等级。低于任一门槛就中毒：「忽然你觉得有点不对劲，不好，可能是中毒了。」</li>' +
+      '<li><b>有效内功包括激发的特殊内功及加成</b>。因此基本内功不到 100 级，不等于一定会中毒；单独提高毒术技能也不能按这里的属性项换算。</li>' +
       '<li>往自己<b>身上穿着</b>的护甲涂（<code>equipped == "worn"</code> 且不是手套类）同样会判定一次——想给自己刷抗性反而先躺下。</li>' +
       '<li>涂到武器上不判定，涂到自己手上一定判定（等于抹在自己身上）。</li>' +
       '<li>唯一免判定：这包毒的 <code>id</code> 就是你自己（<code>p["id"] == me->query("id")</code>，自己炼的毒）。</li>' +
       '</ul>' +
       '<p class="muted">过得去的时候看得到一句「眉头微微一皱，随即舒展开来」；毒等级大于 120 还会多一句「毒性甚是猛烈，幸好内功高深，抵挡得住」。</p>'));
 
-    const lvRows = [100, 150, 200, 250].map((lv) => '<tr><td class="n">' + lv + '</td><td class="n">' + Math.max(0, lv - 100) * 2 + '</td><td>' + (lv <= 100 ? '可以' : '会中毒') + '</td></tr>').join('');
-    parts.push(section('要多少内功才敢碰', tbl(['毒等级', '毒术要多少级才够（内功 100 时）', '结果'], lvRows) +
-      '<p class="muted">换算：内功 100 且毒术 0 时 <code>lvl = 100</code>，只能安全处理 100 级以下的毒；毒术每 2 级顶 1 级内功。</p>'));
+    const lvRows = [100, 150, 200, 250].map((lv) => '<tr><td class="n">' + lv + '</td><td class="n">' + Math.max(G.forceMin || 100, lv) + '</td><td class="n">' + Math.max(0, lv - 100) * (G.poisonDiv || 2) + '</td></tr>').join('');
+    parts.push(section('自检门槛怎么换算', tbl(['毒等级', 'poison 属性为 0 时所需有效内功', '有效内功 100 时所需 poison 属性'], lvRows) +
+      '<p class="muted">第三列只是人物属性的算式，不是毒术技能的学习建议。普通人物这个属性为 0 时，直接看第二列。</p>' +
+      '<p>实测（干净的本地测试角色）：基本内功 80、激发太极神功 150，<code>query_skill("force") = 230</code>，<code>query("poison") = 0</code>。涂 200 级毒丸到手上，提示「幸好内功高深，抵挡得住」，检查中毒状态为空。没有因为基本内功不足 100 而中毒。</p>'));
 
     parts.push(section('命中之后毒怎么传过去', '<ul class="tight">' +
       '<li>只有<b>打中</b>才传毒（<code>combatd.c</code> 的 <code>hit_with_poison()</code>）。</li>' +
-      '<li>传过去的毒等级会打折：自己涂的武器 <code>' + (H.selfMul || 9) + '÷' + (H.selfDiv || 10) + ' + ' + (H.selfAdd || 1) + '</code>，别人涂的（捡来的、尸体上扒的）<code>' + (H.otherMul || 8) + '÷10 + 1</code>——所以<b>同一包毒，自己涂的比捡来的更毒</b>。</li>' +
+      '<li><b>折扣按传毒载体分，不按谁涂的分</b>：身体涂毒是 <code>原等级 × ' + rates.body.mul + '÷' + rates.body.div + ' + ' + rates.body.add + '</code>（<code>ob == me</code>）；武器等物品是 <code>原等级 × ' + rates.weapon.mul + '÷' + rates.weapon.div + ' + ' + rates.weapon.add + '</code>。自己涂的武器和捡来的同样带毒武器，折算规则相同。</li>' +
+      '<li>护甲接触反毒另走 <code>hit_poison()</code>，等级为 <code>原等级 × ' + rates.armor.mul + '÷' + rates.armor.div + ' + ' + rates.armor.add + '</code>；攻击者戴有手套类防具时，这个反毒函数直接返回。</li>' +
+      '<li>250 级蛇毒的例子：身体传毒 ' + transmitted(250, 'body') + ' 级，武器传毒 ' + transmitted(250) + ' 级，护甲反毒 ' + transmitted(250, 'armor') + ' 级。首次命中的 <code>duration = 1</code>，所以中毒者的初始存量等于折算后的毒等级；它不是武器上整包毒的存量。</li>' +
       '<li>每次命中从武器上扣掉「一个原等级的存量」：<code>p["remain"] -= p["level"]</code>，扣到不够一次就 <code>delete_temp("daub")</code>，武器上的毒彻底用完。存量初始是 <code>等级 × 持续</code>，所以蛇毒（250 级、持续 20）大约能命中 20 次。</li>' +
       '<li>如果中毒者的 <code>id</code> 恰好就是这包毒的炼制者，他会「默一运功」冷笑一声，把毒认出来——同一包毒对同一个人只会客气一次。</li>' +
       '<li>重复涂会合并：等级取两者高的、存量相加；两包毒名字不同时，成品一律显示「剧毒」（等级 ≥ ' + (P.mixNameMin || 100) + '）或「毒」。</li>' +
       '</ul>'));
 
     const tickRows = [100, 150, 200, 250, 300].map((lv) => {
-      const d = Math.max(10, dmg(lv)), f = fresh(lv);
-      return '<tr><td class="n">' + lv + '</td><td class="n">' + d + '</td><td class="n">' + Math.floor(d / 2) + '~' + Math.floor(d / 2 + d - 1) + '</td><td class="n">' + qi(lv, f) + '</td><td class="n">' + Math.floor(qi(lv, f) / 2) + '</td></tr>';
+      const level = transmitted(lv), d = Math.max(10, dmg(level));
+      return '<tr><td class="n">' + lv + '</td><td class="n">' + level + '</td><td class="n">' + Math.floor(d / 2) + '~' + (Math.floor(d / 2) + d - 1) + '</td><td class="n">' + qi(level, level) + '</td><td class="n">' + Math.floor(qi(level, level) / 2) + '</td></tr>';
     }).join('');
-    parts.push(section('中了毒每个心跳掉多少', '<p>中毒不是一次性伤害，而是<b>每个心跳发作一次</b>，一直掉到毒被驱散为止（<code>remain</code> 只有抗毒属性 <code>immune/poison</code> 才会削减，普通玩家等于一直掉）。</p>' +
+    const interval = (P.tick || {}).interval || [9, 11];
+    parts.push(section('每次状态更新掉多少，什么时候自然消退', '<p>毒在<b>状态更新</b>时发作，不是每个底层心跳都发作。角色代码安排下一次状态检查的间隔为 ' + interval[0] + '–' + interval[1] + ' 秒，实际还要等角色心跳执行到检查点。</p>' +
+      '<p><b>普通毒会自然消退</b>：一次更新先造成伤害，再用抗毒属性和 <code>max(有效内功, 1)</code> 减少存量；剩余存量不超过这一内功值时清除状态。有效内功 100、抗毒为 0，首次中蛇毒武器毒的存量 ' + snakeLevel + '，若不再中毒且存活，三次状态更新就能自然清除。</p>' +
       '<ul class="tight">' +
       '<li>精神：<code>level</code> 先分档压缩成 d，再 <code>d÷2 + random(d)</code>，也就是平均约 d 点。</li>' +
       '<li>气血：<code>level÷2 + √remain÷2</code>——<b>刚中毒时最疼</b>，存量被削掉以后反而轻一些。</li>' +
       '<li>掉的血里<b>一半是伤</b>（<code>receive_wound</code>），治起来比单纯掉气慢得多。</li>' +
-      '<li>气血或精神被打到 0 会死，死因写「毒发身亡了」或「某某发作身亡了」。</li>' +
+      '<li>持续毒伤可能让人物昏迷并死亡；毒状态检查到人物已不清醒且不足以承受下一次伤害时会调用 <code>die()</code>，死因写「毒发身亡了」或「某某发作身亡了」。</li>' +
       '<li><code>immune/poison == -1</code> 的人完全不掉（源码里直接跳过 <code>receive_damage</code>）。</li>' +
-      '</ul>' + tbl(['毒等级', '精神档位 d', '每次精神伤害', '每次气血伤害（刚中毒）', '其中受伤'], tickRows)));
+      '</ul>' + tbl(['原毒等级', '武器命中后的等级／初始存量', '每次精神伤害', '首次气血损失', '其中气血受伤'], tickRows) +
+      '<p class="muted">表中采用第一次武器命中的折算等级，按源码整数运算；多次命中会累加存量，不能直接套用初次数据。</p>'));
 
-    parts.push(section('怎么解：运功驱毒', '<p>没有「解毒药」这条捷径，正路是 <code>exert dispel</code>（<code>kungfu/skill/force/dispel.c</code> 调 <code>inherit/condition/poison.c</code> 的 <code>dispel()</code>）。</p>' +
+    parts.push(section('怎么解：主动运功驱毒', '<p>主动驱毒用 <code>exert dispel</code>，它调用毒状态的 <code>dispel()</code>。<b>门槛能力和驱散能力不是同一个数</b>，内力费用也分命令预扣和真正驱毒两段。</p>' +
       '<ul class="tight">' +
-      '<li>门槛：内力 ≥ ' + (DP.neiliGate || 300) + '；自己驱自己先扣 ' + (DP.selfCost || 100) + '，帮别人驱先扣 ' + (DP.otherCost || 250) + '。</li>' +
-      '<li>需要的等级 <code>need_lvl = 毒等级 + ' + (DP.needAdd || 10) + '</code>：打通任督二脉的 <code>×' + (DP.breakupMul || 7) + '÷10</code>（这也是任督二脉最实用的一条）、有抗毒属性继续减、<b>帮别人驱再 +20%</b>、毒是你自己炼的则只要 ' + (DP.selfMade || 50) + '。</li>' +
-      '<li>你的能力 <code>= 基本内功 + 毒术÷5 + 驱毒术 + 临时加成</code>。能力不够就是「似乎没有半点效果」，白扣内力还忙 1 秒。</li>' +
-      '<li>够的话按存量扣内力：自己驱 <code>remain × 2 × (毒等级+1) ÷ 能力</code>，帮别人驱是 <code>× 4</code> 再加 20%。一次驱不完就「驱散了一些」，可以连着驱。</li>' +
-      '<li>自己炼的毒在自己身上是特例：<code>need_lvl</code> 直接算 50，一口 100 内力全清。</li>' +
+      '<li>命令要求内力至少 ' + (DP.neiliGate || 300) + '；自驱先扣 ' + (DP.selfCost || 100) + '，帮别人先扣 ' + (DP.otherCost || 250) + '。进入毒状态处理时还要求剩余内力至少 ' + (DP.handlerNeili || 200) + '，所以帮别人至少应从 ' + Math.max(DP.neiliGate || 300, (DP.otherCost || 250) + (DP.handlerNeili || 200)) + ' 内力开始，才不会在预扣后立即被拒绝。</li>' +
+      '<li>需要等级 <code>need_lvl = 毒等级 + ' + (DP.needAdd || 10) + '</code>；被驱毒者打通任督二脉时 <code>×' + (DP.breakupMul || 7) + '÷10</code>，再减其抗毒属性，最低 1。帮别人时需要等级再增加五分之一；毒由驱毒者自己炼制时最后改为 ' + (DP.selfMade || 50) + '。</li>' +
+      '<li><code>my_lvl = 有效内功 + 有效毒术÷5 + 驱毒术基本等级 + 临时驱毒加成</code>。它负责和 <code>need_lvl</code> 比较，能力不够仍会损失命令预扣的内力。</li>' +
+      '<li><code>power = my_lvl + 驱毒术基本等级 + 临时驱毒加成</code>，驱毒术确实被加了第二次。被驱毒者已打通任督二脉时，<code>power</code> 再增加 30%。费用用的是这个数，不是 <code>my_lvl</code>。</li>' +
+      '<li>内力足够全清时，额外费用为自驱 <code>remain × ' + (DP.selfMultiplier || 2) + ' × (毒等级+1) ÷ power</code>，帮别人 <code>remain × ' + (DP.otherMultiplier || 4) + ' × (毒等级+1) ÷ power</code>，按整数运算。<b>帮助别人没有额外的 20% 内力加价</b>，20% 是所需等级的增幅。</li>' +
+      '<li>剩余内力不够全清时会只驱散一部分，并用尽这一步的剩余内力；不能只看费用公式的取整值就保证一次清除。</li>' +
+      '<li>自己炼的毒自驱时，状态处理另扣 100，加命令预扣共 200；帮助别人清除自己炼的毒另扣 150，加预扣共 400。仍须通过前面的内力和等级门槛。</li>' +
       '</ul>'));
-    const dlv = [200, 300, 400, 500].map((lv) => {
-      const need = 250 + (DP.needAdd || 10);
-      const power = lv;
-      const cost = Math.floor(250 * 2 * (need + 1) / power);
-      return '<tr><td class="n">' + lv + '</td><td class="n">' + need + '</td><td>' + (lv >= need ? '够' : '不够') + '</td><td class="n">' + (lv >= need ? n2(cost) : '—') + '</td></tr>';
+    const dlv = [100, 200, 300, 400].map((force) => {
+      const need = snakeLevel + (DP.needAdd || 10), dispel = 100;
+      const my = force + dispel, power = my + dispel;
+      const cost = Math.floor(snakeLevel * (DP.selfMultiplier || 2) * (snakeLevel + 1) / power);
+      return '<tr><td class="n">' + force + '</td><td class="n">' + dispel + '</td><td class="n">' + my + '</td><td class="n">' + power + '</td><td class="n">' + need + '</td><td class="n">' + (my >= need ? n2(cost) : '能力不足') + '</td><td class="n">' + (my >= need ? n2(cost + (DP.selfCost || 100)) : '—') + '</td></tr>';
     }).join('');
-    parts.push(section('蛇毒的账：够不够、花多少', tbl(['你的能力（内功+毒术÷5+驱毒术）', '需要等级', '能不能驱', '大概要多少内力'], dlv) +
-      '<p class="muted">按刚中毒的存量（约 225）估算，不含 <code>dispel.c</code> 先扣的那 100 点。打通任督二脉后需要等级降到 ' + Math.floor((250 + 10) * 0.7) + '，同样的能力能省一大截内力。</p>'));
+    parts.push(section('蛇毒的账：先用命中后的等级再算', '<p>以下为<b>源码算例，不是实战收益结论</b>：第一次被蛇毒武器命中，实际毒等级和初始存量都是 ' + snakeLevel + '，不是 250；无重复中毒、自然消退、抗毒、任督二脉或临时加成，有效毒术为 0，驱毒术基本等级为 100。假定准备了足够内力可一次全清。</p>' +
+      tbl(['有效内功', '驱毒术基本等级', '门槛能力 my_lvl', '驱散能力 power', '所需等级', '全清额外内力', '加命令预扣的总扣除'], dlv) +
+      '<p>有效内功 200、驱毒术 100 的例子：<code>my_lvl = 300</code>，<code>power = 400</code>；从 500 内力开始，先扣 100，再扣 203，总扣除 303。由于整数取整，恰好只准备 303 内力不能保证一次清除。</p>' +
+      '<p class="muted">毒等级和当前存量才是计算输入；已经自然消退或多次中毒时要重新算。被驱毒者打通任督二脉后，此例所需等级降到 ' + Math.floor((snakeLevel + (DP.needAdd || 10)) * (DP.breakupMul || 7) / 10) + '，驱散能力同时增加 30%。</p>'));
 
     const itemRows = (P.items || []).map((it) => '<tr><td><b>' + esc(it.label) + '</b></td><td class="n">' + it.level + '</td><td class="n">' + it.duration + '</td><td>' + esc(it.maker || '—') + '</td><td>' + (it.canDaub ? '可以涂' : '不能涂（只能服下或洒出）') + '</td><td><code>' + esc(it.file) + '</code></td></tr>').join('');
     parts.push(section('源码里能找到的三包毒', tbl(['毒药', '等级', '持续', '炼制者', '能不能涂', '文件'], itemRows) +
       '<p>三笑逍遥散 <code>can_daub 0</code>，它只能走「服下 / 洒出」两条路；蛇毒和毒丸三种用法都支持（<code>can_pour</code>、<code>can_daub</code>、<code>can_drug</code> 都是 1）。</p>' +
-      '<p class="muted">看一件东西有没有被涂过毒，<code>look</code> 里会多一句「你发现这上面还有你炼制的某某呢」；背包里捡起带毒的衣物也会走一次 <code>check_poison</code>，别人的尸体同理。</p>'));
+      '<p class="muted">穿戴带毒的非手套类防具会调用 <code>check_poison()</code>；<b>普通带毒衣物只是捡进背包，不会触发这项自检</b>。搬起重量超过 20000、被标为角色的对象时，<code>get</code> 才会检查其衣物或自身；不要把这条规则套在所有物品上。</p>'));
 
     parts.push(section('和别的系统怎么搭', '<ul class="tight">' +
-      '<li>解毒方向看 <a href="#/heal">恢复</a>：<code>exert heal</code> 只回气和精，驱毒要走 <code>exert dispel</code>。</li>' +
+      '<li>伤势恢复与主动驱毒是两件事：恢复玩法见 <a href="#/heal">恢复</a>，主动去毒用 <code>exert dispel</code>。</li>' +
       '<li>打通任督二脉以后驱毒需求 ×0.7、驱散能力 +30%，见 <a href="#/breakup">任督二脉</a>。</li>' +
       '<li>毒药从哪来：<a href="#/steal">偷窃</a> 与 <a href="#/shops">补给</a> 里的药店；星宿派的毒另有来路。</li>' +
       '</ul>'));

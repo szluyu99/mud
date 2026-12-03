@@ -7,6 +7,7 @@ import path from 'node:path';
 import { chromium } from 'playwright-core';
 import { wikiLoadingChecks } from './wiki-loading.mjs';
 import { wikiComparisonChecks } from './wiki-comparison.mjs';
+import { poisonDataChecks } from './wiki-poison.mjs';
 
 const site = path.resolve(process.argv[2] || 'site');
 const only = process.argv.slice(3);
@@ -112,6 +113,7 @@ for (const g of GAMES) {
 if (GAMES.includes('zjmud')) {
   await wikiLoadingChecks(browser, BASE, check);
   await wikiComparisonChecks(browser, BASE, check);
+  poisonDataChecks(check);
 }
 
 // ---------- zjmud only: wiki overlay, wiki map, routes from the wiki ----------
@@ -1443,10 +1445,23 @@ async function zjmudExtras(page, ctx) {
     const pzOk = await until(pgz, () => document.querySelectorAll('main table.verify tbody tr').length >= 15, 12000);
     const pzTxt = await pgz.evaluate(() => document.querySelector('main')?.innerText || '');
     const pzRows = await pgz.evaluate(() => document.querySelectorAll('main table.verify tbody tr').length);
-    check('zjmud: wiki 毒药页写清涂毒门槛、命中传毒与每心跳伤害',
-      pzOk && pzRows >= 15 && /check_poison/.test(pzTxt) && /毒术等级 ÷ 2/.test(pzTxt) &&
-      /9÷10 \+ 1/.test(pzTxt) && /remain/.test(pzTxt) && /delete_temp|存量/.test(pzTxt),
+    check('zjmud: wiki 毒药页写清有效内功和人物属性的自检',
+      pzOk && pzRows >= 15 && /check_poison/.test(pzTxt) && /有效内功 \+ poison 属性 ÷ 2/.test(pzTxt) &&
+      /query_skill\("force"\) = 230/.test(pzTxt) && !/内功不到 100 级的人碰任何毒都会中招/.test(pzTxt),
       'rows=' + pzRows);
+    check('zjmud: wiki 毒药页区分传毒载体而非涂毒者',
+      /身体传毒 226 级/.test(pzTxt) && /武器传毒 201 级/.test(pzTxt) && /护甲反毒 176 级/.test(pzTxt) &&
+      /折扣按传毒载体分/.test(pzTxt) && !/自己涂的比捡来的更毒/.test(pzTxt));
+    check('zjmud: wiki 毒药页说明自然消退和状态更新时间',
+      /普通毒会自然消退/.test(pzTxt) && /9–11 秒/.test(pzTxt) && /三次状态更新/.test(pzTxt) &&
+      !/每个心跳发作一次|remain 只有抗毒属性/.test(pzTxt));
+    const poisonCost = await pgz.evaluate(() => [...document.querySelectorAll('main table.verify tbody tr')]
+      .map((r) => [...r.cells].map((c) => c.textContent.trim())).find((cells) => cells.length === 7 && cells[0] === '200'));
+    check('zjmud: wiki 蛇毒费用使用折算等级和两种能力',
+      JSON.stringify(poisonCost) === JSON.stringify(['200', '100', '300', '400', '211', '203', '303']) &&
+      /没有额外的 20% 内力加价/.test(pzTxt), poisonCost);
+    check('zjmud: wiki 毒药页不把捡衣物误写为触发自检',
+      /普通带毒衣物只是捡进背包，不会触发这项自检/.test(pzTxt));
     check('zjmud: wiki 毒药页说清三包毒与驱毒条件',
       /蛇毒/.test(pzTxt) && /三笑逍遥散/.test(pzTxt) && /不能涂/.test(pzTxt) &&
       /毒等级 \+ 10/.test(pzTxt) && /×7÷10|×0\.7/.test(pzTxt) && !pzErr.length, '');

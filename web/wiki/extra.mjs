@@ -2961,21 +2961,35 @@ export function poisonTable(mudlibDir) {
       canDrug: /set\("can_drug",\s*1\)/.test(src),
     };
   });
-  const hit = /void hit_with_poison[\s\S]{0,900}?ap\["level"\]\s*=\s*p\["level"\]\s*\*\s*(\d+)\s*\/\s*(\d+)\s*\+\s*(\d+)/.exec(cb);
+  const bodyHit = /if\s*\(ob == me\)\s*ap\["level"\]\s*=\s*p\["level"\]\s*\*\s*(\d+)\s*\/\s*(\d+)\s*\+\s*(\d+)/.exec(cb);
+  const weaponHit = /else\s*ap\["level"\]\s*=\s*p\["level"\]\s*\*\s*(\d+)\s*\/\s*(\d+)\s*\+\s*(\d+)/.exec(cb);
+  const armorHit = /void hit_poison[\s\S]{0,900}?ap\["level"\]\s*=\s*p\["level"\]\s*\*\s*(\d+)\s*\/\s*(\d+)\s*\+\s*(\d+)/.exec(cb);
+  const rate = (m, mul) => ({ mul: m ? Number(m[1]) : mul, div: m ? Number(m[2]) : 10, add: m ? Number(m[3]) : 1 });
+  const beat = read('inherit/char/char.c');
+  const interval = /next_beat = t \+ (\d+) \+ random\((\d+)\)/.exec(beat);
   return {
     cmds: ['daub <毒> on <武器|防具|hand>', 'daub <武器|防具|hand> with <毒>', 'daub with <毒>'],
     perUse: /add_amount\(-1\)/.test(db),
     requireNotBusy: /is_busy\(\)\)\s*\n?\s*return notify_fail\("先忙完/.test(db) || /先忙完了你的事情/.test(db),
     requireNotFighting: /正在打架，没时间/.test(db),
-    selfCheck: { forceSkill: 1, poisonHalf: /query_skill\("force"\)\s*\+\s*me->query\("poison",\s*1\)\s*\/\s*(\d+)/.test(db), forceMin: num(db, /lvl\s*<\s*(\d+)\s*\|\|/, 100) },
+    selfCheck: {
+      effectiveForce: /lvl\s*=\s*me->query_skill\("force"\)\s*\+/.test(db),
+      poisonAttribute: /me->query\("poison",\s*1\)\s*\//.test(db),
+      poisonDiv: num(db, /me->query\("poison",\s*1\)\s*\/\s*(\d+)/, 2),
+      forceMin: num(db, /lvl\s*<\s*(\d+)\s*\|\|/, 100),
+    },
     mixMaxLevel: /p\["level"\] = p\[1?\]?\["level"\]/.test(pc) || /if \(p\["level"\] < p2\["level"\]\)/.test(pc),
     mixNameMin: num(pc, /if \(p\["level"\] >= (\d+)\)\s*\n?\s*p\["name"\] = "剧毒"/, 100),
     hit: {
-      selfMul: hit ? Number(hit[1]) : 9, selfDiv: hit ? Number(hit[2]) : 10, selfAdd: hit ? Number(hit[3]) : 1,
-      otherMul: 8, otherDiv: 10, otherAdd: 1,
+      body: rate(bodyHit, 9), weapon: rate(weaponHit, 8), armor: rate(armorHit, 7),
       remainCostPerHit: 'level',
     },
-    tick: { woundHalf: /jw = jd \/ 2/.test(pc), selfImmune: /immune\/poison"\) == -1/.test(pc) },
+    tick: {
+      woundHalf: /jw = jd \/ 2/.test(pc), selfImmune: /immune\/poison"\) == -1/.test(pc),
+      interval: interval ? [Number(interval[1]), Number(interval[1]) + Number(interval[2]) - 1] : [9, 11],
+      forceDecay: /cnd\["remain"\]\s*-=\s*kkk/.test(pc),
+      minimumForce: num(pc, /if\(kkk<(\d+)\) kkk = \d+/, 1),
+    },
     dispel: {
       neiliGate: num(dp, /query\("neili"\)\s*<\s*(\d+)/, 300),
       selfCost: num(dp, /if \(me == target\)[\s\S]{0,400}?add\("neili",\s*-(\d+)\)/, 100),
@@ -2983,13 +2997,18 @@ export function poisonTable(mudlibDir) {
       needAdd: num(pc, /need_lvl = cnd\["level"\] \+ (\d+)/, 10),
       breakupMul: num(pc, /breakup"\)\)\s*\n?\s*need_lvl = need_lvl \* (\d+) \/ (\d+)/, 7),
       selfMade: num(pc, /cnd\["id"\] == me->query\("id"\)\)\s*\n?\s*need_lvl = (\d+)/, 50),
+      handlerNeili: num(pc, /me->query\("neili"\) < (\d+)/, 200),
+      powerAddsDispelAgain: /power = my_lvl \+ me->query_skill\("dispel-poison", 1\)/.test(pc),
+      powerBonus: [num(pc, /power \+= power \* (\d+) \/ \d+/, 3), num(pc, /power \+= power \* \d+ \/ (\d+)/, 10)],
+      selfMultiplier: num(pc, /cost_neili = cnd\["remain"\] \* (\d+) \*/, 2),
+      otherMultiplier: num(pc, /cost_neili = cnd\["remain"\] \* (4) \* \(cnd\["level"\] \+ 1\)\s*\/\s*power/, 4),
     },
     levels: (() => {
       const d = (lv) => { if (lv >= 64) return 24 + Math.floor((lv - 64) / 8); if (lv >= 32) return 16 + Math.floor((lv - 32) / 4); return Math.floor(lv / 2); };
       return [50, 100, 150, 200, 250, 300].map((lv) => ({ lv, jing: Math.max(10, d(lv)) }));
     })(),
     items,
-    files: ['/cmds/std/daub.c', '/adm/daemons/combatd.c', '/inherit/condition/poison.c', '/kungfu/skill/force/dispel.c'],
+    files: ['/cmds/std/daub.c', '/adm/daemons/combatd.c', '/inherit/condition/poison.c', '/kungfu/skill/force/dispel.c', '/inherit/char/char.c', '/cmds/std/get.c', '/cmds/std/wear.c', '/feature/skill.c'],
   };
 }
 
