@@ -1231,6 +1231,19 @@ async function zjmudExtras(page, ctx) {
     await ctxT.close();
   }
 
+  // 繁体输入
+  {
+    const ctxTr = await phone(), pgtr = await ctxTr.newPage();
+    const trErr = [];
+    pgtr.on('pageerror', (e) => trErr.push(e.message));
+    await pgtr.goto(BASE + 'wiki/?g=zjmud#/search/%E5%8A%8D%E6%B3%95', { waitUntil: 'domcontentloaded' });
+    const trOk = await until(pgtr, () => /恒山剑法/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const trTxt = await pgtr.evaluate(() => document.querySelector('main')?.innerText || '');
+    check('zjmud: wiki 繁体字搜索能落到简体条目上',
+      trOk && /剑法/.test(trTxt) && /繁体字会当成简体搜/.test(trTxt) && !trErr.length, trErr[0] || trTxt.slice(0, 40));
+    await ctxTr.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);
