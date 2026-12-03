@@ -1244,6 +1244,19 @@ async function zjmudExtras(page, ctx) {
     await ctxTr.close();
   }
 
+  // 不存在的地址
+  {
+    const ctxN = await phone(), pgn = await ctxN.newPage();
+    const nErr = [];
+    pgn.on('pageerror', (e) => nErr.push(e.message));
+    await pgn.goto(BASE + 'wiki/?g=zjmud#/nope', { waitUntil: 'domcontentloaded' });
+    const nOk = await until(pgn, () => /没找到这一页/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const nTxt = await pgn.evaluate(() => document.querySelector('main')?.innerText || '');
+    check('zjmud: wiki 地址写错时给提示和出口，不是空白',
+      nOk && /#\/nope/.test(nTxt) && /常去的地方/.test(nTxt) && /寻物/.test(nTxt) && !nErr.length, nErr[0] || nTxt.slice(0, 40));
+    await ctxN.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

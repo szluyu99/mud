@@ -4658,6 +4658,23 @@
     ['changes', '版本变化', '版本变化 更新 diff 新增 删除', '这一版和上一版差了什么'],
     ['rules', '游戏规则', '规则 设定 常识 禁止', '游戏的基本设定与禁忌'],
   ];
+  function notFoundPage(kind, key) {
+    const near = search(kind + ' ' + (key || '')).slice(0, 6);
+    const list = near.length
+      ? '<div class="cards2">' + near.map((e) => '<a class="c2" href="#/' + e[0] + '/' + enc(e[1]) + '"><b>' + esc(e[2]) + '</b><span>' + esc(KIND[e[0]]) + (e[4] ? ' · ' + esc(String(e[4]).slice(0, 30)) : '') + '</span></a>').join('') + '</div>'
+      : '';
+    return '<h2>没找到这一页</h2>' +
+      '<p class="muted">地址里的 <code>#/' + esc(kind) + (key ? '/' + esc(key) : '') + '</code> 不是百科的页面，可能是旧链接或者手写错了。</p>' +
+      (list ? section('是不是想找这些', list) : '') +
+      section('几个常去的地方', '<div class="cards2">' +
+        '<a class="c2" href="#/"><b>首页</b><span>按「想干什么」给的入口</span></a>' +
+        '<a class="c2" href="#/find"><b>寻物</b><span>这门武功去哪学、这件东西去哪弄</span></a>' +
+        '<a class="c2" href="#/cmd"><b>指令</b><span>所有玩家命令的用法</span></a>' +
+        '<a class="c2" href="#/today"><b>今天能做什么</b><span>每天、每周的固定时刻</span></a>' +
+        '</div>') +
+      '<p class="muted">也可以直接在顶栏搜索框里找：名字、拼音首字母、繁体写法都行。</p>';
+  }
+
   function pageHits(q) {
     const k = t2s(String(q || '')).trim().toLowerCase();
     if (k.length < 1) return [];
@@ -5733,7 +5750,7 @@
         if (exact.length === 1 && !page) { location.replace('#/' + exact[0][0] + '/' + enc(exact[0][1])); return; }
       }
         html = searchPage(key, page); if ($('#q').value !== key) $('#q').value = key; break;
-      default: html = home();
+      default: html = kind ? notFoundPage(kind, key) : home();
     }
     const tab = TABS[kind] !== undefined ? kind : TAB_OF[kind] || (kind === 'search' ? 'x' : '');
     TABS_CUR = tab;
