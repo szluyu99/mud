@@ -5717,7 +5717,7 @@
       case 'region': html = region(key, page); break;
       case 'room': html = room(key); break;
       case 'fams': html = famOverview(); break;
-      case 'find': html = supplier(f, key, page); break;
+      case 'find': html = supplier(t2s(f), t2s(key), page); break;
       case 'atlas': html = atlasPage(key, prm.get('r') || ''); break;
       case 'me':
         html = mePage();
