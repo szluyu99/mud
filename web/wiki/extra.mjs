@@ -1,8 +1,8 @@
 // 百科的第二轮静态扫描：只读 mudlib 源码，不进游戏。
 //   refIndex   全库「谁提到了哪个文件」反查表（引号路径、__DIR__ 相对路径、#define、"/clone/book/" + 名字 这类拼接）
-//   itemOrigin 没有固定出处的物品：按反查表归类（任务奖励 / 宝箱礼包 / 奇遇 / NPC 给 / 房间里刷 …），一个都没有的标「残留」
-//   npcOrigin  不站在固定房间里的 NPC：谁把它 new 出来
-//   skillOrigin 没人教、没秘籍的武功：分「NPC 专用」「奇遇/任务给」「玩家能自创」「拿不到」
+//   itemOrigin 没有直接来源记录的物品：归类代码引用，保留明确的底层创建调用；为空只表示未识别
+//   npcOrigin  没有固定位置记录的 NPC：列出相关代码引用，不保证实际生成或可达
+//   skillOrigin 没有教学/秘籍记录的武功：按赋值、引用、类型等线索归类，不推断玩家必得或学不到
 //   skillStats 每门武功的招式数值（force/attack/dodge/parry/damage/lvl）、学/练门槛
 //   pfmStats   每个绝招的使用门槛、耗内力、忙乱、伤害写法
 import fs from 'node:fs';
@@ -87,15 +87,29 @@ function storyTitle(mudlibDir, r) {
   return m ? m[1].trim().slice(0, 30) : '';
 }
 
+// Base files often contain only path declarations. Keep their evidence only when
+// a complete literal new()/clone_object() argument resolves to the target item.
+function literalCreationTargets(mudlibDir, ref, cache) {
+  if (cache.has(ref)) return cache.get(ref);
+  const raw = rd(path.join(mudlibDir, ref + '.c')) + '\n' + rd(path.join(mudlibDir, ref + '.h'));
+  const withoutDocs = raw.replace(/@([A-Za-z_]\w*)\r?\n[\s\S]*?\r?\n[ \t]*\1\b/g, '');
+  const src = expandMacros(stripCmt(withoutDocs));
+  const targets = new Set(), normalize = (p) => path.posix.normalize(p.replace(/\.c$/, ''));
+  for (const m of src.matchAll(/\b(?:new|clone_object)\s*\(\s*"(\/[^"\n]+)"\s*(?=[,)])/g)) targets.add(normalize(m[1]));
+  for (const m of src.matchAll(/\b(?:new|clone_object)\s*\(\s*__DIR__\s*"([^"\n]+)"\s*(?=[,)])/g)) targets.add(normalize(path.posix.join(path.posix.dirname(ref), m[1])));
+  cache.set(ref, targets);
+  return targets;
+}
+
 // 一个目标的出处：[{k: kind, r: 引用者, t?: 标题}]，按 KIND_ORDER 排，最多 8 条
-function originOf(refs, mudlibDir, f, skip) {
+function originOf(refs, mudlibDir, f, skip, acceptBase) {
   const set = refs.get(f);
   if (!set) return [];
   const out = [];
   for (const r of set) {
     if (skip && skip(r)) continue;
     const k = refKind(r);
-    if (k === 'base') continue;
+    if (k === 'base' && !(acceptBase && acceptBase(r))) continue;
     const e = { k, r };
     if (k === 'story') e.t = storyTitle(mudlibDir, r);
     out.push(e);
@@ -105,12 +119,12 @@ function originOf(refs, mudlibDir, f, skip) {
 }
 
 export function itemOrigin(mudlibDir, refs, items, hasPlainSource) {
-  const out = {};
+  const out = {}, creations = new Map();
   let traced = 0, orphan = 0;
   for (const [f, it] of Object.entries(items)) {
     if (hasPlainSource(it)) continue;
     // 自己目录下的同名文件（obj/xxx 被 npc/obj/xxx 引用）照样算；只排除自身
-    const o = originOf(refs, mudlibDir, f);
+    const o = originOf(refs, mudlibDir, f, undefined, (r) => literalCreationTargets(mudlibDir, r, creations).has(f));
     if (o.length) { out[f] = o; traced++; } else { out[f] = []; orphan++; }
   }
   return { origin: out, traced, orphan };

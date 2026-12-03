@@ -92,7 +92,7 @@
   const TYPE = { martial: '武功', knowledge: '知识', art: '技艺' };
   // 「出处」：源码里谁提到了这个文件（extra.mjs 的反查表）。[类别, 引用者, 标题?]
   const ORIG_KIND = { quest: '任务奖励', story: '奇遇', event: '活动/系统发放', box: '宝箱礼包', fuben: '副本', npc: 'NPC 给/身上', sysnpc: '系统 NPC',
-    room: '房间里刷', item: '别的物品里出', spawn: '系统随机刷出', cmd: '指令里给', sys: '系统', other: '其它' };
+    room: '房间里刷', item: '别的物品里出', spawn: '系统随机刷出', cmd: '指令里给', sys: '系统', base: '底层创建调用', other: '其它' };
   function origRef(r) {
     if (D.npcs[r]) return npcLink(r);
     if (D.items[r]) return itemLink(r);

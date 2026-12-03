@@ -13,6 +13,7 @@ import { wikiHelpChecks } from './wiki-help.mjs';
 import { wikiHelpOriginChecks } from './wiki-help-origin.mjs';
 import { wikiSourceCoverageChecks } from './wiki-source-coverage.mjs';
 import { wikiSearchInputChecks } from './wiki-search-input.mjs';
+import { wikiBaseOriginsChecks } from './wiki-base-origins.mjs';
 
 const site = path.resolve(process.argv[2] || 'site');
 const only = process.argv.slice(3);
@@ -124,6 +125,7 @@ if (GAMES.includes('zjmud')) {
   await wikiHelpOriginChecks(browser, BASE, check);
   await wikiSourceCoverageChecks(browser, BASE, check);
   await wikiSearchInputChecks(browser, BASE, check);
+  await wikiBaseOriginsChecks(browser, BASE, check);
 }
 
 // ---------- zjmud only: wiki overlay, wiki map, routes from the wiki ----------
