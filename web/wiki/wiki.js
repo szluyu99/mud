@@ -6737,14 +6737,19 @@ function changesPage() {
     const st = STATS;
     if (!st) {
       const waited = statsAt ? Math.round((Date.now() - statsAt) / 1000) : 0;
-      const why = waited >= 3 ? '百科已经问了 ' + waited + ' 秒，游戏窗口一直没回话。' : '百科正在向游戏窗口要角色数据…';
-      return '<h2>我的角色</h2><div class="muted" id="mewait">' + why + '</div>' +
-        section('怎么让它连上', '<p>这个页面不自己登录，角色的气血、内力、武功都是游戏窗口发过来的。单独打开的百科标签页拿不到这些数据。</p>' +
-          '<ol class="route">' +
-          '<li>打开 <a href="../zjmud/">书剑江湖</a> 并登录角色。</li>' +
-          '<li>登录之后，在游戏里点「百科」（或从游戏页面上的链接进来），数据就会跟着过来。</li>' +
-          '<li>如果百科是单独开的，也只要那个游戏窗口还开着：在这里点 <a href="#/me" data-reload>重新读取</a> 就行。</li>' +
-          '</ol>') +
+      const wait = waited < 3
+        ? '正在向游戏窗口要角色数据，已经问了 ' + waited + ' 秒…'
+        : '问了 ' + waited + ' 秒，没有一个开着的游戏窗口回应。';
+      const gameUrl = location.origin + location.pathname.replace(/\/wiki\/[^/]*$/, '/zjmud/');
+      return '<h2>我的角色</h2><div class="muted" id="mewait">' + wait + '</div>' +
+        section('这一页的数据从哪来', '<p>百科自己不登录。它把一句「把你的属性和武功给我」发给同源的另一个页面——也就是开着的游戏窗口，游戏那边用 <code>mudwasm_stats</code> 读出来再回话（<code>web/minimap.js</code> 的 <code>giveStats()</code>）。所以<b>没有开着的游戏，这一页就没有数据可显示</b>，这不是加载失败。</p>') +
+        section('按这个顺序查', '<ol class="route">' +
+          '<li><b>游戏页面开着，并且已经进了游戏</b>。停在登录页、或者还在加载不行——源码里要 <code>MudWasm.lpc</code> 就绪才会回话，登录页上的 <code>MudWasm</code> 还没有 <code>lpc</code>。</li>' +
+          '<li><b>手机上：游戏和百科要在同一个标签页</b>。从游戏右上角的「百科」按钮进来（它会把 <code>?embed=1</code> 带上，直接嵌在游戏页面里），或者从游戏里点「查百科」。另开一个浏览器标签、换一个浏览器、用无痕窗口都拿不到——BroadcastChannel 只认同源且同一次打开的页面。</li>' +
+          '<li><b>电脑上：游戏可以留在后台标签页</b>，只要那个标签页没关。然后在这里点下面这行「重新读取」。</li>' +
+          '<li><b>还是不行</b>：直接看 <a href="#/skills">武功</a>、<a href="#/npcs">人物</a>、<a href="#/items">物品</a>、<a href="#/atlas">全景图</a> 这些页——它们不依赖角色数据。</li>' +
+          '</ol>' +
+          '<p><a href="#/me" data-reload="1">重新读取</a> · 游戏地址 <code>' + esc(gameUrl) + '</code> <button class="mini" data-copy="' + esc(gameUrl) + '">复制</button></p>') +
         section('连上之后这一页会显示什么', '<ul>' +
           '<li>气血、精神、内力、精力、食物、饮水、存款，以及经验、潜能、正邪（神）。</li>' +
           '<li>会的每一门武功、等级和有效等级，以及它被激发成了哪门特殊功夫。</li>' +
@@ -6767,6 +6772,8 @@ function changesPage() {
         ['气血', s.qi + ' / ' + s.eff_qi + ' / ' + s.max_qi], ['精神', s.jing + ' / ' + s.eff_jing + ' / ' + s.max_jing],
         ['内力', (s.neili || 0) + ' / ' + (p.max_neili || 0)], ['精力', (s.jingli || 0) + ' / ' + (p.max_jingli || 0)],
         ['食物', s.food], ['饮水', s.water], ['存款', s.balance ? money(s.balance) : '']]);
+    const age = statsGot ? Math.round((Date.now() - statsGot) / 60000) : 0;
+    if (age >= 10) h = '<div class="muted" id="mestale">这份数据是 ' + age + ' 分钟前读的，可能已经过时（战斗中掉的血、刚练的级都不会自己变）。<a href="#/me" data-reload="1">重新读取</a></div>' + h;
     h += section('天赋', kv(ATTR.map(([k, t]) => [t, (st.a || {})[k]])));
     const ks = Object.keys(st.b || {}).sort((a, b) => st.b[b] - st.b[a]);
     const used = {};
@@ -7011,12 +7018,12 @@ function changesPage() {
   // BroadcastChannel 交给已经开着的游戏页面；游戏没开着就退回到复制指令。
   const EMBED = /[?&]embed=1\b/.test(location.search);
   // 向打开着的游戏要当前角色的属性和技能（嵌在游戏里用 postMessage，单独的百科页用 BroadcastChannel）
-  let STATS = null, statsAt = 0;
+  let STATS = null, statsAt = 0, statsGot = 0;
   function askStats(done, force) {
     if (!force && Date.now() - statsAt < 3000) return;
     statsAt = Date.now();
     const id = Math.random().toString(36).slice(2);
-    const take = (d) => { if (d && d.type === 'wiki-stats-reply' && d.id === id && d.stats) { STATS = d.stats; done(); } };
+    const take = (d) => { if (d && d.type === 'wiki-stats-reply' && d.id === id && d.stats) { STATS = d.stats; statsGot = Date.now(); done(); } };
     if (EMBED && window.parent !== window) {
       const h = (e) => { if (e.origin === location.origin) take(e.data); };
       window.addEventListener('message', h);
@@ -7146,7 +7153,7 @@ function changesPage() {
     main.addEventListener('click', (e) => {
       const g = e.target.closest('button[data-go]');
       if (g) { sendGo(g); return; }
-      if (e.target.closest('a[data-reload]')) { e.preventDefault(); STATS = null; statsAt = 0; route(); return; }
+      if (e.target.closest('a[data-reload]')) { e.preventDefault(); STATS = null; statsAt = 0; statsGot = 0; route(); return; }
       const b = e.target.closest('button[data-copy]');
       if (!b) return;
       const txt = b.dataset.copy;

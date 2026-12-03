@@ -831,11 +831,13 @@ async function zjmudExtras(page, ctx) {
     const ctxM = await phone(), pgm = await ctxM.newPage();
     const meErr = [];
     pgm.on('pageerror', (e) => meErr.push(e.message));
+    // 模拟「游戏窗口没开」：把 BroadcastChannel 摘掉，否则同一个浏览器里开着的游戏会回数据
+    await pgm.addInitScript(() => { try { window.BroadcastChannel = undefined; } catch (e) {} });
     await pgm.goto(BASE + 'wiki/?g=zjmud#/me', { waitUntil: 'domcontentloaded' });
-    const meOk = await until(pgm, () => /怎么让它连上/.test(document.querySelector('main')?.innerText || ''), 14000);
+    const meOk = await until(pgm, () => /这一页的数据从哪来/.test(document.querySelector('main')?.innerText || ''), 14000);
     const meTxt = await pgm.evaluate(() => document.querySelector('main')?.innerText || '');
     check('zjmud: wiki 我的角色在没连游戏时给出连线引导',
-      meOk && /游戏窗口/.test(meTxt) && /重新读取/.test(meTxt) && /href="\.\.\/zjmud\/"/.test(await pgm.evaluate(() => document.querySelector('main')?.innerHTML || '')) && !meErr.length && !/载入失败/.test(meTxt), meErr[0] || '');
+      meOk && /游戏窗口/.test(meTxt) && /重新读取/.test(meTxt) && /zjmud\//.test(await pgm.evaluate(() => document.querySelector('main')?.innerText || '')) && !meErr.length && !/载入失败/.test(meTxt), meErr[0] || '');
     await ctxM.close();
   }
   {
@@ -1404,6 +1406,24 @@ async function zjmudExtras(page, ctx) {
     const snTxt = await pgsr.evaluate(() => document.querySelector('main')?.innerText || '');
     check('zjmud: 搜索完全没有结果时给换说法提示', snOk && /换个说法试试/.test(snTxt) && !/你是不是想找/.test(snTxt), '');
     await ctxSr.close();
+  }
+
+  // 我的角色：没连上时的引导
+  {
+    const ctxMe = await phone(), pgm = await ctxMe.newPage();
+    const meErr = [];
+    pgm.on('pageerror', (e) => meErr.push(e.message));
+    await pgm.addInitScript(() => { try { window.BroadcastChannel = undefined; } catch (e) {} });
+    await pgm.goto(BASE + 'wiki/?g=zjmud#/me', { waitUntil: 'domcontentloaded' });
+    await until(pgm, () => /没有一个开着的游戏窗口回应/.test(document.getElementById('mewait')?.textContent || ''), 14000);
+    const meTxt = await pgm.evaluate(() => document.querySelector('main')?.innerText || '');
+    check('zjmud: 我的角色没连上时说清数据从哪来、怎么连',
+      /没有一个开着的游戏窗口回应/.test(meTxt) && /MudWasm\.lpc/.test(meTxt) && /giveStats/.test(meTxt),
+      '');
+    check('zjmud: 我的角色给手机和电脑分开的连法',
+      /同一个标签页/.test(meTxt) && /后台标签页/.test(meTxt) && /BroadcastChannel/.test(meTxt) &&
+      /重新读取/.test(meTxt) && /不依赖角色数据/.test(meTxt) && !meErr.length, '');
+    await ctxMe.close();
   }
 
   // 毒药与涂毒
