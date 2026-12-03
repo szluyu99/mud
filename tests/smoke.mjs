@@ -1368,6 +1368,24 @@ async function zjmudExtras(page, ctx) {
     check('zjmud: 百科数据自洽（商城、经脉、等级、实测、缺口）', bad.length === 0, bad.slice(0, 3).join('；'));
   }
 
+  // 天时：昼夜、天气、正午生病
+  {
+    const ctxNa = await phone(), pgna = await ctxNa.newPage();
+    const naErr = [];
+    pgna.on('pageerror', (e) => naErr.push(e.message));
+    await pgna.goto(BASE + 'wiki/?g=zjmud#/nature', { waitUntil: 'domcontentloaded' });
+    const naOk = await until(pgna, () => document.querySelectorAll('main table.verify tbody tr').length >= 20, 12000);
+    const naTxt = await pgna.evaluate(() => document.querySelector('main')?.innerText || '');
+    const naRows = await pgna.evaluate(() => document.querySelectorAll('main table.verify tbody tr').length);
+    check('zjmud: wiki 天时页写清时间换算、八个时段与十二套天气',
+      naOk && naRows >= 20 && /3\.9 分钟/.test(naTxt) && /9\.9 秒/.test(naTxt) && /spring_rain/.test(naTxt) &&
+      /winter_wind/.test(naTxt) && /夜幕低垂，满天繁星/.test(naTxt) && !naErr.length, 'rows=' + naRows);
+    check('zjmud: wiki 天时页写清正午生病判定与四季的病',
+      /random\(4\)/.test(naTxt) && /ill_zhongshu/.test(naTxt) && /ill_dongshang/.test(naTxt) &&
+      /抵抗值/.test(naTxt) && /event_noon/.test(naTxt), '');
+    await ctxNa.close();
+  }
+
   // 武功升级（熟练度/经验门槛/死亡掉级）
   {
     const ctxE = await phone(), pge = await ctxE.newPage();

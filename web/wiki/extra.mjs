@@ -2630,3 +2630,81 @@ export function expTable(mudlibDir) {
     files: { skill: '/feature/skill.c', improve: 'improve_skill()', gate: 'can_improve_skill()', death: 'skill_death_penalty()' },
   };
 }
+
+// 天时：昼夜时段、四季天气表、正午生病（natured.c + adm/etc/nature/*）
+export function natureTable(mudlibDir) {
+  const rd = (p) => fs.readFileSync(path.join(mudlibDir, p), 'utf8');
+  const src = rd('adm/daemons/natured.c');
+  const num = (re, dflt) => { const m = re.exec(src); return m ? Number(m[1]) : dflt; };
+
+  // 时段表：每 6 行一条（hour / time_msg / desc_msg / event_fun / outcolor）
+  const phases = (file) => {
+    const rows = [];
+    let cur = {};
+    for (const raw of rd('adm/etc/nature/' + file).split('\n')) {
+      const line = raw.trim();
+      if (!line || line.startsWith('#')) continue;
+      if (!/^\d+$/.test(line)) {
+        if (/^(hour:|length:|\d+$|%d:|-+$)/.test(line) || /^[a-z_]+:[a-z_:]+$/.test(line) || /^%/.test(line)) continue;
+      }
+      if (/^\d+$/.test(line)) { if (cur.hour !== undefined) rows.push(cur); cur = { hour: Number(line) }; }
+      else if (line === 'event_midnight' || line === 'event_dawn' || line === 'event_sunrise' || line === 'event_morning' ||
+               line === 'event_noon' || line === 'event_afternoon' || line === 'event_evening' || line === 'event_night') cur.fn = line;
+      else if (/^\$[A-Z]+\$$/.test(line)) cur.color = line;
+      else if (cur.hour !== undefined) { if (!cur.msg) cur.msg = line; else if (!cur.desc) cur.desc = line; }
+    }
+    if (cur.hour !== undefined) rows.push(cur);
+    return rows.filter((r) => r.fn).sort((a, b) => a.hour - b.hour);
+  };
+
+  const seasons = [
+    ['春', ['spring_rain', 'spring_sun', 'spring_wind']],
+    ['夏', ['summer_rain', 'summer_sun', 'summer_wind']],
+    ['秋', ['autumn_rain', 'autumn_sun', 'autumn_wind']],
+    ['冬', ['winter_rain', 'winter_sun', 'winter_wind']],
+  ];
+  const weather = [];
+  for (const [season, files] of seasons) {
+    for (const f of files) {
+      const ph = phases(f);
+      weather.push({
+        season, file: f, name: f.split('_')[1],
+        noon: (ph.find((p) => p.fn === 'event_noon') || {}).desc || '',
+        desc: (ph.find((p) => p.fn === 'event_morning') || {}).desc || (ph[0] || {}).desc || '',
+      });
+    }
+  }
+
+  const ill = [];
+  const lit = (expr) => { const ls = [...String(expr).matchAll(/"([^"\\]{2,})"/g)].map((x) => x[1]).filter((x) => !/^\\n$/.test(x)); return ls.length ? ls[0] : ''; };
+  for (const m of src.matchAll(/case (\d+): case (\d+): case (\d+):\s*\n\s*ill = "([a-z_]+)";\s*\n\s*msg = ([^;]*);\s*\n\s*ic\s*=\s*(\d+);/g)) {
+    ill.push({ months: [Number(m[1]), Number(m[2]), Number(m[3])], id: m[4], msg: lit(m[5]), ic: Number(m[6]) });
+  }
+  if (/ill = "ill_fashao"/.test(src) && !ill.some((x) => x.id === 'ill_fashao')) {
+    ill.push({ months: [0], id: 'ill_fashao', msg: '你偶感风寒，竟而发起烧来。', ic: 0, extra: true });
+  }
+
+  return {
+    epoch: num(/#define\s+GAME_TIME\(t\)\s+\(t - (\d+)\)/, 971000000),
+    dateScale: num(/#define\s+DATE_SCALE\s+(\d+)/, 365),
+    dayBase: num(/localtime\(\(t % (\d+)\)/, 86400),
+    hours: phases('day_phase').map((p) => p.hour),
+    phases: phases('day_phase'),
+    weather,
+    seasonTitles: ['321', '622', '923', '1222'].map((code) => {
+      const b = new RegExp('case\\s+' + code + ':([\\s\\S]{0,700}?)break;').exec(src);
+      if (!b) return null;
+      const ls = [...b[1].matchAll(/"([^"\\]{4,})"/g)].map((x) => x[1]);
+      return ls.length ? ls.join('') : null;
+    }).filter(Boolean),
+    noon: {
+      chance: num(/if \(random\((\d+)\)\) return;/, 4),
+      feverChance: num(/if \(random\((\d+)\) == 0\)/, 4),
+      need: num(/if \(con \+ ic < (\d+) \)/, 25),
+      ill: ill.filter((x) => !x.extra),
+      fever: ill.find((x) => x.extra) || null,
+      warm: /apply\/warm/.test(src),
+    },
+    files: { daemon: '/adm/daemons/natured.c', table: '/adm/etc/nature/day_phase', weatherDir: '/adm/etc/nature/' },
+  };
+}

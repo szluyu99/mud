@@ -435,6 +435,7 @@
       c('#/news', '新闻', '读新闻、发新闻、未读怎么算，顺带看机器状态') +
       c('#/settings', '设置', '43 个 set 开关、alias、nick，以及哪些设了没人读') +
       c('#/exp', '武功升级', '每级要多少熟练度、多少经验才让涨、死一次掉几级') +
+      c('#/nature', '天时', '一天只有 4 分钟、十二套天气、正午为什么会生病') +
       c('#/heal', '恢复', '每秒回多少、断水断粮会怎样') +
       c('#/attr', '属性', '面板上的臂力悟性怎么被武功垫高') +
       c('#/school', '师徒', '怎么拜师、判师和被逐出门的代价') +
@@ -3136,6 +3137,66 @@
     return h;
   }
 
+  function naturePage() {
+    const N = D.nature;
+    if (!N) return notFound();
+    const n = (x) => Number(x).toLocaleString('en-US');
+    const scale = N.dateScale;
+    const secPerDay = N.dayBase / scale;
+    const min = (x) => (x < 60 ? Math.round(x) + ' 秒' : (x / 60).toFixed(1) + ' 分钟');
+    const hourSec = 3600 / scale;
+    const phaseSec = 3 * hourSec;
+    let h = '<h2>天时：昼夜、季节与天气</h2>' +
+      '<p class="muted">野外房间的第一行天色、正午会不会生病、今天下不下雨，都由 <code>natured.c</code> 一个心跳在管。这一页把时间换算、八个时段、十二套天气和生病判定都摊开。</p>';
+
+    h += section('时间过得多快', '<table class="verify"><tbody>' +
+      '<tr><td class="n">1 现实秒</td><td>= 游戏 <b>' + scale + ' 秒</b>（源码 <code>localtime((t % ' + n(N.dayBase) + ') * ' + scale + ')</code>）</td></tr>' +
+      '<tr><td class="n">游戏 1 天</td><td>≈ <b>' + min(secPerDay) + '</b> 现实时间（' + n(Math.round(secPerDay)) + ' 秒）</td></tr>' +
+      '<tr><td class="n">游戏 1 小时</td><td>≈ <b>' + hourSec.toFixed(1) + ' 秒</b>；每个时段（3 游戏小时）≈ <b>' + phaseSec.toFixed(0) + ' 秒</b></td></tr>' +
+      '<tr><td class="n">游戏 1 年</td><td>源码里 <code>LT_YEAR = t / ' + n(N.dayBase) + '</code>，也就是<b>现实一天涨一岁</b>；而月、日是在这压缩出来的一天里循环走完一整年</td></tr>' +
+      '</tbody></table>' +
+      '<p class="muted">所以「春、夏、秋、冬」是<b>按现实时间每天轮一遍</b>的，不是慢慢过。想知道现在几点，打 <code>time</code> 或看野外房间第一行。</p>');
+
+    h += section('八个时段', '<div class="tw"><table class="verify"><thead><tr><th class="n">游戏时刻</th><th>开始时全服播的一句</th><th>look 看到的天空</th></tr></thead><tbody>' +
+      N.phases.map((p2) => '<tr><td class="n">' + p2.hour + ':00</td><td>' + esc(p2.msg || '') + '</td><td class="muted">' + esc(p2.desc || '') + '</td></tr>').join('') +
+      '</tbody></table></div>' +
+      '<p class="muted">时段一换，所有<b>野外</b>房间的 <code>look</code> 第一行就跟着变（<code>outdoor_room_description()</code>），室内看不到。</p>');
+
+    h += section('十二套天气：每天午夜抽一套', '<p>每天午夜（<code>event_midnight</code>）按当前季节随机三选一：雨、晴、风。抽中的那套表会替换当天的时段描述。</p>' +
+      '<div class="tw"><table class="verify"><thead><tr><th class="n">季节</th><th>天气</th><th>中午看到的天空</th></tr></thead><tbody>' +
+      N.weather.map((w, i) => {
+        const nm = { rain: '下雨', sun: '晴', wind: '刮风' }[w.name] || w.name;
+        const first = i === 0 || N.weather[i - 1].season !== w.season;
+        const cnt = N.weather.filter((x) => x.season === w.season).length;
+        return '<tr>' + (first ? '<td class="n" rowspan="' + cnt + '">' + esc(w.season) + '</td>' : '') +
+          '<td>' + esc(nm) + ' <span class="muted">' + esc(w.file) + '</span></td><td class="muted">' + esc(w.noon || w.desc) + '</td></tr>';
+      }).join('') +
+      '</tbody></table></div>' +
+      '<p class="muted">雨、风这两套的描述与晴天不同（例如雨天正午是「阳光下的一整片绿」，刮风另有说法），这就是为什么同一个房间今天和昨天看到的天色不一样。</p>');
+
+    h += section('季节切换的四句广播', '<ul class="plainlist">' +
+      N.seasonTitles.map((t) => '<li>' + esc(t) + '</li>').join('') +
+      '<li class="muted">' + N.seasonTitles.length + ' 条分别对应 3/21、6/22、9/23、12/22 的午夜，频道里带【季节天时】前缀。</li>' +
+      '</ul>');
+
+    h += section('正午会生病（只在野外）', '<p>每天正午，对<b>所有活着的、站在户外的</b>玩家各判一次：</p>' +
+      '<ol class="plainlist">' +
+      '<li>先 <code>random(' + N.noon.chance + ')</code> —— <b>只有 1/' + N.noon.chance + ' 的人会被判</b>，其余直接跳过。</li>' +
+      '<li>按月份选病：春（3–5）' + esc((N.noon.ill[0] || {}).msg || '') + '；夏（6–8）' + esc((N.noon.ill[1] || {}).msg || '') + '；秋（9–11）' + esc((N.noon.ill[2] || {}).msg || '') + '；冬（12–2）' + esc((N.noon.ill[3] || {}).msg || '') + '。</li>' +
+      '<li>再有 1/' + N.noon.feverChance + ' 的概率改成「' + esc((N.noon.fever || {}).msg || '偶感风寒') + '」。</li>' +
+      '<li>抵抗值 = <code>体质÷2 + random(体质)</code>' + (N.noon.warm ? ' ＋保暖（伤寒、冻伤要「保暖」，中暑反而<b>减</b>保暖）' : '') + '，再加病的基准值（伤寒/冻伤/咳嗽/中暑各有 <code>ic</code>）。</li>' +
+      '<li>抵抗值 <b>&lt; ' + N.noon.need + '</b> 就中招，病重程度 = <code>' + N.noon.need + ' − 抵抗值</code>。</li>' +
+      '</ol>' +
+      '<table class="verify"><thead><tr><th>病</th><th class="n">月份</th><th class="n">ic</th></tr></thead><tbody>' +
+      N.noon.ill.map((x) => '<tr><td>' + esc(x.id) + ' <span class="muted">' + esc(x.msg) + '</span></td><td class="n">' + x.months.join('/') + '</td><td class="n">' + x.ic + '</td></tr>').join('') +
+      '</tbody></table>' +
+      '<p class="muted">结论：<b>体质低、还在野外挂着</b>的人更容易在正午中招；穿保暖的衣服在冬天有用，夏天反而更容易中暑。病症怎么治见 <a href="#/heal">恢复</a>。</p>');
+
+    h += section('出处', '<p class="muted"><code>' + esc(N.files.daemon) + '</code>（<code>GAME_TIME</code> 偏移 ' + n(N.epoch) + '、<code>DATE_SCALE ' + scale + '</code>、时段切换、<code>event_midnight</code> 抽天气、<code>event_noon</code> 生病）、<code>' +
+      esc(N.files.table) + '</code>（八个时段）、<code>' + esc(N.files.weatherDir) + '*.{rain,sun,wind}</code>（十二套天气）。</p>');
+    return h;
+  }
+
   function expPage() {
     const E = D.exp;
     if (!E) return notFound();
@@ -5332,7 +5393,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings', 'exp' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings', 'exp', 'nature' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -6324,8 +6385,8 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, league: 1, deep: 1, fame: 1, news: 1, chat: 1, settings: 1, exp: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', league: '结义同盟', deep: '练功之外', fame: '门派声望', news: '新闻', chat: '聊天', settings: '设置', exp: '武功升级', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, league: 1, deep: 1, fame: 1, news: 1, chat: 1, settings: 1, exp: 1, nature: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', league: '结义同盟', deep: '练功之外', fame: '门派声望', news: '新闻', chat: '聊天', settings: '设置', exp: '武功升级', nature: '天时', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['chat', '聊天'], ['settings', '设置'], ['ask', '向导'], ['plan', '规划'], ['me', '角色']] },
@@ -6428,6 +6489,7 @@
     case 'fame': html = famePage(); break;
       case 'news': html = newsPage(); break;
       case 'exp': html = expPage(); break;
+      case 'nature': html = naturePage(); break;
       case 'chat': html = chatPage(); break;
       case 'settings': html = settingsPage(); break;
       case 'league': html = leaguePage(); break;
