@@ -1217,6 +1217,20 @@ async function zjmudExtras(page, ctx) {
     await ctxD.close();
   }
 
+  // 今天能做什么
+  {
+    const ctxT = await phone(), pgt = await ctxT.newPage();
+    const tErr = [];
+    pgt.on('pageerror', (e) => tErr.push(e.message));
+    await pgt.goto(BASE + 'wiki/?g=zjmud#/today', { waitUntil: 'domcontentloaded' });
+    const tOk = await until(pgt, () => /今天能做什么/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const tTxt = await pgt.evaluate(() => document.querySelector('main')?.innerText || '');
+    const tRows = await pgt.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 今天页把每天、每周、每月的时间点排在一起',
+      tOk && tRows >= 12 && /day_sign/.test(tTxt) && /21:09 前报名/.test(tTxt) && /每周六/.test(tTxt) && /每月 1–3 号/.test(tTxt) && /约 15 分钟/.test(tTxt) && !tErr.length, tErr[0] || 'rows=' + tRows);
+    await ctxT.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

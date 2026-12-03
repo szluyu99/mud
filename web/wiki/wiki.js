@@ -2558,6 +2558,55 @@
       section('出处', '<p class="muted"><code>' + esc(P.files.daemon) + '</code>（两场时间表、准备时长、积分规则、冠军奖励）、<code>' + esc(P.files.npc) + '</code>（报名与兑换）、<code>' + esc(P.files.entry) + '</code>（入口与那扇被堵住的门）。</p>');
   }
 
+  const numFmt = (x) => Number(x).toLocaleString('en-US');
+  const p2 = (h, m) => h + ':' + (m < 10 ? '0' : '') + m;
+
+  // 今天能做什么：按「每天 / 每周固定时刻 / 每月与节日」三档，把各系统页里的时间点汇总成一张表
+  function todayPage() {
+    const DL = D.daily || {};
+    const PK = D.pk || {};
+    const JJ = D.jj || {};
+    const ROW = [];
+    const pull = (when, what, where, gate, href, label) =>
+      ROW.push('<tr><td><b>' + when + '</b></td><td>' + what + '</td><td>' + where + '</td><td>' + gate + '</td><td><a href="#/' + href + '">' + label + '</a></td></tr>');
+    if (DL.temple) pull('每天一次', '武庙签到 <code>day_sign</code>', '<a href="#/room/' + enc(DL.temple.room) + '">扬州武庙</a>', '+' + numFmt(DL.temple.exp) + ' 经验、同额潜能、一颗冲脉丹（下品），再抽一次礼包', 'daily', '每日页');
+    if (DL.streak) pull('每天一次', '连签 <code>daysign</code>', '任意地方', numFmt(DL.streak.base) + ' + random(' + numFmt(DL.streak.roll) + ') + 连续天数×' + numFmt(DL.streak.perDay) + ' 经验与潜能；礼包概率 (10 + 天数×10)%，第 6 天 70%', 'daily', '每日页');
+    if (DL.online) pull('每 ' + Math.round(DL.online.gate / DL.online.per / 60) + ' 分钟', '在线奖励 <code>getreward</code>', '任意地方', '每秒记 ' + DL.online.per + ' 点，攒 ' + numFmt(DL.online.gate) + ' 点（约 ' + Math.round(DL.online.gate / DL.online.per / 60) + ' 分钟）能领一次，最多攒 ' + Math.round(DL.online.cap / DL.online.per / 3600) + ' 小时；经验=点数、潜能=点数÷2、铜钱=点数', 'daily', '每日页');
+    if (D.shimen) pull('每天不限', '师门任务 <code>quest <师父></code>', '门派师父身边', '每次有时限（约 15 分 47 秒），经验 3–5 万之间师父不派活', 'shimen', '师门任务');
+    if (D.escort) pull('每天 ' + D.escort.dailyJobs + ' 次', '护镖', '<a href="#/room/' + enc(D.escort.room || '/d/fuzhou/biaojuzt') + '">福州福威镖局</a>', D.escort.team.min + '–' + D.escort.team.max + ' 人组队、每人 ≥' + numFmt(D.escort.perPlayer.expMin) + ' 经验、存款 ≥' + numFmt(D.escort.perPlayer.balanceMin) + ' 文', 'escort', '护镖页');
+    (PK.tiers || []).forEach((t) => pull('每天 ' + t.from + '–' + t.to, '屠人赛 <code>sign</code>', '<a href="#/room/' + enc((PK.rooms && PK.rooms.entry) || '/d/pk/entry') + '">屠人赛报名处</a>', '经验 ' + numFmt(t.expMin) + '–' + numFmt(t.expMax), 'pk', '屠人赛'));
+    if (JJ.day !== undefined) {
+      const WD = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+      pull('每周' + WD[JJ.day].slice(1) + ' ' + JJ.hour + ':00', '门派竞技报名', '自己门派的竞技场（见下）', '18 岁以上、经验 ≥200,000、' + p2(JJ.hour, JJ.pre || 9) + ' 前报名，' + p2(JJ.hour, 10) + ' 自动开赛', 'jj', '门派竞技');
+    }
+    if (JJ.lunjian && JJ.lunjian.day !== undefined) {
+      const WD = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+      pull('每周' + WD[JJ.lunjian.day].slice(1) + ' ' + JJ.lunjian.hour + ':00', '华山论剑报名', '<a href="#/room/' + enc((JJ.lunjian.rooms || [])[0] || '/d/lunjian/enter') + '">论剑场</a>', '同一个 IP 只能一个人参赛；名次给论剑积分，积分能换道具', 'jj', '门派竞技');
+    }
+    if (D.mall && D.mall.discount) pull('每月 ' + D.mall.discount.days[0] + '–' + D.mall.discount.days[1] + ' 号', '元宝商城全场 ' + D.mall.discount.fix + '% 价', '<code>myshop</code> 随时能开', '限时特价那几件本来就绑定买家', 'mall', '元宝商城');
+    (DL.holiday || []).slice().sort((a, b) => (a.month - b.month) || (a.daymin - b.daymin)).forEach((h) => {
+      const span = h.daymin === h.daymax ? h.month + ' 月 ' + h.daymin + ' 日' : h.month + ' 月 ' + h.daymin + '–' + h.daymax + ' 日';
+      ROW.push('<tr><td>' + span + '</td><td>' + esc(h.name) + '礼包</td><td>任意地方</td><td>上线后点礼包图标领</td><td><a href="#/daily">每日页</a></td></tr>');
+    });
+    const arena = (JJ.arenas || []).map((a) => a.fam).filter((v, i, arr) => arr.indexOf(v) === i).length;
+    return '<h2>今天能做什么</h2>' +
+      '<p class="muted">把散在各页里的「什么时候能做什么」拼成一张表：每天一次的老实领、每天固定时段的两场屠人赛、每周六的门派竞技和每周日的论剑，还有每月 1–3 号的元宝打折和几个节日礼包。</p>' +
+      section('时间表', '<table class="verify"><thead><tr><th>什么时候</th><th>做什么</th><th>在哪</th><th>门槛 / 给什么</th><th>看哪页</th></tr></thead><tbody>' + ROW.join('') + '</tbody></table>') +
+      section('一天最省事的顺序', '<ol class="plainlist">' +
+        '<li>上线先 <code>day_sign</code>（武庙）和 <code>daysign</code>，两个都是每天一次，顺手。</li>' +
+        '<li><code>getreward</code> 看一眼能领多少——它是按在线时间攒的（每秒 ' + (DL.online ? DL.online.per : 2) + ' 点），攒满 ' + (DL.online ? Math.round(DL.online.cap / DL.online.per / 3600) : 6) + ' 小时不领就停了。</li>' +
+        '<li>去师父那里 <code>quest <师父></code> 接师门任务，有 15 分钟左右的时限，先做完再干别的。</li>' +
+        '<li>想练功就 <code>autotrain</code>（挂机页），想赚钱就组队护镖——护镖一天只有 ' + (D.escort ? D.escort.dailyJobs : 5) + ' 次，别浪费。</li>' +
+        '<li>20:00 或 21:00 有屠人赛，六、日的 21:00 是门派竞技和论剑，' + (JJ.hour ? JJ.hour + ':00' : '21:00') + ' 前记得报名。</li>' +
+        '</ol>') +
+      section('这张表覆盖了什么', '<ul class="plainlist">' +
+        '<li>' + arena + ' 个门派的竞技场、两个论剑场，报名和开赛时间都来自 <code>include/huodong.h</code>。</li>' +
+        '<li>屠人赛的两个时段来自 <code>/d/pk/entry.c</code> 的 <code>tiers</code>，经验上下限和积分档位可在屠人赛页看细节。</li>' +
+        '<li>节日礼包按源码 <code>adm/daemons/giftd.c</code> 的月份和日期排，具体礼物每年可能换。</li>' +
+        '</ul>') +
+      section('出处', '<p class="muted">每日与在线奖励见 <a href="#/daily">每日页</a>，竞技与论剑时间见 <a href="#/jj">门派竞技</a>，屠人赛见 <a href="#/pk">屠人赛</a>，护镖见 <a href="#/escort">护镖页</a>，元宝折扣见 <a href="#/mall">元宝商城</a>。</p>');
+  }
+
   // 源码里写了、但世界里接不上的功能。每条都在本机 grep 过，没有入口才写进来。
   const DEAD = [
     {
@@ -4571,6 +4620,7 @@
     ['fuben', '副本', '副本 闯关 关卡', '副本关卡与掉落'],
     ['rank', '名号阶梯', '名号 称号 正气 武林泰斗 侠客', '头顶那个称号按什么算'],
     ['verify', '实测记录', '实测 验证 抽查', '每条结论背后的实测记录'],
+    ['today', '今天能做什么', '签到 每日 在线奖励 屠人赛 竞技场 论剑 打折 节日 时间表', '每天、每周、每月固定时刻能做的事'],
     ['dead', '写了但没接上的功能', '玩不到 没有入口 死代码 拍卖 建房 开光 赌场', '源码里有、世界里没有入口的七处'],
     ['gap', '数据缺口说明', '缺口 为什么没有 查不到', '哪些条目查不到来源、为什么'],
     ['changes', '版本变化', '版本变化 更新 diff 新增 删除', '这一版和上一版差了什么'],
@@ -4622,7 +4672,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -5524,8 +5574,8 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, reborn: 1, roadmap: 1, dead: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
@@ -5533,7 +5583,7 @@
     { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['org', '帮会'], ['tree', '师承'], ['school', '师徒'], ['attr', '属性'], ['mall', '元宝商城'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
     { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['cmp', '武功对比'], ['meridian', '经脉'], ['gear', '装备'], ['slot', '装备对比'], ['gem', '宝石'], ['make', '配药']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给'], ['sale', '黑市寄售'], ['trade', '买卖']] },
-    { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['pk', '屠人赛'], ['shimen', '师门任务'], ['casino', '赌场'], ['escort', '护镖'], ['reborn', '转世'], ['roadmap', '成长路线'], ['dead', '没接上的功能'], ['auto', '挂机'], ['penalty', '通缉悬赏'], ['fuben', '副本'], ['stats', '统计']] },
+    { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['pk', '屠人赛'], ['shimen', '师门任务'], ['casino', '赌场'], ['escort', '护镖'], ['reborn', '转世'], ['roadmap', '成长路线'], ['today', '今天能做什么'], ['dead', '没接上的功能'], ['auto', '挂机'], ['penalty', '通缉悬赏'], ['fuben', '副本'], ['stats', '统计']] },
     { label: '资料', items: [['start', '新手指引'], ['rules', '规则'], ['verify', '实测'], ['changes', '版本变化'], ['help', '帮助'], ['cmd', '指令'], ['gap', '缺口说明'], ['about', '关于']] },
   ];
   let TABS_CUR = '';
@@ -5628,6 +5678,7 @@
       case 'reborn': html = rebornPage(); break;
       case 'roadmap': html = roadmapPage(); break;
       case 'dead': html = deadPage(); break;
+      case 'today': html = todayPage(); break;
       case 'cmp': html = skillComparePage(key); break;
       case 'changes': html = changesPage(); break;
       case 'jj': html = jjPage(); break;
