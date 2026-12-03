@@ -38,13 +38,13 @@ a:active { opacity: .65; }
 /* ---------- 顶栏 ---------- */
 header { position: sticky; top: 0; z-index: 5; background: rgba(22,22,22,.96); backdrop-filter: blur(6px);
   border-bottom: 1px solid var(--line); }
-.top, nav { max-width: 1080px; margin: 0 auto; }
-.top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 9px 12px 0; }
-.top h1 { font-size: 16px; margin: 0; white-space: nowrap; font-weight: 600; letter-spacing: .02em; }
-.top h1 a { color: var(--accent); }
-.top select { background: var(--bg-field); color: var(--fg); border: 1px solid var(--line3); border-radius: var(--r-sm);
+header .top, nav { max-width: 1080px; margin: 0 auto; }
+header .top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 9px 12px 0; }
+header .top h1 { font-size: 16px; margin: 0; white-space: nowrap; font-weight: 600; letter-spacing: .02em; }
+header .top h1 a { color: var(--accent); }
+header .top select { background: var(--bg-field); color: var(--fg); border: 1px solid var(--line3); border-radius: var(--r-sm);
   font-size: 14px; padding: 5px 6px; }
-.top select:hover { border-color: #3d4c5a; }
+header .top select:hover { border-color: #3d4c5a; }
 #q { flex: 1; min-width: 0; font-size: 16px; padding: 8px 11px; border-radius: var(--r-sm); border: 1px solid var(--line3);
   background: var(--bg-field); color: #eee; transition: border-color .12s, background .12s; }
 #q::placeholder { color: #6b737b; }
@@ -62,14 +62,14 @@ nav { max-width:1080px; margin: 5px auto 0; padding: 3px 6px 4px; display:flex; 
 
 /* 窄屏：七组四十多个链接收进「目录」抽屉，桌面保持常驻 */
 .navtoggle { display:none; }
-.top .brk { display:none; }
+header .top .brk { display:none; }
 header { isolation: isolate; }
 @media (max-width: 860px) {
-  .top { flex-wrap:wrap; gap:6px; padding:8px 10px; }
-  .top h1 { font-size:17px; }
+  header .top { flex-wrap:wrap; gap:6px; padding:8px 10px; }
+  header .top h1 { font-size:17px; }
   #q { order:2; flex:1 1 88px; min-width:0; }
   html.hasdrawer #navtoggle { order:3; display:inline-flex; align-items:center; gap:4px; }
-  .top .brk { display:none; }
+  header .top .brk { display:none; }
   #play { order:4; }
   #theme { order:5; }
   html.hasdrawer nav { display:none; }
@@ -430,7 +430,7 @@ html[data-theme="light"] { --bg:#f6f4ef; --bg-card:#fffdf8; --bg-card2:#fbf8f1; 
 html[data-theme="light"] body { background: var(--bg); color: var(--fg) }
 html[data-theme="light"] div.roomlong, html[data-theme="light"] div.look,
 html[data-theme="light"] div.hit, html[data-theme="light"] div.chats div { background: #fffdf8; border-color: var(--line) }
-html[data-theme="light"] .top, html[data-theme="light"] nav { background: var(--bg-head) }
+html[data-theme="light"] header .top, html[data-theme="light"] nav { background: var(--bg-head) }
 html[data-theme="light"] .atlascanvas { background: #eef1f4 }
 html[data-theme="light"] div.hit mark { background: #f6e6b8; color: #7a4d00 }
 /* 帮助文本 */
@@ -501,9 +501,9 @@ table.story td { word-break: break-word; }
 
 /* 顶栏在手机上分两行：搜索框单独一行，按钮不挤出去 */
 @media (max-width: 560px) {
-  .top { gap: 6px; padding: 8px 10px 0; }
-  .top h1 { font-size: 15px; }
-  .top select { font-size: 13px; padding: 4px 5px; }
+  header .top { gap: 6px; padding: 8px 10px 0; }
+  header .top h1 { font-size: 15px; }
+  header .top select { font-size: 13px; padding: 4px 5px; }
   #q { order: 2; flex: 1 1 88px; }
   #play, #theme, #share { padding: 5px 8px; font-size: 12.5px; }
 }
@@ -525,6 +525,9 @@ table.moves td.mv { color: var(--fg-soft); font-size: 13px; line-height: 1.7; mi
 table.pfm td:first-child { white-space: nowrap; vertical-align: top; width: 9em; }
 table.pfm td { line-height: 1.7; }
 table.slot tr.top td { background: rgba(214, 176, 92, .07); }
+/* Keep comparison columns readable; the existing wrapper scrolls on phones. */
+table.slot th, table.slot td { white-space: nowrap; }
+.tw[tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .rule { margin: 0 0 12px; padding: 10px 12px; background: var(--bg-card); border: 1px solid var(--line2); border-radius: var(--r-sm); }
 .rule .rh { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; margin-bottom: 4px; }
 .rule .rt { font-size: 14px; line-height: 1.75; color: var(--fg-soft); }

@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 import { wikiLoadingChecks } from './wiki-loading.mjs';
+import { wikiComparisonChecks } from './wiki-comparison.mjs';
 
 const site = path.resolve(process.argv[2] || 'site');
 const only = process.argv.slice(3);
@@ -108,7 +109,10 @@ for (const g of GAMES) {
   await ctx.close();
 }
 
-if (GAMES.includes('zjmud')) await wikiLoadingChecks(browser, BASE, check);
+if (GAMES.includes('zjmud')) {
+  await wikiLoadingChecks(browser, BASE, check);
+  await wikiComparisonChecks(browser, BASE, check);
+}
 
 // ---------- zjmud only: wiki overlay, wiki map, routes from the wiki ----------
 async function zjmudExtras(page, ctx) {

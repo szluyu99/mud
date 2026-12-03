@@ -1571,10 +1571,27 @@
     if (!en.size) return [];
     return Object.entries(D.skills).filter(([, x]) => x.type === 'martial' && (x.st && (x.st.act || []).length) && cmpBasis(x).some((e) => en.has(e)));
   }
-  function skillComparePage(id) {
+  function skillComparePage(id, type = '') {
+    if (!id) {
+      const groups = new Map();
+      for (const [k, s] of Object.entries(D.skills)) {
+        if (s.type !== 'martial' || !s.st || !(s.st.act || []).length) continue;
+        for (const type of cmpBasis(s)) {
+          if (!groups.has(type)) groups.set(type, []);
+          groups.get(type).push([k, s]);
+        }
+      }
+      const cards = [...groups].sort(([a], [b]) => skName(a).localeCompare(skName(b), 'zh')).map(([type, entries]) => {
+        // Start with a representative that primarily uses this attack type.
+        entries.sort((a, b) => cmpBasis(a[1]).length - cmpBasis(b[1]).length || (b[1].teach || []).length - (a[1].teach || []).length || a[0].localeCompare(b[0]));
+        return '<a class="c2" href="#/cmp/' + enc(entries[0][0]) + '?type=' + enc(type) + '"><b>' + esc(skName(type)) + '</b><span>' + entries.length + ' 门带招式表的武功</span></a>';
+      }).join('');
+      return '<h2>武功对比</h2><p class="muted">先选一种激发类型，再比较同类武功的招式数值。这里不按共同的「招架」混排，也不把源码数值当成实战强弱排名。</p><div class="cards2">' + cards + '</div>';
+    }
     const s = D.skills[id];
     if (!s) return notFound();
-    const cands = cmpCands(s);
+    const selectedType = cmpBasis(s).includes(type) ? type : '';
+    const cands = cmpCands(s).filter(([, x]) => !selectedType || cmpBasis(x).includes(selectedType));
     if (!cands.length) return '<h2>武功对比</h2><p class="muted">「' + esc(s.name) + '」没有可比的同类（源码里没有同类武功的招式表）。</p>';
     cands.sort((a, b) => cmpStat(b[1]).dmg - cmpStat(a[1]).dmg || cmpStat(b[1]).force - cmpStat(a[1]).force);
     const rows = cands.map(([k, x]) => {
@@ -1584,7 +1601,7 @@
         '<td class="n">' + (t.dmg || '') + '</td><td class="n">' + (t.force || '') + '</td><td class="n">' + t.acts + '</td>' +
         '<td class="n">' + (t.pfm || '') + '</td><td class="n">' + (t.lv || '') + '</td><td class="n">' + (x.know || '') + '</td></tr>';
     }).join('');
-    const en = cmpBasis(s).map((e) => D.skills[e] ? skName(e) : e).join('、');
+    const en = (selectedType ? [selectedType] : cmpBasis(s)).map((e) => D.skills[e] ? skName(e) : e).join('、');
     return '<h2>武功对比：' + esc(s.name) + '</h2>' +
       '<div class="muted">同一类（可激发为 <b>' + esc(en || '—') + '</b>）的武功一共 ' + cands.length + ' 门，按招式里的最高伤害排。数值是源码 <code>action</code> 表里写的，不是战斗中实测的伤害。</div>' +
       '<div class="tw"><table class="slot"><thead><tr><th>武功</th><th class="n">最高伤害</th><th class="n">最高 force</th><th class="n">招式</th><th class="n">绝招</th><th class="n">最晚招式等级</th><th class="n">会的人</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
@@ -7026,7 +7043,7 @@ function changesPage() {
       case 'roadmap': html = roadmapPage(); break;
       case 'dead': html = deadPage(); break;
       case 'today': html = todayPage(); break;
-      case 'cmp': html = skillComparePage(key); break;
+      case 'cmp': html = skillComparePage(key, prm.get('type') || ''); break;
       case 'changes': html = changesPage(); break;
       case 'jj': html = jjPage(); break;
       case 'tree': html = key ? treePage(key) : treeIndex(); break;
@@ -7088,11 +7105,19 @@ function changesPage() {
     // 宽表格在窄屏里自己横向滚，别把整个页面撑宽
     for (const t of main.querySelectorAll('table')) {
       const par = t.parentElement;
-      if (par && par.classList.contains('tw')) continue;
-      const box = document.createElement('div');
-      box.className = 'tw';
-      par.insertBefore(box, t);
-      box.appendChild(t);
+      let box = par;
+      if (!par.classList.contains('tw')) {
+        box = document.createElement('div');
+        box.className = 'tw';
+        par.insertBefore(box, t);
+        box.appendChild(t);
+      }
+      if (t.classList.contains('slot')) {
+        box.tabIndex = 0;
+        box.setAttribute('role', 'region');
+        box.setAttribute('aria-label', (main.querySelector('h2')?.textContent || '数据') + '对比表');
+        for (const th of t.querySelectorAll('thead th')) th.scope = 'col';
+      }
     }
     if (kind === 'npc') {
       const af = main.querySelector('[data-ask-filter]');
