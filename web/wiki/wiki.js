@@ -2839,13 +2839,53 @@
       section('出处', '<p class="muted"><code>' + esc(E.files.header) + '</code>（接镖门槛、押金、目的地）、<code>' + esc(E.files.cart) + '</code>（镖车行进、劫匪概率、交付与奖励）、<code>' + esc(E.files.robber) + '</code>（劫匪实力与帮派名）、<code>' + esc(E.files.npc) + '</code>（林震南的问话与随机拒绝）。</p>');
   }
 
+  function vipPage() {
+    const V = D.vip;
+    if (! V) return notFound();
+    const n = (x) => Number(x).toLocaleString('en-US');
+    const lvRows = V.levels.map((x) => '<tr><td class="n">VIP' + x.level + '</td><td class="n">' +
+      (x.need ? n(x.need) : '—') + '</td><td>' +
+      (x.open === false ? '<span class="muted">这一档的成就奖励还没做</span>'
+        : x.next ? '再攒 ' + n(x.next - x.need) + ' 到 VIP' + (x.level + 1)
+          : '到顶了') + '</td></tr>').join('');
+    const giftRows = V.gifts.map((g) => '<tr><td class="n">VIP' + g.level + '</td><td>' + esc(g.reward) +
+      '</td><td class="n">' + (g.need ? n(g.need) : '—') + '</td><td>' +
+      (g.need ? (g.once ? '一次' : '可重复') : '<span class="muted">未开放</span>') + '</td></tr>').join('');
+    const cardRows = V.cards.map((c) => '<tr><td><a href="#/item/' + encodeURIComponent(c.id) + '">' +
+      esc(c.name) + '</a></td><td class="n">' + (c.seconds >= 86400
+        ? (c.seconds / 86400) + ' 天'
+        : (c.seconds / 3600) + ' 小时') + '</td></tr>').join('');
+    const privRows = V.priv.map((x) => '<tr><td>' + esc(x.what) + '</td><td>' + esc(x.vip) +
+      '</td><td>' + esc(x.no) + '</td><td><code>' + esc(x.file) + '</code></td></tr>').join('');
+    return '<h2>VIP 与会员</h2><div class="muted">游戏里的 VIP 不是「充钱就变强」：等级只由<b>贡献</b>算出来，而贡献 = 累计充值 <code>all_pay</code> + 签到 <code>sign_exp</code>。等级本身不加属性、不加武功，它决定的是<b>能领哪几档成就奖励</b>；真正的特权（飞得快、随身修理等）看的是<b>会员时间</b> <code>zjvip/times</code> 有没有、还剩多少。</div>' +
+      section('等级怎么算（源码里的档位）', '<p>贡献每涨一点就重新算一次等级：<code>' + esc(V.lvs.join('、')) + '</code> 十个数依次比，贡献小于第一个就是 VIP1，落在两档之间就是上一档。贡献到 ' + n(V.lvs[V.lvs.length - 2]) + ' 就是 VIP10。</p>' +
+        '<div class="tw"><table class="verify"><thead><tr><th>等级</th><th>贡献门槛</th><th>说明</th></tr></thead><tbody>' + lvRows + '</tbody></table></div>' +
+        '<p class="muted">注意：源码只在<b>会员时间还没到期</b>时重算等级（<code>update_age()</code> 里 <code>if (me->query("zjvip/times"))</code>），所以时间用完之后等级会留在原地，不会掉级。</p>') +
+      section('会员时间从哪来', '<div class="tw"><table class="verify"><thead><tr><th>东西</th><th>加多少会员时间</th></tr></thead><tbody>' + cardRows + '</tbody></table></div>' +
+        '<p class="muted">时间是<b>累加</b>的（<code>add("zjvip/times", …)</code>），不是覆盖；到期那一刻会提示「你的VIP会员时间已到期！」。</p>') +
+      section('成就奖励：VIP2 起，每档一次', '<p>找巫师（<code>wizard</code>）说 <code>getvip &lt;档位&gt;</code> 领。等级不够会回「你还没有达成该成就，不能领取奖励！」，领过再领是「你已经领取过vipN成就奖励了！」。</p>' +
+        '<div class="tw"><table class="verify"><thead><tr><th>档位</th><th>奖励</th><th>贡献</th><th>次数</th></tr></thead><tbody>' + giftRows + '</tbody></table></div>' +
+        '<p class="muted">VIP7–VIP10 在源码里是<b>注释掉的</b>「未开放」，所以贡献再高也没有第 7 档往后的奖励可领。</p>') +
+      section('会员特权（看会员时间，不看等级）', '<div class="tw"><table class="verify"><thead><tr><th>特权</th><th>有会员</th><th>没会员</th><th>出处</th></tr></thead><tbody>' + privRows + '</tbody></table></div>') +
+      section('要留意的地方', '<ul class="plainlist">' +
+        '<li><b>等级 ≠ 特权</b>：等级掉了不影响特权，会员时间归零才影响；反过来，刚开会员但贡献为 0 的人是 VIP1，特权已经全开了。</li>' +
+        '<li>成就奖励<b>不随会员到期收回</b>，领到的东西和学会的技能都留着。</li>' +
+        '<li>VIP3 的随机技能有 <b>1/30</b> 概率是九阳神功（还会给一本九阳秘录）；已经会的技能抽到算「只可惜你已经会了」，<b>不换</b>。</li>' +
+        '<li>VIP4 的自选只能选公共技能表里的，选到已会的同样不换。</li>' +
+        '<li>充值额 <code>all_pay</code> 只在充值时累加，花掉元宝不会退回贡献。</li>' +
+        '</ul>') +
+      section('出处', '<p class="muted"><code>' + esc(V.files.user) + '</code>（等级档位 <code>lvs</code>、贡献口径、到期提示）、<code>' +
+        esc(V.files.wizard) + '</code>（<code>ask_viplv</code> 的奖励表、<code>do_getvip</code>／<code>do_getsk</code> 的发放）、<code>' +
+        esc(V.files.payd) + '</code>（充值累加 <code>all_pay</code>），特权各行见上表最后一列。</p>');
+  }
+
   function mallPage() {
     const M = D.mall;
     if (! M) return notFound();
     const n = (x) => Number(x).toLocaleString('en-US');
     const rows = M.items.map((x) => '<tr><td><a href="#/item/' + encodeURIComponent(x.id) + '">' + esc(x.name) + '</a></td><td class="n">' + n(x.yuanbao) + '</td><td>' + esc(x.cat) + '</td><td>' + (x.noShop ? '<span class="muted">不摆出来</span>' : '能买') + '</td></tr>').join('');
     const cheap = M.items[0], dear = M.items[M.items.length - 1];
-    return '<h2>元宝商城</h2><div class="muted">游戏里花钱的地方分两套货币：<b>银子/黄金</b>（打怪、任务、买卖）和<b>元宝</b>（充值或活动）。这一页是元宝商城（<code>myshop</code>，也叫随身商城）里所有标了元宝价的东西。</div>' +
+    return '<h2>元宝商城</h2><div class="chips"><a class="tag" href="#/vip">VIP 与会员：等级、成就、特权</a></div>' + '<div class="muted">游戏里花钱的地方分两套货币：<b>银子/黄金</b>（打怪、任务、买卖）和<b>元宝</b>（充值或活动）。这一页是元宝商城（<code>myshop</code>，也叫随身商城）里所有标了元宝价的东西。</div>' +
       section('怎么用', '<ul class="plainlist">' +
         '<li>随时输入 <code>myshop</code> 就能打开，不用走到哪个店铺；<code>myshop type &lt;类别&gt;</code> 按类筛。</li>' +
         '<li>一共 ' + M.cats.length + ' 个类别：' + M.cats.join('、') + '。</li>' +
@@ -4686,6 +4726,7 @@
     ['trade', '买卖与货币', '买卖 钱 银子 黄金 当铺 钱庄 存款 汇率', '买卖差价、当铺、钱庄与三种货币'],
     ['sale', '黑市寄售', '寄售 黑市 托管 拍卖 抽成', '黑市怎么挂、抽多少、超时怎么退'],
     ['mall', '元宝商城', '元宝 商城 充值 买 打折 限时特价', '元宝能买什么、哪几天打折、什么不摆出来'],
+    ['vip', 'VIP 与会员', 'vip 会员 充值 贡献 成就 特权 会员时间 月卡 天卡', 'VIP 等级怎么算、成就奖励领什么、会员有哪些特权'],
     ['org', '帮会', '帮会 帮派 建帮 帮主 结盟 帮会贡献', '建帮、帮会技能、帮会贡献与结盟'],
     ['swear', '结义', '结义 结拜 兄弟 义兄 义弟 散伙', '结拜条件、称呼与那三条实际影响'],
     ['marry', '婚配', '结婚 婚配 离婚 证婚人 夫妻 嫁娶', '证婚人、夫妻专属武功、出家限制'],
@@ -4772,7 +4813,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -5539,6 +5580,7 @@
       ['trade', '买卖', '商店、当铺、货币与存款'],
       ['sale', '寄售', '黑市托管、抽成、超时返还'],
       ['mall', '元宝商城', '六十四件标价、每月头三天八折'],
+      ['vip', 'VIP 与会员', '等级门槛、成就奖励、会员特权'],
       ['org', '帮会', '建帮、同盟、帮会任务'],
       ['swear', '结义', '结拜条件、称呼、散伙'],
       ['marry', '婚配', '证婚人、夫妻专属武功、出家限制'],
@@ -5761,13 +5803,13 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
     { label: '江湖', items: [['atlas', '全景图'], ['mount', '车马坐骑'], ['route', '路线规划'], ['place', '哪一带'], ['rooms', '地点'], ['check', '地图纠错'], ['gates', '进不去的地方']] },
-    { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['org', '帮会'], ['tree', '师承'], ['school', '师徒'], ['attr', '属性'], ['mall', '元宝商城'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
+    { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['org', '帮会'], ['tree', '师承'], ['school', '师徒'], ['attr', '属性'], ['mall', '元宝商城'], ['vip', 'VIP'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
     { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['cmp', '武功对比'], ['meridian', '经脉'], ['gear', '装备'], ['slot', '装备对比'], ['gem', '宝石'], ['make', '配药']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给'], ['sale', '黑市寄售'], ['trade', '买卖']] },
     { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['pk', '屠人赛'], ['shimen', '师门任务'], ['casino', '赌场'], ['escort', '护镖'], ['reborn', '转世'], ['roadmap', '成长路线'], ['today', '今天能做什么'], ['dead', '没接上的功能'], ['auto', '挂机'], ['penalty', '通缉悬赏'], ['fuben', '副本'], ['stats', '统计']] },
@@ -5859,6 +5901,7 @@
       case 'school': html = schoolPage(); break;
       case 'attr': html = attrPage(); break;
       case 'mall': html = mallPage(); break;
+      case 'vip': html = vipPage(); break;
       case 'pk': html = pkPage(); break;
       case 'shimen': html = shimenPage(); break;
       case 'casino': html = casinoPage(); break;

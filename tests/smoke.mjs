@@ -1368,6 +1368,25 @@ async function zjmudExtras(page, ctx) {
     check('zjmud: 百科数据自洽（商城、经脉、等级、实测、缺口）', bad.length === 0, bad.slice(0, 3).join('；'));
   }
 
+  // VIP：等级门槛、成就奖励、特权
+  {
+    const ctxV = await phone(), pgv = await ctxV.newPage();
+    const vErr = [];
+    pgv.on('pageerror', (e) => vErr.push(e.message));
+    await pgv.goto(BASE + 'wiki/?g=zjmud#/vip', { waitUntil: 'domcontentloaded' });
+    const vOk = await until(pgv, () => document.querySelectorAll('main table.verify tbody tr').length >= 20, 12000);
+    const vTxt = await pgv.evaluate(() => document.querySelector('main')?.innerText || '');
+    const vRows = await pgv.evaluate(() => document.querySelectorAll('main table.verify tbody tr').length);
+    check('zjmud: wiki VIP 页写清等级门槛、成就奖励与特权',
+      vOk && vRows >= 20 && /贡献/.test(vTxt) && /50,000/.test(vTxt) && /无极仙丹6颗/.test(vTxt) &&
+      /未开放/.test(vTxt) && /会员时间/.test(vTxt) && /1,000,000/.test(vTxt) && !vErr.length, 'rows=' + vRows);
+    await pgv.goto(BASE + 'wiki/?g=zjmud#/mall', { waitUntil: 'domcontentloaded' });
+    await until(pgv, () => /元宝商城/.test(document.querySelector('main')?.textContent || ''), 12000);
+    const mallTxt = await pgv.evaluate(() => document.querySelector('main')?.innerText || '');
+    check('zjmud: wiki 元宝商城页能跳到 VIP 页', /VIP 与会员/.test(mallTxt), '');
+    await ctxV.close();
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);

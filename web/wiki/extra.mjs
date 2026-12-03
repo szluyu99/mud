@@ -2038,3 +2038,84 @@ export function rebornTable(mudlibDir) {
     files: { room: 'd/huashan/shandian.c', quest: 'adm/daemons/questd.c', login: 'adm/daemons/logind.c' },
   };
 }
+
+// VIP：等级门槛、会员时间、成就奖励、特权。全部从源码读，不写死。
+export function vipTable(mudlibDir) {
+  const user = rd(path.join(mudlibDir, 'clone/user/user.c'));
+  const wiz = rd(path.join(mudlibDir, 'adm/npc/wizard.c'));
+  const payd = rd(path.join(mudlibDir, 'adm/daemons/payd.c'));
+  const plain = (s) => String(s || '').replace(/\b(HI?[A-Z]{2}|NOR|BLK|RED|GRN|YEL|BLU|MAG|CYN|WHT)\b/g, '').replace(/\s+/g, ' ').trim();
+
+  // 等级门槛：lvs = ({ 300, 1000, ... })；all = all_pay + sign_exp；all < lvs[i] 时 level = 1+i
+  const lvsM = /lvs\s*=\s*\(\(\s*\{([^}]*)\}\s*\)\s*\)/.exec(user) || /lvs\s*=\s*\(\{([^}]*)\}\)/.exec(user);
+  const lvs = lvsM ? (lvsM[1].match(/\d+/g) || []).map(Number) : [];
+  const levels = lvs.map((need, i) => ({
+    level: i + 1,
+    need: i === 0 ? 0 : lvs[i - 1],
+    next: need,
+    open: i < lvs.length - 1 || need < 999999999,
+  }));
+  // 会员时间：vipcard1 24 小时、avipcard 30 天、masterbox 259200 秒
+  const cards = [];
+  for (const f of ['clone/vip/vipcard1.c', 'clone/vip/avipcard.c', 'clone/shizhe/masterbox.c']) {
+    const src = rd(path.join(mudlibDir, f));
+    if (!src) continue;
+    const nm = /set_name\s*\(\s*(?:"([^"]*)"|([A-Z]+)\s*"([^"]*)"\s*[A-Z]*)\s*,/.exec(src);
+    let sec = 0;
+    const hv = /vip_time\s*=\s*(\d+)\s*\*\s*(\d+)\s*\*\s*(\d+)/.exec(src);
+    const hs = /vip_time\s*=\s*(\d+)\s*\*\s*(\d+)/.exec(src);
+    const add = /add\("zjvip\/times"\s*,\s*([^)]+)\)/.exec(src);
+    if (hv) sec = +hv[1] * +hv[2] * +hv[3];
+    else if (hs) sec = +hs[1] * +hs[2];
+    else if (add) {
+      const n = add[1].match(/\d+/g);
+      if (n) sec = n.reduce((a, b) => a * +b, 1);
+    }
+    cards.push({ id: '/' + f, name: plain(nm ? (nm[1] || nm[3] || '') : path.basename(f)), seconds: sec });
+  }
+
+  // 成就奖励：VIPn[奖励][达成条件][领取状态]
+  const gifts = [];
+  for (const m of wiz.matchAll(/str \+= "VIP(\d+)\[([^\]]*)\]([\s\S]{0,320}?)ZJSEP/g)) {
+    const tail = m[3];
+    const need = Number((tail.match(/需(\d+)贡献/) || [])[1] || 0);
+    gifts.push({
+      level: +m[1],
+      reward: plain(m[2]),
+      need,
+      needLevel: Number((tail.match(/level"\)\s*>\s*(\d+)/) || [])[1] || 0),
+      once: /vipgift\/vip\d/.test(tail),
+    });
+  }
+  // 未开放的档位（源码里被注释掉的 VIP7..VIP10）
+  const locked = [];
+  for (const m of wiz.matchAll(/\/\/\s*str \+= "VIP(\d+)\[未开放\]"/g)) locked.push(+m[1]);
+
+  // 特权：逐条从源码里取「VIP 判定 + 它改变了什么」
+  const priv = [];
+  const flySrc = rd(path.join(mudlibDir, 'cmds/usr/fly.c'));
+  const flyVip = /zjvip\/times"\)\s*>\s*1\)\s*call_out\("fly_fin",(\d+)/.exec(flySrc);
+  const flyNo = /else\s*call_out\("fly_fin",(\d+)/.exec(flySrc);
+  if (flyVip && flyNo) priv.push({ what: '飞行更快', vip: flyVip[1] + ' 秒落地', no: flyNo[1] + ' 秒落地', file: '/cmds/usr/fly.c' });
+  const repair = rd(path.join(mudlibDir, 'cmds/usr/repairv.c'));
+  if (/非会员不能随身修理装备/.test(repair)) priv.push({ what: '随身修理装备', vip: 'repairv <装备> 直接修', no: '提示「非会员不能随身修理装备」', file: '/cmds/usr/repairv.c' });
+  const look = rd(path.join(mudlibDir, 'cmds/std/look.c'));
+  if (/zjvip\/times"\)[\s\S]{0,120}修理/.test(look)) priv.push({ what: 'look 里多一个「修理」', vip: '装备没满耐久时显示修理动作', no: '不显示', file: '/cmds/std/look.c' });
+  const abandon = rd(path.join(mudlibDir, 'cmds/skill/abandon.c'));
+  if (/combat_exp"\)\s*>\s*(\d+)\s*&&\s*me->query\("zjvip\/times"\)\s*<\s*1/.test(abandon)) priv.push({ what: '忘掉实战经验', vip: '经验再高也能 abandon exp', no: '经验超过 ' + Number(abandon.match(/combat_exp"\)\s*>\s*(\d+)/)[1]).toLocaleString('en-US') + ' 就不给忘', file: '/cmds/skill/abandon.c' });
+  const hunger = rd(path.join(mudlibDir, 'kungfu/condition/hunger.c'));
+  if (/东方使者给你送来了面包和牛奶/.test(hunger)) priv.push({ what: '断水断粮有人送吃的', vip: 'food/water 直接回满', no: '照常掉血、掉状态', file: '/kungfu/condition/hunger.c' });
+  const score = rd(path.join(mudlibDir, 'cmds/usr/score.c'));
+  if (/会员时间/.test(score)) priv.push({ what: 'score 显示会员时间', vip: '显示剩余时间与贡献', no: '不显示', file: '/cmds/usr/score.c' });
+  if (/add\("zjvip\/all_pay"/.test(payd)) priv.push({ what: '充值算贡献', vip: '充值额累加进 all_pay，和签到一起决定等级', no: '—', file: '/adm/daemons/payd.c' });
+
+  return {
+    levels,
+    lvs,
+    cards,
+    gifts,
+    locked,
+    priv,
+    files: { user: '/clone/user/user.c', wizard: '/adm/npc/wizard.c', payd: '/adm/daemons/payd.c' },
+  };
+}
