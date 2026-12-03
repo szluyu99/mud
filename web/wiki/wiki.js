@@ -6820,6 +6820,17 @@ function changesPage() {
     [/^(feature|force|channels|emote|freequest|update|anews|schedule)/, '玩法与公告', '特色系统、频道、表情、自由任务、更新公告'],
     [/^(pay|vip|gift-char|pig_|moshou|protect|sites|system|pixie-jian|xiakedao|jinshe|tiandihui|tit)/, '系统与规矩', '充值、会员、保护、站点这些'],
   ];
+  function helpNotice(e) {
+    const text = e.x || '';
+    const dates = [...text.matchAll(/\b((?:19|20)\d{2})(?:[./-](?:0?[1-9]|1[0-2])[./-](?:0?[1-9]|[12]\d|3[01])\b|年(?:0?[1-9]|1[0-2])月(?:0?[1-9]|[12]\d|3[01])日)/g)];
+    const years = [...new Set(dates.map((m) => m[1]))].sort();
+    const dated = years.length ? ' <span data-help-years>原文日期中的年份：' + years.join('、') + '；不代表本次百科更新时间。</span>' : '';
+    let notice = '<p class="muted" data-help-origin>上游原文，保留原有文字和格式。原服服务、活动与说明可能和此站单机版不同；当前机制请核对<a href="#/rules">源码规则</a>与<a href="#/verify">实测记录</a>。' + dated + '</p>';
+    if (/充值|付款|支付|官方群|QQ群|群号/.test(text) || /^(pay|vip)(?:$|[-_/])/.test(e.k)) {
+      notice += '<p class="note" data-help-online-context>原文包含原服充值或社群说明。此站的浏览器单机版在本地运行，存档保存在本浏览器，不与原服账号同步。请勿将这些付款、入群或账号说明当成本地游玩的要求。游戏内数值请看<a href="#/mall">元宝商城机制</a>或<a href="#/vip">VIP 源码规则</a>。</p>';
+    }
+    return notice;
+  }
   function helpPage(k) {
     const H = D.help || [];
     if (!k) {
@@ -6832,7 +6843,7 @@ function changesPage() {
       }).join('');
       const rel = [['#/start', '第一天怎么走'], ['#/quest', '任务'], ['#/pfm', '绝招'], ['#/learn', '收徒'], ['#/events', '按时间来的事'], ['#/shops', '补给'], ['#/fuben', '副本'], ['#/place', '哪一带有什么'], ['#/gates', '进不去的地方'], ['#/story', '情节'], ['#/line', '人物剧情线'], ['#/net', '线索关系网'], ['#/mark', '记号']];
       const relBox = '<div class="muted">看完说明还想查具体的东西：' + rel.map(([h, t]) => '<a class="tag" href="' + h + '">' + t + '</a>').join(' ') + '</div>';
-      return relBox + '<h2>游戏里的帮助</h2><div class="muted">从游戏目录里原样搬过来的说明，共 ' + H.length + ' 篇。保持原来的换行和对齐，城市图、天下概貌就是游戏里 help 打出来的样子。</div>' +
+      return relBox + '<h2>游戏里的帮助</h2><div class="muted">从游戏目录里保留的上游原文，共 ' + H.length + ' 篇，保持原来的换行和对齐。原服的充值、账号、社群和活动说明可能不适用于浏览器单机版；当前机制请核对百科的源码专题与实测。</div>' +
         secs + (rest.length ? '<h3>其它</h3><div class="cards2">' + rest.map((e) => '<a class="isl" href="#/help/' + enc(e.k) + '"><b>' + esc(e.t) + '</b><span>' + esc(e.k) + '</span></a>').join('') + '</div>' : '');
     }
     const e = H.find((x) => x.k === k);
@@ -6847,7 +6858,7 @@ function changesPage() {
       if (rk && D.regions[rk]) jump = '<p><a class="btn" href="#/atlas/' + enc(rk) + '">在交互全景图上打开「' + esc(D.regions[rk].name) + '」→</a></p>';
     }
     const inText = helpSkills(e.x || '');
-    return '<h2>' + esc(e.t) + '</h2><div class="muted">help/' + esc(e.k) + '　游戏里输入「help ' + esc(e.k) + '」也是这篇</div>' + jump +
+    return '<h2>' + esc(e.t) + '</h2><div class="muted">help/' + esc(e.k) + '　游戏里输入「help ' + esc(e.k) + '」也是这篇</div>' + helpNotice(e) + jump +
       (inText.length ? '<div class="muted">这篇里提到的武功：' + inText.slice(0, 40).map(([nm, id]) => '<a class="tag" href="#/skill/' + enc(id) + '">' + esc(nm) + '</a>').join(' ') + (inText.length > 40 ? ' 等 ' + inText.length + ' 门' : '') + '</div>' : '') +
       '<pre class="helptext">' + esc(e.x) + '</pre>' +
       (near.length ? '<div class="muted">同类：' + near.map((x) => '<a class="tag" href="#/help/' + enc(x.k) + '">' + esc(x.t) + '</a>').join(' ') + '</div>' : '');
