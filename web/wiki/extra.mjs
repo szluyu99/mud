@@ -2838,3 +2838,69 @@ export function breakupTable(mudlibDir) {
     files: ['/cmds/skill/breakup.c', '/cmds/skill/animaout.c', '/clone/user/user.c', '/adm/daemons/race/human.c', '/kungfu/skill/force/heal.c', '/kungfu/skill/force/recover.c', '/kungfu/skill/force/regenerate.c', '/kungfu/skill/force/inspire.c', '/inherit/condition/poison.c', '/kungfu/skill/taixuan-gong/exert/powerup.c'],
   };
 }
+
+// ---------- 推演：实战体会 → 武学修养 ----------
+export function deriveTable(mudlibDir) {
+  const M = (f) => {
+    const fp = path.join(mudlibDir, f);
+    return fs.existsSync(fp) ? fs.readFileSync(fp, 'utf8') : '';
+  };
+  const num = (src, re, dflt) => {
+    const m = re.exec(src);
+    return m ? Number(m[1]) : dflt;
+  };
+  const dv = M('cmds/skill/derive.c');
+  const user = M('clone/user/user.c');
+  const logind = M('adm/daemons/logind.c');
+  const block = M('d/death/block.c');
+
+  // 体会上限分档：score → 可再吸收多少
+  const lim = /int query_experience_limit\(\)([\s\S]*?)return \(int\)query\("learned_experience"\)/.exec(user);
+  const limBody = lim ? lim[1] : '';
+  const tiers = [];
+  const t1 = /if \(p < (\d+)\)\s*\n\s*p = p \/ (\d+);/.exec(limBody);
+  if (t1) tiers.push({ below: Number(t1[1]), div: Number(t1[2]), add: 0 });
+  const t2 = /if \(p < (\d+)\)\s*\n\s*p = p \/ (\d+) \+ (\d+);/.exec(limBody);
+  if (t2) tiers.push({ below: Number(t2[1]), div: Number(t2[2]), add: Number(t2[3]) });
+  const t3 = /if \(p < (\d+)\)\s*\n\s*p = \(p - (\d+)\) \/ (\d+) \+ (\d+);/.exec(limBody);
+  if (t3) tiers.push({ below: Number(t3[1]), min: Number(t3[2]), div: Number(t3[3]), add: Number(t3[4]) });
+  const t4 = /else\s*\n\s*p = \(p - (\d+)\) \/ (\d+) \+ (\d+);/.exec(limBody);
+  if (t4) tiers.push({ below: 0, min: Number(t4[1]), div: Number(t4[2]), add: Number(t4[3]), last: true });
+
+  return {
+    cmd: 'derive',
+    usage: 'derive [<点数>] [<技能>]',
+    gates: {
+      combatExp: num(dv, /query\("combat_exp"\)\s*<\s*(\d+)\)/, 100000),
+      expMargin: num(dv, /query\("experience"\)\s*<\s*me->query\("learned_experience"\)\s*\+\s*(\d+)/, 100),
+      qiPct: num(dv, /query\("qi"\)\s*<\s*me->query\("max_qi"\)\s*\*\s*(\d+)\s*\/\s*10/, 7) * 10,
+      jingPct: num(dv, /query\("jing"\)\s*\*\s*100\s*\/\s*\(int\)me->query\("max_jing"\)\s*<\s*(\d+)/, 70),
+      pointMin: num(dv, /if \(point < (\d+)\)/, 100),
+    },
+    formula: {
+      costDiv: num(dv, /cost = me->query_skill\(skl_id, 1\) \/ (\d+) \+/, 2),
+      costBase: num(dv, /cost = me->query_skill\(skl_id, 1\) \/ \d+ \+ (\d+)/, 100),
+      improveBase: num(dv, /improve = cost \* \(1 \+ random\((\d+) \+/, 10),
+      improveDiv: num(dv, /improve = cost \* \(1 \+ random\(\d+ \+ me->query_skill\(skl_id, 1\) \/ (\d+)\)\)/, 8),
+      combatExp: num(dv, /add\("combat_exp", (\d+) \+ random/, 1),
+      combatExpRand: num(dv, /add\("combat_exp", \d+ \+ random\((\d+)\)\)/, 2),
+      potentialChance: /if \(random\(2\)\)/.test(dv) ? 2 : 1,
+      hatredDecay: /total_hatred/.test(dv),
+    },
+    skills: { default: 'martial-cognize', sword: 'sword-cognize' },
+    limit: {
+      tiers,
+      cap: num(user, /if \(p > (\d+)\)\s*\n\s*p = \d+;/, 8000),
+      zongshi: num(user, /if \(ultrap\(this_object\(\)\)\)\s*\n\s*p = (\d+);/, 10000),
+      base: (limBody.match(/\bp = query\("score"\);/) || [])[0] ? 'score' : 'score',
+    },
+    jail: {
+      beyond: num(logind, /query\("experience"\)-user->query\("learned_experience"\)\)>(\d+)/, 660000),
+      vipBelow: num(logind, /query\("zjvip\/all_pay"\)<(\d+)/, 31500),
+      room: '/d/death/block',
+      appeal: '/d/death/shenxun',
+      blocked: (/discmds",\(\{([^}]*)\}\)/.exec(block) || [, ''])[1].split(',').map((x) => x.replace(/"/g, '').trim()).filter(Boolean),
+    },
+    files: ['/cmds/skill/derive.c', '/clone/user/user.c', '/adm/daemons/logind.c', '/d/death/block.c', '/d/death/shenxun.c'],
+  };
+}

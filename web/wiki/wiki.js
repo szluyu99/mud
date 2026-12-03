@@ -475,6 +475,7 @@
       c('#/nature', '天时', '一天只有 4 分钟、十二套天气、正午为什么会生病') +
       c('#/gift', '节日礼包', '哪几天上线会白拿东西、春节在线抽 200 元宝') +
       c('#/steal', '偷窃', '只能偷 NPC、成功率 sp/(sp+dp)、失手会被当场抓住') +
+      c('#/derive', '推演', '实战体会怎么换成武学修养、攒太多为什么会进小黑屋') +
       c('#/breakup', '任督二脉', '两段闭关烧潜能换永久属性：精神翻倍、内力 +30%') +
       c('#/heal', '恢复', '每秒回多少、断水断粮会怎样') +
       c('#/attr', '属性', '面板上的臂力悟性怎么被武功垫高') +
@@ -3357,6 +3358,81 @@ function changesPage() {
     return h;
   }
 
+  function derivePage() {
+    const V = D.derive;
+    if (!V) return notFound();
+    const n = (x) => Number(x).toLocaleString('en-US');
+    const f = V.formula, g = V.gates, L = V.limit;
+    const cost = (lvl) => Math.floor(lvl / f.costDiv) + f.costBase;
+    const avgImp = (lvl) => Math.round(cost(lvl) * (1 + (f.improveBase + Math.floor(lvl / f.improveDiv) - 1) / 2));
+    const limAt = (score) => {
+      for (const t of L.tiers) {
+        if (t.last) return Math.floor((score - t.min) / t.div) + t.add;
+        if (!t.below || score < t.below) {
+          if (t.min !== undefined) return Math.floor((score - t.min) / t.div) + t.add;
+          return Math.floor(score / t.div) + t.add;
+        }
+      }
+      return 0;
+    };
+    let h = '<h2>推演：把实战体会换成武学修养</h2>' +
+      '<p class="muted">打怪、做任务攒下来的是<b>实战体会</b>，它自己不会变成武功。要把体会变成<b>武学修养</b>（所有武学的基础加成），得手动推演。而且体会攒太多不下会出事——这一页把规则和小黑屋讲清楚。</p>';
+
+    h += section('三个数，别搞混', '<table class="verify"><tbody>' +
+      '<tr><td class="n">实战体会 <code>experience</code></td><td>打怪、任务、吃书攒到的总量。<code>score</code> 里的「实战体会」就是它</td></tr>' +
+      '<tr><td class="n">已吸收 <code>learned_experience</code></td><td>已经被推演消耗掉的部分</td></tr>' +
+      '<tr><td class="n">还能再攒多少</td><td><b>上限 = 已吸收 + ' + n(L.cap) + ' 以内的一档</b>。也就是说<b>吸收得越多，能再攒的上限越高</b>；一直不吸收，很快撞天花板</td></tr>' +
+      '</tbody></table>' +
+      '<p class="muted">撞到上限之后打怪不再涨体会（会直接浪费），所以「攒着不下」是纯亏。</p>');
+
+    h += section('可再攒的上限按「江湖阅历」分档', '<p>源码里的分档变量 <code>score</code>（<code>query("score")</code>，江湖阅历），上限封在 <b>' + n(L.cap) + '</b>，宗师封在 <b>' + n(L.zongshi) + '</b>：</p>' +
+      '<div class="tw"><table class="verify"><thead><tr><th class="n">阅历</th><th class="n">可以再攒多少体会</th><th>例子</th></tr></thead><tbody>' +
+      (() => {
+        const rows = [];
+        const pts = [0, 99, 100, 299, 300, 1099, 1100, 5000, 12000];
+        for (const p of pts) rows.push('<tr><td class="n">' + n(p) + '</td><td class="n">' + n(limAt(p)) + '</td><td class="muted">' + (p === 1100 ? '过了这一档就一路涨' : '') + '</td></tr>');
+        return rows.join('');
+      })() +
+      '</tbody></table></div>' +
+      '<p class="muted">分档公式：阅历 ' + (L.tiers[0] ? '&lt; ' + L.tiers[0].below + ' 时 ÷ ' + L.tiers[0].div : '') +
+      (L.tiers[1] ? '；&lt; ' + L.tiers[1].below + ' 时 ÷ ' + L.tiers[1].div + ' + ' + L.tiers[1].add : '') +
+      (L.tiers[2] ? '；&lt; ' + L.tiers[2].below + ' 时 (阅历 − ' + L.tiers[2].min + ') ÷ ' + L.tiers[2].div + ' + ' + L.tiers[2].add : '') +
+      '；再往上每 ' + (L.tiers[3] ? L.tiers[3].div : 16) + ' 点阅历 +1。</p>');
+
+    h += section('推演的门槛', '<div class="tw"><table class="verify"><thead><tr><th>条件</th><th>门槛</th></tr></thead><tbody>' +
+      '<tr><td>实战经验</td><td>≥ ' + n(g.combatExp) + '</td></tr>' +
+      '<tr><td>待吸收的体会</td><td>≥ ' + n(g.expMargin) + '（体会 − 已吸收）</td></tr>' +
+      '<tr><td>气血</td><td>≥ 上限的 ' + g.qiPct + '%</td></tr>' +
+      '<tr><td>精神</td><td>≥ 上限的 ' + g.jingPct + '%</td></tr>' +
+      '<tr><td>不能</td><td>忙乱中、战斗中、正在拱猪时</td></tr>' +
+      '<tr><td>指定点数时</td><td>点数 ≥ ' + g.pointMin + '，且不能超过你实际攒的体会</td></tr>' +
+      '</tbody></table></div>' +
+      '<p class="muted">用法：<code>' + esc(V.usage) + '</code>。不给点数就一直吸收到体会用光；不给技能就默认练 <code>' + V.skills.default + '</code>（武学修养）。</p>');
+
+    h += section('每次吸收：花多少、换多少', '<p>每循环消耗 <code>cost = 等级 ÷ ' + f.costDiv + ' + ' + f.costBase + '</code> 点体会，换来 <code>cost × (1 + random(' + f.improveBase + ' + 等级 ÷ ' + f.improveDiv + '))</code> 点武学修养熟练度。</p>' +
+      '<div class="tw"><table class="verify"><thead><tr><th class="n">当前武学修养</th><th class="n">每次消耗体会</th><th class="n">平均换到熟练度</th><th class="n">每点体会换到</th></tr></thead><tbody>' +
+      [0, 50, 100, 200, 400].map((l) => '<tr><td class="n">' + l + '</td><td class="n">' + cost(l) + '</td><td class="n">' + n(avgImp(l)) + '</td><td class="n">' + (avgImp(l) / cost(l)).toFixed(2) + '</td></tr>').join('') +
+      '</tbody></table></div>' +
+      '<p class="muted">等级越高，同样一点体会换到的熟练度越多（但每次也要花更多体会）。另外每循环还会顺手送 <b>' + f.combatExp + '~' + (f.combatExp + f.combatExpRand - 1) + '</b> 点实战经验，以及 <b>1/' + f.potentialChance + '</b> 概率 +1 潜能（这 1 点<b>不受潜能上限</b>限制）。</p>');
+
+    h += section('两个可练的技能', '<table class="verify"><tbody>' +
+      '<tr><td class="n">武学修养 <code>' + V.skills.default + '</code></td><td>默认。练功时给所有武功加原始点数（见 <a href="#/exp">武功升级</a>），每 5 级多给 1%</td></tr>' +
+      '<tr><td class="n">剑道修养 <code>' + V.skills.sword + '</code></td><td>手里<b>拿着剑</b>、并且明确指定练 <code>' + V.skills.sword + '</code> 时才会练它，否则一律算武学修养</td></tr>' +
+      '</tbody></table></div>' +
+      '<p class="muted">推到一半打 <code>halt</code> 会停下并清掉状态，已经吸收的部分不会退。</p>');
+
+    h += section('体会攒太多会进小黑屋', '<p>这是最容易被忽略的一条：<b>身上待吸收的体会超过 ' + n(V.jail.beyond) + '，并且 VIP 贡献低于 ' + n(V.jail.vipBelow) + '</b>，下次登录会被直接扔进「小黑屋」（<code>' + esc(V.jail.room) + '</code>）。</p>' +
+      '<ul class="plainlist">' +
+      '<li>小黑屋里这些命令全被禁用：' + V.jail.blocked.slice(0, 12).map((x) => '<code>' + esc(x) + '</code>').join('、') + ' 等 ' + V.jail.blocked.length + ' 条，包括 <b><code>derive</code> 自己</b>。</li>' +
+      '<li>只能向南走到申述室（<code>' + esc(V.jail.appeal) + '</code>）找东方明申诉。</li>' +
+      '</ul>' +
+      '<p class="muted">换句话说：<b>攒到 66 万体会不吸收就会被打入冷宫</b>，而这时候连推演都不让你用。规律很简单——攒到七八成就去推演一次。</p>');
+
+    h += section('和别的页面怎么连起来', '<p>练功拿潜能 → <a href="#/exp">武功升级</a> 把潜能变等级 → 这一页把战斗攒的体会变武学修养（再反过来加快练功）→ <a href="#/breakup">任督二脉</a> 把潜能赌成永久属性。</p>' +
+      '<p class="muted">出处：' + V.files.map((x) => '<code>' + esc(x) + '</code>').join('、') + '。</p>');
+    return h;
+  }
+
   function breakupPage() {
     const B = D.breakup;
     if (!B) return notFound();
@@ -5580,7 +5656,7 @@ function changesPage() {
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings', 'exp', 'nature', 'gift', 'steal', 'breakup' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings', 'exp', 'nature', 'gift', 'steal', 'breakup', 'derive' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -6572,8 +6648,8 @@ function changesPage() {
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, league: 1, deep: 1, fame: 1, news: 1, chat: 1, settings: 1, exp: 1, nature: 1, gift: 1, steal: 1, breakup: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', league: '结义同盟', deep: '练功之外', fame: '门派声望', news: '新闻', chat: '聊天', settings: '设置', exp: '武功升级', nature: '天时', gift: '节日礼包', steal: '偷窃', breakup: '任督二脉', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, league: 1, deep: 1, fame: 1, news: 1, chat: 1, settings: 1, exp: 1, nature: 1, gift: 1, steal: 1, breakup: 1, derive: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', league: '结义同盟', deep: '练功之外', fame: '门派声望', news: '新闻', chat: '聊天', settings: '设置', exp: '武功升级', nature: '天时', gift: '节日礼包', steal: '偷窃', breakup: '任督二脉', derive: '推演', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['chat', '聊天'], ['settings', '设置'], ['ask', '向导'], ['plan', '规划'], ['me', '角色']] },
@@ -6677,6 +6753,7 @@ function changesPage() {
       case 'news': html = newsPage(); break;
       case 'exp': html = expPage(); break;
       case 'breakup': html = breakupPage(); break;
+      case 'derive': html = derivePage(); break;
       case 'nature': html = naturePage(); break;
       case 'gift': html = giftPage(); break;
       case 'chat': html = chatPage(); break;

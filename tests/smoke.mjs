@@ -1406,6 +1406,24 @@ async function zjmudExtras(page, ctx) {
     await ctxSr.close();
   }
 
+  // 推演：实战体会换武学修养
+  {
+    const ctxDv = await phone(), pgd = await ctxDv.newPage();
+    const dvErr = [];
+    pgd.on('pageerror', (e) => dvErr.push(e.message));
+    await pgd.goto(BASE + 'wiki/?g=zjmud#/derive', { waitUntil: 'domcontentloaded' });
+    const dvOk = await until(pgd, () => document.querySelectorAll('main table.verify tbody tr').length >= 12, 12000);
+    const dvTxt = await pgd.evaluate(() => document.querySelector('main')?.innerText || '');
+    const dvRows = await pgd.evaluate(() => document.querySelectorAll('main table.verify tbody tr').length);
+    check('zjmud: wiki 推演页写清体会上限、门槛与换算',
+      dvOk && dvRows >= 12 && /learned_experience/.test(dvTxt) && /100,000/.test(dvTxt) &&
+      /等级 ÷ 2 \+ 100/.test(dvTxt) && /martial-cognize/.test(dvTxt) && /sword-cognize/.test(dvTxt) && !dvErr.length,
+      'rows=' + dvRows);
+    check('zjmud: wiki 推演页说明体会攒太多会进小黑屋',
+      /660,000/.test(dvTxt) && /31,500/.test(dvTxt) && /小黑屋/.test(dvTxt) && /d\/death\/shenxun/.test(dvTxt), '');
+    await ctxDv.close();
+  }
+
   // 任督二脉：两段闭关
   {
     const ctxBu = await phone(), pgb = await ctxBu.newPage();
