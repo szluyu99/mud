@@ -1314,6 +1314,28 @@ async function zjmudExtras(page, ctx) {
     await ctxK.close();
   }
 
+  // 数据自洽：不连浏览器，只看打包出来的数据有没有互相打架（防止解析器悄悄跑歪）
+  {
+    const P = JSON.parse(await import('node:fs/promises').then((f) => f.readFile('site/wiki/zjmud.json', 'utf8')));
+    const bad = [];
+    if (P.mall && P.mall.listed + P.mall.hidden !== P.mall.items.length) bad.push('商城 listed+hidden≠总数');
+    if (P.mer && P.mer.total !== P.mer.mais.reduce((a, m) => a + m.count, 0)) bad.push('经脉穴数合计不等于 total');
+    for (const m of (P.mer ? P.mer.mais : [])) {
+      const left = m.points.length - m.steps.length;
+      if (left > 1 && m.cum.length !== m.points.length) bad.push(m.name + ' 累计点数和穴数不一致');
+      if (m.sum !== m.total + m.full) bad.push(m.name + ' sum≠total+full');
+    }
+    for (let i = 1; i < (P.level ? P.level.bands.length : 0); i++) {
+      if (P.level.bands[i].from !== P.level.bands[i - 1].to + 1) bad.push('等级分段没接上：' + i);
+      if (!(P.level.bands[i].needFrom > P.level.bands[i - 1].needFrom)) bad.push('等级门槛没有单调递增');
+    }
+    if (P.verify && P.verify.pass > P.verify.items.length) bad.push('实测通过数大于总数');
+    if (P.gap && (P.gap.items.list.length > Object.keys(P.items).length || P.gap.skills.list.length > Object.keys(P.skills).length)) bad.push('缺口数大于总数');
+    if (P.jj && P.jj.arenas.length < 15) bad.push('竞技场少于 15 套');
+    if (P.pk && P.pk.tiers.length < 2) bad.push('屠人赛场次少于 2');
+    check('zjmud: 百科数据自洽（商城、经脉、等级、实测、缺口）', bad.length === 0, bad.slice(0, 3).join('；'));
+  }
+
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
   await p2.evaluate(() => { location.hash = '#/search/' + encodeURIComponent('伤害>=150 剑'); });
   const predOk = await until(p2, () => /\d+ 条/.test(document.querySelector('main')?.innerText || ''), 9000);
