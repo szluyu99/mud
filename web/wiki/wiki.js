@@ -5940,6 +5940,22 @@ function changesPage() {
       .then((d) => { D.helpIdx = d || {}; }).catch((e) => { helpLoading = null; throw e; });
     return helpLoading;
   }
+  let helpTextLoading = null;
+  function ensureHelpText() {
+    // Older full metadata already has the bodies, so no new file is required.
+    if (!D.helpTextPending) return Promise.resolve();
+    if (!helpTextLoading) helpTextLoading = fetch(enc(game) + '.help-text.json').then((r) => {
+      if (!r.ok) throw new Error('help-text HTTP ' + r.status);
+      return r.json();
+    }).then((d) => {
+      if (!d || !Array.isArray(d.help) || d.help.some((h) => !h || typeof h.k !== 'string' || typeof h.t !== 'string' || typeof h.x !== 'string')) throw new Error('帮助正文数据格式不正确');
+      const keys = new Set(d.help.map((h) => h.k));
+      if (!(D.help || []).every((h) => keys.has(h.k))) throw new Error('帮助正文不完整');
+      D.help = d.help;
+      D.helpTextPending = false;
+    }).catch((e) => { helpTextLoading = null; throw e; });
+    return helpTextLoading;
+  }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
   const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings', 'exp', 'nature', 'gift', 'steal', 'breakup', 'derive', 'beg', 'poison', 'combine' ];
 
@@ -6987,6 +7003,10 @@ function changesPage() {
     }
     if (kind === 'make' || kind === 'help') {
       try { await ensureHelp(); } catch (e) { loadFailed('帮助数据', e); return; }
+      if (revision !== routeRevision) return;
+    }
+    if (kind === 'item' || (kind === 'help' && key)) {
+      try { await ensureHelpText(); } catch (e) { loadFailed('帮助正文', e); return; }
       if (revision !== routeRevision) return;
     }
     let html;

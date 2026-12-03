@@ -9,6 +9,7 @@ import { wikiLoadingChecks } from './wiki-loading.mjs';
 import { wikiComparisonChecks } from './wiki-comparison.mjs';
 import { poisonDataChecks } from './wiki-poison.mjs';
 import { wikiGapChecks } from './wiki-gap.mjs';
+import { wikiHelpChecks } from './wiki-help.mjs';
 
 const site = path.resolve(process.argv[2] || 'site');
 const only = process.argv.slice(3);
@@ -116,6 +117,7 @@ if (GAMES.includes('zjmud')) {
   await wikiComparisonChecks(browser, BASE, check);
   poisonDataChecks(check);
   await wikiGapChecks(browser, BASE, check);
+  await wikiHelpChecks(browser, BASE, check);
 }
 
 // ---------- zjmud only: wiki overlay, wiki map, routes from the wiki ----------

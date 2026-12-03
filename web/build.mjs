@@ -267,6 +267,11 @@ for (const g of GAMES) {
     const catalog = { skills: data.skills, npcs: data.npcs, items: data.items };
     const meta = Object.fromEntries(Object.entries(data).filter(([k]) => !['skills', 'npcs', 'items', 'rooms', 'title', 'made'].includes(k)));
     meta.diff = diff;
+    // Keep the help directory on the initial page, not every article's body.
+    // The short body is a readable fallback for a cached older wiki.js.
+    meta.help = (data.help || []).map(({ k, t }) => ({ k, t, x: '帮助正文按需载入。请刷新百科后重新打开此篇，查看完整原文。' }));
+    meta.helpTextPending = true;
+    fs.writeFileSync(path.join(wdir, g.id + '.help-text.json'), JSON.stringify({ help: data.help || [] }));
     const counts = Object.fromEntries(Object.entries(data).filter(([, v]) => v && typeof v === 'object' && !Array.isArray(v)).map(([k, v]) => [k, Object.keys(v).length]));
     // 首屏先只拿名字（几百 KB），点进具体条目时再拉对应的一份详情（名字相同，后到的覆盖上去）。
     const parts = {};
