@@ -1564,7 +1564,7 @@
     '物品来源': '按页面写的来源去找，看东西到底在不在这儿'
   };
 
-  function verifyPage(filter) {
+  function verifyPage(filter, kindF) {
     const V = D.verify;
     if (!V) return '<h2>实测记录</h2><p class="muted">这版数据还没有实测记录。</p>';
     const pass = V.items.filter((x) => x.status === 'pass').length;
@@ -1572,8 +1572,8 @@
     for (const x of V.items) (groups[x.kind] = groups[x.kind] || []).push(x);
     const order = ['房间', '人物', '问话', '门派入门', '飞行', '路线', '路线门槛', '拜师条件', '物品来源'];
     const kinds = order.filter((k) => groups[k]).concat(Object.keys(groups).filter((k) => order.indexOf(k) < 0));
-    const rows = V.items.filter((x) => !filter || x.status === filter);
-    const skipped = V.skipped || [];
+    const rows = V.items.filter((x) => (!filter || x.status === filter) && (!kindF || x.kind === kindF));
+    const skipped = (V.skipped || []).filter((x) => !kindF || x.kind === kindF);
     return '<h2>实测记录</h2><div class="muted">' + esc(V.method) + '</div>' +
       '<div class="stats">' +
       '<a href="#/verify?f=pass"><b>' + pass + '</b><span>实测通过</span></a>' +
@@ -1582,7 +1582,9 @@
       '<b class="plain">' + skipped.length + '</b><span class="plain">没跑起来</span>' +
       '<b class="plain">' + ((V.diffs || []).length) + '</b><span class="plain">与资料不一致</span>' +
       '</div>' +
-      '<div class="muted">按类别：' + kinds.map((k) => esc(k) + ' ' + groups[k].filter((x) => x.status === 'pass').length + '/' + groups[k].length).join(' · ') + '</div>' +
+      '<div class="chips">' + kinds.map((k) => '<a class="tag' + (k === kindF ? ' on' : '') + '" href="#/verify?k=' + enc(k) + (filter ? '&f=' + enc(filter) : '') + '">' +
+        esc(k) + ' ' + groups[k].filter((x) => x.status === 'pass').length + '/' + groups[k].length + '</a>').join(' ') +
+        (kindF ? ' <a class="tag" href="#/verify' + (filter ? '?f=' + enc(filter) : '') + '">看全部</a>' : '') + '</div>' +
       section('这些类别在核什么', '<table class="verify"><thead><tr><th>类别</th><th>核的是什么</th><th>通过 / 总</th></tr></thead><tbody>' + kinds.map((k) => '<tr><td><b>' + esc(k) + '</b></td><td>' + esc(VERIFY_WHY[k] || '按页面写的去核对') + '</td><td class="n">' + groups[k].filter((x) => x.status === 'pass').length + ' / ' + groups[k].length + '</td></tr>').join('') + '</tbody></table>') +
       ((V.diffs || []).length ? section('与资料不一致（实测到的和百科写的不一样，值得改）', '<table class="verify"><thead><tr><th>类别</th><th>目标</th><th>资料里写的</th><th>实际看到</th></tr></thead><tbody>' +
         V.diffs.map((d) => '<tr><td>' + esc(d.kind) + '</td><td><b>' + esc(d.target) + '</b></td><td>' + esc(d.wiki) + '</td><td>' + esc(d.real) + '</td></tr>').join('') + '</tbody></table>') : '') +
@@ -3790,7 +3792,8 @@
       section('门派武功（师父会的特殊武功）', Object.keys(sks).length ? '<div class="tags">' + Object.keys(sks).sort((a, b) => sks[b] - sks[a]).map((s) => skLink(s).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
       section('人物（按辈分）', rows(ns.map(([f, n]) => row('#/npc/' + enc(f), n.name, '第 ' + n.fam.g + ' 代' + (n.teach ? ' · 收徒' : ''), n.at[0] ? roomLabel(n.at[0]) : n.fam.t)))) +
       cmpLink +
-      section('入门', '<div class="muted">点师父那一行进去，能看到拜师条件、「差的条件怎么补」和「去拜师」。</div>' +
+      section('入门', '<div class="muted">点师父那一行进去，能看到拜师条件、「差的条件怎么补」和「去拜师」。' +
+        '下面这些门槛是不是真的拦人，看 <a href="#/verify?k=' + enc('门派入门') + '">实测记录里的「门派入门」</a>：让新号走到师父屋里敲 <code>apprentice</code>，师父回话就是活证据。</div>' +
         rows(teachList.map(([f, n]) => row('#/npc/' + enc(f), n.name, n.at[0] ? roomLabel(n.at[0]) : '', (n.sk ? '教 ' + Object.keys(n.sk).length + ' 门' : ''))))) +
       '<p><a class="backlink" href="#/fams">← 回门派一览（含各门派横向对比）</a></p>';
   }
@@ -5787,7 +5790,7 @@
       case 'slot': html = slotPage(key); break;
       case 'power': html = powerPage(prm.get('b')); break;
       case 'rules': html = rulesPage(); break;
-      case 'verify': html = verifyPage(prm.get('f') || ''); break;
+      case 'verify': html = verifyPage(prm.get('f') || '', prm.get('k') || ''); break;
       case 'ask': html = askDecisionPage(key); break;
       case 'plan': html = planPage(key); break;
       case 'combo': html = comboPage(); break;

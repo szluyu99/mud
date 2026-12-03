@@ -463,7 +463,7 @@ async function zjmudExtras(page, ctx) {
     (await p2.evaluate(() => document.querySelectorAll('main table.verify tbody tr').length)) >= 8, vrTxt.replace(/\s+/g, ' ').slice(0, 160));
   // 自动回归的记录要真的把「哪类跑了几条、哪条没跑起来」写出来，而不是只堆一张大表
   check('zjmud: wiki 实测 page reports per-kind pass rate and skipped runs',
-    /按类别：/.test(vrTxt) && /没跑起来/.test(vrTxt) && /\d+\/\d+/.test(vrTxt), vrTxt.replace(/\s+/g, ' ').slice(0, 160));
+    /门派入门/.test(vrTxt) && /没跑起来/.test(vrTxt) && /\d+\/\d+/.test(vrTxt), vrTxt.replace(/\s+/g, ' ').slice(0, 160));
 
   // D1：任务向导聚合问话、前提和下一步
   await p2.evaluate(() => { location.hash = '#/ask/剑'; });
@@ -1291,6 +1291,24 @@ async function zjmudExtras(page, ctx) {
       aOk && aRows >= 55 && aLinks.includes('#/fight') && aLinks.includes('#/today') && aLinks.includes('#/gap') && /共 \d+ 条路由/.test(aTxt) && !aErr.length,
       'rows=' + aRows + (aErr[0] ? ' ' + aErr[0] : ''));
     await ctxA.close();
+  }
+
+  // 实测按类别筛
+  {
+    const ctxK = await phone(), pgk = await ctxK.newPage();
+    const kErr = [];
+    pgk.on('pageerror', (e) => kErr.push(e.message));
+    await pgk.goto(BASE + 'wiki/?g=zjmud#/verify?k=' + encodeURIComponent('门派入门'), { waitUntil: 'domcontentloaded' });
+    const kOk = await until(pgk, () => /实测记录/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const kN = await pgk.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    const kTxt = await pgk.evaluate(() => document.querySelector('main')?.innerText || '');
+    check('zjmud: wiki 实测页能只看某一类（门派入门）',
+      kOk && kN >= 10 && kN <= 40 && /门派入门/.test(kTxt) && /看全部/.test(kTxt) && /apprentice/.test(kTxt) && !kErr.length,
+      'rows=' + kN + (kErr[0] ? ' ' + kErr[0] : ''));
+    await pgk.goto(BASE + 'wiki/?g=zjmud#/fam/' + encodeURIComponent('华山派'), { waitUntil: 'domcontentloaded' });
+    const fOk = await until(pgk, () => /实测记录/.test(document.querySelector('main')?.textContent || ''), 12000);
+    check('zjmud: wiki 门派页链到入门实测', fOk && /%E9%97%A8%E6%B4%BE%E5%85%A5%E9%97%A8/.test(await pgk.evaluate(() => document.querySelector('main').innerHTML)));
+    await ctxK.close();
   }
 
   // 阶段3：数值谓词、拼音首字母、组合筛、记号链
