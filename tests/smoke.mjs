@@ -1368,6 +1368,28 @@ async function zjmudExtras(page, ctx) {
     check('zjmud: 百科数据自洽（商城、经脉、等级、实测、缺口）', bad.length === 0, bad.slice(0, 3).join('；'));
   }
 
+  // 武功升级（熟练度/经验门槛/死亡掉级）
+  {
+    const ctxE = await phone(), pge = await ctxE.newPage();
+    const eErr = [];
+    pge.on('pageerror', (e) => eErr.push(e.message));
+    await pge.goto(BASE + 'wiki/?g=zjmud#/exp', { waitUntil: 'domcontentloaded' });
+    const eOk = await until(pge, () => document.querySelectorAll('main table.verify tbody tr').length >= 12, 12000);
+    const eTxt = await pge.evaluate(() => document.querySelector('main')?.innerText || '');
+    const eRows = await pge.evaluate(() => document.querySelectorAll('main table.verify tbody tr').length);
+    check('zjmud: wiki 武功升级页写清熟练度、经验门槛与换算',
+      eOk && eRows >= 12 && /10,201/.test(eTxt) && /251,001/.test(eTxt) && /2,700,000/.test(eTxt) &&
+      /等级³ ÷ 10/.test(eTxt) && /认知类每 5 级多给 1%/.test(eTxt) && !eErr.length, 'rows=' + eRows);
+    check('zjmud: wiki 武功升级页说明死亡掉级与 abandon 规则',
+      /337,500/.test(eTxt) && /掉一级/.test(eTxt) && /砍到 100 级/.test(eTxt) && /skill_death_penalty/.test(eTxt), '');
+    const ctxTr = await phone(), pgtr = await ctxTr.newPage();
+    await pgtr.goto(BASE + 'wiki/?g=zjmud#/train', { waitUntil: 'domcontentloaded' });
+    const trOk = await until(pgtr, () => /武功升级/.test(document.querySelector('main')?.innerText || ''), 12000);
+    check('zjmud: 修炼页链到武功升级页', trOk, '');
+    await ctxTr.close();
+    await ctxE.close();
+  }
+
   // 设置与别名
   {
     const ctxS2 = await phone(), pgs2 = await ctxS2.newPage();

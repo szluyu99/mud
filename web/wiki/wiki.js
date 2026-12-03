@@ -434,6 +434,7 @@
       c('#/fame', '门派声望', '门派榜、门派仇人，以及声望到底有没有用') +
       c('#/news', '新闻', '读新闻、发新闻、未读怎么算，顺带看机器状态') +
       c('#/settings', '设置', '43 个 set 开关、alias、nick，以及哪些设了没人读') +
+      c('#/exp', '武功升级', '每级要多少熟练度、多少经验才让涨、死一次掉几级') +
       c('#/heal', '恢复', '每秒回多少、断水断粮会怎样') +
       c('#/attr', '属性', '面板上的臂力悟性怎么被武功垫高') +
       c('#/school', '师徒', '怎么拜师、判师和被逐出门的代价') +
@@ -3135,6 +3136,48 @@
     return h;
   }
 
+  function expPage() {
+    const E = D.exp;
+    if (!E) return notFound();
+    const n = (x) => Number(x).toLocaleString('en-US');
+    const lv = [10, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500];
+    const need = (l) => (l + 1) * (l + 1);
+    const gate = (l) => Math.ceil(Math.pow(l, 3) / E.gateDiv);
+    const per = (l, a) => 1 + Math.floor(a * E.gainDiv / (l + E.gainDiv));
+    let h = '<h2>武功等级怎么涨</h2>' +
+      '<p class="muted">「练了半天不涨」几乎都是这一页的三条规则在管：每级要多少熟练度、多少经验才允许涨、每次练功折多少熟练度。</p>';
+
+    h += section('三条规则', '<table class="verify"><tbody>' +
+      '<tr><td class="n">每级要多少</td><td>升到下一级需要 <code>(当前等级 + 1)²</code> 熟练度。1→2 级只要 4 点，100→101 级要 <b>10,201</b> 点，500→501 级要 <b>251,001</b> 点</td></tr>' +
+      '<tr><td class="n">经验门槛</td><td>实战经验必须 <b>≥ 等级³ ÷ ' + E.gateDiv + '</b> 才允许涨。100 级要 100,000 经验，200 级要 800,000，300 级要 2,700,000——<b>这是「卡级」最常见的原因</b>，练功动作照样能做，但熟练度不会变成等级</td></tr>' +
+      '<tr><td class="n">每次折多少</td><td>练功给的原始点数 <code>a</code> 会先折算：<code>1 + a × ' + E.gainDiv + ' ÷ (等级 + ' + E.gainDiv + ')</code>。等级越高折得越狠：10 级时 a=10 能折 <b>' + per(10, 10) + '</b> 点，200 级时只有 <b>' + per(200, 10) + '</b> 点</td></tr>' +
+      '</tbody></table>' +
+      '<p class="muted">三条叠起来的效果：前期几十点熟练度升一级，后期要几十万点，而且每点还要先打一次折。</p>');
+
+    h += section('等级对照表', '<div class="tw"><table class="verify"><thead><tr><th class="n">等级</th><th class="n">升下一级要的熟练度</th><th class="n">实战经验门槛</th><th class="n">每次 +10 原始点折成</th><th class="n">折成后要练几次</th></tr></thead><tbody>' +
+      lv.map((l) => '<tr><td class="n">' + l + '</td><td class="n">' + n(need(l)) + '</td><td class="n">' + n(gate(l)) + '</td><td class="n">' + per(l, 10) + '</td><td class="n">' + n(Math.ceil(need(l) / per(l, 10))) + '</td></tr>').join('') +
+      '</tbody></table></div>' +
+      '<p class="muted">最后一列按「每次练功原始 +10 点」算，实际练功一次给多少见 <a href="#/train">修炼</a>；同样一次练功，等级越低越划算。</p>');
+
+    h += section('三类「认知类」技能会给额外加成', '<p>如果你学过这几门，练功时原始点数会先加成：<code>a += a × 认知等级 ÷ ' + E.cognizeDiv + '</code>。' +
+      '也就是认知类每 5 级多给 1%。</p>' +
+      '<table class="verify"><tbody>' + E.cognize.map(([k, t]) => '<tr><td class="n">' + esc(t) + '</td><td><code>' + esc(k) + '</code> 加成所有' + esc(t) + '类技能（它自己不加自己）</td></tr>').join('') + '</tbody></table>');
+
+    h += section('死一次会掉级', '<p><b>经验不到 ' + n(E.deathMinExp) + ' 的保护期不掉</b>；超过之后每次死亡：</p>' +
+      '<ul class="plainlist">' +
+      '<li>每门武功的熟练度先扣 <code>((等级+1)² + 1) ÷ ' + E.deathLossDiv + '</code>。</li>' +
+      '<li>扣成负数时<b>掉一级</b>，并把熟练度补回 <code>(等级+1)² + 1</code> 那一档。</li>' +
+      '<li>掉到 1 级以下就直接从技能表里删掉。</li>' +
+      '</ul>' +
+      '<p class="muted">所以 ' + n(E.deathMinExp) + ' 经验以下随便死；以上每死一次都实打实掉等级，越高级的武功掉得越疼（平方关系）。</p>');
+
+    h += section('忘掉武功（`abandon`）的另一套规则', '<p><code>abandon</code> 不走上面那套熟练度，而是<b>直接把等级砍到 ' + E.expellMinLv + ' 级</b>（原本就低于 ' + E.expellMinLv + ' 级的直接删掉）。另外对 <code>parry</code>／<code>dodge</code>／<code>throwing</code>／<code>force</code> 这几类基本技能是整门删除，不留 ' + E.expellMinLv + ' 级。</p>' +
+      '<p class="muted">花 1,000,000 经验以上的人还忘不掉实战经验，见 <a href="#/vip">VIP</a>。</p>');
+
+    h += section('出处', '<p class="muted"><code>' + esc(E.files.skill) + '</code>：<code>' + esc(E.files.improve) + '</code>（折算公式、熟练度比较、认知加成）、<code>' + esc(E.files.gate) + '</code>（等级³÷' + E.gateDiv + ' 经验门槛）、<code>' + esc(E.files.death) + '</code>（死亡掉级）、<code>skill_expell_penalty()</code>（忘掉武功）。</p>');
+    return h;
+  }
+
   function newsPage() {
     const W = D.news;
     if (!W) return notFound();
@@ -3469,6 +3512,7 @@
     if (! T) return notFound();
     const n = (x) => Number(x).toLocaleString('en-US');
     const expList = [100000, 500000, 1000000, 2000000, 3000000, 6000000, 10000000, 20000000, 50000000];
+    const expNote = '<div class="combo"><b>想弄清「为什么练了不涨」</b>：看 <a class="tag" href="#/exp">武功升级</a> <span class="muted">（每级要多少熟练度、等级³÷10 的经验门槛、死一次掉几级）</span></div>';
     const lvOf = (exp) => Math.floor(Math.pow(exp * T.limit.cubeDiv, 1 / 3));
     const limitRows = expList.map((e) => '<tr><td>' + n(e) + '</td><td>' + lvOf(e) + ' 级</td></tr>').join('');
     return '<h2>修炼</h2><div class="muted">武功不是打出来的，是练出来的。游戏里有三条涨功的路，各自花的东西不一样：<b>请教</b>花潜能、<b>读书</b>花精神、<b>打坐练气</b>花气血。三条路都受同一个上限管着。</div>' +
@@ -3499,6 +3543,7 @@
       section('技能最高能到几级：由实战经验决定', '<p>武功和毒术都受同一条限制：<b>等级³ ÷ ' + T.limit.cubeDiv + ' 不能超过实战经验</b>（<code>feature/skill.c</code> 的 <code>can_improve_skill</code>）。反过来说，经验决定你能到几级：</p>' +
         '<div class="tw"><table class="verify"><thead><tr><th>实战经验</th><th>技能最高</th></tr></thead><tbody>' + limitRows + '</tbody></table></div>' +
         '<p class="muted">知识类（读书、道学）和技术类（打造、炼丹）不受这条限制。</p>') +
+      expNote +
       section('激发：学了不等于会用', '<p>学到的武功要 <code>enable &lt;种类&gt; &lt;武功&gt;</code> 才算「用上」：一种用途同时只能激发一门（内功、轻功、招架、各类兵器各一门），<code>enable</code> 不带参数看当前激发，<code>enable none</code> 收起来。</p>') +
       section('出处', '<p class="muted"><code>' + esc(T.files.learn) + '</code>（请教公式）、<code>' + esc(T.files.study) + '</code>（读书）、<code>' + esc(T.files.exercise) + '</code>（打坐练气）、<code>' + esc(T.files.enable) + '</code>（激发）、<code>' + esc(T.files.skill) + '</code>（等级上限与认知加成）。</p>');
   }
@@ -5287,7 +5332,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings', 'exp' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -6279,8 +6324,8 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, league: 1, deep: 1, fame: 1, news: 1, chat: 1, settings: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', league: '结义同盟', deep: '练功之外', fame: '门派声望', news: '新闻', chat: '聊天', settings: '设置', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, league: 1, deep: 1, fame: 1, news: 1, chat: 1, settings: 1, exp: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', league: '结义同盟', deep: '练功之外', fame: '门派声望', news: '新闻', chat: '聊天', settings: '设置', exp: '武功升级', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['chat', '聊天'], ['settings', '设置'], ['ask', '向导'], ['plan', '规划'], ['me', '角色']] },
@@ -6382,6 +6427,7 @@
     case 'deep': html = deepPage(); break;
     case 'fame': html = famePage(); break;
       case 'news': html = newsPage(); break;
+      case 'exp': html = expPage(); break;
       case 'chat': html = chatPage(); break;
       case 'settings': html = settingsPage(); break;
       case 'league': html = leaguePage(); break;

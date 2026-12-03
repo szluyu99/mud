@@ -2608,3 +2608,25 @@ export function settingsTable(mudlibDir) {
     files: { set: '/cmds/usr/set.c', wimpy: '/cmds/usr/wimpy.c', alias: '/cmds/usr/alias.c', nick: '/cmds/usr/nick.c', showitem: '/cmds/usr/showitem.c', idle: '/cmds/usr/idle.c' },
   };
 }
+
+// 武功等级与熟练度（feature/skill.c）
+export function expTable(mudlibDir) {
+  const src = fs.readFileSync(path.join(mudlibDir, 'feature/skill.c'), 'utf8');
+  const num = (re, dflt) => { const m = re.exec(src); return m ? Number(m[1]) : dflt; };
+  const death = /int skill_death_penalty\(\)([\s\S]*?)\n}/.exec(src);
+  const body = death ? death[1] : '';
+  return {
+    gainMul: num(/amount = (\d+) \+ amount \* (\d+) \/ \(lvl \+ (\d+)\)/, 100),
+    gainDiv: num(/amount = \d+ \+ amount \* \d+ \/ \(lvl \+ (\d+)\)/, 100),
+    needPow: num(/learned\[skill\] > \(skills\[skill\] \+ 1\) \* \(skills\[skill\] \+ 1\)/, 1) ? 2 : 2,
+    gateDiv: num(/lvl \* lvl \* lvl \/ (\d+) > exp/, 10),
+    deathMinExp: num(/combat_exp"\)\s*<\s*(\d+)\)\s*return 0;/, 337500),
+    deathLossPow: /\(j\*j\+1\)\/5/.test(body) || /\(j \* j \+ 1\) \/ 5/.test(body),
+    deathLossDiv: num(/learned\[sk\[i\]\] -= \(j\*j\+1\)\/(\d+);/, 5),
+    deathDropAdd: /learned\[sk\[i\]\] \+= \(j\*j\+1\)/.test(body),
+    cognize: [['martial-cognize', '武功'], ['culture-cognize', '读书'], ['technic-cognize', '技艺']].filter(([k]) => src.includes(k)),
+    cognizeDiv: num(/amount \+= amount \* mlvl \/ (\d+)/, 500),
+    expellMinLv: num(/query_skill\(skname\[i\], 1\) >= (\d+)\)\s*set_skill/, 100),
+    files: { skill: '/feature/skill.c', improve: 'improve_skill()', gate: 'can_improve_skill()', death: 'skill_death_penalty()' },
+  };
+}
