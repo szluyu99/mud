@@ -430,6 +430,7 @@
       '<h3>系统规则</h3><div class="cards">' +
       c('#/fight', '打斗', '怎么判定命中、伤害怎么算、死了掉什么') +
       c('#/train', '修炼', '请教、读书、打坐各花什么，武功最高到几级') +
+      c('#/deep', '练功之外', '研究、演练、吐纳、少林静修、峨嵋静坐') +
       c('#/heal', '恢复', '每秒回多少、断水断粮会怎样') +
       c('#/attr', '属性', '面板上的臂力悟性怎么被武功垫高') +
       c('#/school', '师徒', '怎么拜师、判师和被逐出门的代价') +
@@ -2882,6 +2883,79 @@
         esc(L.files.swear) + '</code>（建盟条件与初始声望）、<code>' + esc(L.files.top) + '</code>（<code>top league</code> 榜）。</p>');
   }
 
+  function deepPage() {
+    const P = D.deep;
+    if (! P) return notFound();
+    const n = (x) => Number(x).toLocaleString('en-US');
+    const R = P.research, Y = P.yanlian, T = P.tuna, X = P.jingxiu, Z = P.jingzuo, G = P.rage;
+    const sc = R.scales;
+    const scaleRows = [['parry', '招架'], ['dodge', '躲闪'], ['force', '内功'], ['other', '其它技能']]
+      .map(([k, label]) => '<tr><td>' + label + '</td><td class="n">' +
+        (sc[k] || []).map((x) => n(x)).join('、') + '</td></tr>').join('');
+    const over = R.overDiv;
+    const ib = R.intBonus;
+    const expCuts = Z.expCuts.map((c) => '经验 ≥ ' + n(c.at) + ' 时再 ÷' + c.div).join('、');
+    return '<h2>练功之外的几条路</h2><div class="muted">' +
+      '平时涨武功靠 <code>learn</code>（找师父学）、<code>study</code>（读书）、<code>practice</code>（练招）。' +
+      '除此之外还有五条路，各有各的门槛和消耗：<b>研究</b>（自己琢磨）、<b>演练</b>（把几门子武功合成一门）、' +
+      '<b>吐纳</b>（精→精力）、<b>少林静修</b>、<b>峨嵋静坐</b>。另外打起来用的<b>怒气</b>也在这套心法里。</div>' +
+      section('一张表看清', '<div class="tw"><table class="verify"><thead><tr><th>路子</th><th>指令</th><th>门槛</th><th>花什么</th><th>涨什么</th></tr></thead><tbody>' +
+        '<tr><td>研究</td><td><code>research|yanjiu &lt;技能&gt; &lt;次数&gt;</code></td><td>技能 ≥ ' + R.lvlMin + ' 级，非 knowledge 类</td><td>精神 <code>' + n(R.jingDiv) + '÷悟性</code>／次，潜能 1／次</td><td>该技能等级</td></tr>' +
+        '<tr><td>演练</td><td><code>yanlian &lt;技能&gt;</code></td><td>该武功有子招、你还不会它</td><td>内力、气血、精神（按子招 force）</td><td>合成一门新武功</td></tr>' +
+        '<tr><td>吐纳</td><td><code>respirate|tuna [消耗]</code></td><td>≥ ' + T.ageMin + ' 岁、内功 ≥ ' + T.forceMin + ' 级、气血 ≥ ' + T.qiPct + '%</td><td>精</td><td>精力，满了涨精力上限</td></tr>' +
+        '<tr><td>少林静修</td><td><code>jingxiu</code></td><td>' + esc(X.fam) + '、佛学 ≥ ' + X.buddMin + '</td><td>精神 ' + X.costBase + '–' + (X.costBase + X.costRand - 1) + '</td><td>佛学</td></tr>' +
+        '<tr><td>峨嵋静坐</td><td><code>jingzuo</code></td><td>' + esc(Z.fam) + '、' + esc(Z.skill) + ' ≥ ' + Z.skillMin + '、隔 ' + Z.cdSec + ' 秒</td><td>精神 ' + Z.jingCost + '、精神伤 ' + Z.jingWound + '（+5）</td><td>潜能 + 经验</td></tr>' +
+        '<tr><td>怒气</td><td><code>pique|jianu &lt;点数&gt;</code>／<code>berserk|baofa</code></td><td>点数上限 <code>资质÷' + G.maxDiv + '</code>；发作要根骨/臂力 ≥ ' + G.conMin + '、内力 ≥ ' + n(G.neiliMin) + '</td><td>发作：气血 <code>点数×' + G.qiMul + '÷根骨</code>、内力 ' + G.neiliBase + '–' + (G.neiliBase + 199) + '</td><td>怒气值</td></tr>' +
+        '</tbody></table></div>') +
+      section('研究：自己琢磨疑难', '<p>师父那门武功的等级不如你时，就靠 <code>research &lt;技能&gt; &lt;次数&gt;</code> 自己往上顶。次数 ' + '1–' + n(R.timesMax) + '，技能要先到 <b>' + R.lvlMin + ' 级</b>，而且不能是 <code>knowledge</code> 类（那类只能跟人学）。</p>' +
+        '<p>每次消耗精神 <code>' + n(R.jingDiv) + ' ÷ 悟性</code>（向上取整），潜能 1 点；涨多少按这条算：</p>' +
+        '<p><code>improve = Σ(相关技能等级 × 权重) ÷ ' + R.improveDiv + ' ÷ (' + R.diffBase + ' + 技能难度) + 悟性÷' + R.intHalf + ' + 技能等级÷' + R.lvlDiv + '</code></p>' +
+        '<ul class="plainlist">' +
+        '<li>再乘 <code>(1 + 房间 research_improve ÷ ' + R.roomPct + ')</code>（有些房间加成）。</li>' +
+        '<li>技能过了 <b>' + R.overLvl + ' 级</b>，要再除 <code>等级÷' + over[0] + ' − ' + over[1] + ' + ' + over[2] + '</code>——越往上越难。</li>' +
+        (ib ? '<li>悟性 > ' + ib.at + ' 的，还要再乘 <code>(1 + (悟性−' + ib.over + ')×' + ib.mul + '÷' + ib.div + ')</code>。</li>' : '') +
+        '<li>算出来低于 ' + R.floor + ' 就按 ' + R.floor + ' 算。</li>' +
+        '<li>实际加到技能上的是 <code>(improve − ' + R.gainDiv + ') ÷ ' + R.gainDiv2 + '</code>，每次再 <b>潜能 +' + R.potPer + '</b>。</li>' +
+        '</ul>' +
+        '<p class="muted">「相关技能」= 你这门技能能 enable 的、或能 enable 这门技能的其它武功（取等级，若那招有 action 还要按 <code>(force+damage+attack+parry+dodge)×等级÷1000</code> 加权）。权重表：</p>' +
+        '<div class="tw"><table class="verify"><thead><tr><th>被研究的技能</th><th>权重（从第 1 相关技能起）</th></tr></thead><tbody>' + scaleRows + '</tbody></table></div>' +
+        '<p class="muted">精神不够时：如果你开了 <code>env/auto_regenerate</code>' + (R.autoRegen ? '（源码里认这个开关）' : '') + '，会自动 <code>exert regenerate</code> 回一点再继续；否则把精神清零、停下，并挂一个「托管」继续替你研究剩下的次数。</p>') +
+      section('演练：把几门子武功合成一门', '<p><code>yanlian &lt;技能&gt;</code> 是把若干「子招」合成一门新武功（比如六脉剑法 → 六脉神剑 <code>six-finger</code>）。</p>' +
+        '<ul class="plainlist">' +
+        '<li>要求：房间不是 <code>no_fight</code>；这门武功得有 <code>query_sub_skills()</code>；<b>你还不会</b>这门合成后的武功；<code>get_ready</code> 通过。</li>' +
+        '<li>一招一招地演：每演一招扣 内力 <code>force×' + Y.neiliMul + '÷子招数</code>、气血 <code>force÷' + Y.qiDiv + '</code>、精神 <code>force×' + Y.jingMul + '÷悟性÷子招数</code>。</li>' +
+        '<li>某一子招等级不够，会「觉得有些迷茫，一时无法继续演练下去」而中断。</li>' +
+        '<li>全部演完 <code>get_finish</code>：把各子招等级<b>平均</b>后设成新武功的等级，并删掉那些子招。</li>' +
+        '</ul>' +
+        '<p class="muted">演练是「一次性合成」，不是日常修炼；子招没学全就别去。</p>') +
+      section('吐纳：把「精」炼成「精力」', '<p><code>respirate|tuna [消耗精的量]</code>。不带参数时默认消耗 <code>精力上限×' + T.defaultMul + '÷' + T.defaultDiv + '</code>（最少 ' + T.defaultMin + '）。</p>' +
+        '<ul class="plainlist">' +
+        '<li>门槛：年龄 ≥ ' + T.ageMin + ' 岁、内功 ≥ ' + T.forceMin + ' 级、气血 ≥ ' + T.qiPct + '%、精神 ≥ 消耗量、房间不是 <code>no_dazuo</code>、非 busy/非战斗。</li>' +
+        '<li>每跳把精换成精力：<code>1 + (内功÷' + T.gainDiv + ')÷2 + random(内功÷' + T.gainDiv + ')</code>，但一次最多换到「消耗量」为止。</li>' +
+        '<li>精力攒到 <b>上限×' + T.capMul + '</b> 之后：若还没到 <code>query_current_jingli_limit()</code>，<b>精力上限 +1</b> 并回满；到顶了就提示「精力修为似乎已经达到了瓶颈」。</li>' +
+        (T.autoTuna ? '<li>精神不够时会自动 <code>exert regenerate</code> 回神再吐纳（托管）。</li>' : '') +
+        '</ul>' +
+        '<div class="note"><b>源码和帮助对不上：</b>帮助里写「年龄大于 ' + T.helpAge + ' 岁以后」，代码里是 <code>age &lt; ' + T.ageMin + '</code> 才拒绝——也就是 <b>' + T.ageMin + ' 岁就能吐纳</b>。以代码为准。</div>') +
+      section('少林静修 · 峨嵋静坐', '<div class="tw"><table class="verify"><thead><tr><th></th><th>少林静修 <code>jingxiu</code></th><th>峨嵋静坐 <code>jingzuo</code></th></tr></thead><tbody>' +
+        '<tr><td>门派</td><td>' + esc(X.fam) + '弟子</td><td>' + esc(Z.fam) + '弟子</td></tr>' +
+        '<tr><td>其它门槛</td><td>精神 ≥ ' + X.jingMin + '、佛学 ≥ ' + X.buddMin + '</td><td>有效精神 ≥ ' + Z.effJingMin + '、' + esc(Z.skill) + ' ≥ ' + Z.skillMin + '、距上次 ≥ ' + Z.cdSec + ' 秒</td></tr>' +
+        '<tr><td>消耗</td><td>精神 ' + X.costBase + '–' + (X.costBase + X.costRand - 1) + '，忙 ' + X.busyBase + '–' + (X.busyBase + X.busyRand - 1) + ' 秒</td><td>精神 ' + Z.jingCost + '、精神伤 ' + Z.jingWound + '（在 <code>no_fight</code> 房间再 +' + Z.noFightWound + '）</td></tr>' +
+        '<tr><td>收益</td><td>佛学 <b>+' + X.gainBase + ' + random(悟性)</b></td><td>潜能 <code>random(等级修正)÷' + Z.potDiv + ' + 悟性÷' + Z.intDiv + '</code>；经验 <code>random(等级修正)÷' + Z.expAddDiv + ' + 经验项</code></td></tr>' +
+        '<tr><td>耗时</td><td>立即</td><td>入定 1–' + Z.wakeBase + ' 秒后自己醒</td></tr>' +
+        '</tbody></table></div>' +
+        '<p>静坐的「等级修正」= 这门武功的等级（超过 ' + Z.lvlSoft + ' 的部分 <code>(等级−' + Z.lvlSoft + ')÷2+' + Z.lvlSoft + '</code>）；「经验项」= <code>经验÷' + n(Z.expDiv) + '</code>（超过 ' + Z.expTiers[0] + ' 的部分 <code>(x−' + Z.expTiers[0] + ')÷4+' + Z.expTiers[0] + '</code>，超过 ' + Z.expTiers[1] + ' 的部分 <code>(x−' + Z.expTiers[1] + ')÷2+' + Z.expTiers[1] + '</code>）。经验越高收益越薄：' + expCuts + '，每档把经验收益再砍一半。</p>' +
+        '<p class="muted">静坐期间不能捡东西、不能被打断（<code>disable_player</code>），醒来会「感觉到好累」。</p>') +
+      section('怒气：打起来的那股狠劲', '<ul class="plainlist">' +
+        '<li><code>pique|jianu &lt;点数&gt;|none</code> 设定每次命中额外打出几点怒气；上限 = <code>query_max_craze() ÷ ' + G.maxDiv + '</code>，性格不合就是 0，敲 <code>none</code> 关掉。</li>' +
+        '<li><code>berserk|baofa</code> 发作：根骨或臂力 ≥ ' + G.conMin + '、内力 ≥ ' + n(G.neiliMin) + '；怒气涨 <code>资质 × random(内功+' + G.gainBase + ') ÷ ' + G.gainDiv + '</code>，掉气血 <code>点数×' + G.qiMul + '÷根骨</code>、内力 −(' + G.neiliBase + '–' + (G.neiliBase + 199) + ')，忙 ' + G.busy + ' 秒。</li>' +
+        '</ul>' +
+        '<p class="muted">怒气高不只是数字：源码里打中时有几率触发「暴怒」必杀技。</p>') +
+      section('出处', '<p class="muted"><code>' + esc(P.files.research) + '</code>（研究：权重表、公式、精神消耗）、<code>' +
+        esc(P.files.yanlian) + '</code>（演练）、<code>' + esc(P.files.tuna) + '</code>（吐纳）、<code>' +
+        esc(P.files.jingxiu) + '</code>（少林静修）、<code>' + esc(P.files.jingzuo) + '</code>（峨嵋静坐）、<code>' +
+        esc(P.files.rage) + '</code>（怒气）。</p>');
+  }
+
   function inventPage() {
     const I = D.invent;
     if (! I) return notFound();
@@ -4818,6 +4892,7 @@
     ['sale', '黑市寄售', '寄售 黑市 托管 拍卖 抽成', '黑市怎么挂、抽多少、超时怎么退'],
     ['mall', '元宝商城', '元宝 商城 充值 买 打折 限时特价', '元宝能买什么、哪几天打折、什么不摆出来'],
     ['vip', 'VIP 与会员', 'vip 会员 充值 贡献 成就 特权 会员时间 月卡 天卡', 'VIP 等级怎么算、成就奖励领什么、会员有哪些特权'],
+    ['deep', '练功之外', '研究 演练 吐纳 静修 静坐 怒气 潜能 精力', 'learn/study/practice 之外的五条路'],
     ['invent', '自创武功', '自创 自创武功 invent 闭关 招式 宗师 潜能', '自创要什么门槛、闭关怎么悟、招式强弱怎么算'],
     ['league', '结义同盟', '同盟 league 结义 声望 仇人 team swear  inter', '同盟怎么建、声望怎么涨跌、仇人怎么记'],
     ['org', '帮会', '帮会 帮派 建帮 帮主 结盟 帮会贡献', '建帮、帮会技能、帮会贡献与结盟'],
@@ -4906,7 +4981,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -5898,14 +5973,14 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, league: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', league: '结义同盟', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, league: 1, deep: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', league: '结义同盟', deep: '练功之外', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
     { label: '江湖', items: [['atlas', '全景图'], ['mount', '车马坐骑'], ['route', '路线规划'], ['place', '哪一带'], ['rooms', '地点'], ['check', '地图纠错'], ['gates', '进不去的地方']] },
     { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['org', '帮会'], ['tree', '师承'], ['school', '师徒'], ['attr', '属性'], ['mall', '元宝商城'], ['vip', 'VIP'], ['invent', '自创武功'], ['league', '结义同盟'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
-    { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['cmp', '武功对比'], ['meridian', '经脉'], ['gear', '装备'], ['slot', '装备对比'], ['gem', '宝石'], ['make', '配药']] },
+    { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['cmp', '武功对比'], ['meridian', '经脉'], ['gear', '装备'], ['slot', '装备对比'], ['gem', '宝石'], ['make', '配药'], ['deep', '练功之外']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给'], ['sale', '黑市寄售'], ['trade', '买卖']] },
     { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['pk', '屠人赛'], ['shimen', '师门任务'], ['casino', '赌场'], ['escort', '护镖'], ['reborn', '转世'], ['roadmap', '成长路线'], ['today', '今天能做什么'], ['dead', '没接上的功能'], ['auto', '挂机'], ['penalty', '通缉悬赏'], ['fuben', '副本'], ['stats', '统计']] },
     { label: '资料', items: [['all', '全部页面'], ['start', '新手指引'], ['rules', '规则'], ['verify', '实测'], ['changes', '版本变化'], ['help', '帮助'], ['cmd', '指令'], ['gap', '缺口说明'], ['about', '关于']] },
@@ -5998,6 +6073,7 @@
       case 'mall': html = mallPage(); break;
       case 'vip': html = vipPage(); break;
       case 'invent': html = inventPage(); break;
+    case 'deep': html = deepPage(); break;
       case 'league': html = leaguePage(); break;
       case 'pk': html = pkPage(); break;
       case 'shimen': html = shimenPage(); break;

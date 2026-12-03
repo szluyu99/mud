@@ -1368,6 +1368,21 @@ async function zjmudExtras(page, ctx) {
     check('zjmud: 百科数据自洽（商城、经脉、等级、实测、缺口）', bad.length === 0, bad.slice(0, 3).join('；'));
   }
 
+  // 练功之外：五条路 + 怒气
+  {
+    const ctxD = await phone(), pgd = await ctxD.newPage();
+    const dErr = [];
+    pgd.on('pageerror', (e) => dErr.push(e.message));
+    await pgd.goto(BASE + 'wiki/?g=zjmud#/deep', { waitUntil: 'domcontentloaded' });
+    const dOk = await until(pgd, () => document.querySelectorAll('main table.verify tbody tr').length >= 10, 12000);
+    const dTxt = await pgd.evaluate(() => document.querySelector('main')?.innerText || '');
+    const dRows = await pgd.evaluate(() => document.querySelectorAll('main table.verify tbody tr').length);
+    check('zjmud: wiki 练功之外页写清五条路与消耗',
+      dOk && dRows >= 10 && /180 级/.test(dTxt) && /1,000/.test(dTxt) && /≥ 14 岁/.test(dTxt) &&
+      /少林派/.test(dTxt) && /峨嵋派/.test(dTxt) && /query_max_craze/.test(dTxt) && !dErr.length, 'rows=' + dRows);
+    await ctxD.close();
+  }
+
   // 结义同盟：建盟条件、声望公式、仇人上限
   {
     const ctxL = await phone(), pgl = await ctxL.newPage();

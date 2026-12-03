@@ -2220,3 +2220,149 @@ export function leagueTable(mudlibDir) {
     help: plain(help).slice(0, 500),
   };
 }
+
+// 练功之外的几条路：研究 / 演练 / 吐纳 / 少林静修 / 峨嵋静坐 / 怒气
+export function deepTable(mudlibDir) {
+  const rd = (p) => fs.readFileSync(path.join(mudlibDir, p), 'utf8');
+  const plain = (x) => String(x).replace(/\s+/g, ' ').trim();
+  const num = (src, re, dflt) => { const m = re.exec(src); return m ? Number(m[1]) : dflt; };
+  const has = (src, re) => re.test(src);
+  const scaleOf = (src, key) => {
+    const re = new RegExp('case "' + key + '": return \\(\\{([^}]*)\\}\\)');
+    const m = re.exec(src);
+    return m ? m[1].split(',').map((x) => Number(x.trim())).filter((x) => !Number.isNaN(x)) : [];
+  };
+
+  // ── 研究 research|yanjiu ────────────────────────────────────────────
+  const rs = rd('cmds/skill/research.c');
+  const research = {
+    file: '/cmds/skill/research.c',
+    timesMax: num(rs, /times > (\d+)/, 9999),
+    lvlMin: num(rs, /lvl < (\d+)/, 180),
+    jingDiv: num(rs, /jing_cost = (\d+) \/ \(int\)me->query\("int"\)/, 1000),
+    improveDiv: num(rs, /improve\s*=\s*improve\s*\/\s*(\d+)\s*\/\s*\(100 \+ SKILL_D\(skill\)->difficult_level\(\)\)/, 10),
+    diffBase: num(rs, /improve\s*=\s*improve\s*\/\s*\d+\s*\/\s*\((\d+) \+ SKILL_D\(skill\)/ , 100),
+    intHalf: has(rs, /improve\s*=\s*improve\s*\/\s*\d+\s*\/\s*\(100 \+ SKILL_D\(skill\)->difficult_level\(\)\)\s*\+\s*me->query\("int"\)\s*\/\s*(\d+)/)
+      ? Number(/improve\s*=\s*improve\s*\/\s*\d+\s*\/\s*\(100 \+ SKILL_D\(skill\)->difficult_level\(\)\)\s*\+\s*me->query\("int"\)\s*\/\s*(\d+)/.exec(rs)[1]) : 2,
+    lvlDiv: num(rs, /improve \+= lvl \/ (\d+)/, 30),
+    roomPct: num(rs, /query\("research_improve"\) \/ (\d+)/, 100),
+    overLvl: num(rs, /if \(lvl > (\d+)\)/, 500),
+    overDiv: (() => {
+      const m = /if \(lvl > \d+\)\s*\n?\s*improve \/= lvl \/ (\d+) - (\d+) \+ (\d+)/.exec(rs);
+      return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [100, 5, 2];
+    })(),
+    intBonus: (() => {
+      const m = /int"\) >(\d+)\)\s*\n?\s*improve \+= improve\*\(me->query\("int"\)-(\d+)\)\*(\d+)\/(\d+)/.exec(rs);
+      return m ? { at: Number(m[1]), over: Number(m[2]), mul: Number(m[3]), div: Number(m[4]) } : null;
+    })(),
+    floor: num(rs, /if \(improve < (\d+)\)/, 2),
+    gainDiv: num(rs, /improve_skill\(skill, \(improve-(\d+)\)/, 1),
+    gainDiv2: num(rs, /improve_skill\(skill, \(improve-\d+\)\/(\d+)\)/, 2),
+    potPer: num(rs, /add\("learned_points",\s*(\d+)\)/, 1),
+    scales: {
+      parry: scaleOf(rs, 'parry'),
+      dodge: scaleOf(rs, 'dodge'),
+      force: scaleOf(rs, 'force'),
+      other: (() => {
+        const m = /default:\s*return \(\{([^}]*)\}\)/.exec(rs);
+        return m ? m[1].split(',').map((x) => Number(x.trim())).filter((x) => !Number.isNaN(x)) : [];
+      })(),
+    },
+    autoRegen: has(rs, /env\/auto_regenerate/),
+  };
+
+  // ── 演练 yanlian ───────────────────────────────────────────────────
+  const ys = rd('cmds/skill/yanlian.c');
+  const yanlian = {
+    file: '/cmds/skill/yanlian.c',
+    neiliMul: num(ys, /cost = action\["force"\] \* (\d+) \/ sizeof\(sub_skills\)/, 8),
+    qiDiv: num(ys, /cost = action\["force"\] \/ (\d+)/, 10),
+    jingMul: num(ys, /cost = action\["force"\] \* (\d+) \/ me->query\("int"\)/, 8),
+    colors: (() => {
+      const m = /\(\{([^}]*)\}\)/.exec(ys);
+      return m ? m[1].split(',').map((x) => x.trim()).filter(Boolean).length : 5;
+    })(),
+  };
+
+  // ── 吐纳 respirate|tuna ────────────────────────────────────────────
+  const ts = rd('cmds/skill/respirate.c');
+  const tuna = {
+    file: '/cmds/skill/respirate.c',
+    ageMin: num(ts, /query\("age"\) < (\d+)/, 14),
+    forceMin: num(ts, /query_skill\("force",1\)<(\d+)/, 10),
+    qiPct: num(ts, /query\("qi"\) \* 100 \/ \(int\)me->query\("max_qi"\) < (\d+)/, 70),
+    defaultMul: num(ts, /max_jing"\) \*(\d+)\/(\d+)/, 2),
+    defaultDiv: (() => { const m = /max_jing"\) \*(\d+)\/(\d+)/.exec(ts); return m ? Number(m[2]) : 5; })(),
+    defaultMin: num(ts, /respirate_cost < (\d+)\)\s*respirate_cost = \1/, 10),
+    gainDiv: num(ts, /jingli_gain = \(int\)me->query_skill\("force"\) \/ (\d+)/, 10),
+    gainHalf: has(ts, /1 \+ jingli_gain \/ 2 \+ random\(jingli_gain\)/),
+    capMul: num(ts, /jingli"\) < \(int\)me->query\("max_jingli"\) \* (\d+)/, 2),
+    helpAge: num(ts, /年龄大于(\d+)岁/, 24),
+    autoTuna: has(ts, /pending\/auto_tuna/),
+  };
+
+  // ── 少林静修 jingxiu ───────────────────────────────────────────────
+  const js = rd('cmds/skill/jingxiu.c');
+  const jingxiu = {
+    file: '/cmds/skill/jingxiu.c',
+    fam: (() => { const m = /family_name"\) != "([^"]+)"/.exec(js); return m ? m[1] : ''; })(),
+    jingMin: num(js, /query\("jing"\) < (\d+)/, 50),
+    buddMin: num(js, /query_skill\("buddhism", 1\) < (\d+)/, 200),
+    costBase: num(js, /receive_damage\("jing", (\d+) \+ random\((\d+)\)\)/, 40),
+    costRand: (() => { const m = /receive_damage\("jing", \d+ \+ random\((\d+)\)\)/.exec(js); return m ? Number(m[1]) : 10; })(),
+    gainBase: num(js, /improve_skill\("buddhism", (\d+) \+ random\(me->query_int\(\)\)\)/, 5),
+    busyBase: num(js, /start_busy\((\d+) \+ random\((\d+)\)\)/, 1),
+    busyRand: (() => { const m = /start_busy\(\d+ \+ random\((\d+)\)\)/.exec(js); return m ? Number(m[1]) : 3; })(),
+  };
+
+  // ── 峨嵋静坐 jingzuo ───────────────────────────────────────────────
+  const zs = rd('cmds/skill/jingzuo.c');
+  const jingzuo = {
+    file: '/cmds/skill/jingzuo.c',
+    fam: (() => { const m = /family_name"\) != "([^"]+)"/.exec(zs); return m ? m[1] : ''; })(),
+    effJingMin: num(zs, /query\("eff_jing"\) < (\d+)/, 50),
+    skill: (() => { const m = /query_skill\("([a-z]+)", 1\) < (\d+)/.exec(zs); return m ? m[1] : ''; })(),
+    skillMin: (() => { const m = /query_skill\("[a-z]+", 1\) < (\d+)/.exec(zs); return m ? Number(m[1]) : 40; })(),
+    cdSec: num(zs, /jingzuo_time"\) < (\d+)/, 120),
+    wakeBase: num(zs, /wakeup\), random\((\d+)\) \+ 1/, 45),
+    expDiv: num(zs, /combat_exp"\) \/ (\d+)/, 100000),
+    expTiers: (() => {
+      const m = /if \(exppot > (\d+)\)[\s\S]*?else\s*\n?\s*if \(exppot > (\d+)\)/.exec(zs);
+      return m ? [Number(m[1]), Number(m[2])] : [150, 50];
+    })(),
+    lvlSoft: num(zs, /if \(skillslvl > (\d+)\)/, 100),
+    potDiv: num(zs, /random\(skillslvl\) \/ (\d+) \+ intpot/, 5),
+    expAddDiv: num(zs, /random\(skillslvl\) \/ (\d+) \+ exppot/, 3),
+    expCuts: [...zs.matchAll(/combat_exp"\) >= (\d+)\)\s*\n?\s*addc \/= (\d+)/g)].map((m) => ({ at: Number(m[1]), div: Number(m[2]) })),
+    jingCost: num(zs, /receive_damage\("jing", (\d+)\)/, 15),
+    jingWound: num(zs, /receive_wound\("jing", (\d+)\)/, 3),
+    noFightWound: num(zs, /no_fight"\)\s*\n?\s*me->receive_wound\("jing", (\d+)\)/, 5),
+    intDiv: num(zs, /query_int\(\) \/ (\d+)/, 10),
+  };
+
+  // ── 怒气 pique|jianu / berserk|baofa ────────────────────────────────
+  const ps = rd('cmds/skill/pique.c');
+  const bs = rd('cmds/skill/berserk.c');
+  const rage = {
+    piqueFile: '/cmds/skill/pique.c',
+    berserkFile: '/cmds/skill/berserk.c',
+    maxDiv: num(ps, /query_max_craze\(\) \/ (\d+)/, 100),
+    conMin: num(bs, /query_con\(\) < (\d+)/, 35),
+    strMin: num(bs, /query_str\(\) < (\d+)/, 35),
+    neiliMin: num(bs, /query\("neili"\) < (\d+)/, 1000),
+    gainBase: num(bs, /max \* random\(me->query_skill\("force"\) \+ (\d+)\)/, 500),
+    gainDiv: num(bs, /max \* random\(me->query_skill\("force"\) \+ \d+\) \/ (\d+)/, 1000),
+    qiMul: num(bs, /pts \* (\d+) \/ me->query_con\(\)/, 10),
+    neiliBase: num(bs, /add\("neili", -(\d+) - random\((\d+)\)\)/, 200),
+    busy: num(bs, /start_busy\((\d+)\)/, 2),
+  };
+
+  return {
+    research, yanlian, tuna, jingxiu, jingzuo, rage,
+    files: {
+      research: '/cmds/skill/research.c', yanlian: '/cmds/skill/yanlian.c',
+      tuna: '/cmds/skill/respirate.c', jingxiu: '/cmds/skill/jingxiu.c',
+      jingzuo: '/cmds/skill/jingzuo.c', rage: '/cmds/skill/pique.c',
+    },
+  };
+}
