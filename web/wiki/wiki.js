@@ -1055,6 +1055,21 @@
   const propList = (p) => Object.entries(p || {}).filter(([, v]) => typeof v === 'number' && v).map(([k, v]) => '<span class="tag">' + esc((D.skills[k] ? skName(k) : PROP[k] || k) + ' ' + (v > 0 ? '+' : '') + v) + '</span>').join('');
   const PROP = { damage: '伤害', armor: '防御', dodge: '躲闪', parry: '招架', attack: '命中', per: '容貌', warm: '保暖', personality: '性格', int: '悟性', str: '膂力', con: '根骨', dex: '身法',
     kar: '福缘', max_qi: '气血上限', max_jing: '精上限', max_neili: '内力上限', unarmed_damage: '空手伤害', reduce_poison: '抗毒', pin: '针' };
+  // 实测：这件东西在商人货架上真的被 list 到了（tools/wiki-verify.mjs 的「商店有货」跑出来的证据）
+  const i0name = (k) => ((D.items[k] || {}).name || '');
+  function itemProbe(f) {
+    const V = D.verify;
+    if (!V || !V.items) return '';
+    const nm = i0name(f);
+    const hits = V.items.filter((x) => x.kind === '商店有货' && x.status === 'pass' &&
+      (x.itemFile === f || (x.itemFile == null && String(x.target).split(' @ ')[0] === nm)));
+    if (!hits.length) return '';
+    return section('实测：货架上真有', '<div class="muted">新号走到商人屋里敲 <code>list</code>，货架上确实摆着这一件：</div>' +
+      '<table class="verify"><tbody>' + hits.slice(0, 3).map((x) => '<tr><td class="n">' + esc(String(x.target).split(' @ ')[1] || '') +
+        '</td><td>' + esc(String(x.evidence).replace(/^货架上有：/, '').slice(0, 120)) + '</td></tr>').join('') +
+      '</tbody></table><p class="muted"><a href="#/verify?k=' + enc('商店有货') + '">看这类实测全部记录</a></p>');
+  }
+
   function item(f) {
     const i = D.items[f];
     if (!i) return notFound();
@@ -1114,6 +1129,7 @@
       })) : '') +
       showWhere(i.found, '地上能捡到') +
       (i.orig ? section('从哪来（源码反查）', origHtml(i.orig)) : '') +
+      itemProbe(f) +
       (merOfItem(f) ? section('用处：冲奇经八脉', merOfItem(f)) : '') +
       (!hasSource(i) && !i.orig ? '<p class="muted">' + (i.use && i.use.length
         ? '这是配药用的药材：能配 ' + i.use.length + ' 种药，详见下面的「能配什么药」。'
@@ -1561,7 +1577,8 @@
     '路线': '从最近的飞行点按百科给的每一步走过去，看最后到没到地方',
     '路线门槛': '按百科给的路线走，看第几步被谁拦下、拦人的话对不对得上',
     '拜师条件': '静态解析 recruit/seek_apprentice 的判定，再和页面上的门槛对着核',
-    '物品来源': '按页面写的来源去找，看东西到底在不在这儿'
+    '物品来源': '按页面写的来源去找，看东西到底在不在这儿',
+    '商店有货': '走到商人屋里敲 list，看货架上是不是真有这一件、标价多少'
   };
 
   function verifyPage(filter, kindF) {
@@ -1570,7 +1587,7 @@
     const pass = V.items.filter((x) => x.status === 'pass').length;
     const groups = {};
     for (const x of V.items) (groups[x.kind] = groups[x.kind] || []).push(x);
-    const order = ['房间', '人物', '问话', '门派入门', '飞行', '路线', '路线门槛', '拜师条件', '物品来源'];
+    const order = ['房间', '人物', '问话', '商店有货', '门派入门', '飞行', '路线', '路线门槛', '拜师条件', '物品来源'];
     const kinds = order.filter((k) => groups[k]).concat(Object.keys(groups).filter((k) => order.indexOf(k) < 0));
     const rows = V.items.filter((x) => (!filter || x.status === filter) && (!kindF || x.kind === kindF));
     const skipped = (V.skipped || []).filter((x) => !kindF || x.kind === kindF);

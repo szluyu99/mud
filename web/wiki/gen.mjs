@@ -853,6 +853,28 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     }
     return src.slice(i, j + 1);
   }
+
+// 去掉 C 注释：源码里大量 set("inquiry") 是注释掉的（巫师「礼物」、戚长发整段问话），
+// 不剥注释就会把这些「其实问不出来」的话题写进百科。字符串里的 // 或 /* 不能当注释。
+function stripC(src) {
+  let out = '', i = 0, q = '';
+  while (i < src.length) {
+    const c = src[i], d = src[i + 1];
+    if (q) {
+      out += c;
+      if (c === '\\') { out += d || ''; i += 2; continue; }
+      if (c === q) q = '';
+      i++;
+      continue;
+    }
+    if (c === '"' || c === "'") { q = c; out += c; i++; continue; }
+    if (c === '/' && d === '/') { while (i < src.length && src[i] !== '\n') i++; continue; }
+    if (c === '/' && d === '*') { i += 2; while (i < src.length && !(src[i] === '*' && src[i + 1] === '/')) i++; i += 2; continue; }
+    out += c; i++;
+  }
+  return out;
+}
+
   function askLogic(mudlibDir, npcFiles, itemSet) {
     const skillCn = (k) => (skills[k] && skills[k].name) || k;
     const out = {};      // npcFile → [{k, a, path:[…]}]
@@ -884,7 +906,7 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     };
     for (const f of npcFiles) {
       let src = '';
-      try { src = fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8').replace(/:\s*\(\s*[^:]\s*:/g, ''); } catch (e) { continue; }
+      try { src = stripC(fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8')).replace(/:\s*\(\s*[^:]\s*:/g, ''); } catch (e) { continue; }
       const m = /set\("inquiry"\s*,\s*\(\[([\s\S]*?)\]\)\s*\)/.exec(src);
       if (!m) continue;
       const list = [], st = [];

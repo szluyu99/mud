@@ -1314,6 +1314,38 @@ async function zjmudExtras(page, ctx) {
     await ctxK.close();
   }
 
+  // 商店有货：走到商人屋里 list，货架上真有这一件
+  {
+    const ctxS = await phone(), pgs = await ctxS.newPage();
+    const sErr = [];
+    pgs.on('pageerror', (e) => sErr.push(e.message));
+    await pgs.goto(BASE + 'wiki/?g=zjmud#/verify?k=' + encodeURIComponent('商店有货'), { waitUntil: 'domcontentloaded' });
+    const sOk = await until(pgs, () => /实测记录/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const sTxt = await pgs.evaluate(() => document.querySelector('main')?.innerText || '');
+    const sRows = await pgs.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    check('zjmud: wiki 实测页能只看商店有货这一类',
+      sOk && sRows >= 3 && /商店有货/.test(sTxt) && /货架上有/.test(sTxt) && /list/.test(sTxt) && !sErr.length, 'rows=' + sRows);
+    // 拿数据里真实存在的一条货架实测去开物品页（每次抽样抽到的商人不一样，别写死文件名）
+    const VJ = JSON.parse(await import('node:fs/promises').then((f) => f.readFile('web/wiki/verify.json', 'utf8')));
+    const probe = (VJ.items || []).find((x) => x.kind === '商店有货' && x.status === 'pass' && x.itemFile);
+    if (probe) {
+      const nm = probe.target.split(' @ ')[0];
+      await pgs.goto(BASE + 'wiki/?g=zjmud#/item/' + encodeURIComponent(probe.itemFile), { waitUntil: 'domcontentloaded' });
+      const iOk = await until(pgs, () => /实测：货架上真有/.test(document.querySelector('main')?.textContent || ''), 12000);
+      const iTxt = await pgs.evaluate(() => document.querySelector('main')?.innerText || '');
+      check('zjmud: wiki 物品页把货架实测摆出来', iOk && /实测：货架上真有/.test(iTxt) && iTxt.includes(nm), probe.itemFile);
+    }
+    await ctxS.close();
+  }
+
+  // 注释掉的话题不能进百科：巫师「礼物」、戚长发整段问话在源码里是注释
+  {
+    const N2 = JSON.parse(await import('node:fs/promises').then((f) => f.readFile('site/wiki/zjmud.npcs.json', 'utf8'))).npcs;
+    const gift = (N2['/adm/npc/wizard']?.qa || []).some((x) => x.k === '礼物');
+    const qi = (N2['/d/city/npc/qi']?.qa || []).length;
+    check('zjmud: 源码里注释掉的问话题不会被写进百科', !gift && qi === 0, 'wizard礼物=' + gift + ' 戚长发话题=' + qi);
+  }
+
   // 数据自洽：不连浏览器，只看打包出来的数据有没有互相打架（防止解析器悄悄跑歪）
   {
     const P = JSON.parse(await import('node:fs/promises').then((f) => f.readFile('site/wiki/zjmud.json', 'utf8')));

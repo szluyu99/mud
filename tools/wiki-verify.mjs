@@ -41,6 +41,8 @@ const ROOMS = JSON.parse(fs.readFileSync(path.join(SITE, 'zjmud.rooms.json'), 'u
 // catalog 里只有名字，at/qa/sk 这些在详情包里；拆包之后抽样要读这里，否则人物与问话会一条都抽不出来
 const NPCS = JSON.parse(fs.readFileSync(path.join(SITE, 'zjmud.npcs.json'), 'utf8')).npcs;
 for (const [f, n] of Object.entries(NPCS)) if (D.npcs[f]) Object.assign(D.npcs[f], n);
+const ITEMS = JSON.parse(fs.readFileSync(path.join(SITE, 'zjmud.items.json'), 'utf8')).items;
+for (const [f, n] of Object.entries(ITEMS)) if (D.items[f]) Object.assign(D.items[f], n);
 
 // ---------- 抽样 ----------
 // 只挑「这个 NPC 确实站在这个房间里」的，用房间 objects 表验证过才收
@@ -83,7 +85,10 @@ for (const f of pickR(qaPool, Math.max(6, Math.ceil(N / 2)))) {
   if (!q) continue;
   const want = String(q.a).replace(/\$[Nn]/g, '').replace(/\\n/g, '').trim().slice(0, 10);
   if (want.length < 4) continue;
-  cases.push({ kind: '问话', target: n.name + '：「' + q.k + '」', cmd: 'ask ' + String(n.id).split(/\s+/)[0] + ' about ' + q.k, pre: ['goto ' + room], room, wantRoom: room, wantText: want, askTopic: q.k, askName: n.name, askId: String(n.id).split(/\s+/)[0] });
+  // 一个话题常有好几条分支（先问是不是出家人、是不是男的……），把整组都带上：
+  // 只要窗口里出现其中任何一条，就说明这个话题真的能问出话来
+  const wantAll = (q.ans && q.ans.length ? q.ans : [q.a]).map((x) => String(x).replace(/\$[Nn]/g, '').replace(/\\n/g, '').trim()).filter((x) => x.length > 3);
+  cases.push({ kind: '问话', target: n.name + '：「' + q.k + '」', cmd: 'ask ' + String(n.id).split(/\s+/)[0] + ' about ' + q.k, pre: ['goto ' + room], room, wantRoom: room, wantText: want, wantAll, askTopic: q.k, askName: n.name, askId: String(n.id).split(/\s+/)[0] });
 }
 // 门派入门：每家挑一个「收徒的师父」，走到他屋子里敲 apprentice <id>。
 // 新号一定不够条件，师父会先点出「第一条没达标的门槛」（比如「是否还应该在武当心法上多下点功夫」），
@@ -99,6 +104,27 @@ for (const f of Object.keys(D.npcs)) {
   const room = (npcRoom[f] || n.at)[0];
   const req = (n.rc.req || []).map((r) => r.t).filter(Boolean);
   cases.push({ kind: '门派入门', target: fam + '：' + n.name, cmd: 'apprentice ' + String(n.id).split(/\s+/)[0], pre: ['goto ' + room], room, wantRoom: room, master: n.name, reqTexts: req });
+}
+
+// 商店有货：百科说「这件东西在这个商人手里卖」，就真走到商人屋里敲 list，看他货架上有没有。
+// 一个商人只抽查一件货；商人得真有房间（房间 objects 表里有他），否则 goto 过去也没人。
+const shopSeen = new Set();
+const shopPool = [];
+for (const f of Object.keys(ITEMS)) {
+  const it = ITEMS[f];
+  if (!it || !it.name || !it.sold || !it.sold.length) continue;
+  for (const sk of it.sold) {
+    const sn = NPCS[sk];
+    if (!sn || !npcRoom[sk]) continue;
+    const key = sn.name || sk;
+    if (shopSeen.has(key)) continue;
+    shopSeen.add(key);
+    shopPool.push({ npc: sk, npcName: sn.name, room: npcRoom[sk][0], item: it.name, itemFile: f });
+    break;
+  }
+}
+for (const sp of pickR(shopPool, Math.min(6, N))) {
+  cases.push({ kind: '商店有货', target: sp.item + ' @ ' + sp.npcName, cmd: 'list', pre: ['goto ' + sp.room], room: sp.room, wantRoom: sp.room, wantText: sp.item, shopNpc: sp.npcName, shopFile: sp.npc, itemFile: sp.itemFile });
 }
 
 // 飞行/路线要用「室外、能起飞」的房间起步。fly 认的是 cmds/usr/fly.c 里的 places 表（只有它列出的落脚点能飞），
@@ -142,7 +168,7 @@ if (ONLY.length) cases = cases.filter((c) => ONLY.includes(c.kind));
 
 // 先跑「吃精神」的：ask 要精神，而新号食物只够撑三分钟（食物上限 = 臂力×10+100，每秒掉 1），
 // 跑到后面精神掉到个位数，师父只会说「你现在的精神不太好，没法和别人套瓷」。所以问话排最前。
-{ const PREF = { '问话': 0, '人物': 1, '房间': 2, '门派入门': 3, '飞行': 4, '路线门槛': 5 };
+{ const PREF = { '问话': 0, '人物': 1, '商店有货': 2, '房间': 3, '门派入门': 4, '飞行': 5, '路线门槛': 6 };
   cases.sort((a, b) => (PREF[a.kind] ?? 9) - (PREF[b.kind] ?? 9)); }
 
 // 门派入门：门槛多的师父先跑（必然被拒），没有门槛的（比如关外胡家胡斐）最后跑——
@@ -207,6 +233,12 @@ function judge(c, txt) {
   // 窗口里除状态条外一个字都没有（没有报错、也没有描述）= 这条没跑起来（卡在飞行/忙乱里），不算通过也不算失败
   const real = t.replace(/^\$\d[\W\w]*$/gm, '').replace(/\$\d[\d,.\/:#$a-zA-Z]*/g, '').trim();
   if (real.length < 2) return ['skip', '这条没跑起来（窗口里只有状态条），可能还在飞行或忙乱中，跳过不计'];
+  // 测试号在路上被打死（这游戏野外有蛇、有劫匪，还有渡劫）：死了就是鬼，回不了阳间，
+  // 后面的用例全会连坐。这不是资料错，记 skip 并把原因写清楚
+  if (/你[^。\n]{0,14}死|尸体|你[^。\n]{0,6}杀了|落下遁光[^。\n]{0,10}死/.test(t) && !c.wantNpc) {
+    c.dead = true;
+    return ['skip', '测试号在路上死了（这局没法再跑，跳过）：' + t.replace(/\s+/g, ' ').slice(0, 80)];
+  }
   // 门派入门：只要师父回一句「你想要拜…」就算这条路通；顺便把师父点出的第一条门槛记下来
   if (c.kind === '门派入门') {
     if (/你想拜谁为师/.test(t)) return ['skip', '这个 id 认不出来（多半是中文名或别名），命令没认到人，跳过不计'];
@@ -220,6 +252,14 @@ function judge(c, txt) {
     if (polluted) return ['partial', '这次测试号前面已经拜入过别家，师父是被「你已经有师父」挡下的，本门派自己的门槛没看到：' + hint + tail];
     return ['pass', '大师父回话：' + hint + tail];
   }
+  // 商店有货：百科写「这个商人卖这件东西」，就看 list 的货架上有没有
+  if (c.kind === '商店有货') {
+    if (/这里没有这个人|没有这个人/.test(t) || (c.shopNpc && !t.includes(c.shopNpc))) return ['skip', '商人不在这个屋里（可能走开了），跳过不计'];
+    if (!t.includes(c.wantText)) return ['fail', '货架上没看到「' + c.wantText + '」：' + t.slice(0, 160)];
+    const clean = (x) => x.replace(/\$\d+(?:,\d+)*#/g, '').replace(/\$\d[\d,.:/#$a-zA-Z]*/g, '').replace(/\s+/g, ' ').trim();
+    const line = (t.split('\n').map(clean).filter((l) => l.includes(c.wantText))[0] || '').slice(0, 80);
+    return ['pass', '货架上有：' + (line || c.wantText)];
+  }
   // 问话时房间里没有这个 NPC（走开了、只在特定时辰出现），不是数据错，算没跑起来
   if (c.kind === '问话' && /这里没有这个人|没有这个人/.test(t)) return ['skip', '房间里没找到这个 NPC，可能已经走开：' + t.slice(0, 120)];
   if (/什么？|你怎么会不知道|没有这个|这里没有这个人/.test(t) && !c.wantText) return ['fail', t.slice(0, 160)];
@@ -232,6 +272,11 @@ function judge(c, txt) {
   }
   // 走路被打断（「什么？」「忙」）时，能不能被拦就说不清了 —— 这不算资料错，算没跑起来
   if (c.kind === '路线门槛' && /忙:|\?\?/.test(c.trail || '')) return ['skip', '这一脚没走成（' + String(c.trail).slice(-40) + '），可能被随机事件打断，跳过不计'];
+  if (c.kind === '问话' && c.wantAll && c.wantAll.length) {
+    const norm = (x) => String(x).replace(/\s+/g, '');
+    const hit = c.wantAll.find((w) => norm(t).includes(norm(w).slice(0, 10)));
+    if (hit) return ['pass', '问出原文：' + hit.slice(0, 90)];
+  }
   if (c.wantText && !t.includes(c.wantText)) {
     // 门槛类：百科说这一脚会被拦。真跑起来被另一位拦下（同一处不止一个门卫），也算「确实走不过去」，
     // 但把实际拦人的那句话记下来，交给差异报告，别让它悄悄冒充成对上了
@@ -253,6 +298,7 @@ const diffs = [];
 if (cases.length) {
   const { send } = await runHarness(cases);
   let fed = 0;
+  let deadRun = 0;
   for (const c of cases) {
     // 每 20 条补一次吃喝：醉了饿了这个号只会越跑越虚，包子 50 铜一个，吃不饱也不影响别的判断
     if (fed++ % 20 === 0) {
@@ -326,17 +372,21 @@ if (cases.length) {
       }
     }
     let [status, evidence] = judge(c, txt);
+    // 死了不是资料错：这游戏野外有蛇有劫匪，死了先记 skip，等它还阳（窗口里会出「慢慢地你终于又有了知觉」）
+    // 再往下跑。以前试过「连死三次就整批停下」，结果后面几十条全被连坐成 skip，反而更难看，所以只等不砍。
+    if (c.dead) { deadRun++; await send('look', 20000); }
+    else deadRun = 0;
     // 门槛类：走不到门卫那一间（路上被忙乱反复吃掉步子）= 这条没跑起来，不是数据错。
     // 走到了却没被拦，或者被拦说的话对不上，才算真的对不上。
     if (c.gate && status !== 'pass' && c.gate.atShort && !String(c.trail || '').includes(c.gate.atShort)) status = 'skip';
     if (status === 'pass' && c.wantText && !strip(txt).includes(c.wantText) && c.kind === '路线门槛') diffs.push({ kind: c.kind, target: c.target, wiki: c.wantText, real: String(evidence).replace(/^被拦住了（实际拦人的话与百科记的不一样，见差异）：/, '').slice(0, 60) });
     items.push({ id: 'auto-' + c.kind + '-' + (c.room || c.target).replace(/[^\w]+/g, '-').slice(-40), kind: c.kind, target: c.target, status,
-      command: c.gate ? 'fly ' + c.pre[0].slice(4) + '; ' + c.gate.steps.slice(0, c.gate.idx).join('; ') : c.cmd, source: 'wasm harness',
+      itemFile: c.itemFile, command: c.gate ? 'fly ' + c.pre[0].slice(4) + '; ' + c.gate.steps.slice(0, c.gate.idx).join('; ') : c.cmd, source: 'wasm harness',
       evidence: c.gate && c.trail ? (status === 'skip' ? '没走到门卫那一间（' + (c.gate.atShort || c.gate.at) + '），这一步算没跑起来：' : '走过：') + c.trail + (c.busy && c.busy.length ? '（忙乱提示：' + c.busy.join(' / ') + '）' : '') + '｜' + evidence : evidence });
   }
 }
 const skip = items.filter((x) => x.status === 'skip').length;
-const METHOD = (ok, n) => `wasm harness：新角色（男性 李青云，出生扬州）从客栈出发，只发玩家能打的命令（goto / fly / look / ask / apprentice），把窗口里真实出现的内容跟百科数据对上；这次抽样 ${ok}/${n} 条通过，逐条记证据。静态反查类条目（物品来源、残留）只标「部分核对」，不冒充实测。`;
+const METHOD = (ok, n) => `wasm harness：新角色（男性 李青云，出生扬州）从客栈出发，只发玩家能打的命令（goto / fly / look / ask / apprentice / list），把窗口里真实出现的内容跟百科数据对上；这次抽样 ${ok}/${n} 条通过，逐条记证据。静态反查类条目（物品来源、残留）只标「部分核对」，不冒充实测。`;
 const report = { made: new Date().toISOString().slice(0, 10), method: '',
   sample: items.length, items: [...items, ...keep] };
 const pass = report.items.filter((x) => x.status === 'pass').length;
