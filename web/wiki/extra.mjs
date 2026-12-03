@@ -89,15 +89,16 @@ function storyTitle(mudlibDir, r) {
 
 // Base files often contain only path declarations. Keep their evidence only when
 // a complete literal new()/clone_object() argument resolves to the target item.
-function literalCreationTargets(mudlibDir, ref, cache) {
-  if (cache.has(ref)) return cache.get(ref);
+export function literalCreationTargets(mudlibDir, ref, cache = new Map()) {
+  const key = path.resolve(mudlibDir) + '\0' + ref;
+  if (cache.has(key)) return cache.get(key);
   const raw = rd(path.join(mudlibDir, ref + '.c')) + '\n' + rd(path.join(mudlibDir, ref + '.h'));
   const withoutDocs = raw.replace(/@([A-Za-z_]\w*)\r?\n[\s\S]*?\r?\n[ \t]*\1\b/g, '');
   const src = expandMacros(stripCmt(withoutDocs));
   const targets = new Set(), normalize = (p) => path.posix.normalize(p.replace(/\.c$/, ''));
   for (const m of src.matchAll(/\b(?:new|clone_object)\s*\(\s*"(\/[^"\n]+)"\s*(?=[,)])/g)) targets.add(normalize(m[1]));
   for (const m of src.matchAll(/\b(?:new|clone_object)\s*\(\s*__DIR__\s*"([^"\n]+)"\s*(?=[,)])/g)) targets.add(normalize(path.posix.join(path.posix.dirname(ref), m[1])));
-  cache.set(ref, targets);
+  cache.set(key, targets);
   return targets;
 }
 

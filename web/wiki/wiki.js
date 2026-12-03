@@ -1162,7 +1162,7 @@
         return '<div class="muted">源码里同一件东西写在几个文件里，数值可能不同：</div><div class="tags">' +
           sib.map(([f2, j]) => '<a class="tag" href="#/item/' + enc(f2) + '" title="' + esc(f2) + '">' + esc(f2) + (j.value ? ' · ' + money(j.value) : '') + '</a>').join('') + '</div>';
       })()) +
-      section('打开有', inner ? '<div class="tags">' + inner.map((x) => itemLink(x).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
+      section('产出线索（源码）', inner.length ? '<div class="tags" data-item-outputs>' + inner.map((x) => itemLink(x).replace('<a ', '<a class="tag" ')).join('') + '</div><p class="muted">这些是该文件中的物品创建引用，不代表打开就能获取；还需核对触发动作和条件。</p>' : '') +
       section('谁问起这件东西', (() => {
         const ids = [i.name].concat(i.id || []).filter(Boolean);
         if (!ids.length) return '';

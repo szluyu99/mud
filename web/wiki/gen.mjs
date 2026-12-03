@@ -7,7 +7,7 @@
 //   const data = await genWiki({ driverDir, mudlibDir, config: 'config.zj' });
 import fs from 'node:fs';
 import { recruitInfo } from './recruit.mjs';
-import { refIndex, itemOrigin, npcOrigin, skillStats, pfmStats, skillOrigin, toughTable, helpIndex, itemStems, rankTable, arenaTable, meridianTable, orgTable, tradeTable, gemTable, cmdTable, forgeTable, mountTable, penaltyTable, autoTable, topsTable, saleTable, swearTable, marryTable, titleTable, levelTable, dailyTable, suitTable, fightTable, trainTable, healTable, schoolTable, attrTable, mallTable, pkTable, shimenTable, casinoTable, escortTable, rebornTable, vipTable, inventTable, leagueTable, deepTable, fameTable, newsTable, chatTable, settingsTable, expTable, natureTable, giftTable, stealTable, breakupTable, deriveTable, begTable, poisonTable, combineTable } from './extra.mjs';
+import { refIndex, itemOrigin, literalCreationTargets, npcOrigin, skillStats, pfmStats, skillOrigin, toughTable, helpIndex, itemStems, rankTable, arenaTable, meridianTable, orgTable, tradeTable, gemTable, cmdTable, forgeTable, mountTable, penaltyTable, autoTable, topsTable, saleTable, swearTable, marryTable, titleTable, levelTable, dailyTable, suitTable, fightTable, trainTable, healTable, schoolTable, attrTable, mallTable, pkTable, shimenTable, casinoTable, escortTable, rebornTable, vipTable, inventTable, leagueTable, deepTable, fameTable, newsTable, chatTable, settingsTable, expTable, natureTable, giftTable, stealTable, breakupTable, deriveTable, begTable, poisonTable, combineTable } from './extra.mjs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
@@ -109,17 +109,8 @@ function dropItems(mudlibDir, npcFiles, itemSet) {
 // 一个物品里能掏出什么（宝箱、药囊、鱼篓…）：物品源码自己 new 别的物品
 const innerCache = new Map();
 function innerItems(mudlibDir, f, itemSet) {
-  if (innerCache.has(f)) return innerCache.get(f);
-  let src = '';
-  try { src = fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8'); } catch (e) { innerCache.set(f, []); return []; }
-  const got = [];
-  for (const m of src.matchAll(/new\s*\(\s*"([^"]+)"\s*\)/g)) {
-    const it = norm(m[1]);
-    if (it !== f && itemSet.has(it) && !got.includes(it)) got.push(it);
-  }
-  const out = got.slice(0, 6);
-  innerCache.set(f, out);
-  return out;
+  // Cache raw creation targets by library + file; filter for this game's catalog.
+  return [...literalCreationTargets(mudlibDir, f, innerCache)].filter((it) => it !== f && itemSet.has(it)).slice(0, 6);
 }
 // 配药：clone/medicine/*.c 里写着 mixture（要哪些药材、几份，耗多少内力气/精力/时间、还差什么技能）
 function mixtures(mudlibDir, itemSet) {
