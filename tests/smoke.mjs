@@ -1368,6 +1368,21 @@ async function zjmudExtras(page, ctx) {
     check('zjmud: 百科数据自洽（商城、经脉、等级、实测、缺口）', bad.length === 0, bad.slice(0, 3).join('；'));
   }
 
+  // 结义同盟：建盟条件、声望公式、仇人上限
+  {
+    const ctxL = await phone(), pgl = await ctxL.newPage();
+    const lErr = [];
+    pgl.on('pageerror', (e) => lErr.push(e.message));
+    await pgl.goto(BASE + 'wiki/?g=zjmud#/league', { waitUntil: 'domcontentloaded' });
+    const lOk = await until(pgl, () => document.querySelectorAll('main table.verify tbody tr').length >= 10, 12000);
+    const lTxt = await pgl.evaluate(() => document.querySelector('main')?.innerText || '');
+    const lRows = await pgl.evaluate(() => document.querySelectorAll('main table.verify tbody tr').length);
+    check('zjmud: wiki 结义同盟页写清建盟条件、声望公式与仇人上限',
+      lOk && lRows >= 10 && /10,000/.test(lTxt) && /100,000/.test(lTxt) && /100 个仇人/.test(lTxt) &&
+      /inter/.test(lTxt) && /league out/.test(lTxt) && !lErr.length, 'rows=' + lRows);
+    await ctxL.close();
+  }
+
   // 自创武功：门槛、13 种、公式
   {
     const ctxI = await phone(), pgi = await ctxI.newPage();

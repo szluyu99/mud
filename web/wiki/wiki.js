@@ -2839,6 +2839,49 @@
       section('出处', '<p class="muted"><code>' + esc(E.files.header) + '</code>（接镖门槛、押金、目的地）、<code>' + esc(E.files.cart) + '</code>（镖车行进、劫匪概率、交付与奖励）、<code>' + esc(E.files.robber) + '</code>（劫匪实力与帮派名）、<code>' + esc(E.files.npc) + '</code>（林震南的问话与随机拒绝）。</p>');
   }
 
+  function leaguePage() {
+    const L = D.league;
+    if (! L) return notFound();
+    const n = (x) => Number(x).toLocaleString('en-US');
+    const subRows = L.subs.map((k) => '<tr><td><code>league ' + (k === 'info' ? '' : k) + '</code></td><td>' +
+      esc(({ info: '看自己同盟的人物、成员状态、声望', member: '看某个同盟的成员（要花 ' + L.memberJing + ' 精神、忙 ' + L.memberBusy + ' 秒）', dismiss: '强行解散一个同盟（巫师，权限 (arch) 以上）', top: '看同盟声望排名（前 ' + L.topN + ' 名，带本轮涨跌）', hatred: '看同盟的仇人榜（最多 ' + L.hatredMax + ' 人）', out: '退盟，敲两次生效，声望 −' + L.outPenalty + '%' })[k] || k) + '</td></tr>').join('');
+    return '<h2>结义同盟</h2><div class="muted">这是<b>帮会</b>之外的第二层团体：几个玩家在队伍里一喊，就能结成一个「同盟」，有共同声望、共同仇人、自己的 <code>' + esc(L.interChannel) + '</code> 频道。它<b>不是</b>结拜（<code>swear</code> 那套义兄义弟），也<b>不是</b>门派/帮会——一个人可以既在帮会里、又在同盟里。</div>' +
+      section('怎么建起来', '<p>队伍里有人敲 <code>team swear &lt;中文名字&gt;</code> 发起，队友一个个 <code>accept</code> 之后才算成。</p>' +
+        '<div class="tw"><table class="verify"><thead><tr><th>条件</th><th>要求</th></tr></thead><tbody>' +
+        '<tr><td>发起人经验</td><td class="n">≥ ' + n(L.expNeed) + '</td></tr>' +
+        '<tr><td>名字长度</td><td>' + L.nameMin + '–' + L.nameMax + ' 字节的<b>中文</b></td></tr>' +
+        '<tr><td>重名</td><td>不能和已有同盟或门派同名</td></tr>' +
+        '<tr><td>队伍</td><td>所有人同一房间、都醒着、没人正在打架</td></tr>' +
+        '<tr><td>已有组织</td><td>队里没人已经加入别的同盟</td></tr>' +
+        '</tbody></table></div>' +
+        '<p class="muted">初始声望 = ' + L.baseFlat + ' + 每个队员的经验 ÷ ' + n(L.expPerFame) + '（全部加起来）。所以带新人建帮初始声望高。</p>') +
+      section('建起来之后', '<ul class="plainlist">' +
+        '<li>所有成员自动获得 <code>' + esc(L.interChannel) + '</code> 频道，同盟内部说话用这条。</li>' +
+        '<li>同盟有自己的<b>声望</b>，<code>top league</code> 能看排名（前 ' + L.topN + ' 名，并标出比上一轮涨了还是跌了）。</li>' +
+        '<li>同盟会记住<b>仇人</b>：谁杀了同盟的人，就记谁一笔。</li>' +
+        '</ul>') +
+      section('声望怎么涨跌（PVP 才算）', '<ul class="plainlist">' +
+        '<li>只有<b>玩家杀玩家</b>才计入，巫师之间的比划不算。</li>' +
+        '<li>杀人方经验 <b>不到</b>死者 ' + L.fameExpRatio + ' 倍、且死者经验 ≥ ' + n(L.fameExpNeed) + ' 时：<br>' +
+        '<code>delta = (死者经验 + 杀手阅历×' + L.scoreWeight + ' + 杀手威望×' + L.weiwangWeight + ') ÷ ' + n(L.fameDivisor) + '</code><br>' +
+        '杀手同盟 <b>+delta</b>，死者同盟 <b>−delta</b>。</li>' +
+        '<li>杀<b>同一同盟</b>的人：同盟声望直接 <b>−' + L.sameLeaguePenalty + '%</b>，杀手个人威望也 −' + L.sameLeaguePenalty + '%。</li>' +
+        '<li>杀同盟的<b>仇人</b>：额外 <code>+仇恨值 ÷ ' + L.hatredBonusDiv + '</code>，还会全服传闻「为某某出了一口恶气」。</li>' +
+        '<li>一方经验太少或差距太大，<code>delta = 0</code>，声望不变。</li>' +
+        '</ul>' +
+        '<p class="muted">举例：死者 30 万经验、杀手阅历 100、威望 10，delta = (300000 + 200 + 100) ÷ 1000 = 300。</p>') +
+      section('仇人记录', '<p>每个同盟最多记 <b>' + L.hatredMax + '</b> 个仇人；满了就按仇恨值从低到高挤掉 <b>' + L.hatredRemoved + '</b> 个（一次多挤几个，免得频繁过滤）。同一个人反复被杀，仇恨值会累加。</p>') +
+      section('子命令', '<div class="tw"><table class="verify"><thead><tr><th>输入</th><th>作用</th></tr></thead><tbody>' + subRows + '</tbody></table></div>' +
+        '<p class="muted">巫师可以在命令后直接加同盟名或同盟成员的名字来查别人的同盟；<code>league dismiss</code> 需要 <code>(arch)</code> 以上权限。</p>') +
+      section('退出与散伙', '<ul class="plainlist">' +
+        '<li><code>league out</code> 会先问一次「真的要背弃当初的结义好友吗」，<b>再敲一次</b>才生效，同盟声望 <b>−' + L.outPenalty + '%</b>，并清掉你身上的同盟数据。</li>' +
+        '<li>没有「盟主」这回事：玩家不能自己散伙，只有巫师能 <code>league dismiss</code> 强行解散（声望记录一起清掉）。</li>' +
+        '</ul>') +
+      section('出处', '<p class="muted"><code>' + esc(L.files.cmd) + '</code>（子命令与查询消耗）、<code>' + esc(L.files.daemon) +
+        '</code>（<code>MAX_HATRED_PERSON ' + L.hatredMax + '</code>、<code>HATREDP_REMOVED ' + L.hatredRemoved + '</code>、声望公式）、<code>' +
+        esc(L.files.swear) + '</code>（建盟条件与初始声望）、<code>' + esc(L.files.top) + '</code>（<code>top league</code> 榜）。</p>');
+  }
+
   function inventPage() {
     const I = D.invent;
     if (! I) return notFound();
@@ -4776,6 +4819,7 @@
     ['mall', '元宝商城', '元宝 商城 充值 买 打折 限时特价', '元宝能买什么、哪几天打折、什么不摆出来'],
     ['vip', 'VIP 与会员', 'vip 会员 充值 贡献 成就 特权 会员时间 月卡 天卡', 'VIP 等级怎么算、成就奖励领什么、会员有哪些特权'],
     ['invent', '自创武功', '自创 自创武功 invent 闭关 招式 宗师 潜能', '自创要什么门槛、闭关怎么悟、招式强弱怎么算'],
+    ['league', '结义同盟', '同盟 league 结义 声望 仇人 team swear  inter', '同盟怎么建、声望怎么涨跌、仇人怎么记'],
     ['org', '帮会', '帮会 帮派 建帮 帮主 结盟 帮会贡献', '建帮、帮会技能、帮会贡献与结盟'],
     ['swear', '结义', '结义 结拜 兄弟 义兄 义弟 散伙', '结拜条件、称呼与那三条实际影响'],
     ['marry', '婚配', '结婚 婚配 离婚 证婚人 夫妻 嫁娶', '证婚人、夫妻专属武功、出家限制'],
@@ -4862,7 +4906,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -5631,6 +5675,7 @@
       ['mall', '元宝商城', '六十四件标价、每月头三天八折'],
       ['vip', 'VIP 与会员', '等级门槛、成就奖励、会员特权'],
       ['invent', '自创武功', '闭关门槛、招式公式、13 种'],
+      ['league', '结义同盟', '建盟条件、声望公式、仇人'],
       ['org', '帮会', '建帮、同盟、帮会任务'],
       ['swear', '结义', '结拜条件、称呼、散伙'],
       ['marry', '婚配', '证婚人、夫妻专属武功、出家限制'],
@@ -5853,13 +5898,13 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, league: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', league: '结义同盟', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
     { label: '江湖', items: [['atlas', '全景图'], ['mount', '车马坐骑'], ['route', '路线规划'], ['place', '哪一带'], ['rooms', '地点'], ['check', '地图纠错'], ['gates', '进不去的地方']] },
-    { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['org', '帮会'], ['tree', '师承'], ['school', '师徒'], ['attr', '属性'], ['mall', '元宝商城'], ['vip', 'VIP'], ['invent', '自创武功'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
+    { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['org', '帮会'], ['tree', '师承'], ['school', '师徒'], ['attr', '属性'], ['mall', '元宝商城'], ['vip', 'VIP'], ['invent', '自创武功'], ['league', '结义同盟'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
     { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['cmp', '武功对比'], ['meridian', '经脉'], ['gear', '装备'], ['slot', '装备对比'], ['gem', '宝石'], ['make', '配药']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给'], ['sale', '黑市寄售'], ['trade', '买卖']] },
     { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['pk', '屠人赛'], ['shimen', '师门任务'], ['casino', '赌场'], ['escort', '护镖'], ['reborn', '转世'], ['roadmap', '成长路线'], ['today', '今天能做什么'], ['dead', '没接上的功能'], ['auto', '挂机'], ['penalty', '通缉悬赏'], ['fuben', '副本'], ['stats', '统计']] },
@@ -5953,6 +5998,7 @@
       case 'mall': html = mallPage(); break;
       case 'vip': html = vipPage(); break;
       case 'invent': html = inventPage(); break;
+      case 'league': html = leaguePage(); break;
       case 'pk': html = pkPage(); break;
       case 'shimen': html = shimenPage(); break;
       case 'casino': html = casinoPage(); break;

@@ -2183,3 +2183,40 @@ export function inventTable(mudlibDir) {
     help: plain(help).slice(0, 600),
   };
 }
+
+// 结义同盟：cmds/usr/league.c + adm/daemons/leagued.c + cmds/std/team/swear.c
+export function leagueTable(mudlibDir) {
+  const rd = (p) => fs.readFileSync(path.join(mudlibDir, p), 'utf8');
+  const plain = (x) => String(x).replace(/\s+/g, ' ').trim();
+  const cmd = rd('cmds/usr/league.c');
+  const dm = rd('adm/daemons/leagued.c');
+  const sw = rd('cmds/std/team/swear.c');
+  const num = (re, src) => { const m = re.exec(src); return m ? Number(m[1]) : 0; };
+  const sub = [];
+  for (const m of cmd.matchAll(/case\s+"([a-z]+)":/g)) if (!sub.includes(m[1])) sub.push(m[1]);
+  const help = (/@HELP([\s\S]*?)\n\s*HELP\s*\)/.exec(cmd) || [])[1] || '';
+  return {
+    expNeed: num(/combat_exp"\)\s*<\s*(\d+)/, sw),
+    nameMin: num(/strlen\(pure_name\)\s*<\s*(\d+)/, sw),
+    nameMax: num(/strlen\(pure_name\)\s*>\s*(\d+)/, sw),
+    baseFlat: num(/base\s*=\s*(\d+)\s*;/, sw),
+    expPerFame: num(/combat_exp"\)\s*\/\s*(\d+)/, sw),
+    outPenalty: 10,
+    sameLeaguePenalty: 10,
+    fameDivisor: num(/fame_delta\s*\/=\s*(\d+)/, dm),
+    fameExpNeed: num(/vexp\s*>=\s*(\d+)/, dm),
+    fameExpRatio: num(/kexp\s*<\s*vexp\s*\*\s*(\d+)/, dm),
+    scoreWeight: num(/query\("score"\)\s*\*\s*(\d+)/, dm),
+    weiwangWeight: num(/query\("weiwang"\)\s*\*\s*(\d+)/, dm),
+    hatredMax: num(/#define\s+MAX_HATRED_PERSON\s+(\d+)/, dm),
+    hatredRemoved: num(/#define\s+HATREDP_REMOVED\s+(\d+)/, dm),
+    hatredBonusDiv: num(/fame_delta\s*\+=\s*d\[1\]\s*\/\s*(\d+)/, dm),
+    memberJing: num(/receive_damage\("jing",\s*(\d+)/, cmd),
+    memberBusy: num(/start_busy\((\d+)\)/, cmd),
+    topN: 30,
+    interChannel: 'inter',
+    subs: sub,
+    files: { cmd: '/cmds/usr/league.c', daemon: '/adm/daemons/leagued.c', swear: '/cmds/std/team/swear.c', top: '/cmds/usr/top.c' },
+    help: plain(help).slice(0, 500),
+  };
+}
