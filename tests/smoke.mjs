@@ -1424,6 +1424,22 @@ async function zjmudExtras(page, ctx) {
     await ctxNa.close();
   }
 
+  // 偷窃
+  {
+    const ctxSt = await phone(), pgst = await ctxSt.newPage();
+    const stErr = [];
+    pgst.on('pageerror', (e) => stErr.push(e.message));
+    await pgst.goto(BASE + 'wiki/?g=zjmud#/steal', { waitUntil: 'domcontentloaded' });
+    const stOk = await until(pgst, () => /禁止向玩家偷窃物品/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const stTxt = await pgst.evaluate(() => document.querySelector('main')?.innerText || '');
+    check('zjmud: wiki 偷窃页写清只能偷 NPC、成功率与失手代价',
+      stOk && /禁止向玩家偷窃物品/.test(stTxt) && /偷窃次数 × 20/.test(stTxt) && /dp × 20/.test(stTxt) &&
+      /妙手空空 等级 × 5/.test(stTxt) && /kill_ob/.test(stTxt) && !stErr.length, '');
+    check('zjmud: wiki 偷窃页写清谁能教、thief 怎么掉',
+      /空空儿/.test(stTxt) && /190 级/.test(stTxt) && /惯窃/.test(stTxt) && /add\("thief", -1\)/.test(stTxt), '');
+    await ctxSt.close();
+  }
+
   // 武功升级（熟练度/经验门槛/死亡掉级）
   {
     const ctxE = await phone(), pge = await ctxE.newPage();

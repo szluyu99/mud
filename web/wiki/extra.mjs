@@ -2743,3 +2743,37 @@ export function giftTable(mudlibDir) {
     files: { daemon: '/adm/daemons/giftd.c' },
   };
 }
+
+// 偷窃：cmds/std/steal.c + kungfu/skill/stealing.c + 空空儿 + user.c 的 thief 衰减
+export function stealTable(mudlibDir) {
+  const read = (rel) => { try { return fs.readFileSync(path.join(mudlibDir, rel), 'utf8'); } catch { return ''; } };
+  const st = read('cmds/std/steal.c');
+  const us = read('clone/user/user.c');
+  const num = (src, re, dv) => { const m = re.exec(src); return m ? Number(m[1]) : dv; };
+  const sp = /stealing"\)\s*\*\s*(\d+)\s*-\s*\(int\)me->query\("thief"\)\s*\*\s*(\d+)/.exec(st);
+  const spG = /丐帮"\)\)\s*\n\s*sp\s*=\s*\(int\)me->query_skill\("stealing"\)\s*\*\s*(\d+)/.exec(st);
+  const dp = /victim->query\("jing"\)\s*\*\s*(\d+)\s*\+\s*\(int\)ob->query\("weight"\)\s*\/\s*(\d+)/.exec(st);
+  return {
+    cmd: 'steal <物> from <人>',
+    delay: num(st, /call_out.*compelete_steal.*?,\s*(\d+)\)/, 3),
+    minJing: num(st, /query\("jing"\)\s*<\s*(\d+)/, 80),
+    maxCarry: num(read('include/config.h'), /#define\s+MAX_ITEM_CARRIED\s+(\d+)/, 20),
+    spSkill: sp ? Number(sp[1]) : 5,
+    spThief: sp ? Number(sp[2]) : 20,
+    spGai: spG ? Number(spG[1]) : 10,
+    dpJing: dp ? Number(dp[1]) : 2,
+    dpWeight: dp ? Number(dp[2]) : 25,
+    dpFight: num(st, /is_fighting\(\)\)\s*dp\s*\*=\s*(\d+)/, 10),
+    dpEquip: num(st, /query\("equipped"\)\)\s*dp\s*\*=\s*(\d+)/, 20),
+    getJing: num(st, /receive_damage\("jing",\s*(\d+)\)/, 10),
+    getExp: num(st, /add\("combat_exp",\s*(\d+)\)/, 1),
+    failJing: num(st, /receive_damage\("jing",\s*(\d+)\s*\+\s*random/, 15),
+    failJingRand: num(st, /receive_damage\("jing",\s*\d+\s*\+\s*random\((\d+)\)/, 10),
+    failBusy: num(st, /start_busy\((\d+)\)/, 3),
+    thiefDecay: /if \(\(int\)query\("thief"\) > 0\)\s*\n\s*add\("thief", -1\)/.test(us),
+    thiefRank: /query\("thief"\)\s*>\s*(\d+)/.exec(read('adm/daemons/rankd.c')) ? Number(/query\("thief"\)\s*>\s*(\d+)/.exec(read('adm/daemons/rankd.c'))[1]) : 10,
+    teacher: '丐帮 空空儿',
+    teacherSkill: num(read('kungfu/class/gaibang/kongkong.c'), /set_skill\("stealing",\s*(\d+)\)/, 190),
+    files: ['/cmds/std/steal.c', '/kungfu/skill/stealing.c', '/kungfu/class/gaibang/kongkong.c'],
+  };
+}

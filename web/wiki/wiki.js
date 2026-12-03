@@ -2314,7 +2314,48 @@
   }
 
   // ---------- 指令手册：188 条玩家命令，用法从源码 @HELP 里抄 ----------
-  function changesPage() {
+  function stealPage() {
+  const S = D.steal || {};
+  const n2 = (x) => Number(x || 0).toLocaleString('en-US');
+  const skillOf = (id) => (D.skills && D.skills[id] && D.skills[id].name) || id;
+  return '<h2>偷窃：从 NPC 身上摸东西</h2>' +
+    '<p class="lead">源码里这条路只对 NPC 开一条缝——<b>玩家之间根本不允许偷</b>，命令会直接回你「禁止向玩家偷窃物品」。真正能得手的是野外的 NPC：先看成功率，再看被发现之后打不打得过。</p>' +
+    section('先说清楚三件事', '<ul class="tight">' +
+      '<li>对象只能是 NPC：<code>if (userp(victim)) return notify_fail("禁止向玩家偷窃物品。");</code> 所以「偷玩家」在这是死路。</li>' +
+      '<li>房间要允许：<code>no_fight</code> 或 <code>no_steal</code> 的房间一律「这里禁止行窃」。客栈、门派内堂大多禁偷。</li>' +
+      '<li>不能是尸体、不能是正在比武的人（<code>query_competitor()</code>），也不能偷巫师。</li>' +
+      '</ul>') +
+    section('怎么下手', '<p>命令只有一种写法：<code>' + esc(S.cmd || 'steal <物> from <人>') + '</code>。只写 <code>steal <人></code> 而不指定东西时，会从对方身上的随机一件下手。</p>' +
+      '<ul class="tight">' +
+      '<li>下手前要求：精神 ≥ ' + n2(S.minJing) + '；身上背着的东西少于 ' + n2(S.maxCarry) + ' 件（满了会说「眼看你就要得手，可惜身上的东西太多」）。</li>' +
+      '<li>按下命令后不是立刻出结果：<code>start_call_out(…, ' + n2(S.delay) + ')</code> —— 有 ' + n2(S.delay) + ' 秒「不动声色地慢慢靠近」的窗口，这期间对方走开、东西被拿走，都会白忙。</li>' +
+      '<li>坐骑摸到了会老实放手；标了 <code>no_steal</code> 的东西摸到也不敢下手；太重背不动同样只能放弃。</li>' +
+      '</ul>') +
+    section('成功率怎么算', '<p>两个数相抵：<code>sp</code> 是你的手快，<code>dp</code> 是对方的警觉。</p>' +
+      '<table class="verify"><thead><tr><th>两边</th><th>算法</th></tr></thead><tbody>' +
+      '<tr><td>sp（你）</td><td>' + esc(skillOf('stealing')) + ' 等级 × ' + n2(S.spSkill) + ' − 偷窃次数 × ' + n2(S.spThief) + '；<b>丐帮</b>倍率换成 × ' + n2(S.spGai) + '</td></tr>' +
+      '<tr><td>dp（对方）</td><td>目标精神 × ' + n2(S.dpJing) + ' ＋ 物品重量 ÷ ' + n2(S.dpWeight) + '</td></tr>' +
+      '<tr><td>对方在打架</td><td>dp × ' + n2(S.dpFight) + '</td></tr>' +
+      '<tr><td>东西穿在身上</td><td>dp × ' + n2(S.dpEquip) + '（这就是为什么偷和尚的袈裟比偷他包里的干粮难得多）</td></tr>' +
+      '</tbody></table>' +
+      '<p>判定是 <code>random(sp + dp) &gt; dp</code> 才算得手——也就是成功率约 <code>sp / (sp + dp)</code>。偷得越多，<code>thief</code> 计数越大，sp 每次被扣 ' + n2(S.spThief) + ' 点，所以老贼也会越来越不好使。</p>') +
+    section('得手拿到什么', '<ul class="tight">' +
+      '<li>' + esc(skillOf('stealing')) + ' 熟练度 + random(你的悟性)，潜能最多 +1，实战经验 +' + n2(S.getExp) + '。</li>' +
+      '<li>精神 −' + n2(S.getJing) + '；偷窃次数 +1（这既是记录也是负担）。</li>' +
+      '<li>有 <code>random(sp) &lt; dp / 2</code> 的概率被旁人看见：「你看到某人鬼鬼祟祟地从某人身上偷走了一…」。</li>' +
+      '</ul>') +
+    section('失手付什么代价', '<ul class="tight">' +
+      '<li>如果 <code>random(sp) &gt; dp / 2</code>，只是对方一转头、你把手缩回去——<b>没被发现，也没有惩罚</b>。</li>' +
+      '<li>否则会被当场抓住：NPC 直接 <code>kill_ob</code> 跟你动手，精神 −' + n2(S.failJing) + '~' + n2(S.failJing + S.failJingRand - 1) + '，忙 ' + n2(S.failBusy) + ' 秒，偷窃次数同样 +1。</li>' +
+      '<li>所以低等级去摸高精神、穿装备的 NPC，大概率是「被发现 + 挨打」。</li>' +
+      '</ul>') +
+    section('偷窃这门功怎么学', '<p>只有丐帮能正式拜师：空空儿的 <code>recognize_apprentice</code> 只认 <b>' + esc(skillOf('stealing')) + '、begging、checking</b> 三门，其它武功「左右看看，好像没有听见」。他本人的 ' + esc(skillOf('stealing')) + ' 是 ' + n2(S.teacherSkill) + ' 级。</p>' +
+      '<p>顺带一提，空空儿对非丐帮、没练过道学、悟性不超过 30 的玩家会随机「顺手牵羊」——这大概是最容易亲身体会到偷窃机制的地方。</p>') +
+    section('thief 会自己消，但很慢', '<p>角色 <code>reset()</code> 时 <code>if (query("thief") > 0) add("thief", -1)</code>，一次只掉 1 点；而 <code>thief &gt; ' + n2(S.thiefRank) + '</code> 会把头顶称号写成「惯窃」——名号页那一栏就是看这个数。</p>') +
+    section('出处', '<p class="muted">' + (S.files || []).map((f) => '<code>' + esc(f) + '</code>').join('、') + '</p>');
+}
+
+function changesPage() {
     const F = D.diff;
     if (!F || !F.counts) return '<h2>版本变化</h2><p class="muted">这版数据里没带差异报告（构建时没找到上一版数据或快照）。</p>';
     const KN = { skills: '武功', npcs: '人物', items: '物品', rooms: '地点' };
@@ -5472,7 +5513,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings', 'exp', 'nature', 'gift' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings', 'exp', 'nature', 'gift', 'steal' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -6464,8 +6505,8 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, league: 1, deep: 1, fame: 1, news: 1, chat: 1, settings: 1, exp: 1, nature: 1, gift: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', league: '结义同盟', deep: '练功之外', fame: '门派声望', news: '新闻', chat: '聊天', settings: '设置', exp: '武功升级', nature: '天时', gift: '节日礼包', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, league: 1, deep: 1, fame: 1, news: 1, chat: 1, settings: 1, exp: 1, nature: 1, gift: 1, steal: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', league: '结义同盟', deep: '练功之外', fame: '门派声望', news: '新闻', chat: '聊天', settings: '设置', exp: '武功升级', nature: '天时', gift: '节日礼包', steal: '偷窃', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['chat', '聊天'], ['settings', '设置'], ['ask', '向导'], ['plan', '规划'], ['me', '角色']] },
@@ -6573,6 +6614,7 @@
       case 'chat': html = chatPage(); break;
       case 'settings': html = settingsPage(); break;
       case 'league': html = leaguePage(); break;
+      case 'steal': html = stealPage(); break;
       case 'pk': html = pkPage(); break;
       case 'shimen': html = shimenPage(); break;
       case 'casino': html = casinoPage(); break;
