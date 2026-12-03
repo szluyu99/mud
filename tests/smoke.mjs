@@ -1406,6 +1406,25 @@ async function zjmudExtras(page, ctx) {
     await ctxSr.close();
   }
 
+  // 毒药与涂毒
+  {
+    const ctxPz = await phone(), pgz = await ctxPz.newPage();
+    const pzErr = [];
+    pgz.on('pageerror', (e) => pzErr.push(e.message));
+    await pgz.goto(BASE + 'wiki/?g=zjmud#/poison', { waitUntil: 'domcontentloaded' });
+    const pzOk = await until(pgz, () => document.querySelectorAll('main table.verify tbody tr').length >= 15, 12000);
+    const pzTxt = await pgz.evaluate(() => document.querySelector('main')?.innerText || '');
+    const pzRows = await pgz.evaluate(() => document.querySelectorAll('main table.verify tbody tr').length);
+    check('zjmud: wiki 毒药页写清涂毒门槛、命中传毒与每心跳伤害',
+      pzOk && pzRows >= 15 && /check_poison/.test(pzTxt) && /毒术等级 ÷ 2/.test(pzTxt) &&
+      /9÷10 \+ 1/.test(pzTxt) && /remain/.test(pzTxt) && /delete_temp|存量/.test(pzTxt),
+      'rows=' + pzRows);
+    check('zjmud: wiki 毒药页说清三包毒与驱毒条件',
+      /蛇毒/.test(pzTxt) && /三笑逍遥散/.test(pzTxt) && /不能涂/.test(pzTxt) &&
+      /毒等级 \+ 10/.test(pzTxt) && /×7÷10|×0\.7/.test(pzTxt) && !pzErr.length, '');
+    await ctxPz.close();
+  }
+
   // 乞讨：丐帮专属
   {
     const ctxBg = await phone(), pgb = await ctxBg.newPage();

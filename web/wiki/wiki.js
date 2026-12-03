@@ -476,6 +476,7 @@
       c('#/gift', '节日礼包', '哪几天上线会白拿东西、春节在线抽 200 元宝') +
       c('#/steal', '偷窃', '只能偷 NPC、成功率 sp/(sp+dp)、失手会被当场抓住') +
       c('#/derive', '推演', '实战体会怎么换成武学修养、攒太多为什么会进小黑屋') +
+      c('#/poison', '毒药与涂毒', '三种毒、涂毒会不会先毒到自己、命中怎么传毒、驱毒要多少内力') +
       c('#/beg', '乞讨', '丐帮专属：skill 立方对精神，能向玩家要，失手最多挨一句滚') +
       c('#/breakup', '任督二脉', '两段闭关烧潜能换永久属性：精神翻倍、内力 +30%') +
       c('#/heal', '恢复', '每秒回多少、断水断粮会怎样') +
@@ -3419,6 +3420,95 @@ function changesPage() {
     parts.push(section('谁能教', '<p>空空儿（丐帮）同时教 <code>stealing</code> <code>begging</code> <code>checking</code>，乞讨到 ' + (G.teacherSkill || 150) + ' 级；洪七公与王剑通能给到 200 级。这条技能在源码里只有 <code>beg</code> 一个使用者，练它就是为了要饭。</p>' +
       '<p class="muted">源码：' + esc((G.files || []).join(' ')) + '</p>'));
 
+    return parts.join('');
+  }
+
+  function poisonPage() {
+    const P = D.poison || {};
+    const G = P.selfCheck || {};
+    const H = P.hit || {};
+    const DP = P.dispel || {};
+    const n2 = (x) => Number(x || 0).toLocaleString('en-US');
+    const tbl = (head, rowsHtml) => '<table class="verify"><thead><tr>' + head.map((h) => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + rowsHtml + '</tbody></table>';
+    const dmg = (lv) => { if (lv >= 64) return 24 + Math.floor((lv - 64) / 8); if (lv >= 32) return 16 + Math.floor((lv - 32) / 4); return Math.floor(lv / 2); };
+    const qi = (lv, remain) => Math.floor(lv / 2 + Math.sqrt(Math.max(0, remain)) / 2);
+    const fresh = (lv) => Math.floor(lv * (H.selfMul || 9) / (H.selfDiv || 10)) + (H.selfAdd || 1);
+    const parts = [];
+
+    parts.push('<h2>毒药与涂毒：把毒抹在兵器上</h2>');
+    parts.push('<p class="lead">游戏里的毒药有三种用法：吃药一样服下去、洒在房间里、还有这里要讲的<b>涂在武器或护甲上</b>。涂毒这件事看着简单，其实有三道暗坑——涂的时候可能自己先中毒、命中之后毒是按「存量」一点点用完的、中了毒如果不会运功驱毒就会一直掉气血。</p>');
+
+    parts.push(section('命令与能涂什么', '<ul class="tight">' +
+      '<li>三种写法：' + P.cmds.map((x) => '<code>' + esc(x) + '</code>').join('、') + '。<code>daub with <b>毒名</b></code> 默认涂到手上（空手战斗）。</li>' +
+      '<li>能涂的只有三样：<b>武器</b>、<b>防具</b>（源码判定是「有 <code>weapon_prop</code> 或 <code>armor_prop</code> 映射的物品」）、以及<b>你自己</b>。往别的活人身上涂会被回一句「你往某某上面涂什么，找扁啊？」。</li>' +
+      '<li>毒药本身要带 <code>poison_type</code> 和 <code>can_daub</code>。不带的会回「不是毒药啊」，带了 <code>can_daub 0</code> 的（例如三笑逍遥散）会回「这种毒药不能用来涂抹」。</li>' +
+      '<li>你自己不能忙、不能正在打架，否则直接拒绝。</li>' +
+      '<li>一次涂一颗：' + (P.perUse ? '源码里有 <code>add_amount(-1)</code>，成叠的毒药涂一次少一颗' : '按整叠算') + '。</li>' +
+      '</ul>'));
+
+    parts.push(section('涂的时候自己会不会中毒', '<p>这是最容易翻车的一步。涂完会走一次 <code>check_poison()</code>，判定用<b>基本内功 + 一半毒术</b>：</p>' +
+      '<ul class="tight">' +
+      '<li><code>lvl = 基本内功等级 + 毒术等级 ÷ 2</code>。<code>lvl &lt; ' + (G.forceMin || 100) + '</code> <b>或</b> <code>lvl &lt; 这包毒的等级</code> —— 只要占一条就当场中毒：「忽然你觉得有点不对劲，不好，可能是中毒了。」</li>' +
+      '<li>也就是说，<b>内功不到 100 级的人碰任何毒都会中招</b>；内功够了还要看毒有多猛。</li>' +
+      '<li>往自己<b>身上穿着</b>的护甲涂（<code>equipped == "worn"</code> 且不是手套类）同样会判定一次——想给自己刷抗性反而先躺下。</li>' +
+      '<li>涂到武器上不判定，涂到自己手上一定判定（等于抹在自己身上）。</li>' +
+      '<li>唯一免判定：这包毒的 <code>id</code> 就是你自己（<code>p["id"] == me->query("id")</code>，自己炼的毒）。</li>' +
+      '</ul>' +
+      '<p class="muted">过得去的时候看得到一句「眉头微微一皱，随即舒展开来」；毒等级大于 120 还会多一句「毒性甚是猛烈，幸好内功高深，抵挡得住」。</p>'));
+
+    const lvRows = [100, 150, 200, 250].map((lv) => '<tr><td class="n">' + lv + '</td><td class="n">' + Math.max(0, lv - 100) * 2 + '</td><td>' + (lv <= 100 ? '可以' : '会中毒') + '</td></tr>').join('');
+    parts.push(section('要多少内功才敢碰', tbl(['毒等级', '毒术要多少级才够（内功 100 时）', '结果'], lvRows) +
+      '<p class="muted">换算：内功 100 且毒术 0 时 <code>lvl = 100</code>，只能安全处理 100 级以下的毒；毒术每 2 级顶 1 级内功。</p>'));
+
+    parts.push(section('命中之后毒怎么传过去', '<ul class="tight">' +
+      '<li>只有<b>打中</b>才传毒（<code>combatd.c</code> 的 <code>hit_with_poison()</code>）。</li>' +
+      '<li>传过去的毒等级会打折：自己涂的武器 <code>' + (H.selfMul || 9) + '÷' + (H.selfDiv || 10) + ' + ' + (H.selfAdd || 1) + '</code>，别人涂的（捡来的、尸体上扒的）<code>' + (H.otherMul || 8) + '÷10 + 1</code>——所以<b>同一包毒，自己涂的比捡来的更毒</b>。</li>' +
+      '<li>每次命中从武器上扣掉「一个原等级的存量」：<code>p["remain"] -= p["level"]</code>，扣到不够一次就 <code>delete_temp("daub")</code>，武器上的毒彻底用完。存量初始是 <code>等级 × 持续</code>，所以蛇毒（250 级、持续 20）大约能命中 20 次。</li>' +
+      '<li>如果中毒者的 <code>id</code> 恰好就是这包毒的炼制者，他会「默一运功」冷笑一声，把毒认出来——同一包毒对同一个人只会客气一次。</li>' +
+      '<li>重复涂会合并：等级取两者高的、存量相加；两包毒名字不同时，成品一律显示「剧毒」（等级 ≥ ' + (P.mixNameMin || 100) + '）或「毒」。</li>' +
+      '</ul>'));
+
+    const tickRows = [100, 150, 200, 250, 300].map((lv) => {
+      const d = Math.max(10, dmg(lv)), f = fresh(lv);
+      return '<tr><td class="n">' + lv + '</td><td class="n">' + d + '</td><td class="n">' + Math.floor(d / 2) + '~' + Math.floor(d / 2 + d - 1) + '</td><td class="n">' + qi(lv, f) + '</td><td class="n">' + Math.floor(qi(lv, f) / 2) + '</td></tr>';
+    }).join('');
+    parts.push(section('中了毒每个心跳掉多少', '<p>中毒不是一次性伤害，而是<b>每个心跳发作一次</b>，一直掉到毒被驱散为止（<code>remain</code> 只有抗毒属性 <code>immune/poison</code> 才会削减，普通玩家等于一直掉）。</p>' +
+      '<ul class="tight">' +
+      '<li>精神：<code>level</code> 先分档压缩成 d，再 <code>d÷2 + random(d)</code>，也就是平均约 d 点。</li>' +
+      '<li>气血：<code>level÷2 + √remain÷2</code>——<b>刚中毒时最疼</b>，存量被削掉以后反而轻一些。</li>' +
+      '<li>掉的血里<b>一半是伤</b>（<code>receive_wound</code>），治起来比单纯掉气慢得多。</li>' +
+      '<li>气血或精神被打到 0 会死，死因写「毒发身亡了」或「某某发作身亡了」。</li>' +
+      '<li><code>immune/poison == -1</code> 的人完全不掉（源码里直接跳过 <code>receive_damage</code>）。</li>' +
+      '</ul>' + tbl(['毒等级', '精神档位 d', '每次精神伤害', '每次气血伤害（刚中毒）', '其中受伤'], tickRows)));
+
+    parts.push(section('怎么解：运功驱毒', '<p>没有「解毒药」这条捷径，正路是 <code>exert dispel</code>（<code>kungfu/skill/force/dispel.c</code> 调 <code>inherit/condition/poison.c</code> 的 <code>dispel()</code>）。</p>' +
+      '<ul class="tight">' +
+      '<li>门槛：内力 ≥ ' + (DP.neiliGate || 300) + '；自己驱自己先扣 ' + (DP.selfCost || 100) + '，帮别人驱先扣 ' + (DP.otherCost || 250) + '。</li>' +
+      '<li>需要的等级 <code>need_lvl = 毒等级 + ' + (DP.needAdd || 10) + '</code>：打通任督二脉的 <code>×' + (DP.breakupMul || 7) + '÷10</code>（这也是任督二脉最实用的一条）、有抗毒属性继续减、<b>帮别人驱再 +20%</b>、毒是你自己炼的则只要 ' + (DP.selfMade || 50) + '。</li>' +
+      '<li>你的能力 <code>= 基本内功 + 毒术÷5 + 驱毒术 + 临时加成</code>。能力不够就是「似乎没有半点效果」，白扣内力还忙 1 秒。</li>' +
+      '<li>够的话按存量扣内力：自己驱 <code>remain × 2 × (毒等级+1) ÷ 能力</code>，帮别人驱是 <code>× 4</code> 再加 20%。一次驱不完就「驱散了一些」，可以连着驱。</li>' +
+      '<li>自己炼的毒在自己身上是特例：<code>need_lvl</code> 直接算 50，一口 100 内力全清。</li>' +
+      '</ul>'));
+    const dlv = [200, 300, 400, 500].map((lv) => {
+      const need = 250 + (DP.needAdd || 10);
+      const power = lv;
+      const cost = Math.floor(250 * 2 * (need + 1) / power);
+      return '<tr><td class="n">' + lv + '</td><td class="n">' + need + '</td><td>' + (lv >= need ? '够' : '不够') + '</td><td class="n">' + (lv >= need ? n2(cost) : '—') + '</td></tr>';
+    }).join('');
+    parts.push(section('蛇毒的账：够不够、花多少', tbl(['你的能力（内功+毒术÷5+驱毒术）', '需要等级', '能不能驱', '大概要多少内力'], dlv) +
+      '<p class="muted">按刚中毒的存量（约 225）估算，不含 <code>dispel.c</code> 先扣的那 100 点。打通任督二脉后需要等级降到 ' + Math.floor((250 + 10) * 0.7) + '，同样的能力能省一大截内力。</p>'));
+
+    const itemRows = (P.items || []).map((it) => '<tr><td><b>' + esc(it.label) + '</b></td><td class="n">' + it.level + '</td><td class="n">' + it.duration + '</td><td>' + esc(it.maker || '—') + '</td><td>' + (it.canDaub ? '可以涂' : '不能涂（只能服下或洒出）') + '</td><td><code>' + esc(it.file) + '</code></td></tr>').join('');
+    parts.push(section('源码里能找到的三包毒', tbl(['毒药', '等级', '持续', '炼制者', '能不能涂', '文件'], itemRows) +
+      '<p>三笑逍遥散 <code>can_daub 0</code>，它只能走「服下 / 洒出」两条路；蛇毒和毒丸三种用法都支持（<code>can_pour</code>、<code>can_daub</code>、<code>can_drug</code> 都是 1）。</p>' +
+      '<p class="muted">看一件东西有没有被涂过毒，<code>look</code> 里会多一句「你发现这上面还有你炼制的某某呢」；背包里捡起带毒的衣物也会走一次 <code>check_poison</code>，别人的尸体同理。</p>'));
+
+    parts.push(section('和别的系统怎么搭', '<ul class="tight">' +
+      '<li>解毒方向看 <a href="#/heal">恢复</a>：<code>exert heal</code> 只回气和精，驱毒要走 <code>exert dispel</code>。</li>' +
+      '<li>打通任督二脉以后驱毒需求 ×0.7、驱散能力 +30%，见 <a href="#/breakup">任督二脉</a>。</li>' +
+      '<li>毒药从哪来：<a href="#/steal">偷窃</a> 与 <a href="#/shops">补给</a> 里的药店；星宿派的毒另有来路。</li>' +
+      '</ul>'));
+    parts.push('<p class="muted">源码：' + (P.files || []).map((f) => '<code>' + esc(f) + '</code>').join('、') + '</p>');
     return parts.join('');
   }
 
@@ -6712,8 +6802,8 @@ function changesPage() {
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, league: 1, deep: 1, fame: 1, news: 1, chat: 1, settings: 1, exp: 1, nature: 1, gift: 1, steal: 1, breakup: 1, derive: 1, beg: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', league: '结义同盟', deep: '练功之外', fame: '门派声望', news: '新闻', chat: '聊天', settings: '设置', exp: '武功升级', nature: '天时', gift: '节日礼包', steal: '偷窃', breakup: '任督二脉', derive: '推演', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, league: 1, deep: 1, fame: 1, news: 1, chat: 1, settings: 1, exp: 1, nature: 1, gift: 1, steal: 1, breakup: 1, derive: 1, beg: 1, poison: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', league: '结义同盟', deep: '练功之外', fame: '门派声望', news: '新闻', chat: '聊天', settings: '设置', exp: '武功升级', nature: '天时', gift: '节日礼包', steal: '偷窃', breakup: '任督二脉', derive: '推演', poison: '毒药', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['chat', '聊天'], ['settings', '设置'], ['ask', '向导'], ['plan', '规划'], ['me', '角色']] },
@@ -6819,6 +6909,7 @@ function changesPage() {
       case 'breakup': html = breakupPage(); break;
       case 'derive': html = derivePage(); break;
       case 'beg': html = begPage(); break;
+      case 'poison': html = poisonPage(); break;
       case 'nature': html = naturePage(); break;
       case 'gift': html = giftPage(); break;
       case 'chat': html = chatPage(); break;

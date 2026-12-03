@@ -2936,3 +2936,59 @@ export function begTable(mudlibDir) {
     files: ['/cmds/std/gbeg.c', '/kungfu/skill/begging.c', '/kungfu/class/gaibang/kongkong.c'],
   };
 }
+
+// ---------- 毒药与涂毒 ----------
+export function poisonTable(mudlibDir) {
+  const read = (rel) => { try { return fs.readFileSync(path.join(mudlibDir, rel), 'utf8'); } catch { return ''; } };
+  const num = (src, re, dv) => { const m = re.exec(src); return m ? Number(m[1]) : dv; };
+  const db = read('cmds/std/daub.c');
+  const cb = read('adm/daemons/combatd.c');
+  const pc = read('inherit/condition/poison.c');
+  const dp = read('kungfu/skill/force/dispel.c');
+  const items = [
+    ['蛇毒', 'clone/misc/shedu.c'],
+    ['毒丸', 'clone/misc/duwan.c'],
+    ['三笑逍遥散', 'd/xingxiu/obj/sanxiaosan.c'],
+  ].map(([label, rel]) => {
+    const src = read(rel);
+    const lv = num(src, /"level"\s*:\s*(\d+)/, 0);
+    return {
+      label, file: '/' + rel, level: lv,
+      duration: num(src, /"duration"\s*:\s*(\d+)/, 0),
+      maker: (/set\("poison"[\s\S]*?"id"\s*:\s*"([^"]+)"/.exec(src) || [, ''])[1],
+      canDaub: /set\("can_daub",\s*1\)/.test(src),
+      canPour: /set\("can_pour",\s*1\)/.test(src),
+      canDrug: /set\("can_drug",\s*1\)/.test(src),
+    };
+  });
+  const hit = /void hit_with_poison[\s\S]{0,900}?ap\["level"\]\s*=\s*p\["level"\]\s*\*\s*(\d+)\s*\/\s*(\d+)\s*\+\s*(\d+)/.exec(cb);
+  return {
+    cmds: ['daub <毒> on <武器|防具|hand>', 'daub <武器|防具|hand> with <毒>', 'daub with <毒>'],
+    perUse: /add_amount\(-1\)/.test(db),
+    requireNotBusy: /is_busy\(\)\)\s*\n?\s*return notify_fail\("先忙完/.test(db) || /先忙完了你的事情/.test(db),
+    requireNotFighting: /正在打架，没时间/.test(db),
+    selfCheck: { forceSkill: 1, poisonHalf: /query_skill\("force"\)\s*\+\s*me->query\("poison",\s*1\)\s*\/\s*(\d+)/.test(db), forceMin: num(db, /lvl\s*<\s*(\d+)\s*\|\|/, 100) },
+    mixMaxLevel: /p\["level"\] = p\[1?\]?\["level"\]/.test(pc) || /if \(p\["level"\] < p2\["level"\]\)/.test(pc),
+    mixNameMin: num(pc, /if \(p\["level"\] >= (\d+)\)\s*\n?\s*p\["name"\] = "剧毒"/, 100),
+    hit: {
+      selfMul: hit ? Number(hit[1]) : 9, selfDiv: hit ? Number(hit[2]) : 10, selfAdd: hit ? Number(hit[3]) : 1,
+      otherMul: 8, otherDiv: 10, otherAdd: 1,
+      remainCostPerHit: 'level',
+    },
+    tick: { woundHalf: /jw = jd \/ 2/.test(pc), selfImmune: /immune\/poison"\) == -1/.test(pc) },
+    dispel: {
+      neiliGate: num(dp, /query\("neili"\)\s*<\s*(\d+)/, 300),
+      selfCost: num(dp, /if \(me == target\)[\s\S]{0,400}?add\("neili",\s*-(\d+)\)/, 100),
+      otherCost: num(dp, /\} else[\s\S]{0,400}?add\("neili",\s*-(\d+)\)/, 250),
+      needAdd: num(pc, /need_lvl = cnd\["level"\] \+ (\d+)/, 10),
+      breakupMul: num(pc, /breakup"\)\)\s*\n?\s*need_lvl = need_lvl \* (\d+) \/ (\d+)/, 7),
+      selfMade: num(pc, /cnd\["id"\] == me->query\("id"\)\)\s*\n?\s*need_lvl = (\d+)/, 50),
+    },
+    levels: (() => {
+      const d = (lv) => { if (lv >= 64) return 24 + Math.floor((lv - 64) / 8); if (lv >= 32) return 16 + Math.floor((lv - 32) / 4); return Math.floor(lv / 2); };
+      return [50, 100, 150, 200, 250, 300].map((lv) => ({ lv, jing: Math.max(10, d(lv)) }));
+    })(),
+    items,
+    files: ['/cmds/std/daub.c', '/adm/daemons/combatd.c', '/inherit/condition/poison.c', '/kungfu/skill/force/dispel.c'],
+  };
+}
