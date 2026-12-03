@@ -483,7 +483,7 @@
       c('#/heal', '恢复', '每秒回多少、断水断粮会怎样') +
       c('#/attr', '属性', '面板上的臂力悟性怎么被武功垫高') +
       c('#/school', '师徒', '怎么拜师、判师和被逐出门的代价') +
-      c('#/level', '等级', '经验几档、升级清零、技能点与天赋点') +
+      c('#/level', '等级', '经验几档、升级不扣经验、技能点与天赋点') +
       c('#/meridian', '经脉', '八条脉 174 穴，每穴加多少') +
       c('#/gem', '宝石与强化', '圣化、浸入、镶嵌、强化到几级') +
       c('#/forge', '铸造', '找莫邪干将做一件自己的兵器') +
@@ -4173,7 +4173,7 @@ function changesPage() {
       const ex = b.to == null ? f(b.needFrom) + '（' + b.from + ' 级）' : (b.from === b.to ? f(b.needFrom) : f(b.needFrom) + '（' + b.from + ' 级）→ ' + f(b.needTo) + '（' + b.to + ' 级）');
       return '<tr><td>' + range + '</td><td><code>' + eq + '</code></td><td>' + ex + '</td></tr>';
     }).join('');
-    return '<h2>等级与经验</h2><div class="muted">等级<b>不会自己涨</b>。实战经验攒够当前等级的门槛以后，要你自己打一次 <code>uplv -l</code>（或者去扬州广场大榕树上的树屋找神秘商人）。升一级会把你现有的实战经验<b>清零</b>，所以每一级都要重新攒。</div>' +
+    return '<h2>等级与经验</h2><div class="muted">等级<b>不会自己涨</b>。实战经验攒够当前等级的门槛以后，要你自己打一次 <code>uplv -l</code>。<b>升级不扣实战经验</b>——源码里那个「清零」分支其实走不到：内层判断和外层用的是同一个条件（等级还没加），所以同一批经验可以连着升好几级。</div>' +
       section('每一级要多少实战经验', '<table class="verify"><thead><tr><th>等级</th><th>门槛公式</th><th>这一级要的经验</th></tr></thead><tbody>' + rows + '</tbody></table>' +
         '<p class="muted">规律很硬：前五级只要一千出头，第 5 级一下跳到两万；第 59 级跳到一百多万；第 109 级直接要五亿。等级越高，「同一段时间能升几级」掉得越快。</p>') +
       section('升一级给什么', '<table class="verify"><thead><tr><th>项目</th><th>数值</th></tr></thead><tbody>' +
@@ -4181,11 +4181,14 @@ function changesPage() {
         '<tr><td>精神上限</td><td>+' + L.perLevel.jingli + '</td></tr>' +
         '<tr><td>技能点</td><td>每 ' + L.skillPointEvery + ' 级 +1</td></tr>' +
         '<tr><td>天赋点</td><td>每 ' + L.tianfuPointEvery + ' 级 +1</td></tr>' +
-        '<tr><td>实战经验</td><td><b>清零</b>（除非攒的经验同时够下一级，会连着升）</td></tr>' +
+        '<tr><td>实战经验</td><td><b>不扣</b>。源码里确实有一句 <code>set("combat_exp", 0)</code>，但它所在的 <code>else</code> 分支和外层判断条件完全相同，永远走不到；攒着的经验会留着，可以接着升下一级</td></tr>' +
         '</tbody></table>') +
-      section('技能点怎么花', '<p><code>uplv -s</code>：随机挑一门你<b>已经激发（装备着）</b>的特殊武功，升它一级。限制是「等级³ ÷ 10 < 你现在剩的实战经验」——刚升完级经验是 0，所以通常要攒一会儿再用。</p>' +
+      section('技能点怎么花', '<p><code>uplv -s</code>：随机挑一门你<b>已经激发（装备着）</b>的特殊武功，升它一级。限制是「等级³ ÷ 10 < 你现在攒的实战经验」——升级本身不扣经验，所以能不能洗点只看你手里有多少。</p>' +
         '<p class="muted">一门都没激发时会提示「技能点只能提升装备着的特殊武功」。想升哪门就先 <code>enable</code> 那门，再洗点——具体升到哪门是随机的。</p>') +
       section('天赋点怎么花', '<p><code>uplv -t</code>：一次花一点，随机加一点先天属性，四种各占四分之一（<code>random(' + f(L.tianfuRoll) + ')</code> 落在 0–100 臂力、101–200 悟性、201–300 根骨、301 以后身法）。</p>') +
+      section('为什么源码里写了「清零」却没清', '<p><code>improve_level()</code> 的结构是：外层先判 <code>exp_num &gt;= level_max_exp(me)</code>，加完内力/精神上限后，内层又判一次一模一样的条件。两次判断之间等级还没加，<code>level_max_exp()</code> 读的还是同一个等级，所以内层永远为真，后面那个 <code>else { me->set("combat_exp", 0); me->add("level", 1); }</code> 是死代码。</p>' +
+        '<p>实测（本地 wasm，测试号先 <code>wizlian exp 2000</code>）：0 级时 <code>2000/1000(up)</code>，打一次 <code>uplv -l</code> 到 1 级还是 <code>2000/1010(up)</code>，再打一次到 2 级仍是 <code>2000/1020(up)</code>。经验一直是 2000，连着升了两级。</p>' +
+        '<p class="muted">所以「升一级重新攒」是旧说法；真实规则是「攒够门槛就能升，经验留着继续冲下一级」。</p>') +
       section('树屋与神秘商人', '<p><a href="#/room/' + encodeURIComponent('/d/city/level_up') + '">树屋</a> 就在扬州广场的大榕树上，里面是神秘商人——他回收多余的套装和书籍换「兑换点」，也卖武当真武套装与几种丹药。树上的 <code>level_up</code> 菜单点下去其实没有反应：源码里只注册了这个动作，函数本身没写，所以升级还是直接用 <code>uplv -l</code>。</p>') +
       section('出处', '<p class="muted"><code>' + esc(L.files.level) + '</code>（门槛公式、每级 +' + L.perLevel.neili + ' 内力 +' + L.perLevel.jingli + ' 精神、技能点/天赋点）、<code>' + esc(L.files.cmd) + '</code>（<code>uplv -l/-s/-t</code>）、<code>' + esc(L.files.room) + '</code> 与 <code>' + esc(L.files.npc) + '</code>（树屋与神秘商人）。</p>');
   }
@@ -5772,7 +5775,7 @@ function changesPage() {
     ['heal', '恢复与吃喝', '恢复 回血 回气 每秒 喝水 吃饭 饿 断水 断粮', '每秒回多少、断水断粮几秒开始掉血'],
     ['attr', '属性与天赋', '属性 臂力 悟性 根骨 身法 天赋 天赋点 容貌', '面板数值怎么被武功垫高、天赋点怎么来'],
     ['school', '师徒', '拜师 师父 收徒 判师 逐出师门 辈分', '拜师门槛、判师代价、被逐出门掉几级'],
-    ['level', '等级与经验', '等级 升等级 经验 技能点 天赋点 等级上限', '十三段经验门槛、升级清零、技能点怎么花'],
+    ['level', '等级与经验', '等级 升等级 经验 技能点 天赋点 等级上限', '十三段经验门槛、升级不扣经验、技能点怎么花'],
     ['meridian', '奇经八脉', '经脉 穴位 冲脉 带脉 阴跷 阳跷 阴维 阳维 手三阳 手三阴 打通', '八条经脉 174 穴，每穴加多少、要什么丹'],
     ['gem', '宝石与神器', '宝石 神器 镶嵌 强化 圣化 浸入 金砂 上帝之眼', '五档宝石、圣化浸入镶嵌强化、神器伤害'],
     ['forge', '铸造', '铸造 打造 武器 命名 干将 莫邪 开光 胚子', '从胚子到成品：原料、类型、起名、开光'],
@@ -6633,7 +6636,7 @@ function changesPage() {
       ['train', '修炼', '请教、读书、打坐各花什么、能涨到几级'],
       ['heal', '恢复', '每秒回多少、断水断粮怎么掉血'],
       ['attr', '属性', '面板值怎么被武功垫高、天赋点怎么来'],
-      ['level', '等级', '十三段经验门槛、升级清零、技能点'],
+      ['level', '等级', '十三段经验门槛、升级不扣经验、技能点'],
       ['meridian', '经脉', '八条脉一百七十四穴，每穴加多少'],
       ['gem', '宝石', '五档宝石链、浸入概率、镶嵌门槛'],
       ['forge', '铸造', '干将莫邪、胚子、十八种类型、九级'],

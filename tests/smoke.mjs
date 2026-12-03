@@ -963,8 +963,9 @@ async function zjmudExtras(page, ctx) {
     const lvRows = await pgl.evaluate(() => document.querySelectorAll('main table tbody tr').length);
     check('zjmud: wiki 等级页列出各段经验门槛',
       lvOk && lvRows >= 13 && /1,059,000/.test(lvTxt) && /500,545,000/.test(lvTxt) && /等级 × 10 \+ 1,000/.test(lvTxt) && !lvErr.length, lvErr[0] || 'rows=' + lvRows);
-    check('zjmud: wiki 等级页写清升级清零与技能点天赋点',
-      /uplv -l/.test(lvTxt) && /清零/.test(lvTxt) && /每 3 级 \+1/.test(lvTxt) && /每 10 级 \+1/.test(lvTxt) && /等级³ ÷ 10/.test(lvTxt), '');
+    check('zjmud: wiki 等级页写清升级不扣经验与技能点天赋点',
+      /uplv -l/.test(lvTxt) && /升级不扣实战经验/.test(lvTxt) && /死代码|走不到/.test(lvTxt) &&
+      /2000\/1010/.test(lvTxt) && /每 3 级 \+1/.test(lvTxt) && /每 10 级 \+1/.test(lvTxt) && /等级³ ÷ 10/.test(lvTxt), '');
     await ctxLv.close();
   }
 
