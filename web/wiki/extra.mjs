@@ -2366,3 +2366,63 @@ export function deepTable(mudlibDir) {
     },
   };
 }
+
+// 门派声望与门派仇人（familyd.c / top.c / hatred.c），外加还没开放的好友系统
+export function fameTable(mudlibDir) {
+  const rd = (p) => fs.readFileSync(path.join(mudlibDir, p), 'utf8');
+  const num = (src, re, dflt) => { const m = re.exec(src); return m ? Number(m[1]) : dflt; };
+  const fd = rd('adm/daemons/familyd.c');
+  const tp = rd('cmds/usr/top.c');
+  const ht = rd('cmds/usr/hatred.c');
+  const fr = rd('cmds/usr/friend.c');
+
+  const fams = [];
+  const fn = /mapping family_name = \(\[([\s\S]*?)\]\);/.exec(fd);
+  if (fn) for (const m of fn[1].matchAll(/"([a-z]+)"\s*:\s*"([^"]*)"/g)) fams.push({ id: m[1], name: m[2] });
+
+  const tiers = [];
+  {
+    const m = /vexp = vexp \/ (\d+) \+ (\d+);[\s\S]*?if \(vexp > (\d+)\)\s*\n?\s*vexp = \(vexp - \d+\) \/ (\d+) \+ (\d+)[\s\S]*?else\s*\n?\s*if \(vexp > (\d+)\)\s*\n?\s*vexp = \(vexp - \d+\) \/ (\d+) \+ (\d+)/.exec(fd);
+    if (m) {
+      tiers.push({ over: Number(m[3]), div: Number(m[4]), base: Number(m[5]) });
+      tiers.push({ over: Number(m[6]), div: Number(m[7]), base: Number(m[8]) });
+    }
+  }
+
+  const lock = /if \(!wizardp\(me\) && me->query\("id"\) != "([^"]+)"\)[\s\S]{0,200}?tell_object\(me, "([^"]*)"\)/.exec(fr);
+
+  return {
+    fameCap: num(fd, /#define\s+MAX_FAMILY_FAME\s+(\d+)/, 1000000000),
+    hatredMax: num(fd, /#define\s+MAX_HATRED_PERSON\s+(\d+)/, 100),
+    hatredRemoved: num(fd, /#define\s+HATREDP_REMOVED\s+(\d+)/, 10),
+    heartbeat: num(fd, /set_heart_beat\((\d+)\)/, 1800),
+    fameExpNeed: num(fd, /vexp >= (\d+)\)/, 100000),
+    fameRatio: num(fd, /kexp < vexp \* (\d+)/, 3),
+    scoreWeight: num(fd, /query\("score"\) \* (\d+)/, 2),
+    weiwangWeight: num(fd, /query\("weiwang"\) \* (\d+)/, 10),
+    fameDiv: num(fd, /fame_delta \/= (\d+)/, 1000),
+    hatredBonusDiv: num(fd, /fame_delta \+= d\[1\] \/ (\d+)/, 3),
+    hatredExpDiv: tiers.length ? num(fd, /vexp = vexp \/ (\d+) \+ \d+;/, 1000) : 1000,
+    hatredTiers: tiers,
+    sameFamilySkip: /kfam == vfam\)[\s\S]{0,120}?return;/.test(fd),
+    wizardSkip: /wizardp\(killer\) \|\| wizardp\(victim\)\)[\s\S]{0,80}?return;/.test(fd),
+    dayReset: /\(\(t \/ 86400\) != \(last \/ 86400\)\)/.test(fd),
+    sundayClear: /每周日：清空五绝记录/.test(fd),
+    saturdayClear: /每周六：清空首席弟子记录/.test(fd),
+    topAll: /for \(i = 0; i < sizeof\(fam\); i\+\+\)/.test(tp),
+    hatredShow: num(ht, /count < (\d+)/, 30),
+    hatredWizard: /only wizard can show every family/.test(ht),
+    fams,
+    friends: {
+      file: '/cmds/usr/friend.c',
+      limit: num(fr, /nosave int limit = (\d+)/, 15),
+      locked: !!lock,
+      onlyId: lock ? lock[1] : '',
+      lockMsg: lock ? lock[2] : '',
+      msgMin: num(fr, /sizeof\(msg\) > (\d+) \|\| sizeof\(msg\) < (\d+)\)/, 60),
+      smsCap: num(fr, /query\("sms\/"\+id\)\) >= (\d+)/, 50),
+      cmds: ['-list', '-list_a', '-add', '-add -yes|-no|-qx', '-del', '-del -yes', '-sms', '-jilu', '-jilu -all', '-jilu -wd', '-jilu -clear', '-apply', '-yesno'],
+    },
+    files: { daemon: '/adm/daemons/familyd.c', top: '/cmds/usr/top.c', hatred: '/cmds/usr/hatred.c', friend: '/cmds/usr/friend.c' },
+  };
+}

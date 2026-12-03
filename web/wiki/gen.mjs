@@ -7,7 +7,7 @@
 //   const data = await genWiki({ driverDir, mudlibDir, config: 'config.zj' });
 import fs from 'node:fs';
 import { recruitInfo } from './recruit.mjs';
-import { refIndex, itemOrigin, npcOrigin, skillStats, pfmStats, skillOrigin, toughTable, helpIndex, itemStems, rankTable, arenaTable, meridianTable, orgTable, tradeTable, gemTable, cmdTable, forgeTable, mountTable, penaltyTable, autoTable, topsTable, saleTable, swearTable, marryTable, titleTable, levelTable, dailyTable, suitTable, fightTable, trainTable, healTable, schoolTable, attrTable, mallTable, pkTable, shimenTable, casinoTable, escortTable, rebornTable, vipTable, inventTable, leagueTable, deepTable } from './extra.mjs';
+import { refIndex, itemOrigin, npcOrigin, skillStats, pfmStats, skillOrigin, toughTable, helpIndex, itemStems, rankTable, arenaTable, meridianTable, orgTable, tradeTable, gemTable, cmdTable, forgeTable, mountTable, penaltyTable, autoTable, topsTable, saleTable, swearTable, marryTable, titleTable, levelTable, dailyTable, suitTable, fightTable, trainTable, healTable, schoolTable, attrTable, mallTable, pkTable, shimenTable, casinoTable, escortTable, rebornTable, vipTable, inventTable, leagueTable, deepTable, fameTable } from './extra.mjs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
@@ -1154,7 +1154,7 @@ function stripC(src) {
     skills: { total: Object.keys(skills).length, list: gapSkills },
     npcs: { total: Object.keys(npcs).length, noAt: gapNpcAt, noAsk: gapNpcAsk },
   };
-  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, markSrc, markUse, markStep, roomActs, scenes, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help, helpIdx, itemStem: stems.uniq, itemStemOf: stems.stemOf, rank, jj, mer, org, trade, gem, cmd, forge, mount, penalty, auto, gap, tops, sale, swear, marry, titleCfg, level, daily, suit, fight, train, heal, school, attr, mall, pk, shimen, casino, vip: vipTable(mudlibDir), invent: inventTable(mudlibDir), league: leagueTable(mudlibDir), deep: deepTable(mudlibDir),
+  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, markSrc, markUse, markStep, roomActs, scenes, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help, helpIdx, itemStem: stems.uniq, itemStemOf: stems.stemOf, rank, jj, mer, org, trade, gem, cmd, forge, mount, penalty, auto, gap, tops, sale, swear, marry, titleCfg, level, daily, suit, fight, train, heal, school, attr, mall, pk, shimen, casino, vip: vipTable(mudlibDir), invent: inventTable(mudlibDir), league: leagueTable(mudlibDir), deep: deepTable(mudlibDir), fame: fameTable(mudlibDir),
     escort,
     reborn, tough, rules, verify };
 }
