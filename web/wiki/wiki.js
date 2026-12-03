@@ -101,13 +101,13 @@
   }
   function origHtml(orig, what) {
     if (!orig) return '';
-    if (!orig.length) return '<div class="note">源码里<b>没有任何地方</b>会产生这' + (what || '件东西') + '：多半是改版留下的残留文件，正常游戏里拿不到（资料来源：全库反查）。</div>';
+    if (!orig.length) return '<div class="note">当前静态反查<b>未识别到生成／获取出处</b>。动态路径、底层逻辑或运行时创建可能没有被提取，不能据此断定游戏里拿不到。判定范围见<a href="#/gap">缺口说明</a>。</div>';
     const g = {};
     for (const [k, r, t] of orig) { const h = origRef(r) + (t ? '<span class="muted">「' + esc(t) + '」</span>' : ''); const L = (g[k] = g[k] || []); if (!L.includes(h)) L.push(h); }
     return '<table class="orig">' + Object.entries(g).map(([k, list]) => '<tr><td class="n">' + esc(ORIG_KIND[k] || k) + '</td><td>' + list.join('、') + '</td></tr>').join('') +
       '</table><p class="muted">这些是源码里提到它的地方（全库反查），不代表一定掉/一定给，具体看对应文件的条件。</p>';
   }
-  const origWord = (orig) => (!orig ? '' : !orig.length ? '残留·拿不到' : (ORIG_KIND[orig[0][0]] || '其它'));
+  const origWord = (orig) => (!orig ? '' : !orig.length ? '未反查到出处' : (ORIG_KIND[orig[0][0]] || '其它'));
   const DIRS = { north: '北', south: '南', east: '东', west: '西', northeast: '东北', northwest: '西北', southeast: '东南', southwest: '西南',
     up: '上', down: '下', enter: '进', out: '出', northup: '北上', southup: '南上', eastup: '东上', westup: '西上',
     northdown: '北下', southdown: '南下', eastdown: '东下', westdown: '西下' };
@@ -1011,7 +1011,7 @@
           cmd: at ? 'goto ' + at + '\nask ' + (a2.n.id || '') + ' about ' + a2.e.k : '', cmdBtn: at ? goBtn(at, '去') : '',
           need: (a2.e.cond || []).slice(0, 4), note: (a2.e.a || (a2.e.ans || [])[0] || '').replace(/\$[Nn]/g, '你').slice(0, 60), hard: 1 });
       }
-      if (!steps.length) steps.push({ title: '资料里没有写它从哪来', kindLabel: '缺口', note: '全库反查也没有地方产生它，多半是改版残留（见物品页的「从哪来」）。' });
+      if (!steps.length) steps.push({ title: '获取方式待查', kindLabel: '缺口', note: '当前提取结果没有给出生成／获取线索，不等于游戏里没有。请继续核对动态路径、生成逻辑或其他入口（见缺口说明）。' });
       // 一键复制：只拼能直接 goto 的那些
       const seq = steps.map((x) => x.cmd).filter(Boolean);
       return head + form + '<h3>' + esc(i.name) + '</h3>' + kv([['类型', itemKind(i) || '物品'], ['价格', i.value ? money(i.value) : ''], ['从哪来', srcs.length ? srcs.map((x) => PLAN_KIND[x.k] || x.k).join('、') : '资料里没写']]) +
@@ -1053,8 +1053,8 @@
         ((st.gifts || []).length ? '　给' + st.gifts.map((g) => (D.items[g] ? itemLink(g) : esc(g))).join('、') : '') +
         ((st.learn || []).length ? '　' + st.learn.join('、') : '') + '</td></tr>').join('') + '</table>' : '') +
       section('他会念叨的话', (n.chat || []).length ? '<div class="chats">' + n.chat.map((c) => '<div>「' + esc(c) + '」</div>').join('') + '</div>' : '') +
-      section('他常待的地方', (n.at.length ? '' : n.orig && n.orig.length ? '<div class="note">他不站在固定房间里，是被下面这些地方叫出来的：</div>' + origHtml(n.orig, '个人')
-        : '<div class="note">资料里查不到他站在哪，源码里也没有地方会把他叫出来：可能是改版残留，或者是巫师手动召唤的。</div>') + showWhere(n.at) + atlasHint(n.at[0])) +
+      section('他常待的地方', (n.at.length ? '' : n.orig && n.orig.length ? '<div class="note">未解析到固定位置，以下文件里有相关引用；生成方式和触发入口还需核对：</div>' + origHtml(n.orig, '个人')
+        : '<div class="note">当前位置和生成线索尚未解析到，不能据此断定人物不会出现。还需核对动态创建、继承或其他入口。</div>') + showWhere(n.at) + atlasHint(n.at[0])) +
       section('强弱', npcPower(n)) +
       section('武功', skillTable(n.sk, n.map)) +
       section('出售', n.sell.length ? '<table>' + n.sell.map((i) => '<tr><td>' + itemLink(i) + '</td><td class="n">' + money(D.items[i] ? D.items[i].value : 0) + '</td></tr>').join('') + '</table>' : '') +
@@ -1075,24 +1075,24 @@
   const hasSource = (i) => !!((i.sold || []).length || (i.carried || []).length || (i.found || []).length ||
     (i.drop || []).length || (i.inner || []).length || i.recipe);
   function items(f, page, sort) {
-    const opts = [['', '全部'], ['秘籍', '秘籍'], ['武器', '武器'], ['防具', '防具'], ['食物', '食物'], ['材料', '药材'], ['sold', '有卖'], ['nosrc', '来源不明'], ['traced', '反查到出处'], ['orphan', '残留·拿不到']];
+    const opts = [['', '全部'], ['秘籍', '秘籍'], ['武器', '武器'], ['防具', '防具'], ['食物', '食物'], ['材料', '药材'], ['sold', '有卖'], ['nosrc', '来源不明'], ['traced', '反查到出处'], ['orphan', '未反查到出处']];
     let es = Object.entries(D.items);
     if (f === 'sold') es = es.filter(([, i]) => (i.sold || []).length);
     else if (f === '材料') es = es.filter(([, i]) => i.use && i.use.length);
     else if (f === 'nosrc') es = es.filter(([, i]) => !hasSource(i));
     else if (f === 'traced') es = es.filter(([, i]) => i.orig && i.orig.length);
-    else if (f === 'orphan') es = es.filter(([, i]) => i.orig && !i.orig.length);
+    else if (f === 'orphan') es = es.filter(([, i]) => !hasSource(i) && !(i.orig || []).length);
     else if (f) es = es.filter(([, i]) => itemKind(i) === f);
     if (sort === 'value') es.sort((a, b) => b[1].value - a[1].value || byName(a, b));
     else if (sort === 'weight') es.sort((a, b) => a[1].w - b[1].w || byName(a, b));
     else if (sort === 'damage') es.sort((a, b) => Math.max(...(b[1].dmg || [0, 0])) - Math.max(...(a[1].dmg || [0, 0])) || byName(a, b));
     else if (sort === 'armor') es.sort((a, b) => (b[1].arm || 0) - (a[1].arm || 0) || byName(a, b));
     else es.sort(byName);
-    const oT = Object.values(D.items).filter((i) => i.orig && i.orig.length).length, oO = Object.values(D.items).filter((i) => i.orig && !i.orig.length).length;
+    const oT = Object.values(D.items).filter((i) => !hasSource(i) && (i.orig || []).length).length, oO = Object.values(D.items).filter((i) => !hasSource(i) && !(i.orig || []).length).length;
     const note = f === 'nosrc'
-      ? '<p class="muted">这 ' + es.length + ' 样东西没有商店、没人带、地上也捡不到。全库反查后：<a href="#/items?f=traced">' + oT + ' 件找到了出处</a>（任务奖励、宝箱、奇遇、副本…），<a href="#/items?f=orphan">' + oO + ' 件没有任何地方产生</a>（改版残留，游戏里拿不到）。</p>'
-      : f === 'traced' ? '<p class="muted">这些东西没有固定出处，但源码里有地方会给出来。右边是最主要的一类，点进去看全部。</p>'
-      : f === 'orphan' ? '<p class="muted">全库没有任何文件会产生这些东西：多半是改版残留、测试物品、或者被注释掉的功能。查到了也不用去找。</p>'
+      ? '<p class="muted">这 ' + es.length + ' 项没有解析到直接来源／产出记录。其中 <a href="#/items?f=traced">' + oT + ' 件有代码引用</a>可继续核对，<a href="#/items?f=orphan">' + oO + ' 件尚未反查到出处</a>；这些数字不代表游戏里一定拿不到。</p>'
+      : f === 'traced' ? '<p class="muted">这些条目有静态代码引用；引用不等于一定会给玩家，还需核对调用对象、条件和入口。</p>'
+      : f === 'orphan' ? '<p class="muted">当前提取结果没有生成／获取线索，不代表源码里不存在或玩家一定拿不到。动态路径、底层逻辑和运行时创建可能尚未识别，判定范围见<a href="#/gap">缺口说明</a>。</p>'
       : '';
     const dup = {};
     for (const [, i] of Object.entries(D.items)) dup[i.name] = (dup[i.name] || 0) + 1;
@@ -1309,50 +1309,52 @@
     const npcRow = (f) => '<tr><td>' + npcLink(f) + '</td><td class="n">' + esc((mine(f).at || []).map(roomName).join('、') || '没有固定位置') + '</td><td class="r">' + num(mine(f).qi) + '</td><td class="r">' + num(mine(f).exp) + '</td></tr>';
     // 完整度看板：每一类「该有的东西」有多少已经写清楚了；缺口可以点进去看是哪些
     const pct = (a, b) => (b ? Math.round(a * 1000 / b) / 10 : 0);
-    const itOrigT = itf.filter((f) => I[f].orig && I[f].orig.length).length, itOrph = itf.filter((f) => I[f].orig && !I[f].orig.length).length;
-    const sOrig = sf.filter((f) => S[f].orig);
-    const sKnown = sOrig.filter((f) => S[f].orig.why !== 'none').length;
+    const itCovered = itf.filter((f) => hasSource(I[f]) || (I[f].orig || []).length).length;
+    const itUnresolved = itf.length - itCovered;
+    const sCovered = sf.filter((f) => (S[f].teach || []).length || (S[f].books || []).length || ['story', 'item', 'gift'].includes(S[f].orig?.why)).length;
+    const sMissingTeaching = sf.filter((f) => !(S[f].teach || []).length && !(S[f].books || []).length).length;
     const nNo = nf.filter((f) => !(N[f].at || []).length);
     const nOrig = nNo.filter((f) => N[f].orig && N[f].orig.length).length;
-    const sMoves = sf.filter((f) => S[f].st && S[f].st.act).length, sMartial = sf.filter((f) => S[f].type === 'martial').length;
-    const pAll = sf.reduce((a, f) => a + (S[f].pfm || []).length, 0), pReq = sf.reduce((a, f) => a + (S[f].pfm || []).filter((p) => p.req || p.neili).length, 0);
+    const sMoves = sf.filter((f) => S[f].type === 'martial' && (S[f].st?.act || []).length).length, sMartial = sf.filter((f) => S[f].type === 'martial').length;
+    const pAll = sf.reduce((a, f) => a + (S[f].pfm || []).length, 0), pReq = sf.reduce((a, f) => a + (S[f].pfm || []).filter((p) => (p.req || []).length || p.neili != null).length, 0);
     const nAsk = nf.filter((f) => (N[f].qa || []).length || (N[f].ask || []).length).length;
     const tNpc = nf.filter((f) => N[f].teach && N[f].fam), tRc = tNpc.filter((f) => N[f].rc).length;
     const ver = D.verify || null;
     const bar = (label, ok, total, gapHref, gapText, note) => {
       const v = pct(ok, total);
-      return '<tr><td>' + esc(label) + '</td><td class="bar"><span style="width:' + Math.min(100, v) + '%"></span></td><td class="r">' + v + '%</td>' +
+      const readout = label + '：' + num(ok) + ' / ' + num(total) + '，覆盖率 ' + v + '%';
+      return '<tr><td>' + esc(label) + '</td><td class="bar" title="' + esc(readout) + '"><span aria-hidden="true" style="width:' + Math.min(100, v) + '%"></span></td><td class="r">' + v + '%</td>' +
         '<td class="r">' + num(ok) + ' / ' + num(total) + '</td><td>' + (gapHref && total - ok > 0 ? '<a class="mini" href="' + gapHref + '">' + esc(gapText || ('缺 ' + num(total - ok))) + '</a>' : '') +
         (note ? ' <span class="muted">' + note + '</span>' : '') + '</td></tr>';
     };
-    const board = section('完整度', '<div class="muted">百科「该写清楚的」写清楚了多少。缺口点进去就是具体名单；「写清楚」包括写明「拿不到 / 残留」，那也是答案。</div>' +
-      '<table class="board"><thead><tr><th>哪一类</th><th></th><th class="r">完成</th><th class="r">条数</th><th>缺口</th></tr></thead><tbody>' +
-      bar('物品：知道从哪来', itSrc + itOrigT + itOrph, itf.length, '#/items?f=nosrc', '看来源不明的', '其中 ' + num(itOrph) + ' 件写明「残留·拿不到」') +
-      bar('武功：知道怎么学', sTeach + sf.filter((f) => !(S[f].teach || []).length && (S[f].books || []).length).length + sKnown, sf.length, '#/skills?f=noteach', '没师父没秘籍的', num(sOrig.length - sKnown) + ' 门源码里也找不到来路') +
-      bar('人物：知道在哪/怎么出现', nReach + nOrig, nf.length, '#/npcs?f=noat', '没有固定位置的') +
-      bar('房间：能走到', reach, rf.length, '#/check', '走不到的') +
-      bar('武功招式：有数值', sMoves, sMartial, '#/skills?f=martial', '', '基本功夫和内功一般没有招式表') +
-      bar('绝招：有门槛/消耗', pReq, pAll, '#/pfm', '') +
-      bar('师父：有拜师条件', tRc, tNpc.length, '#/npcs?f=teach', '', '没写条件的多半是谁都收') +
-      bar('人物：能问话', nAsk, nf.length, '', '', '大部分 NPC 本来就没有话头') +
-      (ver ? bar('实测：抽样进游戏核对', ver.pass, ver.total, '#/verify', '看实测结果') : '') +
+    const board = section('完整度', '<div class="muted">这里统计静态记录／线索覆盖率，不是获取或学习成功率。暂无记录的不算已覆盖；代码引用、NPC 使用或图中有路线，都还需要核对对象、条件和入口。</div>' +
+      '<table id="coverage-table" class="board"><thead><tr><th scope="col">哪一类</th><th scope="col">示意</th><th scope="col" class="r">覆盖</th><th scope="col" class="r">条数</th><th scope="col">待核对</th></tr></thead><tbody>' +
+      bar('物品：来源／关联线索', itCovered, itf.length, '#/items?f=orphan', '未反查到出处', num(itUnresolved) + ' 件待查；含来源、产出、配方与引用') +
+      bar('武功：教学／赋值线索', sCovered, sf.length, '#/gap', '核对获取方式', '按教学、秘籍、赋值字段统计') +
+      bar('人物：位置／引用记录', nReach + nOrig, nf.length, '#/npcs?f=noat', '核对动态位置') +
+      bar('房间：有路线线索', reach, rf.length, '#/check', '核对入口', '通行门槛仍待核对') +
+      bar('武学：静态招式表', sMoves, sMartial, '#/skills?f=martial', '', '仅计非空招式表') +
+      bar('绝招：门槛／内力记录', pReq, pAll, '#/pfm', '', '0 消耗也算有记录') +
+      bar('师父：拜师解析记录', tRc, tNpc.length, '#/npcs?f=teach', '', '含无额外条件的解析结果') +
+      bar('人物：有问话记录', nAsk, nf.length, '', '', '无记录不等于无交互') +
+      (ver ? bar('实测：抽样通过率', ver.pass, ver.total, '#/verify', '看实测结果', '仅针对抽样，不代表全库') : '') +
       '</tbody></table>' + '<p class="muted">这些缺口为什么存在、每一类怎么判定的，都写在 <a href="#/gap">缺口说明</a> 里。</p>');
     return '<h2>统计</h2>' +
       '<div class="muted">这一份数据一共多少、连得起来的有多少。点数字进去看具体是哪些。</div>' + board +
       '<div class="stats">' +
-      cell('#/rooms', num(rf.length), '房间 · 能走到 ' + num(reach)) +
-      cell('#/npcs', num(nf.length), '人物 · 有落脚处 ' + num(nReach)) +
-      cell('#/items', num(itf.length), '物品 · 有来源 ' + num(itSrc)) +
-      cell('#/skills', num(sf.length), '武功 · 有师父 ' + num(sTeach)) +
+      cell('#/rooms', num(rf.length), '房间 · 有路线线索 ' + num(reach)) +
+      cell('#/npcs', num(nf.length), '人物 · 有位置记录 ' + num(nReach)) +
+      cell('#/items', num(itf.length), '物品 · 有直接来源／产出记录 ' + num(itSrc)) +
+      cell('#/skills', num(sf.length), '武功 · 有教学记录 ' + num(sTeach)) +
       cell('#/fams', num(fams.length), '门派 · 收录 ' + num(famN) + ' 人') +
       cell('#/atlas', num(regs.length), '区域 · 平均 ' + Math.round(rf.length / (regs.length || 1)) + ' 间') +
       '</div>' +
       section('连不上的地方', tbl([
-        '<tr><td>走不到的房间</td><td class="r">' + num(dark) + '</td><td class="muted">没有飞行点能通到，可能要特殊动作才进得去</td><td>' + (dark ? '<a class="mini" href="#/check">看看</a>' : '') + '</td></tr>',
-        '<tr><td>有 go 路线的房间</td><td class="r">' + num(withGo) + '</td><td class="muted">点「去」能自动带路的那些</td><td></td></tr>',
-        '<tr><td>没有固定位置的人物</td><td class="r">' + num(nf.length - nReach) + '</td><td class="muted">游走、生成、或者只在任务里出现</td><td></td></tr>',
-        '<tr><td>没有来源的物品</td><td class="r">' + num(itf.length - itSrc) + '</td><td class="muted">既没人卖、也没人掉、地上也捡不到</td><td><a class="mini" href="#/items?f=nosrc">看看</a></td></tr>',
-        '<tr><td>既没师父也没秘籍的武功</td><td class="r">' + num(sf.filter((f) => !(S[f].teach || []).length && !Object.keys(S[f].book || {}).length).length) + '</td><td class="muted">游戏里学不到，或者只给 NPC 用</td><td></td></tr>',
+        '<tr><td>图中未推导路线的房间</td><td class="r">' + num(dark) + '</td><td class="muted">可能需要特殊入口或尚未识别的路径</td><td>' + (dark ? '<a class="mini" href="#/check">看看</a>' : '') + '</td></tr>',
+        '<tr><td>有 go 路线记录的房间</td><td class="r">' + num(withGo) + '</td><td class="muted">已经生成路线记录，仍需核对通行条件</td><td></td></tr>',
+        '<tr><td>没有固定位置记录的人物</td><td class="r">' + num(nf.length - nReach) + '</td><td class="muted">可能是动态生成，也可能是位置尚未解析</td><td></td></tr>',
+        '<tr><td>没有直接来源／产出记录的物品</td><td class="r">' + num(itf.length - itSrc) + '</td><td class="muted">仍可能有代码引用或尚未识别的获取逻辑</td><td><a class="mini" href="#/items?f=nosrc">看看</a></td></tr>',
+        '<tr><td>未解析到师父和秘籍的武功</td><td class="r">' + num(sMissingTeaching) + '</td><td class="muted">可继续核对赋值代码或其他入口，不等于玩家学不到</td><td><a class="mini" href="#/gap">看看线索</a></td></tr>',
         '<tr><td>有绝招的武功</td><td class="r">' + num(sPfm) + '</td><td class="muted">带 pfm 的技能</td><td><a class="mini" href="#/skills?f=pfm">看看</a></td></tr>',
         '<tr><td>药方</td><td class="r">' + num((D.recipes || []).length) + '</td><td class="muted">能配出成品的方子</td><td><a class="mini" href="#/make">看看</a></td></tr>',
       ])) +
@@ -1440,30 +1442,30 @@
         const best = e.s.teach.length ? Math.max(...e.s.teach.map(([, lv]) => lv)) : 0;
         const nn = pfmNear(e.s);
         return row('#/skill/' + enc(e.k), e.p.name, e.p.k === 'exert' ? '运功' : (e.s.enable || []).filter((x) => x !== 'parry').map(skName).join('/'),
-          skName(e.k) + ' · ' + (e.s.teach.length ? e.s.teach.length + ' 位师父，最高 ' + best + ' 级' : '没有师父教，只能靠秘籍或奇遇') + (nn && nn.e ? ' · 最近 ' + nn.e.name + ' ' + nn.e.n + ' 步' : ''));
+          skName(e.k) + ' · ' + (e.s.teach.length ? e.s.teach.length + ' 位师父，最高 ' + best + ' 级' : (e.s.books || []).length ? '未解析到师父，有秘籍记录' : '未解析到师父，获取方式待查') + (nn && nn.e ? ' · 最近 ' + nn.e.name + ' ' + nn.e.n + ' 步' : ''));
       });
   }
 
 
   // ---------- 武功：来源、门槛、招式数值、绝招 ----------
   const SK_WHY = {
-    story: ['奇遇', '这门功夫要靠奇遇（传奇故事）随机找上门，碰上了就会。'],
-    item: ['读物品', '读/吃下某样东西就会。'],
-    gift: ['任务/物品给', '没有师父教，源码里只有下面这些地方会直接给。'],
-    part: ['另一门功夫的一部分', '它是另一门武功里的一路（比如降龙十八掌的一掌、六脉神剑的一脉），练那门功夫就有。'],
-    base: ['自创武功用', '自创武功（create/invent）时可以选它做底子，一般不单独学。'],
-    know: ['知识', '知识类，靠读书或自己领悟，没有固定师父。'],
-    npc: ['只有 NPC 会', '只有 NPC 身上有，源码里没有给玩家的地方：玩家学不到。'],
-    none: ['拿不到', '源码里找不到任何给玩家、也没有 NPC 会的地方：多半是残留或未完成的武功。'],
+    story: ['剧情赋值线索', '剧情文件中有技能赋值代码。仍需核对作用对象、事件条件和入口，不能仅凭引用保证玩家获得。'],
+    item: ['clone／obj 文件中的赋值线索', '相关文件中有技能赋值或提升调用；可能作用于物品、NPC 或玩家，需要继续核对代码对象和触发方式。'],
+    gift: ['其他文件中的赋值线索', '以下文件提到技能赋值，尚不能直接当成玩家领取途径；请核对条件、对象和入口。'],
+    part: ['被其他武功引用', '其他武功代码提到这门技能，可能用于门槛、组合或其他逻辑；引用不等于子招，也不等于练另一门就能获得。'],
+    base: ['创建命令中的类型引用', 'create/invent 代码引用了这个基本类型；这条记录不说明它唯一或完整的学习方式。'],
+    know: ['知识类，获取方式待查', '类型被标为知识，但尚未解析到师父或秘籍，不能据此确定要怎样学习。'],
+    npc: ['仅有 NPC 使用记录', '尚未解析到常规教学或秘籍记录。NPC 会这门功夫，不等于它必定是 NPC 专用或玩家学不到。'],
+    none: ['获取方式待查', '当前没有提取到明确赋值或学习线索，不代表游戏里一定拿不到；动态代码或其他入口仍需核对。'],
   };
   function skillOrigHtml(id, s) {
     const o = s.orig;
     const src = (D.skillsSrc && D.skillsSrc[id]) || [];
-    if (!o) return '<div class="note">这门功夫资料里既没有师父教、也没有秘籍可读。' + (src.length ? '<br>源码里这几处会给：' + src.map((x) => origRef(x)).join('、') : '') + '</div>';
+    if (!o) return '<div class="note">尚未解析到师父或秘籍记录。' + (src.length ? '<br>以下文件中有相关技能引用，是否作用于玩家还需核对：' + src.map((x) => origRef(x)).join('、') : '其他获取方式仍待核对。') + '</div>';
     const [, txt] = SK_WHY[o.why] || ['', ''];
     let body = '<div class="note"><b>' + esc((SK_WHY[o.why] || [''])[0]) + '</b>：' + esc(txt) + '</div>';
     if (o.from && o.from.length) body += '<table class="orig">' + o.from.map((x) => '<tr><td>' + origRef(x.r) + (x.t ? ' <span class="muted">「' + esc(x.t) + '」</span>' : '') + '</td></tr>').join('') + '</table>';
-    if (o.par && o.par.length) body += '<p>属于：' + o.par.map((x) => skLink(x)).join('、') + '</p>';
+    if (o.par && o.par.length) body += '<p>相关武功引用：' + o.par.map((x) => skLink(x)).join('、') + '</p>';
     if (o.npc && o.npc.length) body += '<p class="muted">会这门功夫的 NPC：' + o.npc.map((x) => npcLink(x)).join('、') + '</p>';
     return body;
   }
@@ -4388,7 +4390,7 @@ function changesPage() {
     const skillEvidence = (x) => {
       const o = (D.skills[x.id] || {}).orig || {}, group = skillGroup(x);
       if (group === 'source') {
-        const title = { story: '剧情中的赋值代码', item: '物品中的赋值／提升代码', gift: '其他文件中的赋值代码' }[o.why];
+        const title = { story: '剧情中的赋值代码', item: 'clone／obj 文件中的赋值／提升代码', gift: '其他文件中的赋值代码' }[o.why];
         return esc(title) + (o.from || []).map((r) => '<br><code>' + esc(r.r || '') + '</code>').join('');
       }
       if (group === 'reference') return (o.why === 'base' ? '创建命令中的类型引用' : '其他武功文件的静态引用') + ((o.par || []).length ? '<br>' + o.par.map(skLink).join('、') : '');

@@ -11,6 +11,7 @@ import { poisonDataChecks } from './wiki-poison.mjs';
 import { wikiGapChecks } from './wiki-gap.mjs';
 import { wikiHelpChecks } from './wiki-help.mjs';
 import { wikiHelpOriginChecks } from './wiki-help-origin.mjs';
+import { wikiSourceCoverageChecks } from './wiki-source-coverage.mjs';
 
 const site = path.resolve(process.argv[2] || 'site');
 const only = process.argv.slice(3);
@@ -120,6 +121,7 @@ if (GAMES.includes('zjmud')) {
   await wikiGapChecks(browser, BASE, check);
   await wikiHelpChecks(browser, BASE, check);
   await wikiHelpOriginChecks(browser, BASE, check);
+  await wikiSourceCoverageChecks(browser, BASE, check);
 }
 
 // ---------- zjmud only: wiki overlay, wiki map, routes from the wiki ----------
@@ -457,13 +459,13 @@ async function zjmudExtras(page, ctx) {
   await p2.evaluate(() => { location.hash = '#/stats'; });
   const stOk = await until(p2, () => document.querySelectorAll('main .stats a').length === 6, 8000);
   const stTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
-  check('zjmud: wiki 统计 counts every kind of entry', stOk && /房间 · 能走到/.test(stTxt) && /走不到的房间/.test(stTxt) && /最值钱的十件东西/.test(stTxt), stTxt.replace(/\s+/g, ' ').slice(0, 140));
+  check('zjmud: wiki 统计 counts every kind of entry', stOk && /房间 · 有路线线索/.test(stTxt) && /图中未推导路线的房间/.test(stTxt) && /最值钱的十件东西/.test(stTxt), stTxt.replace(/\s+/g, ' ').slice(0, 140));
   const stNo = await p2.evaluate(() => [...document.querySelectorAll('main .stats a')].every((a) => /^#\//.test(a.getAttribute('href') || '')));
   check('zjmud: wiki 统计 numbers link to their pages', stNo, '');
 
   // 来源不明物品：筛选 + 说明
   await p2.evaluate(() => { location.hash = '#/items?f=nosrc'; });
-  const nsOk = await until(p2, () => /全库反查后/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const nsOk = await until(p2, () => /没有解析到直接来源／产出记录/.test(document.querySelector('main')?.innerText || ''), 8000);
   const nsTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
   check('zjmud: wiki 物品 can filter the ones with no source', nsOk && (await p2.evaluate(() => document.querySelectorAll('main a.row').length)) > 40, nsTxt.replace(/\s+/g, ' ').slice(0, 120));
   await p2.evaluate(() => { location.hash = '#/item/%2Fclone%2Fbox%2Fchaoji_box'; });
@@ -1787,8 +1789,8 @@ async function zjmudExtras(page, ctx) {
   const orOk = await until(p2, () => /从哪来（源码反查）/.test(document.querySelector('main')?.innerText || ''), 8000);
   check('zjmud: wiki 物品 shows where a no-shop item comes from', orOk && (await p2.evaluate(() => document.querySelectorAll('main table.orig tr').length)) >= 1, '');
   await p2.evaluate(() => { location.hash = '#/items?f=orphan'; });
-  const orphOk = await until(p2, () => /没有任何文件会产生/.test(document.querySelector('main')?.innerText || ''), 8000);
-  check('zjmud: wiki 物品 lists leftover items nobody spawns', orphOk && (await p2.evaluate(() => document.querySelectorAll('main a.row').length)) > 20, '');
+  const orphOk = await until(p2, () => /未反查到出处/.test(document.querySelector('main .chips a.on')?.innerText || ''), 8000);
+  check('zjmud: wiki 物品 lists untraced items without claiming they cannot spawn', orphOk && (await p2.evaluate(() => document.querySelectorAll('main a.row').length)) > 20, '');
 
   await p2.evaluate(() => { location.hash = '#/skill/huashan-sword'; });
   const mvOk = await until(p2, () => /招式数值/.test(document.querySelector('main')?.innerText || ''), 8000);

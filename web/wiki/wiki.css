@@ -425,9 +425,10 @@ div.hit mark { background: #3a3320; color: var(--gold); padding: 0 2px; border-r
 
 /* 浅色主题：只是把调色板换掉，其余规则不动 */
 html[data-theme="light"] { --bg:#f6f4ef; --bg-card:#fffdf8; --bg-card2:#fbf8f1; --bg-head:#efece4; --bg-field:#fffdf8;
-  --line:#e2ddd1; --line2:#d9d3c5; --line3:#cfc8b8; --fg:#2b2823; --fg-dim:#8a8377; --fg-soft:#4a463d;
+  --line:#e2ddd1; --line2:#d9d3c5; --line3:#cfc8b8; --fg:#2b2823; --fg-strong:#2b2823; --fg-dim:#4a463d; --fg-soft:#4a463d;
   --accent:#2f6f9e; --link:#1f6699; --gold:#9a6b12; --ok:#2f7d4f; --bad:#b53a3a }
 html[data-theme="light"] body { background: var(--bg); color: var(--fg) }
+html[data-theme="light"] table tr:first-child td { color: var(--fg) }
 html[data-theme="light"] div.roomlong, html[data-theme="light"] div.look,
 html[data-theme="light"] div.hit, html[data-theme="light"] div.chats div { background: #fffdf8; border-color: var(--line) }
 html[data-theme="light"] header .top, html[data-theme="light"] nav { background: var(--bg-head) }

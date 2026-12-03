@@ -1,0 +1,66 @@
+// Evidence coverage is not proof that an item can be obtained or a skill learned.
+export async function wikiSourceCoverageChecks(browser, base, check) {
+  const json = async (file) => { const r = await fetch(base + 'wiki/' + file); if (!r.ok) throw new Error(file + ' HTTP ' + r.status); return r.json(); };
+  const [{items}, {skills}] = await Promise.all([json('zjmud.items.json'), json('zjmud.skills.json')]);
+  const related = (i) => ['sold', 'carried', 'found', 'drop', 'inner'].some((k) => (i[k] || []).length) || !!i.recipe;
+  const knownItems = Object.values(items).filter((i) => related(i) || (i.orig || []).length).length;
+  const unknownItems = Object.entries(items).filter(([,i]) => !related(i) && !(i.orig || []).length);
+  const knownSkills = Object.values(skills).filter((s) => (s.teach || []).length || (s.books || []).length || ['story', 'item', 'gift'].includes(s.orig?.why)).length;
+  const noTeaching = Object.values(skills).filter((s) => !(s.teach || []).length && !(s.books || []).length).length;
+  const moves = Object.values(skills).filter((s) => s.type === 'martial' && (s.st?.act || []).length).length;
+  const martial = Object.values(skills).filter((s) => s.type === 'martial').length;
+  const pfms = Object.values(skills).flatMap((s) => s.pfm || []);
+  const pfmRecords = pfms.filter((p) => (p.req || []).length || p.neili != null).length;
+  const ctx = await browser.newContext({viewport: {width: 390, height: 844}, serviceWorkers: 'block'}), page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  try {
+    await page.goto(base + 'wiki/?g=zjmud#/stats');
+    await page.waitForSelector('#coverage-table tbody tr', {timeout: 15000});
+    const rows = await page.evaluate(() => [...document.querySelectorAll('#coverage-table tbody tr')].map((r) => ({
+      label: r.cells[0].textContent.trim(),
+      percent: parseFloat(r.cells[2].textContent),
+      pair: r.cells[3].textContent.replace(/,/g, '').trim().split(/\s*\/\s*/).map(Number),
+      width: parseFloat(r.querySelector('td.bar span').style.width),
+      title: r.querySelector('td.bar').title,
+      decorative: r.querySelector('td.bar span').getAttribute('aria-hidden') === 'true'
+    })));
+    const find = (label) => rows.find((r) => r.label === label);
+    const itemRow = find('物品：来源／关联线索'), skillRow = find('武功：教学／赋值线索');
+    check('wiki: untraced items do not inflate coverage to 100 percent', itemRow?.pair[0] === knownItems && itemRow.pair[1] === Object.keys(items).length && unknownItems.length > 0 && itemRow.percent < 100, itemRow);
+    check('wiki: skill coverage counts teaching, books or assignment clues, not inferred NPC-only status', skillRow?.pair[0] === knownSkills && skillRow.pair[1] === Object.keys(skills).length, skillRow);
+    check('wiki: move and perform coverage require actual recorded fields', JSON.stringify(find('武学：静态招式表')?.pair) === JSON.stringify([moves, martial]) && JSON.stringify(find('绝招：门槛／内力记录')?.pair) === JSON.stringify([pfmRecords, pfms.length]));
+    check('wiki: every meter matches its displayed numerator, denominator and percentage', rows.every((r) => r.pair.length === 2 && r.pair[0] >= 0 && r.pair[0] <= r.pair[1] && r.percent === (r.pair[1] ? Math.round(r.pair[0]*1000/r.pair[1])/10 : 0) && r.width === r.percent && r.decorative && r.title.includes(r.percent + '%')));
+    const missing = await page.evaluate(() => [...document.querySelectorAll('main tr')].filter((r) => r.cells[0]?.textContent === '未解析到师父和秘籍的武功').map((r) => Number(r.cells[1].textContent.replace(/,/g, '')))[0]);
+    check('wiki: missing-teaching count uses the skills.books array', missing === noTeaching, {expected: noTeaching, actual: missing});
+    check('wiki: coverage explains static evidence instead of guaranteed acquisition', /不是获取或学习成功率/.test(await page.locator('main').innerText()));
+    await page.goto(base + 'wiki/?g=zjmud#/items?f=orphan');
+    await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '未反查到出处', null, {timeout: 12000});
+    const actualItems = await page.evaluate(() => [...document.querySelectorAll('main a.row[href^="#/item/"]')].map((a) => decodeURIComponent(a.getAttribute('href').slice('#/item/'.length))));
+    const expected = new Set(unknownItems.map(([id]) => id));
+    check('wiki: old orphan URLs still list untraced items without claiming they are unobtainable', actualItems.length > 20 && actualItems.every((id) => expected.has(id)) && !/残留·拿不到|全库没有任何文件会产生/.test(await page.locator('main').innerText()));
+    const sample = unknownItems.find(([id]) => id === '/clone/baoshi/ccrystal') || unknownItems[0];
+    await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent(sample[0]));
+    await page.waitForFunction((name) => document.querySelector('main h2')?.textContent === name, sample[1].name, {timeout: 15000});
+    const itemText = await page.locator('main').innerText();
+    check('wiki: item details distinguish no extracted source from impossible acquisition', /未识别到生成／获取出处/.test(itemText) && /不能据此断定/.test(itemText) && !/正常游戏里拿不到|没有任何地方会产生/.test(itemText));
+    for (const [kind, label] of [['npc', '仅有 NPC 使用记录'], ['none', '获取方式待查'], ['part', '被其他武功引用'], ['gift', '其他文件中的赋值线索'], ['item', 'clone／obj 文件中的赋值线索']]) {
+      const fixture = Object.entries(skills).find(([,s]) => s.orig?.why === kind);
+      if (!fixture) continue;
+      await page.goto(base + 'wiki/?g=zjmud#/skill/' + encodeURIComponent(fixture[0]));
+      await page.waitForFunction((name) => document.querySelector('main h2')?.textContent === name, fixture[1].name, {timeout: 12000});
+      const text = await page.locator('main').innerText();
+      check('wiki: ' + kind + ' skill evidence does not become a guaranteed learning claim', text.includes(label) && !/只有 NPC 身上有，源码里没有给玩家的地方|读\/吃下某样东西就会|练那门功夫就有/.test(text));
+    }
+    await page.goto(base + 'wiki/?g=zjmud#/stats');
+    await page.waitForSelector('#coverage-table');
+    await page.click('#theme');
+    await page.waitForFunction(() => document.documentElement.dataset.theme === 'light' && getComputedStyle(document.querySelector('main h2')).color === getComputedStyle(document.body).color, null, {timeout: 5000});
+    const colors = await page.evaluate(() => ({background: getComputedStyle(document.body).backgroundColor, labels: [document.querySelector('main h2'), document.querySelector('#coverage-table tbody tr td'), document.querySelector('main .muted')].map((e) => getComputedStyle(e).color)}));
+    const luminance = (color) => color.match(/\d+(?:\.\d+)?/g).slice(0, 3).map(Number).map((n) => n / 255).map((n) => n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4).reduce((n, c, i) => n + c * [0.2126, 0.7152, 0.0722][i], 0);
+    const background = luminance(colors.background);
+    const contrast = colors.labels.map((color) => { const l = luminance(color); return (Math.max(l, background) + 0.05) / (Math.min(l, background) + 0.05); });
+    check('wiki: light coverage heading, first row and notes meet text contrast', contrast.every((n) => n >= 4.5), {contrast: contrast.map((n) => Math.round(n * 100) / 100)});
+    check('wiki: source evidence pages fit phones and have no page errors', errors.length === 0 && await page.evaluate(() => document.documentElement.scrollWidth-document.documentElement.clientWidth <= 1), errors);
+  } finally { await ctx.close(); }
+}
