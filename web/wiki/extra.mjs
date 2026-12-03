@@ -2528,3 +2528,83 @@ export function chatTable(mudlibDir) {
     },
   };
 }
+
+// 玩家设置（set.c / unset.c / wimpy.c / alias.c / nick.c / showitem.c / idle.c）
+export function settingsTable(mudlibDir) {
+  const rd = (p) => fs.readFileSync(path.join(mudlibDir, p), 'utf8');
+  const num = (src, re, dflt) => { const m = re.exec(src); return m ? Number(m[1]) : dflt; };
+  const st = rd('cmds/usr/set.c');
+  const wp = rd('cmds/usr/wimpy.c');
+  const al = rd('cmds/usr/alias.c');
+  const nk = rd('cmds/usr/nick.c');
+  const si = rd('cmds/usr/showitem.c');
+  const idl = rd('cmds/usr/idle.c');
+
+  const terms = [];
+  const tm = /mapping query_terms\(\) \{ return \(\[([\s\S]*?)\]\); \}/.exec(st);
+  if (tm) {
+    for (const m of tm[1].matchAll(/"([a-z0-9_]+)"\s*:\s*([A-Z_0-9| ]+?)\s*,?\n/g)) {
+      const flags = m[2];
+      terms.push({
+        name: m[1],
+        list: /LIST_TERM/.test(flags),
+        str: /STRING_TERM/.test(flags),
+        num: /NUMBER_TERM/.test(flags),
+        wiz: /WIZ_ONLY/.test(flags),
+        requireVal: /STRING_TERM|NUMBER_TERM/.test(flags),
+      });
+    }
+  }
+
+  const domains = {};
+  const dm = /mapping query_env_domains\(\) \{ return \(\[([\s\S]*?)\]\); \}/.exec(st);
+  if (dm) {
+    for (const m of dm[1].matchAll(/"([a-z0-9_]+)"\s*:\s*\(\[([\s\S]*?)\]\)/g)) {
+      const vals = {};
+      for (const v of m[2].matchAll(/"([a-z_]+)"\s*:\s*(\d+)/g)) vals[v[1]] = Number(v[2]);
+      domains[m[1]] = vals;
+    }
+  }
+
+  // 一次性扫全库，数每个设置被几处读（排除 set.c 自己）
+  const used = {};
+  const walk = (dir) => {
+    let ents = [];
+    try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+    for (const e of ents) {
+      const fp = path.join(dir, e.name);
+      if (e.isDirectory()) { walk(fp); continue; }
+      if (!e.name.endsWith('.c')) continue;
+      if (/cmds\/usr\/set\.c$/.test(fp)) continue;
+      let src = '';
+      try { src = fs.readFileSync(fp, 'utf8'); } catch (err) { continue; }
+      if (src.indexOf('env/') < 0) continue;
+      for (const t of terms) {
+        if (src.includes('env/' + t.name)) used[t.name] = (used[t.name] || 0) + 1;
+      }
+    }
+  };
+  walk(mudlibDir);
+  for (const t of terms) t.uses = used[t.name] || 0;
+
+  return {
+    maxVars: num(st, /#define\s+MAX_ENV_VARS\s+(\d+)/, 40),
+    maxValLen: num(st, /strlen\(data\)\s*>\s*(\d+)\)/, 256),
+    terms,
+    domains,
+    wimpyMin: 0,
+    wimpyMax: num(wp, /wmp\s*<\s*0\s*\|\|\s*wmp\s*>\s*(\d+)/, 80),
+    aliasMaxArgs: /\$1,\s*\$2,\s*\$3/.test(al),
+    aliasStar: /\$\*/.test(al),
+    aliasNoBuiltin: /是一个常用命令，你不能替代它/.test(al),
+    nickMax: num(nk, /strlen\(arg\)\s*>\s*(\d+)\)/, 80),
+    nickColorMacros: ['$BLK$', '$RED$', '$GRN$', '$YEL$'].filter((k) => nk.includes(k)).length,
+    showExp: num(si, /combat_exp"\)\s*<\s*(\d+)\)/, 300000),
+    showCd: num(si, /last_use_channel"\)\s*<\s*(\d+)/, 30),
+    idleCd: num(idl, /last\/idle"\)\s*<\s*(\d+)/, 10),
+    idleSkillMin: num(idl, /lvl\s*<\s*(\d+)\)/, 50),
+    idleFarMin: num(idl, /lvl\s*<\s*(\d+)\s*&&\s*environment/, 300),
+    idleJing: 10,
+    files: { set: '/cmds/usr/set.c', wimpy: '/cmds/usr/wimpy.c', alias: '/cmds/usr/alias.c', nick: '/cmds/usr/nick.c', showitem: '/cmds/usr/showitem.c', idle: '/cmds/usr/idle.c' },
+  };
+}

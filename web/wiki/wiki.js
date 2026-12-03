@@ -433,6 +433,7 @@
       c('#/deep', '练功之外', '研究、演练、吐纳、少林静修、峨嵋静坐') +
       c('#/fame', '门派声望', '门派榜、门派仇人，以及声望到底有没有用') +
       c('#/news', '新闻', '读新闻、发新闻、未读怎么算，顺带看机器状态') +
+      c('#/settings', '设置', '43 个 set 开关、alias、nick，以及哪些设了没人读') +
       c('#/heal', '恢复', '每秒回多少、断水断粮会怎样') +
       c('#/attr', '属性', '面板上的臂力悟性怎么被武功垫高') +
       c('#/school', '师徒', '怎么拜师、判师和被逐出门的代价') +
@@ -2940,6 +2941,121 @@
         esc(F.files.top) + '</code>（<code>top family</code>）、<code>' + esc(F.files.hatred) + '</code>（仇人榜）、<code>' + esc(F.files.friend) + '</code>（好友系统）。</p>');
   }
 
+  // 设置项的中文说明：名字 -> 读它的地方在做什么
+  const SET_MEAN = {
+    wimpy: '气剩下百分之几时自动逃跑（再配合 <code>wimpy_apply</code>）',
+    no_tell: '不接受这些人（或 all）千里传音',
+    can_tell: '只接受这些人的千里传音',
+    no_emote: '不接受这些人对你做表情动作（配偶除外）',
+    can_emote: '单独放行这些人的表情动作',
+    no_accept: '不接受这些人塞给你的东西',
+    can_accept: '只接受这些人塞给你的东西',
+    no_follow: '不允许这些人 follow 你',
+    no_teach: '不教别人武功',
+    no_story: '不接收剧情与 Boss 的提示',
+    no_show: '别人 look 你时，不给他看你身上的东西',
+    no_more: '关掉分页，一屏直接滚到底',
+    brief: '走路时只显示房间名，不重复整段描述',
+    look_window: '在室内也能看到「窗外景象」的一行',
+    prompt: '自定义提示符（<b>源码里没人读</b>）',
+    jam_talk: '多人同时找你说话时，<code>reply</code> 的应答方式',
+    combatd: '战斗信息显示到什么程度（6 档）',
+    combatd2: '看不看别人的战斗信息',
+    careful: '<code>use</code> 从别人身上拿东西是有多确认一句',
+    auto_ban: '进聊天室时自动 ban 名单里的人',
+    auto_invite: '进聊天室时自动邀请名单里的人',
+    auto_drinkout: '把喝空的水壶顺手扔到地上',
+    auto_regenerate: '研究（research）之后自动 regenerate',
+    auto_say: '进聊天室自动打招呼（<b>源码里没人读</b>）',
+    can_snoop: '允许谁 snoop 你（<b>源码里没人读</b>）',
+    keep_idle: '保持发呆状态（<b>源码里没人读</b>）',
+    pure_say: '纯净说话模式（<b>源码里没人读</b>）',
+    halt_age: '在聊天室里不长年龄',
+    public: 'finger 里是否公开自己的资料',
+    default_sign: '默认用第几个签名（<code>news post … with N</code> 也认这个）',
+    sign1: '签名档一',
+    sign2: '签名档二',
+    sign3: '签名档三（由 <code>sprintf("env/sign%d")</code> 循环读）',
+    sign4: '签名档四（同上）',
+    sign5: '自动循环执行的命令组（最多 5 条，分号隔开）',
+    no_autoultra: '成了大宗师也照旧在闲聊频道说话，不自动转宗师频道',
+    wimpy_apply: 'wimpy 逃跑时顺手执行的命令，比如 <code>wimpy_apply exert recover</code>',
+    invisible: '巫师隐身',
+    immortal: '巫师不死',
+    combat_test: '巫师战斗测试模式',
+    msg_out: '巫师自定义出站消息颜色（字符串）',
+    msg_in: '巫师自定义入站消息颜色（字符串）',
+    no_prefix: '巫师关闭消息前缀',
+  };
+
+  function settingsPage() {
+    const S = D.settings;
+    if (!S) return notFound();
+    const typeOf = (t) => {
+      if (t.wiz) return '巫师';
+      if (t.list) return '列表';
+      if (t.num) return '数字';
+      if (t.str) return '字符串';
+      return '开关';
+    };
+    const sorted = S.terms.slice().sort((a, b) => (b.uses - a.uses) || a.name.localeCompare(b.name));
+    const dead = S.terms.filter((t) => !t.uses);
+    const dom = (k) => S.domains[k] || {};
+    const domText = (k) => Object.keys(dom(k)).map((x) => '<code>' + esc(x) + '</code>=' + dom(k)[x]).join('、');
+
+    let h = '<h2>设置、别名与几个开关</h2>' +
+      '<p class="muted">游戏里有一整套 <code>set</code> 开关：聊天拦不拦、战斗信息显示多少、气低了跑不跑。这一页把 ' + S.terms.length + ' 个可设项、各自的类型和「源码里到底读不读」都列出来，顺带写清 <code>alias</code>、<code>nick</code>、<code>showitem</code>、<code>idle</code>。</p>';
+
+    h += section('`set` 的语法与限制', '<table class="verify"><tbody>' +
+      '<tr><td class="n">看全部</td><td><code>set</code> 列出你已经设的项；一项都没设会说「你目前没有设定任何环境变数」</td></tr>' +
+      '<tr><td class="n">开关</td><td><code>set brief</code> 就是打开，值默认 <code>YES</code></td></tr>' +
+      '<tr><td class="n">取值</td><td><code>set wimpy 40</code>、<code>set cannot …</code>；字符串／数字类<b>必须给值</b>，否则「你必须指明这个参数的内容」</td></tr>' +
+      '<tr><td class="n">列表类</td><td>只能填字符串，逗号分隔；<code>set no_tell -a 某人</code> 追加、<code>-d</code> 删除，删空就自动取消这项</td></tr>' +
+      '<tr><td class="n">上限</td><td>最多 <b>' + S.maxVars + '</b> 项；单项取值最长 <b>' + S.maxValLen + '</b> 字符；值不能为空</td></tr>' +
+      '<tr><td class="n">白名单</td><td>只能设表里这些名字，其它一律「你只能设定规定的参数，请参见 help settings」；巫师专属项对普通玩家会回「只有巫师能用这个设定」</td></tr>' +
+      '<tr><td class="n">取消</td><td><code>unset 名字</code></td></tr>' +
+      '</tbody></table>');
+
+    h += section('三个能选档位的开关', '<div class="tw"><table class="verify"><thead><tr><th>名字</th><th>可选值</th><th>作用</th></tr></thead><tbody>' +
+      '<tr><td><code>combatd</code></td><td>' + domText('combatd') + '</td><td>自己看到的战斗信息详细程度：<code>normal</code> 全显示、<code>damage</code> 只在挨打时显示、<code>brief</code> 只显示双方受伤、<code>self</code> 只显示自己、<code>null</code> 全关、<code>new</code> 数字精简</td></tr>' +
+      '<tr><td><code>combatd2</code></td><td>' + domText('combatd2') + '</td><td>别人的战斗信息：<code>all</code> 显示、<code>self</code> 屏蔽</td></tr>' +
+      '<tr><td><code>jam_talk</code></td><td>' + domText('jam_talk') + '</td><td><code>none</code> 不阻塞、<code>half</code> 半阻塞、<code>abs</code> 阻塞（答完才显示下一条）</td></tr>' +
+      '</tbody></table></div>' +
+      '<p class="muted">这三项也可以直接打 <code>set combatd</code> 打开图形菜单选。</p>');
+
+    h += section('全部可设项（按被读取的次数排）', '<div class="tw"><table class="verify"><thead><tr><th>名字</th><th>类型</th><th class="n">读它的文件</th><th>做什么</th></tr></thead><tbody>' +
+      sorted.map((t) => '<tr><td><code>' + esc(t.name) + '</code></td><td>' + typeOf(t) + '</td><td class="n">' + (t.uses || '—') + '</td><td>' + (SET_MEAN[t.name] || '<span class="muted">没写说明</span>') + '</td></tr>').join('') +
+      '</tbody></table></div>');
+
+    h += section('设了也没人读的几项', '<p>下面这些在 <code>set</code> 的白名单里，但全库除了 <code>set.c</code> 自己<b>没有任何地方读它们</b>：</p>' +
+      '<p>' + dead.map((t) => '<code>' + esc(t.name) + '</code>').join('、') + '</p>' +
+      '<p class="muted">还有 <code>sign3</code>／<code>sign4</code> 看着是 0，其实是被 <code>sprintf("env/sign%d", i)</code> 这种循环动态读的，属于误判。</p>');
+
+    h += section('`sign5`：每 2 秒自动跑的命令组', '<p>这一项最有用：<code>set sign5 命令1;命令2;命令3</code> 会用分号拆开，<b>最多执行前 5 条</b>，由 <code>inherit/char/char.c</code> 的心跳（2 秒一拍）调 <code>auto_cmd()</code> 逐条 <code>force_me</code> 跑一遍。</p>' +
+      '<p><b>但前置条件是必须先设 <code>sign1</code></b>——源码第一句是 <code>if (!me->query("env/sign1") || !stringp(str = me->query("env/sign5"))) return 1;</code>，没设签名档一，命令组一条都不会执行。这也是为什么很多人「设了没反应」。</p>' +
+      '<p class="muted">命令组里塞的应该是不会互相打架的短命令（<code>exert recover</code>、<code>eat</code> 之类）；心跳里连发 5 条，写重命令会被自身的 busy 挡掉一部分。</p>');
+
+    h += section('`wimpy`：气低了自动跑', '<p><code>wimpy</code> 接受 <b>' + S.wimpyMin + '–' + S.wimpyMax + '</b> 的整数，表示「气剩下百分之几开始转进」，超范围直接打帮助。不带参数显示当前值。</p>' +
+      '<p>配合 <code>wimpy_apply</code> 可以在逃跑的同时顺手做一件事，例如 <code>set wimpy_apply exert recover</code>。</p>');
+
+    h += section('`alias`：给命令起短名', '<table class="verify"><tbody>' +
+      '<tr><td class="n">查</td><td><code>alias</code> 列出全部；<code>alias</code> 后面只跟一个名字就是删除它</td></tr>' +
+      '<tr><td class="n">设</td><td><code>alias sc score</code>，之后打 <code>sc</code> 就等于打 <code>score</code></td></tr>' +
+      '<tr><td class="n">传参</td><td>' + (S.aliasMaxArgs ? '<code>$1</code>、<code>$2</code>… 是第几个参数' : '') + '，' + (S.aliasStar ? '<code>$*</code> 是全部参数' : '') + '，例如 <code>alias pb put $1 in $2</code> 之后 <code>pb bandage bag</code></td></tr>' +
+      '<tr><td class="n">不能做的</td><td>' + (S.aliasNoBuiltin ? '不能覆盖已有的常用命令（「动词 X 是一个常用命令，你不能替代它」），也不能把 <code>alias</code> 自己改掉' : '不能覆盖已有命令') + '</td></tr>' +
+      '</tbody></table>');
+
+    h += section('绰号、展示与发呆', '<div class="tw"><table class="verify"><thead><tr><th>命令</th><th>规则</th></tr></thead><tbody>' +
+      '<tr><td><code>nick 内容</code></td><td>给自己起绰号，最多 <b>' + S.nickMax + '</b> 字节；支持 <code>$RED$</code> 这类颜色宏（源码里至少 ' + S.nickColorMacros + ' 种）；<code>nick none</code> 取消</td></tr>' +
+      '<tr><td><code>showitem</code></td><td>向全服展示一件东西，需要 <b>' + (S.showExp / 10000) + ' 万经验</b>，两次之间隔 ' + S.showCd + ' 秒</td></tr>' +
+      '<tr><td><code>idle &lt;玩家&gt; [次数]</code></td><td>发呆神功：要学过 <code>idle-force</code> 且至少 <b>' + S.idleSkillMin + '</b> 级；不到 <b>' + S.idleFarMin + '</b> 级只能对同一间屋的人用；每次扣 <b>' + S.idleJing + '×次数</b> 精神与同等潜能，冷却 ' + S.idleCd + ' 秒。对方会先经过一轮判定（经验与 idle-force 等级），没通过就「没有任何效果」</td></tr>' +
+      '</tbody></table></div>');
+
+    h += section('出处', '<p class="muted"><code>' + esc(S.files.set) + '</code>（白名单、<code>MAX_ENV_VARS ' + S.maxVars + '</code>、三张枚举表）、<code>' +
+      esc(S.files.wimpy) + '</code>、<code>' + esc(S.files.alias) + '</code>、<code>' + esc(S.files.nick) + '</code>、<code>' + esc(S.files.showitem) + '</code>、<code>' + esc(S.files.idle) + '</code>；「读它的文件」是构建时扫全库 <code>env/名字</code> 数出来的。</p>');
+    return h;
+  }
+
   function chatPage() {
     const C = D.chat;
     if (!C) return notFound();
@@ -5171,7 +5287,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -6163,13 +6279,13 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, league: 1, deep: 1, fame: 1, news: 1, chat: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', league: '结义同盟', deep: '练功之外', fame: '门派声望', news: '新闻', chat: '聊天', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, league: 1, deep: 1, fame: 1, news: 1, chat: 1, settings: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', league: '结义同盟', deep: '练功之外', fame: '门派声望', news: '新闻', chat: '聊天', settings: '设置', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
-    { label: '常用', items: [['', '首页'], ['find', '寻物'], ['chat', '聊天'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
-    { label: '江湖', items: [['atlas', '全景图'], ['news', '新闻'], ['mount', '车马坐骑'], ['route', '路线规划'], ['place', '哪一带'], ['rooms', '地点'], ['check', '地图纠错'], ['gates', '进不去']] },
-    { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['org', '帮会'], ['tree', '师承'], ['school', '师徒'], ['attr', '属性'], ['mall', '元宝商城'], ['vip', 'VIP'], ['invent', '自创武功'], ['league', '结义同盟'], ['fame', '门派声望'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
+    { label: '常用', items: [['', '首页'], ['find', '寻物'], ['chat', '聊天'], ['settings', '设置'], ['ask', '向导'], ['plan', '规划'], ['me', '角色']] },
+    { label: '江湖', items: [['atlas', '全景图'], ['news', '新闻'], ['mount', '坐骑'], ['route', '路线'], ['place', '哪一带'], ['rooms', '地点'], ['check', '地图纠错'], ['gates', '进不去']] },
+    { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['org', '帮会'], ['tree', '师承'], ['school', '师徒'], ['attr', '属性'], ['mall', '元宝商城'], ['vip', 'VIP'], ['invent', '自创武功'], ['league', '结义同盟'], ['fame', '声望'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
     { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['cmp', '武功对比'], ['meridian', '经脉'], ['gear', '装备'], ['slot', '装备对比'], ['gem', '宝石'], ['make', '配药'], ['deep', '练功之外']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给'], ['sale', '黑市寄售'], ['trade', '买卖']] },
     { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['pk', '屠人赛'], ['shimen', '师门任务'], ['casino', '赌场'], ['escort', '护镖'], ['reborn', '转世'], ['roadmap', '成长路线'], ['today', '今天'], ['dead', '没接上'], ['auto', '挂机'], ['penalty', '通缉悬赏'], ['fuben', '副本'], ['stats', '统计']] },
@@ -6267,6 +6383,7 @@
     case 'fame': html = famePage(); break;
       case 'news': html = newsPage(); break;
       case 'chat': html = chatPage(); break;
+      case 'settings': html = settingsPage(); break;
       case 'league': html = leaguePage(); break;
       case 'pk': html = pkPage(); break;
       case 'shimen': html = shimenPage(); break;

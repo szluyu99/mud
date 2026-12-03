@@ -1368,6 +1368,24 @@ async function zjmudExtras(page, ctx) {
     check('zjmud: 百科数据自洽（商城、经脉、等级、实测、缺口）', bad.length === 0, bad.slice(0, 3).join('；'));
   }
 
+  // 设置与别名
+  {
+    const ctxS2 = await phone(), pgs2 = await ctxS2.newPage();
+    const s2Err = [];
+    pgs2.on('pageerror', (e) => s2Err.push(e.message));
+    await pgs2.goto(BASE + 'wiki/?g=zjmud#/settings', { waitUntil: 'domcontentloaded' });
+    const s2Ok = await until(pgs2, () => document.querySelectorAll('main table.verify tbody tr').length >= 40, 12000);
+    const s2Txt = await pgs2.evaluate(() => document.querySelector('main')?.innerText || '');
+    const s2Rows = await pgs2.evaluate(() => document.querySelectorAll('main table.verify tbody tr').length);
+    check('zjmud: wiki 设置页列出 43 个开关与没人读的几项',
+      s2Ok && s2Rows >= 40 && /wimpy/.test(s2Txt) && /源码里没人读/.test(s2Txt) && /MAX_ENV_VARS/.test(s2Txt) &&
+      /help settings/.test(s2Txt) && !s2Err.length, 'rows=' + s2Rows);
+    check('zjmud: wiki 设置页写清 sign5 的前置条件与 alias 规则',
+      /sign5/.test(s2Txt) && /auto_cmd/.test(s2Txt) && /env\/sign1/.test(s2Txt) && /最多执行前 5 条/.test(s2Txt) &&
+      /\$\*/.test(s2Txt) && /nick none/.test(s2Txt) && /idle-force/.test(s2Txt), '');
+    await ctxS2.close();
+  }
+
   // 聊天与频道
   {
     const ctxC = await phone(), pgc = await ctxC.newPage();
