@@ -4366,7 +4366,7 @@ function changesPage() {
       section('出处', '<p class="muted"><code>' + esc(T.files.cmd) + '</code>（菜单、翻页、各榜排序与门槛）、<code>' + esc(T.files.daemon) + '</code>（写入字段、周一清零、30 天清理）。页面不展示线上真实榜单，也不做「谁最强」的判断。</p>');
   }
 
-  function gapPage() {
+  function gapPage(filter = '') {
     const G = D.gap || {};
     const I = G.items || { total: 0, list: [] };
     const S = G.skills || { total: 0, list: [] };
@@ -4374,38 +4374,59 @@ function changesPage() {
     const pc = (a, b) => (b ? (a * 100 / b).toFixed(1) + '%' : '—');
     const CAP = 80;
     const more = (n) => (n > CAP ? '<div class="muted">只列前 ' + CAP + ' 条，共 ' + n + ' 条。</div>' : '');
-    const itemRows = (I.list || []).slice(0, CAP).map((x) => '<tr><td><a href="#/item/' + enc(x.f) + '">' + esc(x.name) + '</a></td><td><code>' + esc(x.f) + '</code></td><td class="muted">全库没有一行提到它</td></tr>').join('');
-    const skillRows = (S.list || []).slice(0, CAP).map((x) => '<tr><td><a href="#/skill/' + enc(x.id) + '">' + esc(x.name) + '</a></td><td><code>' + esc(x.id) + '</code></td><td class="muted">' + (x.type === 'martial' ? '武学' : x.type === 'knowledge' ? '知识' : esc(x.type || '')) + '</td></tr>').join('');
+    const itemRows = (I.list || []).slice(0, CAP).map((x) => '<tr><td><a href="#/item/' + enc(x.f) + '">' + esc(x.name) + '</a></td><td><code>' + esc(x.f) + '</code></td><td class="muted">当前静态解析未识别来源</td></tr>').join('');
+    const skillGroup = (x) => {
+      const why = (D.skills[x.id] || {}).orig?.why;
+      return ['story', 'item', 'gift'].includes(why) ? 'source' : ['part', 'base'].includes(why) ? 'reference' : why === 'npc' ? 'npc' : 'unknown';
+    };
+    const labels = { source: '赋值／提升代码', reference: '仅有代码引用', npc: '仅有 NPC 使用记录', unknown: '未识别明确线索' };
+    const counts = Object.fromEntries(Object.keys(labels).map((k) => [k, (S.list || []).filter((x) => skillGroup(x) === k).length]));
+    const current = Object.hasOwn(labels, filter) ? filter : '';
+    const visibleSkills = (S.list || []).filter((x) => !current || skillGroup(x) === current);
+    const filters = '<div class="chips">' + [['', '全部 ' + (S.list || []).length], ...Object.entries(labels).map(([k, v]) => [k, v + ' ' + counts[k]])].map(([k, label]) =>
+      '<a class="' + (current === k ? 'on' : '') + '"' + (current === k ? ' aria-current="true"' : '') + ' href="#/gap' + (k ? '?f=' + enc(k) : '') + '">' + esc(label) + '</a>').join('') + '</div>';
+    const skillEvidence = (x) => {
+      const o = (D.skills[x.id] || {}).orig || {}, group = skillGroup(x);
+      if (group === 'source') {
+        const title = { story: '剧情中的赋值代码', item: '物品中的赋值／提升代码', gift: '其他文件中的赋值代码' }[o.why];
+        return esc(title) + (o.from || []).map((r) => '<br><code>' + esc(r.r || '') + '</code>').join('');
+      }
+      if (group === 'reference') return (o.why === 'base' ? '创建命令中的类型引用' : '其他武功文件的静态引用') + ((o.par || []).length ? '<br>' + o.par.map(skLink).join('、') : '');
+      if (group === 'npc') return '仅有 NPC 使用记录，未识别教学' + (o.npc || []).filter((f) => D.npcs[f]).slice(0, 2).map((f) => '<br>' + npcLink(f)).join('');
+      return '当前未识别明确获取线索，不代表玩家一定学不到';
+    };
+    const skillRows = visibleSkills.slice(0, CAP).map((x) => '<tr><td><a href="#/skill/' + enc(x.id) + '">' + esc(x.name) + '</a></td><td><code>' + esc(x.id) + '</code></td><td class="muted">' + (x.type === 'martial' ? '武学' : x.type === 'knowledge' ? '知识' : esc(x.type || '')) + '</td><td>' + skillEvidence(x) + '</td></tr>').join('');
     const npcRows = (N.noAt || []).slice(0, CAP).map((x) => '<tr><td><a href="#/npc/' + enc(x.f) + '">' + esc(x.name) + '</a></td><td><code>' + esc(x.f) + '</code></td></tr>').join('');
 
-    let h = '<h2>缺口说明：有些东西源码里就查不到</h2>' +
-      '<div class="muted">百科只写源码里查得到的东西。下面四类是真的查不到，不是抓漏了——每类都附判定规则，数量是这次构建的实数。补不出依据的，宁可留空也不编。</div>' +
+    let h = '<h2>缺口说明：未解析到的资料与已有线索</h2>' +
+      '<div class="muted">下面的数量反映当前静态提取结果，不代表游戏里一定没有。动态路径、继承、运行时生成和没有识别出的代码分支都可能留下缺口。每类附判定规则；没有依据就保持未确认，不把未知写成不存在。</div>' +
       '<table class="board"><thead><tr><th>这一类</th><th>数量</th><th>占全部</th></tr></thead><tbody>' +
-      '<tr><td>物品：没有任何来源线索</td><td>' + (I.list || []).length + ' / ' + (I.total || 0) + '</td><td>' + pc((I.list || []).length, I.total) + '</td></tr>' +
-      '<tr><td>武功：没有师父也没有秘籍</td><td>' + (S.list || []).length + ' / ' + (S.total || 0) + '</td><td>' + pc((S.list || []).length, S.total) + '</td></tr>' +
+      '<tr><td>物品：未识别来源线索</td><td>' + (I.list || []).length + ' / ' + (I.total || 0) + '</td><td>' + pc((I.list || []).length, I.total) + '</td></tr>' +
+      '<tr><td>武功：未解析到师父或秘籍</td><td>' + (S.list || []).length + ' / ' + (S.total || 0) + '</td><td>' + pc((S.list || []).length, S.total) + '</td></tr>' +
       '<tr><td>人物：没有固定位置</td><td>' + (N.noAt || []).length + ' / ' + (N.total || 0) + '</td><td>' + pc((N.noAt || []).length, N.total) + '</td></tr>' +
       '<tr><td>人物：没有问话话题</td><td>' + (N.noAsk || 0) + ' / ' + (N.total || 0) + '</td><td>' + pc(N.noAsk || 0, N.total) + '</td></tr>' +
       '</tbody></table>';
 
-    h += section('物品：没有任何来源线索（' + (I.list || []).length + '）',
-      '<p><b>怎么判定的</b>：两件事都没有——没有别的文件提到它（全库反查表里查不到），也没有商店在卖、地上在刷、NPC 身上带着、谁会掉它、是不是秘籍或技能书。</p>' +
-      '<p><b>为什么会有这种</b>：多数是运行时才出现的东西——<a href="#/gem">宝石残片</a>是合成、打碎的中间物；藏宝图、宝箱、许愿卡由 daemon 或别的物品临时生成，源码里没有一行固定的「从哪来」。也有一小部分是老版本留下来的残留：没人 <code>new</code>、也没人卖。这类补不出出处，详情页的「从哪来」留空就是它的真实状态。</p>' +
+    h += section('物品：未识别来源线索（' + (I.list || []).length + '）',
+      '<p><b>怎么判定的</b>：构建时没有识别到其他文件的来源引用，也没有聚合到商店、NPC 携带、地面摆放、掉落、容器产出或配方记录。</p>' +
+      '<p><b>这个数字不能证明什么</b>：它不能证明全库没有提到这件物品，更不能证明游戏里拿不到。动态拼接路径、继承或运行时生成可能未被提取器识别；确实废弃的文件也可能在这里，但要单独核对。详情页留空表示尚未确认来源。</p>' +
       '<table class="verify"><thead><tr><th>物品</th><th>文件</th><th>备注</th></tr></thead><tbody>' + itemRows + '</tbody></table>' + more((I.list || []).length));
 
-    h += section('武功：没有师父也没有秘籍（' + (S.list || []).length + '）',
-      '<p><b>怎么判定的</b>：<code>teach</code> 是空的（没有任何 NPC 会教），<code>books</code> 也是空的（不在任何秘籍里）。</p>' +
-      '<p><b>为什么会有这种</b>：三种情况——怪物专用（只要 NPC 会，玩家学不到）、剧情或奇遇才会给、玩家自创（<code>cmds/skill/create.c</code>）。详情页的「怎么学到」会写清是哪一种，没写的就真的是学不到。</p>' +
-      '<table class="verify"><thead><tr><th>武功</th><th>id</th><th>类型</th></tr></thead><tbody>' + skillRows + '</tbody></table>' + more((S.list || []).length));
+    h += section('武功：未解析到师父或秘籍（' + (S.list || []).length + '）',
+      '<p><b>怎么判定的</b>：提取结果中 <code>teach</code> 和 <code>books</code> 都为空。这只说明没有常规教学或秘籍记录，不说明玩家一定学不到。</p>' +
+      '<p>其中 ' + counts.source + ' 门已找到赋值／提升代码，' + counts.reference + ' 门仅有其他代码引用，' + counts.npc + ' 门仅有 NPC 使用记录，' + counts.unknown + ' 门暂未识别明确线索。下表可按证据类型筛选；数量始终来自当前构建数据。</p>' +
+      '<p><b>如何读线索</b>：赋值代码仍需核对调用对象、触发条件和可达入口，不能直接当成玩家获取途径；其他武功文件提到它，也不等于它就是可学习的子招。NPC 会这门功夫，不等于玩家能向该 NPC 学，也不能反过来断言它必定是 NPC 专用。</p>' + filters +
+      '<table id="gap-skills" class="verify"><thead><tr><th scope="col">武功</th><th scope="col">id</th><th scope="col">类型</th><th scope="col">当前线索</th></tr></thead><tbody>' + skillRows + '</tbody></table>' + more(visibleSkills.length));
 
     h += section('人物：没有固定位置（' + (N.noAt || []).length + '）',
-      '<p><b>怎么判定的</b>：没有任何房间的 <code>objects</code> 里写着它。</p>' +
-      '<p><b>为什么会有这种</b>：他们由别的 NPC、房间或 daemon 在运行时 <code>new</code> 出来——生成式任务人物、追杀目标、船夫、守门人。人物详情页顶上的「谁生成他」会写到具体文件和行号；连那一行都没有的，才是真的没地方找。</p>' +
+      '<p><b>怎么判定的</b>：当前房间聚合中没有它的固定出生位置（<code>at</code> 为空）。</p>' +
+      '<p><b>怎么继续查</b>：可能在运行时由 NPC、房间或 daemon 创建，例如追杀目标；也可能是静态位置尚未识别。详情页若有「谁生成他」可继续追查触发条件，没有这条记录仍只表示未知，不证明人物没有可到达的位置。</p>' +
       '<table class="verify"><thead><tr><th>人物</th><th>文件</th></tr></thead><tbody>' + npcRows + '</tbody></table>' + more((N.noAt || []).length));
 
     h += section('人物：没有问话话题（' + (N.noAsk || 0) + '）',
-      '<p>源码里就没写 <code>ask</code> 话题，不是百科漏抓。全库 ' + (N.total || 0) + ' 个人物里，有话题的只有 ' + ((N.total || 0) - (N.noAsk || 0)) + ' 个；没话题的人点进去会显示「他没有可问的话题」，并说明这类 NPC 一般只负责卖东西、给任务或当摆设。</p>');
+      '<p>当前导出的 <code>ask</code> 列表为空。已导出的 ' + (N.total || 0) + ' 个人物里，' + ((N.total || 0) - (N.noAsk || 0)) + ' 个有话题记录。这不是没有任何交互的证明：直接注册的动作、运行时增加的话题或未识别的分支，要继续看相关代码。</p>');
 
-    h += '<p class="muted">出处：数量来自这次构建时对 <code>mudlib</code> 的全库反查（<code>web/wiki/extra.mjs</code> 的引用表）和 <code>web/wiki/gen.mjs</code> 的聚合，规则写在每段开头。等哪天源码里补了来源，数字会自动变小。</p>';
+    h += '<p class="muted">出处：本次构建的引用表、教学／秘籍聚合和 <code>skillOrigin()</code> 分类。源码或提取规则变化后数量会重新计算；不能把静态解析缺口当成游戏功能不存在的结论。</p>';
     return h;
   }
 
@@ -7017,7 +7038,7 @@ function changesPage() {
       case 'mount': html = mountPage(); break;
       case 'penalty': html = penaltyPage(); break;
       case 'auto': html = autoPage(); break;
-      case 'gap': html = gapPage(); break;
+      case 'gap': html = gapPage(f); break;
       case 'tops': html = topsPage(); break;
       case 'sale': html = salePage(); break;
       case 'swear': html = swearPage(); break;

@@ -8,6 +8,7 @@ import { chromium } from 'playwright-core';
 import { wikiLoadingChecks } from './wiki-loading.mjs';
 import { wikiComparisonChecks } from './wiki-comparison.mjs';
 import { poisonDataChecks } from './wiki-poison.mjs';
+import { wikiGapChecks } from './wiki-gap.mjs';
 
 const site = path.resolve(process.argv[2] || 'site');
 const only = process.argv.slice(3);
@@ -114,6 +115,7 @@ if (GAMES.includes('zjmud')) {
   await wikiLoadingChecks(browser, BASE, check);
   await wikiComparisonChecks(browser, BASE, check);
   poisonDataChecks(check);
+  await wikiGapChecks(browser, BASE, check);
 }
 
 // ---------- zjmud only: wiki overlay, wiki map, routes from the wiki ----------
@@ -858,7 +860,7 @@ async function zjmudExtras(page, ctx) {
     const gpTxt = await pggp.evaluate(() => document.querySelector('main')?.innerText || '');
     const gpRows = await pggp.evaluate(() => document.querySelectorAll('main table tbody tr').length);
     check('zjmud: wiki 缺口说明页列出四类缺口与判定规则',
-      gpOk && gpRows >= 100 && /怎么判定的/.test(gpTxt) && /全库没有一行提到它/.test(gpTxt) && /没有固定位置/.test(gpTxt) && /没有问话话题/.test(gpTxt) && !gpErr.length, gpErr[0] || 'rows=' + gpRows);
+      gpOk && gpRows >= 100 && /怎么判定的/.test(gpTxt) && /当前静态解析未识别来源/.test(gpTxt) && /不代表游戏里一定没有/.test(gpTxt) && /没有固定位置/.test(gpTxt) && /没有问话话题/.test(gpTxt) && !gpErr.length, gpErr[0] || 'rows=' + gpRows);
     await ctxGp.close();
   }
 

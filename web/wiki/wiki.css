@@ -528,6 +528,7 @@ table.slot tr.top td { background: rgba(214, 176, 92, .07); }
 /* Keep comparison columns readable; the existing wrapper scrolls on phones. */
 table.slot th, table.slot td { white-space: nowrap; }
 .tw[tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#gap-skills th, #gap-skills td:nth-child(3) { white-space: nowrap; }
 .rule { margin: 0 0 12px; padding: 10px 12px; background: var(--bg-card); border: 1px solid var(--line2); border-radius: var(--r-sm); }
 .rule .rh { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; margin-bottom: 4px; }
 .rule .rt { font-size: 14px; line-height: 1.75; color: var(--fg-soft); }
