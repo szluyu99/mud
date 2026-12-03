@@ -2426,3 +2426,36 @@ export function fameTable(mudlibDir) {
     files: { daemon: '/adm/daemons/familyd.c', top: '/cmds/usr/top.c', hatred: '/cmds/usr/hatred.c', friend: '/cmds/usr/friend.c' },
   };
 }
+
+// 新闻与公告（newsd.c / cmds/usr/news.c / system.c）
+export function newsTable(mudlibDir) {
+  const rd = (p) => fs.readFileSync(path.join(mudlibDir, p), 'utf8');
+  const num = (src, re, dflt) => { const m = re.exec(src); return m ? Number(m[1]) : dflt; };
+  const nd = rd('adm/daemons/newsd.c');
+  const nc = rd('cmds/usr/news.c');
+  const sy = rd('cmds/usr/system.c');
+  const cb = rd('adm/daemons/combatd.c');
+
+  return {
+    cap: num(nd, /#define\s+MAX_NEWS_CAPACITY\s+(\d+)/, 1000),
+    keepFrom: num(nd, /notes\[MAX_NEWS_CAPACITY \/ (\d+)/, 4),
+    heartbeat: num(nd, /set_heart_beat\((\d+)\)/, 300),
+    prioInit: num(nd, /family_priority\[fam\] = (\d+)/, 10),
+    prioStep: num(nd, /family_priority\[fam\] \+= (\d+)/, 10),
+    postWizardOnly: /if \(! wizardp\(me\) \|\| ! interactive\(me\)\)[\s\S]{0,120}?只有巫师才能发布新闻/.test(nd),
+    discardOwnOnly: /只有天神才能去掉他人发布的新闻/.test(nd),
+    signCount: num(nd, /for \(i = 1; i <= (\d+); i\+\+\)/, 4),
+    autoFirst: [10, 20],
+    autoNext: [30, 60],
+    blockMsg: (/\bblock_msg\/all\b/.exec(nd) || [''])[0],
+    saveFile: ((/DATA_DIR\s+"([^"]+)"/.exec(nd) || [, 'newsd'])[1] ? 'data/' + (/DATA_DIR\s+"([^"]+)"/.exec(nd) || [, 'newsd'])[1] : 'data/newsd'),
+    cmds: [...nc.matchAll(/sscanf\(arg, "([a-z]+)[^"]*"/g)].map((m) => m[1]).filter((v, i, a) => a.indexOf(v) === i),
+    usage: (/@HELP([\s\S]*?)HELP\s*\)/.exec(nc) || [, ''])[1].split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 2),
+    sysCmd: /sscanf\(arg, "-ui%s", arg\)/.test(sy),
+    sysPrio: /show_update_info/.test(sy),
+    pkPerDay: num(cb, /#define\s+DEFAULT_MAX_PK_PERDAY\s+(\d+)/, 3),
+    pkPerPerm: num(cb, /#define\s+DEFAULT_MAX_PK_PERMAN\s+(\d+)/, 1),
+    pkCfgKeys: ['max pk perday', 'max pk perman'],
+    files: { daemon: '/adm/daemons/newsd.c', cmd: '/cmds/usr/news.c', system: '/cmds/usr/system.c', combat: '/adm/daemons/combatd.c' },
+  };
+}

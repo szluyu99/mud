@@ -1368,6 +1368,21 @@ async function zjmudExtras(page, ctx) {
     check('zjmud: 百科数据自洽（商城、经脉、等级、实测、缺口）', bad.length === 0, bad.slice(0, 3).join('；'));
   }
 
+  // 新闻与公告
+  {
+    const ctxN = await phone(), pgn = await ctxN.newPage();
+    const nErr = [];
+    pgn.on('pageerror', (e) => nErr.push(e.message));
+    await pgn.goto(BASE + 'wiki/?g=zjmud#/news', { waitUntil: 'domcontentloaded' });
+    const nOk = await until(pgn, () => document.querySelectorAll('main table.verify tbody tr').length >= 8, 12000);
+    const nTxt = await pgn.evaluate(() => document.querySelector('main')?.innerText || '');
+    const nRows = await pgn.evaluate(() => document.querySelectorAll('main table.verify tbody tr').length);
+    check('zjmud: wiki 新闻页写清读写权限、容量与未读判定',
+      nOk && nRows >= 8 && /news all/.test(nTxt) && /只有巫师才能发布新闻/.test(nTxt) && /1,000 条/.test(nTxt) &&
+      /last_read_news/.test(nTxt) && /data\/newsd/.test(nTxt) && !nErr.length, 'rows=' + nRows);
+    await ctxN.close();
+  }
+
   // 门派声望：公式、仇人、好友未开放
   {
     const ctxF = await phone(), pgf = await ctxF.newPage();

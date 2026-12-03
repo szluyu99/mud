@@ -432,6 +432,7 @@
       c('#/train', '修炼', '请教、读书、打坐各花什么，武功最高到几级') +
       c('#/deep', '练功之外', '研究、演练、吐纳、少林静修、峨嵋静坐') +
       c('#/fame', '门派声望', '门派榜、门派仇人，以及声望到底有没有用') +
+      c('#/news', '新闻', '读新闻、发新闻、未读怎么算，顺带看机器状态') +
       c('#/heal', '恢复', '每秒回多少、断水断粮会怎样') +
       c('#/attr', '属性', '面板上的臂力悟性怎么被武功垫高') +
       c('#/school', '师徒', '怎么拜师、判师和被逐出门的代价') +
@@ -2939,6 +2940,59 @@
         esc(F.files.top) + '</code>（<code>top family</code>）、<code>' + esc(F.files.hatred) + '</code>（仇人榜）、<code>' + esc(F.files.friend) + '</code>（好友系统）。</p>');
   }
 
+  function newsPage() {
+    const W = D.news;
+    if (!W) return notFound();
+    const n = (x) => Number(x).toLocaleString('en-US');
+    let h = '<h2>新闻与公告</h2>' +
+      '<p class="muted">游戏里的更新、活动、停机通知都走「新闻」，玩家自己也能读；发新闻是巫师的事。这一页把命令、容量、未读判定，以及顺带能看到的机器状态都写清楚。</p>';
+
+    h += section('玩家能打的四条', '<div class="tw"><table class="verify"><thead><tr><th>输入</th><th>看到什么</th></tr></thead><tbody>' +
+      '<tr><td><code>news</code></td><td>只列<b>还没读过</b>的新闻（编号、标题、作者、时间），底部给「共 N 条，M 条未读」</td></tr>' +
+      '<tr><td><code>news all</code></td><td>列出<b>全部</b>新闻，已读的用普通颜色、未读的用高亮</td></tr>' +
+      '<tr><td><code>news new</code>／<code>news next</code></td><td>直接打开最早那条还没读的</td></tr>' +
+      '<tr><td><code>news &lt;编号&gt;</code></td><td>读第几条；读完自动把「最后读到的时间」推到这一条</td></tr>' +
+      '</tbody></table></div>' +
+      '<p class="muted">编号就是列表最前面的 <code>[n]</code>，从 1 开始；<code>news 999</code> 会回「没有这条新闻」。</p>');
+
+    h += section('发新闻和删新闻：只有巫师', '<ul class="plainlist">' +
+      '<li><code>news post &lt;标题&gt; [with &lt;签名编号&gt;]</code>：源码第一句就是 <code>if (!wizardp(me) || !interactive(me))</code> → 「<b>只有巫师才能发布新闻</b>」。标题会去掉颜色、空标题变「无标题」，正文交给编辑器；<code>with N</code> 指定用第 N 个签名（<code>env/sign1</code>…<code>sign' + W.signCount + '</code>，不指定就自动找第一个非空签名）。</li>' +
+      '<li><code>news discard &lt;编号&gt;</code>：只能删<b>自己</b>发的——作者串是 <code>名字-id</code>，源码拿 <code>sscanf(author, "%*s-%s", aid)</code> 比对；对不上就回「<b>只有天神才能去掉他人发布的新闻</b>」，只有 <code>(admin)</code> 能删别人的。</li>' +
+      '<li>新闻存在 <code>' + esc(W.saveFile) + '</code>，改动即时 <code>save()</code>。</li>' +
+      '</ul>');
+
+    h += section('容量与排序', '<table class="verify"><tbody>' +
+      '<tr><td class="n">上限</td><td><b>' + n(W.cap) + ' 条</b>；超了不是从头删，而是 <code>notes[' + n(Math.floor(W.cap / W.keepFrom)) + '..' + n(W.cap) + ']</code>——<b>保留最新 ' + n(W.cap - Math.floor(W.cap / W.keepFrom)) + ' 条</b></td></tr>' +
+      '<tr><td class="n">时间戳</td><td>新新闻的时间若 ≤ 最后一条，会被强行改成 <b>最后一条 + 1 秒</b>，保证编号顺序＝时间顺序（未读统计依赖这一点）</td></tr>' +
+      '<tr><td class="n">未读怎么算</td><td>只存一个「最后读到的时间」<code>last_read_news</code>；比它新的就是未读。所以读第 5 条会把第 1–4 条一起算作已读</td></tr>' +
+      '</tbody></table>');
+
+    h += section('登录时的新闻精灵', '<p>第一次进游戏会先教你一句「今后请使用 <code>news</code> 命令查阅新闻」。之后：</p>' +
+      '<ul class="plainlist">' +
+      '<li>登录时数一遍未读条数，有就提示「你目前一共有 N 条新闻还没有阅读」。</li>' +
+      '<li>登录后 <b>' + W.autoFirst[0] + '–' + W.autoFirst[1] + ' 秒</b>，新闻精灵登场（源码里 5 种出场词：烟雾、地缝、回头一喊、哈欠、啪啦摔一跤），把最老那条未读念给你听。</li>' +
+      '<li>还没读完就每 <b>' + W.autoNext[0] + '–' + W.autoNext[1] + ' 秒</b>再催一次，直到读完为止。</li>' +
+      '<li>把 <code>' + esc(W.blockMsg) + '</code> 这个标记打开（屏蔽所有消息）时，精灵不出现。</li>' +
+      '</ul>' +
+      '<p class="muted">精灵只负责念，不会替你标记已读之外的东西；念完同样会推进 <code>last_read_news</code>。</p>');
+
+    h += section('顺带：`system` 能看到机器状态', '<p><code>system</code> 不带参数会打印两块东西：</p>' +
+      '<table class="verify"><tbody>' +
+      '<tr><td class="n">PK 人数限制</td><td>每天不超过 <b>' + W.pkPerDay + ' 人</b>、每人不超过 <b>' + W.pkPerPerm + ' 次</b>（配置键 <code>' + W.pkCfgKeys.join('</code>、<code>') + '</code>，缺省就是这两个数）</td></tr>' +
+      '<tr><td class="n">CPU 情况</td><td>「系统提供 CPU 资源的满足度」和「游戏对 CPU 的占用率」，含最近 5 个采样点，≥90% 标红、≥70% 标黄</td></tr>' +
+      '</tbody></table>' +
+      '<p>打晕同一个人达到上限会先警告「手下留情吧」，再超就打上 <code>combat/need_punish</code> 标记——接下来就是通缉那套（见 <a href="#/penalty">通缉悬赏</a>）。</p>');
+
+    h += section('门派更新优先级（`system -ui`）', '<p><code>system -ui</code> 列出各门派的「更新优先级」：每过一天所有门派 <b>+' + W.prioStep + '</b>（新门派初始 ' + W.prioInit + '），榜单按数值从高到低排。在正式服上改点数要 <code>(admin)</code>：</p>' +
+      '<p><code>system -ui + &lt;门派&gt; &lt;点数&gt;</code>／<code>- &lt;门派&gt; &lt;点数&gt;</code>，改完立即存盘。</p>' +
+      '<p class="muted">这个优先级只被 <code>system -ui</code> 读，没有别的系统消费它——属于「看得见但暂时不影响玩法」的一项。</p>');
+
+    h += section('出处', '<p class="muted"><code>' + esc(W.files.daemon) + '</code>（<code>MAX_NEWS_CAPACITY ' + n(W.cap) + '</code>、心跳 ' + W.heartbeat + ' 秒、发/读/删、新闻精灵）、<code>' +
+      esc(W.files.cmd) + '</code>（<code>news</code> 入口与帮助）、<code>' + esc(W.files.system) + '</code>（<code>system</code>、<code>system -ui</code>）、<code>' +
+      esc(W.files.combat) + '</code>（<code>DEFAULT_MAX_PK_PERDAY ' + W.pkPerDay + '</code>、<code>DEFAULT_MAX_PK_PERMAN ' + W.pkPerPerm + '</code>）。</p>');
+    return h;
+  }
+
   function deepPage() {
     const P = D.deep;
     if (! P) return notFound();
@@ -5038,7 +5092,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -6030,16 +6084,16 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, league: 1, deep: 1, fame: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', league: '结义同盟', deep: '练功之外', fame: '门派声望', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, league: 1, deep: 1, fame: 1, news: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', league: '结义同盟', deep: '练功之外', fame: '门派声望', news: '新闻', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
-    { label: '江湖', items: [['atlas', '全景图'], ['fame', '门派声望'], ['mount', '车马坐骑'], ['route', '路线规划'], ['place', '哪一带'], ['rooms', '地点'], ['check', '地图纠错'], ['gates', '进不去的地方']] },
-    { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['org', '帮会'], ['tree', '师承'], ['school', '师徒'], ['attr', '属性'], ['mall', '元宝商城'], ['vip', 'VIP'], ['invent', '自创武功'], ['league', '结义同盟'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
+    { label: '江湖', items: [['atlas', '全景图'], ['news', '新闻'], ['mount', '车马坐骑'], ['route', '路线规划'], ['place', '哪一带'], ['rooms', '地点'], ['check', '地图纠错'], ['gates', '进不去']] },
+    { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['org', '帮会'], ['tree', '师承'], ['school', '师徒'], ['attr', '属性'], ['mall', '元宝商城'], ['vip', 'VIP'], ['invent', '自创武功'], ['league', '结义同盟'], ['fame', '门派声望'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
     { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['cmp', '武功对比'], ['meridian', '经脉'], ['gear', '装备'], ['slot', '装备对比'], ['gem', '宝石'], ['make', '配药'], ['deep', '练功之外']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给'], ['sale', '黑市寄售'], ['trade', '买卖']] },
-    { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['pk', '屠人赛'], ['shimen', '师门任务'], ['casino', '赌场'], ['escort', '护镖'], ['reborn', '转世'], ['roadmap', '成长路线'], ['today', '今天能做什么'], ['dead', '没接上的功能'], ['auto', '挂机'], ['penalty', '通缉悬赏'], ['fuben', '副本'], ['stats', '统计']] },
+    { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['pk', '屠人赛'], ['shimen', '师门任务'], ['casino', '赌场'], ['escort', '护镖'], ['reborn', '转世'], ['roadmap', '成长路线'], ['today', '今天'], ['dead', '没接上'], ['auto', '挂机'], ['penalty', '通缉悬赏'], ['fuben', '副本'], ['stats', '统计']] },
     { label: '资料', items: [['all', '全部页面'], ['start', '新手指引'], ['rules', '规则'], ['verify', '实测'], ['changes', '版本变化'], ['help', '帮助'], ['cmd', '指令'], ['gap', '缺口说明'], ['about', '关于']] },
   ];
   let TABS_CUR = '';
@@ -6132,6 +6186,7 @@
       case 'invent': html = inventPage(); break;
     case 'deep': html = deepPage(); break;
     case 'fame': html = famePage(); break;
+      case 'news': html = newsPage(); break;
       case 'league': html = leaguePage(); break;
       case 'pk': html = pkPage(); break;
       case 'shimen': html = shimenPage(); break;
