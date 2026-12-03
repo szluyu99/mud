@@ -2904,3 +2904,35 @@ export function deriveTable(mudlibDir) {
     files: ['/cmds/skill/derive.c', '/clone/user/user.c', '/adm/daemons/logind.c', '/d/death/block.c', '/d/death/shenxun.c'],
   };
 }
+
+// ---------- 乞讨（丐帮专属） ----------
+export function begTable(mudlibDir) {
+  const read = (rel) => { try { return fs.readFileSync(path.join(mudlibDir, rel), 'utf8'); } catch { return ''; } };
+  const num = (src, re, dv) => { const m = re.exec(src); return m ? Number(m[1]) : dv; };
+  const bg = read('cmds/std/gbeg.c');
+  const money = ['coin', 'silver', 'gold', 'cash', 'thousand-gold'].map((k) => {
+    const src = read('clone/money/' + k + '.c');
+    return { id: k, unit: (/set\("unit",\s*"([^"]+)"/.exec(src) || [, ''])[1], value: num(src, /set\("base_value",\s*(\d+)/, 0) };
+  });
+  return {
+    cmd: 'beg <人>',
+    family: '丐帮',
+    delay: num(bg, /call_out\(\s*"compelete_beg",\s*(\d+)/, 3),
+    spCube: /sp\s*=\s*sp\s*\*\s*sp\s*\*\s*sp\s*\/\s*\d+/.test(bg),
+    spDiv: num(bg, /sp\s*=\s*sp\s*\*\s*sp\s*\*\s*sp\s*\/\s*(\d+)/, 10),
+    spMin: num(bg, /if\s*\(sp\s*<\s*(\d+)\)/, 1),
+    dpJing: /dp\s*=\s*\(int\)victim->query\("jing"\)/.test(bg),
+    dpValueDiv: num(bg, /ob->value\(\)\s*\/\s*(\d+)/, 5),
+    getDiv: num(bg, /bcount\s*=\s*amount\s*\/\s*(\d+)/, 5),
+    improveByInt: /improve_skill\("begging",\s*random\(me->query\("int"\)\)\)/.test(bg),
+    potential: num(bg, /add\("potential",\s*(\d+)\)/, 1),
+    combatExp: num(bg, /add\("combat_exp",\s*(\d+)\)/, 1),
+    busyWin: [num(bg, /start_busy\((\d+)\s*\+\s*random\(\d+\)\)/, 3), num(bg, /start_busy\(\d+\s*\+\s*random\((\d+)\)\)/, 4)],
+    busyFail: num(bg, /start_busy\((\d+)\)/, 3),
+    angerDiv: num(bg, /random\(sp\)\s*>\s*dp\s*\/\s*(\d+)/, 2),
+    money,
+    teacher: '丐帮 空空儿',
+    teacherSkill: num(read('kungfu/class/gaibang/kongkong.c'), /set_skill\("begging",\s*(\d+)\)/, 150),
+    files: ['/cmds/std/gbeg.c', '/kungfu/skill/begging.c', '/kungfu/class/gaibang/kongkong.c'],
+  };
+}

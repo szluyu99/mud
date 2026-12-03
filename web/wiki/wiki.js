@@ -476,6 +476,7 @@
       c('#/gift', '节日礼包', '哪几天上线会白拿东西、春节在线抽 200 元宝') +
       c('#/steal', '偷窃', '只能偷 NPC、成功率 sp/(sp+dp)、失手会被当场抓住') +
       c('#/derive', '推演', '实战体会怎么换成武学修养、攒太多为什么会进小黑屋') +
+      c('#/beg', '乞讨', '丐帮专属：skill 立方对精神，能向玩家要，失手最多挨一句滚') +
       c('#/breakup', '任督二脉', '两段闭关烧潜能换永久属性：精神翻倍、内力 +30%') +
       c('#/heal', '恢复', '每秒回多少、断水断粮会怎样') +
       c('#/attr', '属性', '面板上的臂力悟性怎么被武功垫高') +
@@ -3358,6 +3359,69 @@ function changesPage() {
     return h;
   }
 
+  function begPage() {
+    const G = D.beg || {};
+    const n2 = (x) => Number(x || 0).toLocaleString('en-US');
+    const spDiv = G.spDiv || 10;
+    const dpDiv = G.dpValueDiv || 5;
+    const getDiv = G.getDiv || 5;
+    const sp = (lv) => Math.max(G.spMin || 1, Math.floor(Math.pow(lv, 3) / spDiv));
+    const rate = (lv, dp) => Math.round((100 * sp(lv)) / (sp(lv) + dp));
+    const mv = (id) => ((G.money || []).find((m) => m.id === id) || { value: 0 }).value;
+    const dps = [
+      { name: '1 两银子', dp: 300 + Math.floor(mv('silver') / dpDiv) },
+      { name: '1 两黄金', dp: 300 + Math.floor(mv('gold') / dpDiv) },
+      { name: '5 两黄金', dp: 300 + Math.floor((5 * mv('gold')) / dpDiv) },
+      { name: '10 两黄金', dp: 300 + Math.floor((10 * mv('gold')) / dpDiv) },
+    ];
+    const lvs = [20, 30, 50, 80, 100];
+    const tbl = (head, rowsHtml) => '<table class="verify"><thead><tr>' + head.map((h) => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + rowsHtml + '</tbody></table>';
+    const parts = [];
+    parts.push('<h2>乞讨：丐帮要饭的完整算法</h2>');
+    parts.push('<p class="lead">丐帮专属的一条生财路：<code>beg &lt;人&gt;</code>，等 3 秒，成了对方丢给你一点钱。它和偷窃几乎是镜像关系——<b>偷窃只许偷 NPC，乞讨反而能向玩家伸手</b>；偷窃失手会被当场打死，乞讨失手最多挨一句「滚」。</p>');
+
+    parts.push(section('门槛与对象：谁能要、能向谁要', '<ul class="tight">' +
+      '<li><b>只有丐帮</b>：<code>if (me-&gt;query("family/family_name") != "丐帮") return notify_fail("只有乞丐才能乞讨！");</code></li>' +
+      '<li>命令只认一个参数 <code>beg &lt;人&gt;</code>。帮助里写的 <code>beg &lt;某物&gt; from &lt;某人&gt;</code> 是旧文案，源码只把第一个词当对象名（<code>present(arg, environment(me))</code>），照帮助那样写反而不认识。</li>' +
+      '<li>不能向丐帮同门要（<code>你不能向乞丐乞讨！</code>）、玩家不能向巫师要、不能要自己。</li>' +
+      '<li>你自己不能忙、不能正在打架；对方也不能正在打架。</li>' +
+      '<li>对方身上得有钱，按 <code>gold</code> → <code>silver</code> → <code>coin</code> 找第一样；带 <code>equipped</code> 或 <code>no_drop</code> 的不算（「这是那人的随身家伙」）。</li>' +
+      '</ul>'));
+
+    const moneyRows = (G.money || []).map((m) => '<tr><td>' + esc(m.id) + '</td><td>' + esc(String(m.unit || '')) + '</td><td>' + n2(m.value) + '</td><td>' + n2(Math.floor(m.value / dpDiv)) + '</td></tr>').join('');
+    const rateRows = lvs.map((lv) => '<tr><td>' + lv + '</td><td>' + n2(sp(lv)) + '</td>' + dps.map((d) => '<td>' + rate(lv, d.dp) + '%</td>').join('') + '</tr>').join('');
+    parts.push(section('怎么算成功：立方对精神', '<p>按下命令后有 ' + n2(G.delay || 3) + ' 秒窗口，期间对方走开或钱没了就白忙。判定如下：</p>' +
+      '<ul class="tight">' +
+      '<li>你的战斗力 <code>sp = 乞讨等级³ ÷ ' + spDiv + '</code>（最低 ' + (G.spMin || 1) + ' 点）——<b>立方</b>，所以等级越高涨得越快。</li>' +
+      '<li>对方的抵抗力 <code>dp = 对方当前精神 + 身上钱的面值 ÷ ' + dpDiv + '</code>。</li>' +
+      '<li><code>random(sp + dp) &gt; dp</code> 才算讨到，成功率约等于 <code>sp ÷ (sp + dp)</code>：目标越有钱越难要。</li>' +
+      '</ul>' +
+      '<p class="muted">dp 里加的是<b>面值</b>而不是枚数：一两黄金的面值是一枚铜板的 10,000 倍，所以对着有钱人伸手基本没好结果。</p>' +
+      tbl(['钱', '单位', '单枚面值', '给 dp 加多少'], moneyRows) +
+      tbl(['乞讨等级', 'sp = 等级³ ÷ ' + spDiv].concat(dps.map((d) => d.name + '（dp ' + n2(d.dp) + '）')), rateRows)));
+
+    parts.push(section('讨到之后：只拿五分之一', '<ul class="tight">' +
+      '<li>拿到的是对方那份钱的 <code>amount ÷ ' + getDiv + '</code> 枚，<b>至少 1 枚</b>——所以对方只剩几枚时，你反而能把它全要走。</li>' +
+      '<li>成了：乞讨熟练度 <code>+random(你的悟性)</code>、潜能 +' + (G.potential || 1) + '（不超过上限）、实战经验 +' + (G.combatExp || 1) + '，然后忙 ' + (G.busyWin ? G.busyWin[0] : 3) + '~' + (G.busyWin ? G.busyWin[0] + G.busyWin[1] : 7) + ' 秒。</li>' +
+      '<li>没成：有一半情况对方狠狠瞪你一眼喝「滚！」（<code>random(sp) &gt; dp ÷ ' + (G.angerDiv || 2) + '</code> 时连这句都没有），两种情况都只是忙 ' + (G.busyFail || 3) + ' 秒。<b>不掉东西、不挨打、不结仇</b>。</li>' +
+      '</ul>'));
+
+    const cmp = [
+      ['谁能做', '丐帮加成，其他门派也能学', '只有丐帮'],
+      ['向谁', '只能 NPC，玩家会被直接拒', 'NPC 和玩家都行，只排除巫师'],
+      ['判定', '<code>偷窃×5 − thief×20</code> 对 精神×2 + 重量÷25', '<code>乞讨³ ÷ ' + spDiv + '</code> 对 精神 + 面值÷' + dpDiv],
+      ['失手', '可能被 <code>kill_ob</code> 当场动手，掉精神', '最多挨一句「滚」，忙 3 秒'],
+      ['拿走', '整个物品', '钱的 1/' + getDiv + '，至少 1 枚'],
+      ['连带', '有 <code>thief</code> 值，攒多了顶「惯窃」', '无副作用'],
+    ].map((r) => '<tr><td>' + esc(r[0]) + '</td><td>' + r[1] + '</td><td>' + r[2] + '</td></tr>').join('');
+    parts.push(section('和偷窃的对比', tbl(['', '偷窃 steal', '乞讨 beg'], cmp)));
+
+    parts.push(section('谁能教', '<p>空空儿（丐帮）同时教 <code>stealing</code> <code>begging</code> <code>checking</code>，乞讨到 ' + (G.teacherSkill || 150) + ' 级；洪七公与王剑通能给到 200 级。这条技能在源码里只有 <code>beg</code> 一个使用者，练它就是为了要饭。</p>' +
+      '<p class="muted">源码：' + esc((G.files || []).join(' ')) + '</p>'));
+
+    return parts.join('');
+  }
+
   function derivePage() {
     const V = D.derive;
     if (!V) return notFound();
@@ -5656,7 +5720,7 @@ function changesPage() {
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings', 'exp', 'nature', 'gift', 'steal', 'breakup', 'derive' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings', 'exp', 'nature', 'gift', 'steal', 'breakup', 'derive', 'beg' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -6648,7 +6712,7 @@ function changesPage() {
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, league: 1, deep: 1, fame: 1, news: 1, chat: 1, settings: 1, exp: 1, nature: 1, gift: 1, steal: 1, breakup: 1, derive: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, league: 1, deep: 1, fame: 1, news: 1, chat: 1, settings: 1, exp: 1, nature: 1, gift: 1, steal: 1, breakup: 1, derive: 1, beg: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
   const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', league: '结义同盟', deep: '练功之外', fame: '门派声望', news: '新闻', chat: '聊天', settings: '设置', exp: '武功升级', nature: '天时', gift: '节日礼包', steal: '偷窃', breakup: '任督二脉', derive: '推演', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
@@ -6754,6 +6818,7 @@ function changesPage() {
       case 'exp': html = expPage(); break;
       case 'breakup': html = breakupPage(); break;
       case 'derive': html = derivePage(); break;
+      case 'beg': html = begPage(); break;
       case 'nature': html = naturePage(); break;
       case 'gift': html = giftPage(); break;
       case 'chat': html = chatPage(); break;

@@ -1406,6 +1406,24 @@ async function zjmudExtras(page, ctx) {
     await ctxSr.close();
   }
 
+  // 乞讨：丐帮专属
+  {
+    const ctxBg = await phone(), pgb = await ctxBg.newPage();
+    const bgErr = [];
+    pgb.on('pageerror', (e) => bgErr.push(e.message));
+    await pgb.goto(BASE + 'wiki/?g=zjmud#/beg', { waitUntil: 'domcontentloaded' });
+    const bgOk = await until(pgb, () => document.querySelectorAll('main table.verify tbody tr').length >= 10, 12000);
+    const bgTxt = await pgb.evaluate(() => document.querySelector('main')?.innerText || '');
+    const bgRows = await pgb.evaluate(() => document.querySelectorAll('main table.verify tbody tr').length);
+    check('zjmud: wiki 乞讨页写清丐帮限制、成功率与拿多少',
+      bgOk && bgRows >= 10 && /只有乞丐才能乞讨/.test(bgTxt) && /乞讨等级³ ÷ 10/.test(bgTxt) &&
+      /面值 ÷ 5/.test(bgTxt) && /至少 1 枚/.test(bgTxt),
+      'rows=' + bgRows);
+    check('zjmud: wiki 乞讨页和偷窃页口径一致',
+      /偷窃只许偷 NPC/.test(bgTxt) && /kill_ob/.test(bgTxt) && /洪七公/.test(bgTxt) && !bgErr.length, '');
+    await ctxBg.close();
+  }
+
   // 推演：实战体会换武学修养
   {
     const ctxDv = await phone(), pgd = await ctxDv.newPage();
