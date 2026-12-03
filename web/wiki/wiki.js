@@ -2839,6 +2839,54 @@
       section('出处', '<p class="muted"><code>' + esc(E.files.header) + '</code>（接镖门槛、押金、目的地）、<code>' + esc(E.files.cart) + '</code>（镖车行进、劫匪概率、交付与奖励）、<code>' + esc(E.files.robber) + '</code>（劫匪实力与帮派名）、<code>' + esc(E.files.npc) + '</code>（林震南的问话与随机拒绝）。</p>');
   }
 
+  function inventPage() {
+    const I = D.invent;
+    if (! I) return notFound();
+    const n = (x) => Number(x).toLocaleString('en-US');
+    const typeRows = I.types.map((t) => '<tr><td>' + esc(t.label) + '</td><td><code>' + esc(t.key) +
+      '</code></td><td>' + esc(t.short || '—') + '</td><td>' +
+      (I.weapons.includes(t.key) ? '必须拿着对应的武器' : (t.key === 'dodge' ? '轻功，空手' : '必须空手')) +
+      '</td></tr>').join('');
+    const lvRows = I.levels.map((x, i) => '<tr><td class="n">第 ' + (i + 1) + ' 招</td><td class="n">' + x + '</td></tr>').join('');
+    const fRows = Object.keys(I.formula).map((k) => '<tr><td>' + esc(({ attack: '攻击', damage: '伤害', force: '附加伤害', dodge: '躲闪', parry: '招架' })[k] || k) +
+      '</td><td><code>' + esc(I.formula[k].replace(/ob->query\("(\w+)"\)/g, '$1').replace(/sizeof\(ob->query_temp\("invent\/mut_skills"\)\)/g, 'N').replace(/ob->query_skill\("martial-cognize",\s*1\)/g, '修养')) + '</code></td></tr>').join('');
+    return '<h2>自创武功</h2><div class="muted">游戏里练到宗师境之后可以自己攒一套武功出来：<code>invent</code>。它不是「设计数值」，而是<b>闭关</b>——盘膝坐下耗潜能，靠时间一点点悟，悟出来的那一招的强弱由你的等级、属性和<b>你会几种同类武功</b>算出来。</div>' +
+      section('门槛（一条不满足就闭关不了）', '<div class="tw"><table class="verify"><thead><tr><th>条件</th><th>要多少</th></tr></thead><tbody>' +
+        '<tr><td>境界</td><td>大宗师（<code>ultrap</code>）</td></tr>' +
+        '<tr><td>潜能</td><td class="n">' + n(I.potNeed) + '</td></tr>' +
+        '<tr><td>气血 / 精神</td><td>各自 ≥ ' + I.qiPct + '%（<code>qi*100/max_qi</code>）</td></tr>' +
+        '<tr><td>内力上限</td><td class="n">' + n(I.maxNeili) + '</td></tr>' +
+        '<tr><td>内力</td><td>≥ ' + I.qiPct + '%</td></tr>' +
+        '<tr><td>基本武功等级</td><td class="n">' + I.need + ' 级（这一类的<b>基本功</b>）</td></tr>' +
+        '<tr><td>地方</td><td>必须同时是 <code>no_fight</code>（安全）和 <code>sleep_room</code>（能休息），拱猪房不行</td></tr>' +
+        '<tr><td>状态</td><td>不能正忙着（<code>is_busy</code>）</td></tr>' +
+        '</tbody></table></div>' +
+        '<p class="muted">武器规则：拳脚/指法/掌法要<b>空手</b>；剑法/刀法这类要<b>拿着对应武器</b>，拿错武器会回「你所使用的武器不对」。</p>') +
+      section('能自创的 13 种', '<div class="tw"><table class="verify"><thead><tr><th>种类</th><th>英文键</th><th>中文名后缀</th><th>武器</th></tr></thead><tbody>' + typeRows + '</tbody></table></div>') +
+      section('闭关里发生什么', '<ul class="plainlist">' +
+        '<li>每跳一次（1 秒）扣 <b>' + I.learnPerTick[0] + '–' + I.learnPerTick[1] + ' 点潜能</b>（扣到 0 就「潜能耗尽，一无所获」收场）。</li>' +
+        '<li>每次只有 <b>' + I.moveChance + '</b> 的概率真的悟出东西：把你会的同类武功（都得到 ' + I.need + ' 级以上）合成一招，或者悟出一整套新武功。</li>' +
+        '<li>悟出整套时让你起名：格式 <code>&lt;英文名&gt; &lt;中文名&gt;</code>，英文名 <b>3–10 个小写字母</b>，中文名 ≤ 20 字节，最后自动接上种类后缀（剑/刀/拳…）。</li>' +
+        '<li>名字重复、中文名里带 <code>' + esc(I.banned.join('')) + '</code> 这些字都会被拒。</li>' +
+        '<li>一套武功最多 <b>' + I.maxMoves + ' 招</b>（第 10 招起「招式已经到了极限」）。</li>' +
+        '</ul>') +
+      section('一招的强弱怎么算（源码公式）', '<p>设 <code>N</code> = 你会的、达到 ' + I.need + ' 级的同类武功种数，<code>修养</code> = 武学修养等级：</p>' +
+        '<div class="tw"><table class="verify"><thead><tr><th>项</th><th>公式</th></tr></thead><tbody>' + fRows + '</tbody></table></div>' +
+        '<p class="muted">所以自创招式的强度<b>跟着你当时的属性走</b>，不是固定数值；多会几种同类武功（N 大）是直接的加成。</p>') +
+      section('招式等级与伤害类型', '<div class="tw"><table class="verify"><thead><tr><th>第几招</th><th>这一招的 lvl</th></tr></thead><tbody>' + lvRows + '</tbody></table></div>' +
+        '<p class="muted">伤害类型按种类定：' + Object.keys(I.dmg).map((k) => esc(k) + '→' + esc(I.dmg[k])).join('、') + '，其余默认 ' + esc(I.dmgDefault) + '。</p>') +
+      section('指令', '<div class="tw"><table class="verify"><thead><tr><th>输入</th><th>作用</th></tr></thead><tbody>' +
+        '<tr><td><code>invent</code></td><td>看自己已自创的武功</td></tr>' +
+        '<tr><td><code>invent ?</code></td><td>看能自创哪 13 种</td></tr>' +
+        '<tr><td><code>invent &lt;基本武功&gt;</code></td><td>开始自创一套</td></tr>' +
+        '<tr><td><code>invent &lt;已创武功&gt;</code></td><td>给已有武功加新招式</td></tr>' +
+        '<tr><td><code>invent &lt;名&gt; ?</code></td><td>看这套武功每招的数值</td></tr>' +
+        '<tr><td><code>invent &lt;名&gt; d</code></td><td>删掉这套自创武功</td></tr>' +
+        '</tbody></table></div>') +
+      section('出处', '<p class="muted"><code>' + esc(I.files.cmd) + '</code>（<code>valid_types</code> 13 种、<code>NEED_LVL ' + I.need + '</code>、<code>spe_skill_level</code> 九档、公式与写文件）、<code>' +
+        esc(I.files.globals) + '</code>（<code>SKILL_D</code> 指向 <code>' + esc(I.files.skillDir) + '</code>、三个模板 <code>' + esc(I.files.model.join(' ')) + '</code>）。</p>');
+  }
+
   function vipPage() {
     const V = D.vip;
     if (! V) return notFound();
@@ -4727,6 +4775,7 @@
     ['sale', '黑市寄售', '寄售 黑市 托管 拍卖 抽成', '黑市怎么挂、抽多少、超时怎么退'],
     ['mall', '元宝商城', '元宝 商城 充值 买 打折 限时特价', '元宝能买什么、哪几天打折、什么不摆出来'],
     ['vip', 'VIP 与会员', 'vip 会员 充值 贡献 成就 特权 会员时间 月卡 天卡', 'VIP 等级怎么算、成就奖励领什么、会员有哪些特权'],
+    ['invent', '自创武功', '自创 自创武功 invent 闭关 招式 宗师 潜能', '自创要什么门槛、闭关怎么悟、招式强弱怎么算'],
     ['org', '帮会', '帮会 帮派 建帮 帮主 结盟 帮会贡献', '建帮、帮会技能、帮会贡献与结盟'],
     ['swear', '结义', '结义 结拜 兄弟 义兄 义弟 散伙', '结拜条件、称呼与那三条实际影响'],
     ['marry', '婚配', '结婚 婚配 离婚 证婚人 夫妻 嫁娶', '证婚人、夫妻专属武功、出家限制'],
@@ -4813,7 +4862,7 @@
     return helpLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip' ];
+  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -5581,6 +5630,7 @@
       ['sale', '寄售', '黑市托管、抽成、超时返还'],
       ['mall', '元宝商城', '六十四件标价、每月头三天八折'],
       ['vip', 'VIP 与会员', '等级门槛、成就奖励、会员特权'],
+      ['invent', '自创武功', '闭关门槛、招式公式、13 种'],
       ['org', '帮会', '建帮、同盟、帮会任务'],
       ['swear', '结义', '结拜条件、称呼、散伙'],
       ['marry', '婚配', '证婚人、夫妻专属武功、出家限制'],
@@ -5803,13 +5853,13 @@
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['ask', '任务向导'], ['plan', '任务规划'], ['me', '我的角色']] },
     { label: '江湖', items: [['atlas', '全景图'], ['mount', '车马坐骑'], ['route', '路线规划'], ['place', '哪一带'], ['rooms', '地点'], ['check', '地图纠错'], ['gates', '进不去的地方']] },
-    { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['org', '帮会'], ['tree', '师承'], ['school', '师徒'], ['attr', '属性'], ['mall', '元宝商城'], ['vip', 'VIP'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
+    { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['org', '帮会'], ['tree', '师承'], ['school', '师徒'], ['attr', '属性'], ['mall', '元宝商城'], ['vip', 'VIP'], ['invent', '自创武功'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
     { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['cmp', '武功对比'], ['meridian', '经脉'], ['gear', '装备'], ['slot', '装备对比'], ['gem', '宝石'], ['make', '配药']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给'], ['sale', '黑市寄售'], ['trade', '买卖']] },
     { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['pk', '屠人赛'], ['shimen', '师门任务'], ['casino', '赌场'], ['escort', '护镖'], ['reborn', '转世'], ['roadmap', '成长路线'], ['today', '今天能做什么'], ['dead', '没接上的功能'], ['auto', '挂机'], ['penalty', '通缉悬赏'], ['fuben', '副本'], ['stats', '统计']] },
@@ -5902,6 +5952,7 @@
       case 'attr': html = attrPage(); break;
       case 'mall': html = mallPage(); break;
       case 'vip': html = vipPage(); break;
+      case 'invent': html = inventPage(); break;
       case 'pk': html = pkPage(); break;
       case 'shimen': html = shimenPage(); break;
       case 'casino': html = casinoPage(); break;

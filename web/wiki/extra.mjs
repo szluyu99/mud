@@ -2119,3 +2119,67 @@ export function vipTable(mudlibDir) {
     files: { user: '/clone/user/user.c', wizard: '/adm/npc/wizard.c', payd: '/adm/daemons/payd.c' },
   };
 }
+
+// 自创武功：cmds/skill/invent.c
+export function inventTable(mudlibDir) {
+  const rd = (p) => fs.readFileSync(path.join(mudlibDir, p), 'utf8');
+  const plain = (x) => String(x).replace(/\s+/g, ' ').trim();
+  const src = rd('cmds/skill/invent.c');
+  const grab = (re) => { const m = re.exec(src); return m ? m[1] : ''; };
+  const list = (name) => {
+    const m = new RegExp(name + '\\s*=\\s*\\(\\s*\\{?\\s*([\\s\\S]*?)\\n?\\s*\\}?\\)\\s*;').exec(src);
+    if (!m) return [];
+    return [...m[1].matchAll(/"([^"]*)"/g)].map((x) => x[1]);
+  };
+  const types = [];
+  const vt = /mapping valid_types = \(\[([\s\S]*?)\]\);/.exec(src);
+  if (vt) for (const m of vt[1].matchAll(/"([a-z]+)"\s*:\s*"([^"]*)"/g)) types.push({ key: m[1], label: m[2] });
+  const tn = /mapping type_name = \(\[([\s\S]*?)\]\);/.exec(src);
+  const short = {};
+  if (tn) for (const m of tn[1].matchAll(/"([a-z]+)"\s*:\s*"([^"]*)"/g)) short[m[1]] = m[2];
+  types.forEach((t) => { t.short = short[t.key] || ''; });
+  const need = Number(grab(/#define\s+NEED_LVL\s+(\d+)/) || 0);
+  const levels = list('spe_skill_level').map((x) => Number(x)).filter((x) => !Number.isNaN(x));
+  const banned = list('banned_name');
+  const weapons = list('weapon_types');
+  const formula = {};
+  for (const k of ['attack', 'damage', 'force', 'dodge', 'parry']) {
+    const re = new RegExp('s_skill\\["' + k + '"\\]\\s*=\\s*([^;]{0,300});');
+    const m = re.exec(src);
+    if (m) formula[k] = plain(m[1]);
+  }
+  const dmg = {};
+  const sw = /switch\s*\(skill_type\)\s*\{([\s\S]*?)\n\s*\}/.exec(src);
+  if (sw) {
+    let pending = [];
+    for (const line of sw[1].split('\n')) {
+      const c = /^\s*case\s+"([a-z]+)"\s*:/.exec(line);
+      if (c) { pending.push(c[1]); continue; }
+      const a = /s_skill\["damage_type"\]\s*=\s*"([^"]*)"/.exec(line);
+      if (a) { pending.forEach((k) => { dmg[k] = a[1]; }); pending = []; continue; }
+      if (/^\s*default\s*:/.test(line)) pending = ['default'];
+    }
+  }
+  const dmgDefault = dmg.default || grab(/default:\s*\n\s*s_skill\["damage_type"\]\s*=\s*"([^"]*)"/);
+  delete dmg.default;
+  const help = (/@HELP([\s\S]*?)\n\s*HELP\s*\)/.exec(src) || [])[1] || '';
+  const lm = /add\("learned_points",\s*(\d+)\s*\+\s*random\((\d+)\)\)/.exec(src);
+  const learnPerTick = lm ? [Number(lm[1]), Number(lm[1]) + Number(lm[2]) - 1] : [100, 199];
+  return {
+    cmd: '/cmds/skill/invent.c',
+    types, need, levels, banned, weapons, formula, dmg, dmgDefault,
+    maxMoves: 10,
+    potNeed: 10000,
+    qiPct: 90,
+    maxNeili: 4000,
+    learnPerTick,
+    moveChance: '1/50',
+    files: {
+      cmd: '/cmds/skill/invent.c',
+      skillDir: '/kungfu/skill/',
+      model: ['/clone/meskill/skill_model_unarmed.h', '/clone/meskill/skill_model_weapon.h', '/clone/meskill/skill_model_default.h'],
+      globals: '/include/globals.h',
+    },
+    help: plain(help).slice(0, 600),
+  };
+}

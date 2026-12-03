@@ -1368,6 +1368,21 @@ async function zjmudExtras(page, ctx) {
     check('zjmud: 百科数据自洽（商城、经脉、等级、实测、缺口）', bad.length === 0, bad.slice(0, 3).join('；'));
   }
 
+  // 自创武功：门槛、13 种、公式
+  {
+    const ctxI = await phone(), pgi = await ctxI.newPage();
+    const iErr = [];
+    pgi.on('pageerror', (e) => iErr.push(e.message));
+    await pgi.goto(BASE + 'wiki/?g=zjmud#/invent', { waitUntil: 'domcontentloaded' });
+    const iOk = await until(pgi, () => document.querySelectorAll('main table.verify tbody tr').length >= 25, 12000);
+    const iTxt = await pgi.evaluate(() => document.querySelector('main')?.innerText || '');
+    const iRows = await pgi.evaluate(() => document.querySelectorAll('main table.verify tbody tr').length);
+    check('zjmud: wiki 自创武功页写清门槛、种类与招式公式',
+      iOk && iRows >= 25 && /10,000/.test(iTxt) && /600/.test(iTxt) && /1\/50/.test(iTxt) &&
+      /N \* 10/.test(iTxt) && /自创武功/.test(iTxt) && !iErr.length, 'rows=' + iRows);
+    await ctxI.close();
+  }
+
   // VIP：等级门槛、成就奖励、特权
   {
     const ctxV = await phone(), pgv = await ctxV.newPage();
