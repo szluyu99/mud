@@ -1,6 +1,6 @@
 {
- "made": "2026-12-03",
- "method": "wasm harness：新角色（男性 李青云，出生扬州）从客栈出发，只发玩家能打的命令（goto / fly / look / ask / apprentice / list），把窗口里真实出现的内容跟百科数据对上；这次抽样 91/96 条通过，逐条记证据。静态反查类条目（物品来源、残留）只标「部分核对」，不冒充实测。",
+ "made": "2026-12-04",
+ "method": "wasm harness：2026-12-03 的抽样记录，加上 2026-12-04 对澄欲、冯阿三、胡斐的独立新角色重测；每次重测都在各自新建的临时游戏副本进行，不使用真实存档。当前 93/96 条所述观察通过，逐条记证据。门派入门只核对该次回话或收徒结果，不代表遍历了所有条件；静态反查与仅核到部分门槛的条目保留「部分核对」。旧记录保留，不重复计数。",
  "sample": 115,
  "items": [
   {
@@ -97,10 +97,21 @@
    "id": "auto-人物--d-shaolin-banruo8",
    "kind": "人物",
    "target": "澄欲（/kungfu/class/shaolin/cheng-yu）",
-   "status": "fail",
-   "command": "goto /d/shaolin/banruo8",
-   "source": "wasm harness",
-   "evidence": "房间里没有出现 /kungfu/class/shaolin/cheng-yu：你吐了几口鲜血，在地上抽动了几下就死了！\n【谣言】某人：听说李青云被渡劫杀死了。\n李青云的尸体:look /clone/misc/corpse#345\nlook /clone/misc/corpse#345\n李青云的尸体:look /clone/misc/corpse#345\n鬼"
+   "status": "pass",
+   "command": "goto /d/shaolin/banruo8; look",
+   "source": "wasm harness（独立新副本重测）",
+   "made": "2026-12-04",
+   "context": "全新临时副本、新角色；直接前往目标房间，未先经过金刚伏魔圈。旧证据显示测试号被渡劫杀死，不能据此认定澄欲不在房间。",
+   "evidence": "goto 和随后 look 均显示「般若堂八部」，以及「澄欲:look /kungfu/class/shaolin/cheng-yu#24」。角色气血 100/100，仍存活。本次仅验证该房间有澄欲。",
+   "history": [
+    {
+     "made": "2026-12-03",
+     "status": "fail",
+     "command": "goto /d/shaolin/banruo8",
+     "source": "wasm harness",
+     "evidence": "房间里没有出现 /kungfu/class/shaolin/cheng-yu：你吐了几口鲜血，在地上抽动了几下就死了！\n【谣言】某人：听说李青云被渡劫杀死了。\n李青云的尸体:look /clone/misc/corpse#345\nlook /clone/misc/corpse#345\n李青云的尸体:look /clone/misc/corpse#345\n鬼"
+    }
+   ]
   },
   {
    "id": "auto-人物--d-gumu-mishi8",
@@ -707,18 +718,40 @@
    "kind": "门派入门",
    "target": "逍遥派：冯阿三",
    "status": "partial",
-   "command": "apprentice feng",
-   "source": "wasm harness",
-   "evidence": "这次测试号前面已经拜入过别家，师父是被「你已经有师父」挡下的，本门派自己的门槛没看到：冯阿三说道：你既然已经有了名师指点，不好好学习，来我们逍遥派作甚？｜百科第一条门槛：悟性 ≥ 26"
+   "command": "goto /d/xiaoyao/muwu3; apprentice feng asan",
+   "source": "wasm harness（独立新副本重测）",
+   "made": "2026-12-04",
+   "context": "全新临时副本、新角色，此前未拜师。源码 attempt_apprentice 在 permit_recruit 后检查 query_int() < 26。本次观察到低悟性拒绝，未验证 26 的边界、后续教学或成功收徒。",
+   "evidence": "工匠屋显示「冯阿三:look /kungfu/class/xiaoyao/fengas#24」。apprentice feng asan 后出现「你想要拜冯阿三为师」及「冯阿三说道：你那猪脑，还... 笑死我了。」与源码低悟性分支一致。",
+   "history": [
+    {
+     "made": "2026-12-03",
+     "status": "partial",
+     "command": "apprentice feng",
+     "source": "wasm harness",
+     "evidence": "这次测试号前面已经拜入过别家，师父是被「你已经有师父」挡下的，本门派自己的门槛没看到：冯阿三说道：你既然已经有了名师指点，不好好学习，来我们逍遥派作甚？｜百科第一条门槛：悟性 ≥ 26"
+    }
+   ]
   },
   {
    "id": "auto-门派入门--d-guanwai-xiaowu",
    "kind": "门派入门",
    "target": "关外胡家：胡斐",
-   "status": "partial",
-   "command": "apprentice hu",
-   "source": "wasm harness",
-   "evidence": "这次测试号前面已经拜入过别家，师父是被「你已经有师父」挡下的，本门派自己的门槛没看到：胡斐对你道：你虽然是胡家的人，但你入了其他门派，我不能收你为徒！"
+   "status": "pass",
+   "command": "goto /d/guanwai/xiaowu; apprentice hu fei",
+   "source": "wasm harness（独立新副本重测）",
+   "made": "2026-12-04",
+   "context": "全新临时副本、新角色，此前未拜师；窗口显示经验 0。本次验证这个新角色能成功入门，不代表叛师、脱离门派、同名等分支均已实测。",
+   "evidence": "小茅屋显示「胡斐:look /kungfu/class/hu/hufei#24」。apprentice hu fei 后出现「胡斐决定收你为弟子。」、「师父！」及「恭喜您成为关外胡家的第八代弟子。」",
+   "history": [
+    {
+     "made": "2026-12-03",
+     "status": "partial",
+     "command": "apprentice hu",
+     "source": "wasm harness",
+     "evidence": "这次测试号前面已经拜入过别家，师父是被「你已经有师父」挡下的，本门派自己的门槛没看到：胡斐对你道：你虽然是胡家的人，但你入了其他门派，我不能收你为徒！"
+    }
+   ]
   },
   {
    "id": "auto-门派入门--d-huashan-jzroad6",
@@ -1019,7 +1052,7 @@
    "why": "没走到门卫那一间（烈火旗后门），这一步算没跑起来：什么？ › 青石阶 › 青石阶 › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › 什么？ › ｜没等到「拓跋拦住你说」：什么？\n 李青云:100/100:#000000║气血.42:42/43/100:#99FF0000:exert recover║内力.0:0/0/0:#990066FF║精神.62:62/63/100:#996600CC:exert regenerate║精力.0:0/0/20"
   }
  ],
- "pass": 91,
+ "pass": 93,
  "total": 96,
  "skip": 27,
  "diffs": []

@@ -17,6 +17,7 @@ import { wikiBaseOriginsChecks } from './wiki-base-origins.mjs';
 import { wikiItemOutputsChecks } from './wiki-item-outputs.mjs';
 import { wikiEquipmentSortChecks } from './wiki-equipment-sort.mjs';
 import { wikiSkillCompareChecks } from './wiki-skill-compare.mjs';
+import { wikiVerificationChecks } from './wiki-verification.mjs';
 
 const site = path.resolve(process.argv[2] || 'site');
 const only = process.argv.slice(3);
@@ -132,6 +133,7 @@ if (GAMES.includes('zjmud')) {
   await wikiItemOutputsChecks(browser, BASE, check);
   await wikiEquipmentSortChecks(browser, BASE, check);
   await wikiSkillCompareChecks(browser, BASE, check);
+  await wikiVerificationChecks(browser, BASE, check);
 }
 
 // ---------- zjmud only: wiki overlay, wiki map, routes from the wiki ----------

@@ -12,6 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { retainVerificationHistory } from './wiki-verify-history.mjs';
 
 const require = createRequire(import.meta.url);
 const HERE = path.dirname(new URL(import.meta.url).pathname);
@@ -385,15 +386,15 @@ if (cases.length) {
       evidence: c.gate && c.trail ? (status === 'skip' ? '没走到门卫那一间（' + (c.gate.atShort || c.gate.at) + '），这一步算没跑起来：' : '走过：') + c.trail + (c.busy && c.busy.length ? '（忙乱提示：' + c.busy.join(' / ') + '）' : '') + '｜' + evidence : evidence });
   }
 }
-const skip = items.filter((x) => x.status === 'skip').length;
-const METHOD = (ok, n) => `wasm harness：新角色（男性 李青云，出生扬州）从客栈出发，只发玩家能打的命令（goto / fly / look / ask / apprentice / list），把窗口里真实出现的内容跟百科数据对上；这次抽样 ${ok}/${n} 条通过，逐条记证据。静态反查类条目（物品来源、残留）只标「部分核对」，不冒充实测。`;
+const METHOD = (ok, n) => `wasm harness：新角色（男性 李青云，出生扬州）从客栈出发，在临时游戏副本中发送 goto / fly / look / ask / apprentice / list 命令，把窗口里真实出现的内容跟百科数据对上。当前记录 ${ok}/${n} 条所述观察通过，含未重新抽中的已留存重测（仍按原日期展示）；旧证据不重复计数。门派入门通过只表示该次回话或收徒结果，不代表所有条件均已遍历。静态反查类条目只标「部分核对」，不冒充逐件实测。`;
 const report = { made: new Date().toISOString().slice(0, 10), method: '',
   sample: items.length, items: [...items, ...keep] };
+report.items = retainVerificationHistory(base, report);
 const pass = report.items.filter((x) => x.status === 'pass').length;
-const skipped = report.items.filter((x) => x.status === 'skip').map((x) => ({ kind: x.kind, target: x.target, why: x.evidence }));
+const skipped = report.items.filter((x) => x.status === 'skip').map((x) => ({ ...x, why: x.evidence }));
 report.skipped = skipped;
 report.items = report.items.filter((x) => x.status !== 'skip');
-report.pass = pass; report.total = report.items.length; report.skip = skip;
+report.pass = pass; report.total = report.items.length; report.skip = skipped.length;
 report.diffs = diffs;
 report.method = METHOD(pass, report.items.length);
 fs.writeFileSync(OUT, JSON.stringify(report, null, 1));

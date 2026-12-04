@@ -1696,23 +1696,32 @@
     '商店有货': '走到商人屋里敲 list，看货架上是不是真有这一件、标价多少'
   };
 
+  const VERIFY_LABEL = { pass: '实测通过', partial: '部分核对', fail: '结果不符', skip: '没跑起来' };
+  function verifyHistory(x) {
+    if (!x.history || !x.history.length) return '';
+    return '<details class="verify-history"><summary>' + x.history.length + ' 次旧记录（不计入当前结果）</summary><ol>' +
+      x.history.map((h) => '<li>' + esc(h.made || '日期未记录') + ' · ' + esc(VERIFY_LABEL[h.status] || h.status) +
+        '<br><code>' + esc(h.command || '') + '</code> · ' + esc(h.source || '') +
+        (h.context ? '<p>' + esc(h.context) + '</p>' : '') + '<p>' + esc(h.evidence || '') + '</p></li>').join('') + '</ol></details>';
+  }
   function verifyPage(filter, kindF) {
     const V = D.verify;
     if (!V) return '<h2>实测记录</h2><p class="muted">这版数据还没有实测记录。</p>';
-    const pass = V.items.filter((x) => x.status === 'pass').length;
+    if (!Object.hasOwn(VERIFY_LABEL, filter)) filter = '';
+    const scoped = V.items.filter((x) => !kindF || x.kind === kindF);
+    const rows = scoped.filter((x) => !filter || x.status === filter);
+    const skipped = (V.skipped || []).filter((x) => !kindF || x.kind === kindF);
+    const shownSkipped = !filter || filter === 'skip' ? skipped : [];
     const groups = {};
     for (const x of V.items) (groups[x.kind] = groups[x.kind] || []).push(x);
     const order = ['房间', '人物', '问话', '商店有货', '门派入门', '飞行', '路线', '路线门槛', '拜师条件', '物品来源'];
     const kinds = order.filter((k) => groups[k]).concat(Object.keys(groups).filter((k) => order.indexOf(k) < 0));
-    const rows = V.items.filter((x) => (!filter || x.status === filter) && (!kindF || x.kind === kindF));
-    const skipped = (V.skipped || []).filter((x) => !kindF || x.kind === kindF);
+    const link = (status) => '#/verify' + (status || kindF ? '?' : '') + (status ? 'f=' + status : '') + (kindF ? (status ? '&' : '') + 'k=' + enc(kindF) : '');
     return '<h2>实测记录</h2><div class="muted">' + esc(V.method) + '</div>' +
-      '<div class="stats">' +
-      '<a href="#/verify?f=pass"><b>' + pass + '</b><span>实测通过</span></a>' +
-      '<a href="#/verify?f=partial"><b>' + (V.items.length - pass) + '</b><span>部分核对</span></a>' +
-      '<a href="#/verify"><b>' + V.items.length + '</b><span>记录</span></a>' +
-      '<b class="plain">' + skipped.length + '</b><span class="plain">没跑起来</span>' +
-      '<b class="plain">' + ((V.diffs || []).length) + '</b><span class="plain">与资料不一致</span>' +
+      '<div class="stats">' + ['pass', 'partial', 'fail', 'skip'].map((status) =>
+        '<a href="' + link(status) + '"' + (filter === status ? ' aria-current="true"' : '') + '><b>' +
+        (status === 'skip' ? skipped.length : scoped.filter((x) => x.status === status).length) + '</b><span>' + VERIFY_LABEL[status] + '</span></a>').join('') +
+      '<a href="' + link('') + '"><b>' + scoped.length + '</b><span>计入结果的记录</span></a>' +
       '</div>' +
       '<div class="chips">' + kinds.map((k) => '<a class="tag' + (k === kindF ? ' on' : '') + '" href="#/verify?k=' + enc(k) + (filter ? '&f=' + enc(filter) : '') + '">' +
         esc(k) + ' ' + groups[k].filter((x) => x.status === 'pass').length + '/' + groups[k].length + '</a>').join(' ') +
@@ -1720,12 +1729,15 @@
       section('这些类别在核什么', '<table class="verify"><thead><tr><th>类别</th><th>核的是什么</th><th>通过 / 总</th></tr></thead><tbody>' + kinds.map((k) => '<tr><td><b>' + esc(k) + '</b></td><td>' + esc(VERIFY_WHY[k] || '按页面写的去核对') + '</td><td class="n">' + groups[k].filter((x) => x.status === 'pass').length + ' / ' + groups[k].length + '</td></tr>').join('') + '</tbody></table>') +
       ((V.diffs || []).length ? section('与资料不一致（实测到的和百科写的不一样，值得改）', '<table class="verify"><thead><tr><th>类别</th><th>目标</th><th>资料里写的</th><th>实际看到</th></tr></thead><tbody>' +
         V.diffs.map((d) => '<tr><td>' + esc(d.kind) + '</td><td><b>' + esc(d.target) + '</b></td><td>' + esc(d.wiki) + '</td><td>' + esc(d.real) + '</td></tr>').join('') + '</tbody></table>') : '') +
-      '<table class="verify"><thead><tr><th>类别</th><th>目标</th><th>结果</th><th>命令/核对方式</th><th>证据</th></tr></thead><tbody>' +
-      rows.map((x) => '<tr><td>' + esc(x.kind) + '</td><td><b>' + esc(x.target) + '</b></td><td><span class="conf ' + (x.status === 'pass' ? 'ok' : 'mid') + '">' + (x.status === 'pass' ? '实测通过' : '部分核对') + '</span></td><td><code>' + esc(x.command) + '</code><br><span class="muted">' + esc(x.source) + '</span></td><td class="ev">' + esc(x.evidence) + '</td></tr>').join('') +
+      '<table class="verify" id="verify-records"><caption class="visually-hidden">当前实测记录与证据</caption><thead><tr><th>类别</th><th>目标</th><th>当前结果</th><th>命令/核对方式</th><th>证据</th></tr></thead><tbody>' +
+      rows.map((x) => '<tr data-id="' + esc(x.id) + '" data-status="' + esc(x.status) + '"><td>' + esc(x.kind) + '</td><td><b>' + esc(x.target) + '</b></td><td><span class="conf ' + (x.status === 'pass' ? 'ok' : x.status === 'fail' ? 'low' : 'mid') + '">' + esc(VERIFY_LABEL[x.status] || x.status) + '</span></td><td><code>' + esc(x.command) + '</code><br><span class="muted">' + esc(x.source) + '</span>' +
+        (x.made ? '<br><time datetime="' + esc(x.made) + '">' + esc(x.made) + '</time>' : '') + '</td><td class="ev">' + esc(x.evidence) +
+        (x.context ? '<p>' + esc(x.context) + '</p>' : '') + verifyHistory(x) + '</td></tr>').join('') +
       '</tbody></table>' +
-      (skipped.length ? section('这次没跑起来（不计入通过率）', '<table class="verify"><thead><tr><th>类别</th><th>目标</th><th>为什么</th></tr></thead><tbody>' +
-        skipped.map((x) => '<tr><td>' + esc(x.kind) + '</td><td>' + esc(x.target) + '</td><td class="ev">' + esc(x.why) + '</td></tr>').join('') + '</tbody></table>') : '') +
-      '<p class="muted">“部分核对”不是失败：它明确哪些只是源码反查，没有把静态结论冒充成逐件实测。复跑：<code>node tools/wiki-verify.mjs</code>。</p>';
+      (!rows.length && !shownSkipped.length ? '<p class="muted">当前筛选没有记录。</p>' : '') +
+      (shownSkipped.length ? section('这次没跑起来（不计入通过率）', '<table class="verify" id="verify-skipped"><thead><tr><th>类别</th><th>目标</th><th>为什么</th></tr></thead><tbody>' +
+        shownSkipped.map((x) => '<tr><td>' + esc(x.kind) + '</td><td>' + esc(x.target) + '</td><td class="ev">' + esc(x.why) + verifyHistory(x) + '</td></tr>').join('') + '</tbody></table>') : '') +
+      '<p class="muted">当前结果按每条最新记录统计，旧记录仅供追溯，不重复计数。“实测通过”只表示该条所述观察通过，不保证所有拜师门槛或获取条件都已遍历；“部分核对”表示静态核对或仅观察到部分门槛；“结果不符”与“没跑起来”分开列出。复跑：<code>node tools/wiki-verify.mjs</code>。</p>';
   }
 
 
@@ -7228,10 +7240,10 @@ function changesPage() {
         par.insertBefore(box, t);
         box.appendChild(t);
       }
-      if (t.classList.contains('slot')) {
+      if (t.classList.contains('slot') || t.id === 'verify-records') {
         box.tabIndex = 0;
         box.setAttribute('role', 'region');
-        if (!box.hasAttribute('aria-labelledby')) box.setAttribute('aria-label', (main.querySelector('h2')?.textContent || '数据') + '对比表');
+        if (!box.hasAttribute('aria-labelledby')) box.setAttribute('aria-label', t.id === 'verify-records' ? '当前实测记录与证据' : (main.querySelector('h2')?.textContent || '数据') + '对比表');
         for (const th of t.querySelectorAll('thead th')) th.scope = 'col';
       }
     }
