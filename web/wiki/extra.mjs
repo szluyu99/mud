@@ -1689,6 +1689,8 @@ export function suitTable(mudlibDir) {
 export function fightTable(mudlibDir) {
   const c = rd(path.join(mudlibDir, 'adm/daemons/combatd.c'));
   const d = rd(path.join(mudlibDir, 'feature/damage.c'));
+  const u = rd(path.join(mudlibDir, 'clone/user/user.c'));
+  const k = rd(path.join(mudlibDir, 'clone/vip/special/kuilei.c'));
   const num = (src, re, dft) => { const m = re.exec(src); return m ? Number(m[1]) : dft; };
   return {
     pvpDamage: num(c, /PVP_DAMAGE_SCALE\s*=\s*(\d+)/, 70),
@@ -1699,9 +1701,17 @@ export function fightTable(mudlibDir) {
     noDieExp: num(c, /query\("combat_exp"\)\s*>=\s*(\d+)\)\s*\n\s*return 0;/, 150000),
     escapeKinds: num(c, /switch\s*\(\s*random\((\d+)\)\s*\)\s*\n\s*\{\s*\n\s*case 0:/, 7),
     dieProtect: num(d, /"die_protect\/duration"\s*,\s*(\d+)\s*\*\s*60\s*\*\s*60/, 2),
+    dieProtectGrace: num(u, /"die_protect\/last_dead"\)\s*\+\s*me->query\("die_protect\/duration"\)\s*>\s*time\(\)\+(\d+)/, 7200),
+    deathExpPct: num(c, /vs\["combat_exp"\] -= vs\["combat_exp"\] \* (\d+) \/ 100/, 2),
+    deathShenDiv: num(c, /vs\["shen"\] -= vs\["shen"\] \/ (\d+)/, 10),
+    deathWeiwangDiv: num(c, /vs\["weiwang"\] -= vs\["weiwang"\] \/ (\d+)/, 10),
+    deathScoreDiv: num(c, /vs\["score"\] -= vs\["score"\] \/ (\d+)/, 10),
+    deathPotentialExp: num(c, /vs\["potential"\] > vs\["learned_points"\] && vs\["combat_exp"\] > (\d+)/, 337500),
+    kuileiYuanbao: num(k, /"yuanbao"\s*,\s*(\d+)/, 100),
+    kuileiRoom: '/d/city/wumiao',
     deathRoom: '/d/death/gate',
     strBands: (c.match(/if \(str < (\d+)\)\s*damage \+= damage \* str \/ (\d+);/) || []).slice(1),
-    files: { combat: '/adm/daemons/combatd.c', damage: '/feature/damage.c', attribute: '/feature/attribute.c' },
+    files: { combat: '/adm/daemons/combatd.c', damage: '/feature/damage.c', attribute: '/feature/attribute.c', user: '/clone/user/user.c', kuilei: '/clone/vip/special/kuilei.c' },
   };
 }
 

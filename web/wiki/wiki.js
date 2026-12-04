@@ -2686,9 +2686,19 @@ function changesPage() {
         '<li>玩家打玩家：整体再乘 <b>' + F.pvpDamage + '%</b>（创伤乘 ' + F.pvpWound + '%），所以 PK 不会一击秒人。</li>' +
         '</ol>') +
       section('打不过会不会死', '<p>玩家对玩家：对方<b>经验不到 ' + n(F.noDieExp) + '</b> 又被人有意打晕时，会随机走 ' + F.escapeKinds + ' 种「神秘人出手相救」剧情之一，<b>不会真死</b>。这是新手保护。</p>' +
-        '<p>真死了：变成鬼魂被送到 <a href="#/room/' + encodeURIComponent(F.deathRoom) + '">鬼门关</a>，尸体留在原地（身上的装备在尸体里，可以捡回来），并且有 <b>' + F.dieProtect + ' 小时死亡保护</b>；杀你的一方拿经验，还有 1/20 的机率掉一个初级宝箱。</p>') +
+        '<p>真死之后，人变成鬼魂被送到 <a href="#/room/' + encodeURIComponent(F.deathRoom) + '">鬼门关</a>，气血和精神都压到 1，尸体留在原地（身上的装备在尸体里，可以捡回来）。同时结算这些损失：</p>' +
+        '<ul class="plainlist">' +
+        '<li>实战经验 <b>−' + F.deathExpPct + '%</b>（向下取整）；正神、威望、江湖阅历（<code>score</code>）各 <b>−' + Math.round(100 / F.deathShenDiv) + '%</b>。</li>' +
+        '<li>实战体会（<code>experience</code>）压回「已吸收」的值：还没推演掉的体会全部清空。</li>' +
+        '<li>潜能压回「已花潜能」：实战经验超过 <b>' + n(F.deathPotentialExp) + '</b> 时，攒着没用的潜能全部清空；没到这个数则不动。</li>' +
+        '<li>武功等级：实战经验 ≥ <b>' + n(F.deathPotentialExp) + '</b> 才掉——每门熟练度先扣 <code>((等级+1)² + 1) ÷ 5</code>，扣穿就掉 1 级（细节见 <a href="#/exp">武功升级</a> 页）。</li>' +
+        '<li>身上穿着「自制」装备的，每件耐久 <code>consistence</code> −20，扣到 0 就彻底损坏、自动脱下。</li>' +
+        '</ul>' +
+        '<p>杀你的人：只有在他实战经验比你低时才 +1 实战经验，另有 1/20 机率掉一个初级宝箱。</p>' +
+        '<p><b>替身傀儡</b>（<code>tishen kuilei</code>，元宝商城 ' + F.kuileiYuanbao + ' 元宝一个）是唯一的免单方式：真死那一下自动消耗 1 个，公告「使用了替身傀儡免去了死亡惩罚」，以上损失一条都不结算，也不进鬼门关、不留尸体、死亡次数不 +1；人被送回 <a href="#/room/' + encodeURIComponent(F.kuileiRoom) + '">扬州武庙</a>，气血和精神仍然是 1。傀儡不能丢、给、卖。</p>' +
+        '<p class="muted">至于「死亡保护」：源码在死亡时写入 <b>' + F.dieProtect + ' 小时</b>的 <code>die_protect</code>，但攻击判定要求「上次死亡 + ' + F.dieProtect + ' 小时 &gt; 现在 + ' + (F.dieProtectGrace / 3600) + ' 小时」，算下来净保护期只有 <b>' + Math.max(0, F.dieProtect - F.dieProtectGrace / 3600) + ' 小时</b>——按现在的源码等于没有保护。而且玩家一旦对别人动手，还会顺手删掉自己的保护字段。PK 时别指望它。</p>') +
       section('熟练度什么时候涨', '<p>打比自己经验高的对手才可能涨：命中判定里 <code>random(悟性) &gt; 12</code>（挨打方）或 <code>&gt; 14</code>（躲闪方）才算「顿悟」，并且双方经验都要低于 <b>' + n(F.expLimit) + '</b>。潜能满了（<code>potential ≥ 潜能上限</code>）也不再涨。</p>') +
-      section('出处', '<p class="muted"><code>' + esc(F.files.combat) + '</code>（躲闪/招架/伤害/经验奖励、PVP ' + F.pvpDamage + '%）、<code>' + esc(F.files.damage) + '</code>（死亡、尸体、鬼魂与 ' + F.dieProtect + ' 小时保护）、<code>' + esc(F.files.attribute) + '</code>（臂力/身法进到攻击与防御）。</p>');
+      section('出处', '<p class="muted"><code>' + esc(F.files.combat) + '</code>（躲闪/招架/伤害/经验奖励、PVP ' + F.pvpDamage + '%、死亡惩罚与击杀奖励）、<code>' + esc(F.files.damage) + '</code>（死亡、尸体、鬼魂、鬼门关、保护字段与替身傀儡）、<code>' + esc(F.files.user) + '</code>（死亡保护判定）、<code>' + esc(F.files.kuilei) + '</code>（替身傀儡）、<code>' + esc(F.files.attribute) + '</code>（臂力/身法进到攻击与防御）。</p>');
   }
 
   function casinoPage() {
@@ -5906,7 +5916,7 @@ function changesPage() {
   // 系统页索引：搜索时先给出一排「这些页讲的就是这个」，避免在实体结果里翻半天。
   const PAGE_INDEX = [
     ['all', '全部页面', '全部页面 目录 索引 导航 所有页面 找页面 sitemap', '七十多条路由按用途分组列全，找不到东西时从这里翻'],
-    ['fight', '打斗规则', '打斗 命中 躲闪 招架 忙乱 伤害 加力 怒气 死亡 鬼门关 pvp 新手保护', '一招先判躲闪、再判招架，伤害和死亡代价都在这'],
+    ['fight', '打斗规则', '打斗 命中 躲闪 招架 忙乱 伤害 加力 怒气 死亡 死一次 死亡惩罚 替身傀儡 鬼门关 武庙 死亡保护 pvp 新手保护', '一招先判躲闪、再判招架，伤害和死亡代价都在这'],
     ['train', '修炼', '修炼 请教 学习 读书 打坐 练习 武功上限 潜能 内力上限 瓶颈 内力不涨 打坐不动 精不够', '请教、读书、打坐三条路，条款、前提与内力上限逐条写'],
     ['heal', '恢复与吃喝', '恢复 回血 回气 每轮 喝水 吃饭 饿 断水 断粮 疗伤 recover regenerate 回精 回气 运功', '每轮回多少、断水断粮几次开始掉血、运功疗伤回多少'],
     ['attr', '属性与天赋', '属性 臂力 悟性 根骨 身法 天赋 天赋点 容貌', '面板数值怎么被武功垫高、天赋点怎么来'],
