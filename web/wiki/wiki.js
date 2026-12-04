@@ -598,7 +598,8 @@
           .sort((a, b) => (a.e ? a.e.n : 9999) - (b.e ? b.e.n : 9999) || b.lv - a.lv);
         return '<div class="muted">这些人不收徒，但用 <code>learn</code> 请教时源码会对这门放行（有没有门派、性别、等级等条件因人而异，百科没有逐条解析）。</div>' +
           '<table>' + rows.slice(0, 30).map(({ f, lv, n, e }) => '<tr><td>' + npcLink(f) + (n && n.fam ? ' <span class="muted">' + esc(n.fam.n) + '</span>' : '') +
-            (n && n.at[0] ? '<br><span class="muted">' + roomLink(n.at[0]) + '</span>' : '') + '</td>' +
+            (n && n.at[0] ? '<br><span class="muted">' + roomLink(n.at[0]) + '</span>' : '') +
+            (n && n.learnGate ? '<br><span class="muted">只传' + esc(n.learnGate) + '</span>' : '') + '</td>' +
             '<td class="n">' + lv + ' 级<br><span class="muted">' + esc(nearText(e)) + '</span></td><td>' + (n && n.at[0] ? goBtn(n.at[0], '去') : '') + '</td></tr>').join('') +
           '</table>' + (rows.length > 30 ? '<p class="muted">另有 ' + (rows.length - 30) + ' 位，用搜索找名字。</p>' : '');
       })()) : '') +
@@ -1086,7 +1087,7 @@
         (n.rand ? ' · 名字每次进游戏随机（这类 NPC 的 name 由 NPC_D->generate_cn_name 生成）' : '') + '</div>' +
       kv([['门派', n.fam ? link('fam', n.fam.n, n.fam.n) + ' 第 ' + n.fam.g + ' 代' + (n.fam.t ? ' ' + esc(n.fam.t) : '') : ''],
         ['收徒', n.teach && n.fam ? '可以拜师（apprentice ' + esc(n.id) + '）' : n.appNo ? '不收徒（源码里只写了拒绝）' : ''],
-        ['不拜师能学', !n.teach && n.learnSk && n.learnSk.length ? n.learnSk.map((s) => skLink(s)).join('、') + ' <span class="muted">（recognize_apprentice 放行）</span>' : ''], ['性别', esc(n.gender)], ['年龄', statNote(n.age, n.ageRange)],
+        ['不拜师能学', !n.teach && n.learnSk && n.learnSk.length ? n.learnSk.map((s) => skLink(s)).join('、') + ' <span class="muted">（recognize_apprentice 放行' + (n.learnGate ? '，只传' + esc(n.learnGate === '同门' ? '同门' : n.learnGate) : '') + '）</span>' : ''], ['性别', esc(n.gender)], ['年龄', statNote(n.age, n.ageRange)],
         ['经验', expText(n) + (n.expRange ? ' <span class="muted">（每次生成随机）</span>' : '')], ['气血', statNote(n.qi, n.qiRange)], ['精', statNote(n.jing, n.jingRange)], ['内力', statNote(n.neili, n.neiliRange)], ['立场', stance]]) +
       (n.teach && n.fam ? section('拜师条件', '<div id="rcbox">' + recruitBox(n, STATS, f) + '</div>') : '') +
       (n.long ? '<h3>描述</h3><div class="long">' + esc(n.long) + '</div>' : '') +
@@ -1902,7 +1903,8 @@
       const learnBox = learnList.length ? '<h3>不拜师也能请教</h3><div class="muted">这些人不收徒，但用 <code>learn</code> 请教时源码会对这门放行；门派、性别、等级等条件因人而异，百科没有逐条解析。</div>' +
         '<table><thead><tr><th>人物</th><th>门派</th><th class="n">教到</th><th>在哪</th><th></th></tr></thead><tbody>' +
         learnList.map(({ f, lv, n, e }) => '<tr><td>' + npcLink(f) + '</td><td>' + (n && n.fam ? esc(n.fam.n) : '') + '</td><td class="n">' + lv + ' 级</td>' +
-          '<td>' + (n && n.at[0] ? roomLink(n.at[0]) : '') + (e ? ' <span class="muted">' + esc(nearText(e)) + '</span>' : '') + '</td>' +
+          '<td>' + (n && n.at[0] ? roomLink(n.at[0]) : '') + (e ? ' <span class="muted">' + esc(nearText(e)) + '</span>' : '') +
+            (n && n.learnGate ? '<br><span class="muted">只传' + esc(n.learnGate) + '</span>' : '') + '</td>' +
           '<td>' + (n && n.at[0] ? goBtn(n.at[0], '去') : '') + '</td></tr>').join('') + '</tbody></table>' : '';
       return '<h2>' + esc(skName(sk)) + '：谁教这门</h2><div class="muted">' + list.length + ' 位会这门功夫的师父，按远近排。条件是「收徒」的门槛，跟这门功夫本身的等级要求是两回事；标「不收徒」的人只肯教同门或特定传人，不能拜他为师。</div>' +
         '<p><a class="btn" href="#/school">拜师、判师和被逐出门的规则 →</a> <a class="btn" href="#/shimen">学会之后跟师父做任务拿经验 →</a></p>' +

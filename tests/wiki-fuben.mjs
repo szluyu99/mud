@@ -87,7 +87,9 @@ export async function wikiFubenChecks(browser, base, check) {
     /ids: Array\.isArray\(it\.ids\)/.test(fs.readFileSync(new URL('../web/wiki/gen.mjs', import.meta.url), 'utf8')));
   check('wiki: recognize_apprentice skill whitelist comes from the npc source',
     /export function learnSkills/.test(fs.readFileSync(new URL('../web/wiki/recruit.mjs', import.meta.url), 'utf8')) &&
-    /learnSk: n\.lt \? learnSkills/.test(fs.readFileSync(new URL('../web/wiki/gen.mjs', import.meta.url), 'utf8')));
+    /learnSk: n\.lt \? learnSkills/.test(fs.readFileSync(new URL('../web/wiki/gen.mjs', import.meta.url), 'utf8')) &&
+    /learnGate: n\.lt \? learnFamily/.test(fs.readFileSync(new URL('../web/wiki/gen.mjs', import.meta.url), 'utf8')) &&
+    /export function learnFamily/.test(fs.readFileSync(new URL('../web/wiki/recruit.mjs', import.meta.url), 'utf8')));
 
   for (const width of [390, 1280]) {
     const ctx = await browser.newContext({viewport: {width, height: 844}, serviceWorkers: 'block'});
@@ -240,6 +242,11 @@ export async function wikiFubenChecks(browser, base, check) {
       const kongjianText = await page.locator('main').innerText();
       check('wiki: an npc who refuses apprentices still shows which skill he will pass on at ' + width,
         /不收徒（源码里只写了拒绝）/.test(kongjianText) && /不拜师能学[\s\S]{0,20}金刚不坏体/.test(kongjianText), kongjianText.slice(0, 260));
+      await page.goto(base + 'wiki/?g=zjmud#/skill/baisheng-daofa');
+      await page.waitForFunction(() => document.querySelector('main h2')?.textContent === '百胜刀法', null, {timeout: 12000});
+      const baisheng = await page.locator('main').innerText();
+      check('wiki: a recognize-only teacher states his family gate at ' + width,
+        /不拜师也能学/.test(baisheng) && /只传关外胡家/.test(baisheng), baisheng.slice(0, 220));
 
       await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('邪派'));
       await page.waitForSelector('main a.row');

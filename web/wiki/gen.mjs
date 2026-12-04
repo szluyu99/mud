@@ -6,7 +6,7 @@
 //   import { genWiki } from './wiki/gen.mjs';
 //   const data = await genWiki({ driverDir, mudlibDir, config: 'config.zj' });
 import fs from 'node:fs';
-import { recruitInfo, apprenticeAccepts, learnSkills } from './recruit.mjs';
+import { recruitInfo, apprenticeAccepts, learnSkills, learnFamily } from './recruit.mjs';
 import { refIndex, itemOrigin, literalCreationTargets, npcOrigin, skillStats, pfmStats, skillOrigin, toughTable, helpIndex, itemStems, rankTable, arenaTable, meridianTable, orgTable, tradeTable, gemTable, cmdTable, forgeTable, mountTable, penaltyTable, autoTable, topsTable, saleTable, swearTable, marryTable, titleTable, levelTable, dailyTable, suitTable, fightTable, trainTable, healTable, schoolTable, attrTable, mallTable, fubenTable, pkTable, shimenTable, casinoTable, escortTable, rebornTable, vipTable, inventTable, leagueTable, deepTable, fameTable, newsTable, chatTable, settingsTable, expTable, natureTable, giftTable, stealTable, breakupTable, deriveTable, begTable, poisonTable, combineTable } from './extra.mjs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -641,7 +641,7 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
       fam: n.fam && typeof n.fam.n === 'string' ? { n: plain(n.fam.n), g: num(n.fam.g), t: plain(n.fam.t) } : null,
       sk, skRange, map: n.map && typeof n.map === 'object' ? n.map : {},
       teachFn: n.teach ? 1 : 0, teach: n.teach && appt !== 0 ? 1 : 0, appNo: n.teach && appt === 0 ? 1 : 0,
-      learnSk: n.lt ? learnSkills(mudlibDir, f) : [],
+      learnSk: n.lt ? learnSkills(mudlibDir, f) : [], learnGate: n.lt ? learnFamily(mudlibDir, f) : '',
       lt: n.lt ? learnOpen(mudlibDir, f) : 0,
       sell: (n.sell || []).filter((x) => typeof x === 'string').map(norm),
       inv: (n.inv || []).map(norm),

@@ -213,6 +213,18 @@ export function learnSkills(mudlibDir, npcFile) {
   return [...allow].filter((x) => !deny.has(x));
 }
 
+// recognize_apprentice 有没有门派门槛：只传同门，或只传某个门派。
+export function learnFamily(mudlibDir, npcFile) {
+  const src = readSource(mudlibDir, npcFile);
+  if (!src) return '';
+  const f = funcBody(src, 'recognize_apprentice');
+  if (!f) return '';
+  const body = stripComments(f.body);
+  if (/\w+\s*->\s*query\(\s*"family\/family_name"\s*\)\s*!=\s*query\(\s*"family\/family_name"\s*\)/.test(body)) return '同门';
+  const lit = /query\(\s*"family\/family_name"\s*\)\s*(?:==|!=)\s*"([^"]+)"/.exec(body);
+  return lit ? lit[1] : '';
+}
+
 export function recruitInfo(mudlibDir, npcFile, skName) {
   const src = readSource(mudlibDir, npcFile);
   if (!src) return null;
