@@ -430,6 +430,7 @@ html[data-theme="light"] { --bg:#f6f4ef; --bg-card:#fffdf8; --bg-card2:#fbf8f1; 
   --accent:#2f6f9e; --link:#1f6699; --gold:#9a6b12; --ok:#2f7d4f; --bad:#b53a3a }
 html[data-theme="light"] body { background: var(--bg); color: var(--fg) }
 html[data-theme="light"] table tr:first-child td { color: var(--fg) }
+html[data-theme="light"] td.n { color: var(--fg); }
 html[data-theme="light"] #q { color: var(--fg); }
 html[data-theme="light"] #q:focus { border-color: var(--accent); background: var(--bg-field); }
 html[data-theme="light"] #play { color: var(--accent); }
@@ -544,6 +545,17 @@ table.slot tr.top td { background: rgba(214, 176, 92, .07); }
 /* Keep comparison columns readable; the existing wrapper scrolls on phones. */
 table.slot th, table.slot td { white-space: nowrap; }
 .tw[tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+#equipment-compare { min-inline-size: 100%; }
+#equipment-compare th:first-child, #equipment-compare td:first-child { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--bg); box-shadow: 1px 0 var(--line); }
+#equipment-compare thead th:first-child { z-index: 2; }
+#equipment-compare tr.top td:first-child { background: var(--bg-card); }
+#equipment-compare th:has(> button) { padding: 0; }
+#equipment-compare .equipment-sort { appearance: none; background: none; border: 0; width: 100%; min-block-size: 24px; padding: 2px 4px; color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
+#equipment-compare .equipment-sort:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#equipment-compare .sort-arrow { display: inline-block; inline-size: 1em; }
+#equipment-compare th[aria-sort="ascending"] .sort-arrow::after { content: '▲'; }
+#equipment-compare th[aria-sort="descending"] .sort-arrow::after { content: '▼'; }
 #gap-skills th, #gap-skills td:nth-child(3) { white-space: nowrap; }
 .rule { margin: 0 0 12px; padding: 10px 12px; background: var(--bg-card); border: 1px solid var(--line2); border-radius: var(--r-sm); }
 .rule .rh { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; margin-bottom: 4px; }

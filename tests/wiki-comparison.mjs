@@ -38,7 +38,7 @@ export async function wikiComparisonChecks(browser, base, check) {
         headerDisplay: getComputedStyle(document.querySelector('header .top')).display,
         aligned: cells.every((c, i) => Math.abs(c.y-cells[0].y) < 1 && Math.abs(c.x-heads[i].x) < 1),
         overflow: document.documentElement.scrollWidth-document.documentElement.clientWidth,
-        namedScroll: wrapper?.getAttribute('role') === 'region' && !!wrapper.getAttribute('aria-label') && wrapper.tabIndex === 0,
+        namedScroll: wrapper?.getAttribute('role') === 'region' && !!(wrapper.getAttribute('aria-label') || document.getElementById(wrapper.getAttribute('aria-labelledby'))?.textContent) && wrapper.tabIndex === 0,
         scopedHeaders: [...table.querySelectorAll('thead th')].every((h) => h.scope === 'col'),
         canScroll: wrapper.scrollWidth > wrapper.clientWidth
       };

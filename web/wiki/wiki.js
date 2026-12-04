@@ -1610,29 +1610,66 @@
       '<p class="muted">「会的人」是源码里把这门功夫写进 <code>skills</code> 的 NPC 数量（不含玩家）。要看每招要多少级、多少内力，点进武功页的「招式数值」。<a href="#/skills">全部武功</a> · <a href="#/pfm">绝招</a></p>';
   }
 
-  function slotPage(slot) {
+  function compareEquipmentValues(a, b, direction) {
+    if (a == null) return b == null ? 0 : 1;
+    if (b == null) return -1;
+    return (direction === 'asc' ? 1 : -1) * (a - b);
+  }
+  function slotPage(slot, sort = 'main', direction = 'desc') {
     const isW = slot && slot.startsWith('w:');
-    const key = isW ? slot.slice(2) : slot;
-    const all = Object.entries(D.items).filter(([, i]) => isW ? (i.skt === key && i.dmg && (i.dmg[0] || i.dmg[1])) : (i.at === key || (key === 'boots' && i.at === 'feet')));
+    const key = isW ? slot.slice(2) : slot === 'feet' ? 'boots' : slot;
+    const canonical = isW ? 'w:' + key : key;
+    const all = Object.entries(D.items).filter(([, i]) => isW ? (i.skt === key && i.dmg && (i.dmg[0] || i.dmg[1])) : (i.arm != null && (i.at === key || (key === 'boots' && i.at === 'feet'))));
     const slots = {};
     for (const i of Object.values(D.items)) { if (i.at && i.arm != null) { const k = i.at === 'feet' ? 'boots' : i.at; slots[k] = (slots[k] || 0) + 1; } }
     const wts = {};
     for (const i of Object.values(D.items)) if (i.skt && i.dmg && (i.dmg[0] || i.dmg[1])) wts[i.skt] = (wts[i.skt] || 0) + 1;
     const nav = '<div class="chips">' + Object.entries(slots).sort((a, b) => b[1] - a[1]).map(([k, n]) => '<a class="' + (!isW && k === key ? 'on' : '') + '" href="#/slot/' + k + '">' + esc(SLOT[k] || k) + ' ' + n + '</a>').join('') + '</div>' +
       '<div class="chips">' + Object.entries(wts).sort((a, b) => b[1] - a[1]).map(([k, n]) => '<a class="' + (isW && k === key ? 'on' : '') + '" href="#/slot/w:' + k + '">' + esc(D.skills[k] ? skName(k) : PROP[k] || k) + ' ' + n + '</a>').join('') + '</div>';
-    const head = '<h2>装备对比</h2><div class="muted">同一个部位/同一类兵器放一起比。数值直接来自物品文件里的 armor_prop / weapon_prop；「从哪来」先看商店、身上、掉落，没有的再看源码反查。</div>' + nav;
+    const head = '<h2>装备对比</h2><div class="muted">同部位防具按 armor_prop、同类兵器按 weapon_prop 比较。点击表头排序；首行只是当前排序第一，不是实战推荐。value 是源码价值字段，不一定是成交价。</div>' + nav;
     if (!slot) return head + '<p class="muted">先选一个部位或兵器类别。</p>';
+    const properties = (i) => (isW ? i.wp : i.ap) || {};
     const props = new Set();
-    for (const [, i] of all) for (const [k, v] of Object.entries(Object.assign({}, i.ap || {}, i.wp || {}))) if (typeof v === 'number' && v && k !== 'armor' && k !== 'damage') props.add(k);
-    const pc = [...props].slice(0, 6);
-    const score = (i) => (isW ? Math.max(i.dmg[0] || 0, i.dmg[1] || 0) : (i.arm || 0));
-    all.sort((a, b) => score(b[1]) - score(a[1]) || (a[1].w || 0) - (b[1].w || 0));
-    const from = (i) => (i.sold.length ? npcName(i.sold[0]) + ' 卖' : i.drop.length ? npcName(i.drop[0]) + ' 掉' : i.carried.length ? npcName(i.carried[0]) + ' 身上' : i.found.length ? '地上能捡' : i.orig ? origWord(i.orig) : '没写来源');
-    return head + '<div class="tw"><table class="slot"><thead><tr><th>名字</th><th class="n">' + (isW ? '伤害' : '防御') + '</th>' + pc.map((k) => '<th class="n">' + esc(D.skills[k] ? skName(k) : PROP[k] || k) + '</th>').join('') +
-      '<th class="n">重</th><th class="n">值</th><th>从哪来</th></tr></thead><tbody>' +
-      all.map(([f, i], idx) => '<tr' + (idx === 0 ? ' class="top"' : '') + '><td>' + itemLink(f) + '</td><td class="n">' + score(i) + '</td>' +
-        pc.map((k) => { const v = (i.ap || {})[k] || (i.wp || {})[k]; return '<td class="n">' + (typeof v === 'number' && v ? (v > 0 ? '+' : '') + v : '') + '</td>'; }).join('') +
-        '<td class="n">' + (i.w || 0) + '</td><td class="n">' + (i.value || 0) + '</td><td>' + esc(from(i)) + '</td></tr>').join('') + '</tbody></table></div>';
+    for (const [, i] of all) for (const [k, v] of Object.entries(properties(i))) if (typeof v === 'number' && v && k !== 'armor' && k !== 'damage') props.add(k);
+    const pc = [...props];
+    const fields = new Set(['main', 'weight', 'value', ...pc.map((k) => 'p:' + k)]);
+    if (!fields.has(sort)) sort = 'main';
+    direction = direction === 'asc' ? 'asc' : 'desc';
+    const value = (i, field) => {
+      if (field === 'main') return isW ? Math.max(i.dmg[0] || 0, i.dmg[1] || 0) : i.arm;
+      if (field === 'weight') return i.w ?? 0;
+      if (field === 'value') return i.value ?? 0;
+      const v = properties(i)[field.slice(2)];
+      return typeof v === 'number' ? v : null;
+    };
+    all.sort((a, b) => value(b[1], 'main') - value(a[1], 'main') || (a[1].w || 0) - (b[1].w || 0));
+    all.sort((a, b) => compareEquipmentValues(value(a[1], sort), value(b[1], sort), direction));
+    const from = (i) => ((i.sold || []).length ? npcName(i.sold[0]) + ' 卖' : (i.drop || []).length ? npcName(i.drop[0]) + ' 掉' : (i.carried || []).length ? npcName(i.carried[0]) + ' 身上' : (i.found || []).length ? '地上能捡' : i.orig ? origWord(i.orig) : '来源待查');
+    const header = (label, field) => '<th scope="col" class="n" data-type="number"' + (sort === field ? ' aria-sort="' + (direction === 'asc' ? 'ascending' : 'descending') + '"' : '') + '><button type="button" class="equipment-sort" data-equipment-sort="' + esc(field) + '" aria-description="可排序" commandfor="equipment-compare" command="--sort">' + esc(label) + '<span class="sort-arrow" aria-hidden="true"></span></button></th>';
+    const cell = (v, signed = false) => '<td class="n"' + (v == null ? '' : ' data-value="' + v + '"') + '>' + (v == null ? '—' : (signed && v > 0 ? '+' : '') + v) + '</td>';
+    const caption = '装备对比：' + (isW ? skName(key) : SLOT[key] || key);
+    return head + '<p class="muted">全部已解析的额外数值均列出；「—」表示该项没有这个字段，排序时置后。0 与空缺分开显示，条件和动态效果需继续核对。</p><p class="visually-hidden" id="equipment-sort-status" role="status"></p>' +
+      '<div class="tw" tabindex="0" role="region" aria-labelledby="equipment-caption"><table id="equipment-compare" class="slot" data-slot="' + esc(canonical) + '"><caption id="equipment-caption" class="visually-hidden">' + esc(caption) + '</caption><thead><tr><th scope="col">名字</th>' + header(isW ? '伤害' : '防御', 'main') + pc.map((k) => header(D.skills[k] ? skName(k) : PROP[k] || k, 'p:' + k)).join('') + header('重量', 'weight') + header('价值', 'value') + '<th scope="col">从哪来</th></tr></thead><tbody>' +
+      all.map(([f, i], idx) => '<tr data-item="' + esc(f) + '"' + (idx === 0 ? ' class="top"' : '') + '><td>' + itemLink(f) + '</td>' + cell(value(i, 'main')) + pc.map((k) => cell(value(i, 'p:' + k), true)).join('') + cell(value(i, 'weight')) + cell(value(i, 'value')) + '<td>' + esc(from(i)) + '</td></tr>').join('') + '</tbody></table></div>';
+  }
+  function bindEquipmentSort() {
+    const table = document.getElementById('equipment-compare');
+    if (!table) return;
+    const sortBy = (button) => {
+      const th = button.closest('th'), field = button.dataset.equipmentSort;
+      const direction = th.getAttribute('aria-sort') === 'ascending' ? 'desc' : 'asc';
+      const index = th.cellIndex, body = table.tBodies[0];
+      const rows = [...body.rows].map((row) => ({row, value: row.cells[index].hasAttribute('data-value') ? Number(row.cells[index].dataset.value) : null}));
+      rows.sort((a, b) => compareEquipmentValues(a.value, b.value, direction));
+      for (const h of table.tHead.rows[0].cells) h.removeAttribute('aria-sort');
+      th.setAttribute('aria-sort', direction === 'asc' ? 'ascending' : 'descending');
+      for (const {row} of rows) { row.classList.remove('top'); if (typeof body.moveBefore === 'function') body.moveBefore(row, null); else body.appendChild(row); }
+      if (rows.length) rows[0].row.classList.add('top');
+      history.replaceState(history.state, '', '#/slot/' + enc(table.dataset.slot) + '?s=' + enc(field) + '&d=' + direction);
+      document.getElementById('equipment-sort-status').textContent = button.textContent.trim() + (direction === 'asc' ? '升序' : '降序') + '，共 ' + rows.length + ' 项；空缺字段置后。';
+    };
+    table.addEventListener('command', (e) => { if (e.command === '--sort' && e.source && table.contains(e.source)) sortBy(e.source); });
+    if (!('commandForElement' in HTMLButtonElement.prototype)) for (const button of table.tHead.querySelectorAll('button[data-equipment-sort]')) button.addEventListener('click', () => sortBy(button));
   }
 
   // ---------- 实测记录：把“静态推导”和“真的进游戏看过”分开 ----------
@@ -7048,7 +7085,7 @@ function changesPage() {
       case 'stats': html = statsPage(); break;
       case 'pfm': html = pfmPage(f, page); break;
       case 'gear': html = gearPage(f, page); break;
-      case 'slot': html = slotPage(key); break;
+      case 'slot': html = slotPage(key, prm.get('s') || 'main', prm.get('d') || 'desc'); break;
       case 'power': html = powerPage(prm.get('b')); break;
       case 'rules': html = rulesPage(); break;
       case 'verify': html = verifyPage(prm.get('f') || '', prm.get('k') || ''); break;
@@ -7185,7 +7222,7 @@ function changesPage() {
       if (t.classList.contains('slot')) {
         box.tabIndex = 0;
         box.setAttribute('role', 'region');
-        box.setAttribute('aria-label', (main.querySelector('h2')?.textContent || '数据') + '对比表');
+        if (!box.hasAttribute('aria-labelledby')) box.setAttribute('aria-label', (main.querySelector('h2')?.textContent || '数据') + '对比表');
         for (const th of t.querySelectorAll('thead th')) th.scope = 'col';
       }
     }
@@ -7199,6 +7236,7 @@ function changesPage() {
     if (kind === 'atlas' && key) atlasBind();
     if (kind === 'net' && !key) bindNetGraph();
     if (kind === 'about') bindAbout();
+    if (kind === 'slot') bindEquipmentSort();
     if (!page) window.scrollTo(0, 0);
     document.title = (D.title || '') + ' 百科';
   }
