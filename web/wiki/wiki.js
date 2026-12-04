@@ -20,7 +20,10 @@
   const roomName = (f) => (D.rooms[f] ? (D.rooms[f].s2 || D.rooms[f].s) : f.split('/').pop());
   const regionOf = (f) => f.split('/')[2] || '';
   const regionName = (k) => (D.regions[k] ? D.regions[k].name : k);
-  const roomLabel = (f) => regionName(regionOf(f)) + '·' + roomName(f);
+  // mapd.c 里没登记中文名的区域（lunjian、fuben 等）name 就是目录名，
+  // 直接拼出来是「lunjian·华山之巅」这种给玩家看很怪的东西，这时只写房间名。
+  const regionPrefix = (k) => (D.regions[k] && D.regions[k].name && D.regions[k].name !== k && D.regions[k].name[0] !== '/' ? D.regions[k].name + '·' : '');
+  const roomLabel = (f) => regionPrefix(regionOf(f)) + roomName(f);
 
   // 别处的「送人」动作：NPC 让你说句话、房间让你做个动作，就把你挪进去了
   const howOf = (e) => {

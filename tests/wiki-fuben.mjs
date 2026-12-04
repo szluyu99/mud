@@ -75,6 +75,8 @@ export async function wikiFubenChecks(browser, base, check) {
       check('wiki: fuben page shows fixed room entrances for qianchipu and xixia at ' + width,
         /固定门/.test(text) && /千尺幢/.test(text) && /往北/.test(text) && /华山之巅/.test(text) && /往南/.test(text) &&
         /北大街/.test(text) && /往西/.test(text) && /qianchipu[\s\S]{0,160}固定门/.test(text));
+      check('wiki: an unnamed region shows only the room name, not the raw directory key at ' + width,
+        /华山之巅/.test(text) && !/lunjian·/.test(text));
       const bossExps = text.match(/\d{1,3}(?:,\d{3})+ 经验/g) || [];
       check('wiki: fuben page shows real boss experience instead of zero at ' + width,
         bossExps.length >= 2 && !/\b0 经验/.test(text));
