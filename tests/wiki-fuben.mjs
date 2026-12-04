@@ -9,6 +9,9 @@ export async function wikiFubenChecks(browser, base, check) {
   const map = read('d/fuben/obj/heifeng1.c');
   const roombao = read('d/fuben/obj/roombao.h');
   const ling = read('clone/vip/ling_wolong.c');
+  const qianchi = read('d/huashan/qianchi.c');
+  const beidajie = read('d/lingzhou/beidajie.c');
+  const lunjian = read('d/lunjian/enter.c');
 
   check('wiki: the fuben table has heifeng at 30 minutes and 5 players, wolong at 1',
     /"heifeng"\s*:\s*\(\s*\[\s*"name"\s*:\s*"黑风寨"[\s\S]{0,100}?"time"\s*:\s*1800[\s\S]{0,60}?"team"\s*:\s*5/.test(fdb) &&
@@ -45,6 +48,10 @@ export async function wikiFubenChecks(browser, base, check) {
     return m ? Number(m[1]) : 0;
   })();
   check('wiki: the wolong token price in source is 100', lingPrice === 100);
+  check('wiki: qianchipu and xixia have fixed room exits into them',
+    /"north"\s*:\s*"\/d\/fuben\/qianchipu\/qianchipu"/.test(qianchi) &&
+    /"west"\s*:\s*"\/d\/fuben\/xixia\/jiaochang"/.test(beidajie) &&
+    /"south"\s*:\s*OUTROOM/.test(lunjian) && /#define OUTROOM "\/d\/fuben\/qianchipu\/qianchipu"/.test(lunjian));
 
   for (const width of [390, 1280]) {
     const ctx = await browser.newContext({viewport: {width, height: 844}, serviceWorkers: 'block'});
@@ -65,6 +72,9 @@ export async function wikiFubenChecks(browser, base, check) {
       check('wiki: fuben page gives the team rules at ' + width,
         /最多 5 人/.test(text) && /最多 1 人/.test(text) && /队长/.test(text) && /同一 IP/.test(text) &&
         /杀人标记/.test(text) && /最低经验不能低于最高的一半/.test(text) && /2,000,000/.test(text));
+      check('wiki: fuben page shows fixed room entrances for qianchipu and xixia at ' + width,
+        /固定门/.test(text) && /千尺幢/.test(text) && /往北/.test(text) && /华山之巅/.test(text) && /往南/.test(text) &&
+        /北大街/.test(text) && /往西/.test(text) && /qianchipu[\s\S]{0,160}固定门/.test(text));
       const bossExps = text.match(/\d{1,3}(?:,\d{3})+ 经验/g) || [];
       check('wiki: fuben page shows real boss experience instead of zero at ' + width,
         bossExps.length >= 2 && !/\b0 经验/.test(text));

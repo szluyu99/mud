@@ -1916,6 +1916,15 @@
       (groups[key] = groups[key] || []).push(f);
     }
     const keys = Object.keys(groups).sort((a, b) => groups[b].length - groups[a].length);
+    // 固定入口：普通房间里有出口直接走进副本（千尺幢从华山、西夏从灵州）。
+    const fixedIn = {};
+    for (const [rf, r] of Object.entries(D.rooms)) {
+      if (/^\/d\/fuben\//.test(rf)) continue;
+      for (const [dir, t] of Object.entries((r && r.e) || {})) {
+        const k = (/^\/d\/fuben\/([^/]+)\//.exec(String(t)) || [])[1];
+        if (k) (fixedIn[k] = fixedIn[k] || []).push({ from: rf, dir });
+      }
+    }
     const F = D.fuben;
     const fb = (k) => (F && (F.list || []).find((x) => x.key === k)) || null;
     const fmap = (k) => (F && (F.maps || []).find((x) => x.key === k)) || null;
@@ -1928,12 +1937,15 @@
       return { k, rooms, boss, nf };
     }).sort((a, b) => b.rooms.length - a.rooms.length);
     const entry = (k) => {
-      const m = fmap(k), f = fb(k);
-      if (!m) return '';
-      let how;
-      if (m.randomRegion) how = m.name + '：看图上的地点，到那间房 <code>use ' + esc(m.id) + '</code>';
-      else how = m.name + '（' + m.price + ' 元宝）：到 ' + (D.rooms[m.where] ? roomLink(m.where) : '<code>' + esc(m.where) + '</code>') + ' <code>use ' + esc(m.id) + '</code>';
-      return how + (f ? '<br><span class="muted">副本 ' + Math.round(f.time / 60) + ' 分钟</span>' : '');
+      const m = fmap(k), f = fb(k), fixed = fixedIn[k] || [];
+      const bits = [];
+      if (m) {
+        if (m.randomRegion) bits.push(m.name + '：看图上的地点，到那间房 <code>use ' + esc(m.id) + '</code>');
+        else bits.push(m.name + '（' + m.price + ' 元宝）：到 ' + (D.rooms[m.where] ? roomLink(m.where) : '<code>' + esc(m.where) + '</code>') + ' <code>use ' + esc(m.id) + '</code>');
+        if (f) bits.push('<span class="muted">副本 ' + Math.round(f.time / 60) + ' 分钟</span>');
+      }
+      if (fixed.length) bits.push('<span class="muted">固定门：</span>' + fixed.slice(0, 3).map((x) => '从 ' + roomLink(x.from) + ' 往' + esc(DIRS[x.dir] || x.dir)).join('；'));
+      return bits.join('<br>');
     };
     const hf = fb('heifeng'), wl = fb('wolong');
     const hm = fmap('heifeng'), wm = fmap('wolong');
