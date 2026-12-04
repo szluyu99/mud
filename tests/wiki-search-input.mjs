@@ -5,6 +5,19 @@ export async function wikiSearchInputChecks(browser, base, check) {
   {
     const ctx = await context(), page = await ctx.newPage();
     try {
+      await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('打坐'));
+      await page.waitForFunction(() => /讲这个的页面/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+      await page.waitForTimeout(200);
+      const order = await page.evaluate(() => {
+        const t = document.querySelector('main').innerText;
+        return {pageAt: t.indexOf('讲这个的页面'), nearAt: t.indexOf('你是不是想找'), train: /修炼/.test(t), over: document.documentElement.scrollWidth - document.documentElement.clientWidth};
+      });
+      check('wiki: matching pages come before did-you-mean suggestions', order.pageAt >= 0 && (order.nearAt < 0 || order.pageAt < order.nearAt) && order.train && order.over <= 1, order);
+    } finally { await ctx.close(); }
+  }
+  {
+    const ctx = await context(), page = await ctx.newPage();
+    try {
       await page.goto(base + 'wiki/?g=zjmud#/'); await page.waitForSelector('main .homebar');
       await page.focus('#q');
       await page.evaluate(() => { const q = document.querySelector('#q'); q.dispatchEvent(new CompositionEvent('compositionstart', {bubbles: true})); q.value = 'dugu'; q.dispatchEvent(new InputEvent('input', {bubbles: true, isComposing: true, inputType: 'insertCompositionText'})); });

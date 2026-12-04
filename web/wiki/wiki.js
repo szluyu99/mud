@@ -5988,7 +5988,10 @@ function changesPage() {
     const nearBox = nearHits.length ? section('你是不是想找',
       '<div class="cards2">' + nearHits.map((e) => '<a class="c2" href="#/' + e[0] + '/' + enc(e[1]) + '"><b>' + esc(e[2]) + '</b><span>' + esc(KIND[e[0]] || '') + ' · ' + esc(e[3] || '') + '</span></a>').join('') + '</div>' +
       '<p class="muted">差一个字或两个字打颠倒时，这里会猜你想找什么。</p>') : '';
-    if (!res.length) return nearBox + (hits.length || ph.length ? '' : '<p class="muted">没有找到「' + esc(q) + '」。' + (nearHits.length ? '' : '换个说法试试：门派名、武功名、人物名、或者「在哪 某地」。') + '</p>') + pageBox + hitBox + comp + eg;
+    if (!res.length) {
+      const none = (hits.length || ph.length || nearHits.length) ? '' : '<p class="muted">没有找到「' + esc(q) + '」。换个说法试试：门派名、武功名、人物名、或者「在哪 某地」。</p>';
+      return pageBox + hitBox + nearBox + none + comp + eg;
+    }
     return pageBox + listPage(res, '#/search/' + enc(q), page, (e) => row('#/' + e[0] + '/' + enc(e[1]), e[2], KIND[e[0]], e[3])) + hitBox + comp + eg;
   }
 
