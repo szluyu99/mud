@@ -1903,6 +1903,9 @@
       (groups[key] = groups[key] || []).push(f);
     }
     const keys = Object.keys(groups).sort((a, b) => groups[b].length - groups[a].length);
+    const F = D.fuben;
+    const fb = (k) => (F && (F.list || []).find((x) => x.key === k)) || null;
+    const fmap = (k) => (F && (F.maps || []).find((x) => x.key === k)) || null;
     const rows0 = keys.map((k) => {
       const rooms = groups[k];
       const npcs = [];
@@ -1911,14 +1914,33 @@
       const nf = rooms.filter((f) => D.rooms[f].nf).length;
       return { k, rooms, boss, nf };
     }).sort((a, b) => b.rooms.length - a.rooms.length);
-    return '<h2>副本</h2><div class="muted">' + rows0.length + ' 个副本，' + rows0.reduce((n, r) => n + r.rooms.length, 0) + ' 间房。副本房间是运行时生成的，画不到全景图上，入口在各自的上层地图里。</div>' +
+    const entry = (k) => {
+      const m = fmap(k), f = fb(k);
+      if (!m) return '';
+      let how;
+      if (m.randomRegion) how = m.name + '：看图上的地点，到那间房 <code>use ' + esc(m.id) + '</code>';
+      else how = m.name + '（' + m.price + ' 元宝）：到 ' + (D.rooms[m.where] ? roomLink(m.where) : '<code>' + esc(m.where) + '</code>') + ' <code>use ' + esc(m.id) + '</code>';
+      return how + (f ? '<br><span class="muted">副本 ' + Math.round(f.time / 60) + ' 分钟</span>' : '');
+    };
+    const hf = fb('heifeng'), wl = fb('wolong');
+    const hm = fmap('heifeng'), wm = fmap('wolong');
+    const guide = (F && F.list.length && hm) ? section('怎么进：藏宝图与卧龙令', '<p>黑风寨、卧龙堡没有固定的门：先拿道具，再到图上标的房间 <code>use</code>。</p>' +
+      '<ul class="plainlist">' +
+      '<li><b>' + esc(hm.name) + ' → ' + esc(hf ? hf.name : '黑风寨') + '</b>：两个来源。东方使者 <code>ask shizhe about 藏宝图</code>：会员剩余 ≥ ' + F.week.vipDays + ' 天、生日已满 ' + F.week.birthdayDays + ' 天、负重不超过 ' + F.week.encPct + '%，' + (F.weekly ? '每周只能领一次' : '有领取间隔') + '；或者抓飞贼，他倒下时 ' + F.feizeiDrop + '% 掉一张（在尸体里翻）。</li>' +
+      (wm ? '<li><b>' + esc(wm.name) + ' → ' + esc(wl ? wl.name : '卧龙堡') + '</b>：商城 ' + wm.price + ' 元宝；到 ' + (D.rooms[wm.where] ? roomLink(wm.where) : '<code>' + esc(wm.where) + '</code>') + ' <code>use ' + esc(wm.id) + '</code>。</li>' : '') +
+      '</ul>' +
+      '<p>藏宝图的地点不是固定的：每个实例随机落在 ' + esc((F.regions || []).join('、')) + ' 的一间有出口、能动武的户外房间。拿到先 <code>look</code> 一下，描述里会写「看上去好像就在衡山的某间房附近」。位置不对时 <code>use</code> 只会「毫无收获」，道具不消耗；位置对了才开出洞口并存掉道具。</p>' +
+      '<p>开图的人在洞口打 <code>fuben</code> 看本地副本列表，再 <code>fuben 副本编号</code> 进去——<b>只有开图的人能开</b>，队友由队长带进去。副本 ' + (hf ? Math.round(hf.time / 60) : 30) + ' 分钟后自动关闭，里面的人被请回入口房间。</p>' +
+      '<p>组队限制（' + esc(hf ? hf.name : '黑风寨') + '最多 ' + (hf ? hf.team : 5) + ' 人，' + esc(wl ? wl.name : '卧龙堡') + '最多 ' + (wl ? wl.team : 1) + ' 人）：队友都得在洞口同一间房、身上没有杀人标记；同一 IP 的不能一起进；队伍最多 ' + F.teams.max + ' 人，只有队长能操作；经验差距太大也不行——最低经验不能低于最高的一半，两人的经验差不能超过 ' + Number(F.teams.maxGap || 0).toLocaleString('en-US') + '。</p>' +
+      (F.files ? '<p class="muted">出处：<code>' + esc(F.files.fubend) + '</code>（副本表、定时关闭）、<code>' + esc(F.files.cmd) + '</code>（<code>fuben</code> 命令与组队限制）、<code>' + esc(F.files.shizhe) + '</code>、<code>' + esc(F.files.feizei) + '</code>（藏宝图来源）、<code>' + esc(F.files.heifeng) + '</code> / <code>' + esc(F.files.wolong) + '</code>（入口道具）、<code>' + esc(F.files.roombao) + '</code>（随机地点）。</p>' : '')) : '';
+    return '<h2>副本</h2><div class="muted">' + rows0.length + ' 个副本，' + rows0.reduce((n, r) => n + r.rooms.length, 0) + ' 间房。副本房间是运行时生成的，画不到全景图上；入口要么是上层地图里的固定门，要么靠藏宝图/令牌开。</div>' +
+      guide +
       '<table><thead><tr><th>副本</th><th class="n">间数</th><th>boss</th><th>怎么进</th></tr></thead><tbody>' +
       rows0.map(({ k, rooms, boss, nf }) => {
-        const how = (D.arranged && D.arranged[rooms[0]]) ? '由 ' + (D.arranged[rooms[0]][0] && D.arranged[rooms[0]][0].f ? D.arranged[rooms[0]][0].f.split('/').pop() : '系统') + ' 生成' : '';
         return '<tr><td><b>' + esc(k) + '</b><br><span class="muted"><code>' + esc(rooms[0]) + '</code></span></td>' +
           '<td class="n">' + rooms.length + (nf ? '<br><span class="muted">' + nf + ' 间不能动武</span>' : '') + '</td>' +
           '<td>' + (boss ? npcLink(boss[0]) + '<br><span class="muted">' + (boss[1].exp || 0).toLocaleString() + ' 经验</span>' : '<span class="muted">没写</span>') + '</td>' +
-          '<td>' + (how || '<span class="muted">资料里没写生成方式</span>') + '</td></tr>';
+          '<td>' + (entry(k) || '<span class="muted">没查到入口，可能是旧副本</span>') + '</td></tr>';
       }).join('') + '</tbody></table>';
   }
 
@@ -7172,7 +7194,7 @@ function changesPage() {
       try { await ensureDetails(); } catch (e) { loadFailed('详情数据', e); return; }
       if (revision !== routeRevision) return;
     }
-    if (['rooms', 'room', 'region', 'atlas', 'place', 'check', 'gates', 'stats', 'find', 'walk', 'net', 'search', 'route', 'combo', 'labels', 'power', 'stats', 'jj', 'marry', 'level', 'daily'].includes(kind)) {
+    if (['rooms', 'room', 'region', 'atlas', 'place', 'check', 'gates', 'stats', 'find', 'walk', 'net', 'search', 'route', 'combo', 'labels', 'power', 'stats', 'jj', 'marry', 'level', 'daily', 'fuben'].includes(kind)) {
       try { await ensureRooms(); } catch (e) { loadFailed('地点数据', e); return; }
       if (revision !== routeRevision) return;
     }

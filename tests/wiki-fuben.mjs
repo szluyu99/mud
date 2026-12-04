@@ -1,0 +1,74 @@
+import fs from 'node:fs';
+
+export async function wikiFubenChecks(browser, base, check) {
+  const read = file => fs.readFileSync(new URL('../games/zjmud/mudlib/' + file, import.meta.url), 'utf8');
+  const fdb = read('adm/daemons/fubend.c');
+  const cmd = read('cmds/usr/fuben.c');
+  const shizhe = read('adm/npc/shizhe.c');
+  const feizei = read('clone/npc/feizei.c');
+  const map = read('d/fuben/obj/heifeng1.c');
+  const roombao = read('d/fuben/obj/roombao.h');
+  const ling = read('clone/vip/ling_wolong.c');
+
+  check('wiki: the fuben table has heifeng at 30 minutes and 5 players, wolong at 1',
+    /"heifeng"\s*:\s*\(\s*\[\s*"name"\s*:\s*"黑风寨"[\s\S]{0,100}?"time"\s*:\s*1800[\s\S]{0,60}?"team"\s*:\s*5/.test(fdb) &&
+    /"wolong"\s*:\s*\(\s*\[\s*"name"\s*:\s*"卧龙堡"[\s\S]{0,100}?"time"\s*:\s*1800[\s\S]{0,60}?"team"\s*:\s*1/.test(fdb));
+  check('wiki: a fuben closes itself after its configured time',
+    /set_heart_beat\(30\)/.test(fdb) && /\(time\(\)-time\)>=fuben_list\[name\]\["time"\]/.test(fdb));
+  check('wiki: only the map owner may open the fuben',
+    /info\["owner"\]!=me->query\("id"\)/.test(cmd) && /fb\["owner"\] = me->query\("id"\)/.test(fdb));
+  check('wiki: treasure map comes from the eastern envoy weekly with vip, birthday and weight gates',
+    /"藏宝图"\s*:\s*\(:\s*ask_baotu\s*:\)/.test(shizhe) &&
+    /query\("zjvip\/times"\) < 10\*24\*3600/.test(shizhe) &&
+    /\(time\(\)-me->query\("birthday"\)\) < 7\*86400/.test(shizhe) &&
+    /query_encumbrance\(\)\*100 \/ me->query_max_encumbrance\(\)\)>90/.test(shizhe) &&
+    /localtime\(nowfix\)\[7\]==localtime\(lastfix\)\[7\]/.test(shizhe));
+  check('wiki: a bandit drops a treasure map 95 percent of the time',
+    /random\(100\) < 95/.test(feizei));
+  check('wiki: using the map in the wrong room keeps the map and only opens the fuben in the right room',
+    /base_name\(environment\(me\)\)!=query\("where"\)/.test(map) && /毫无收获/.test(map) &&
+    /FUBEN_D->create_fuben\(me, query\("fuben_type"\)\)/.test(map) && /destruct\(this_object\(\)\);/.test(map));
+  check('wiki: the map lands on an outdoor, fightable room with exits in one of five regions',
+    /"衡山"\s*:\s*"\/d\/hengshan\/"/.test(roombao) && /"雪山"\s*:\s*"\/d\/xueshan\/"/.test(roombao) &&
+    /!room->query\("outdoors"\)/.test(roombao) && /room->query\("no_fight"\)/.test(roombao) &&
+    /!sizeof\(exit\)/.test(roombao) && /set\("where", base_name\(room\)\)/.test(roombao));
+  check('wiki: the wolong token is sold and opens at beijing road1',
+    /set\("where", "\/d\/beijing\/road1"\)/.test(ling) && /set\("yuanbao"\s*,\s*\d+\)/.test(ling));
+  check('wiki: team entry checks size, leader, ip, presence, killer flag and exp gap',
+    /sizeof\(team\)>info\["team"\]/.test(cmd) && /sizeof\(team\) > 5/.test(cmd) &&
+    /team\[0\] != me/.test(cmd) && /check_ip\(team\)/.test(cmd) &&
+    /present\(team\[i\], env\)/.test(cmd) && /query_condition\("killer"\)/.test(cmd) &&
+    /min \/ \(max \/ 100\) < 50\|\|\(max-min\)>2000000/.test(cmd));
+
+  const lingPrice = await (async () => {
+    const m = /set\("yuanbao"\s*,\s*(\d+)\)/.exec(ling);
+    return m ? Number(m[1]) : 0;
+  })();
+  check('wiki: the wolong token price in source is 100', lingPrice === 100);
+
+  for (const width of [390, 1280]) {
+    const ctx = await browser.newContext({viewport: {width, height: 844}, serviceWorkers: 'block'});
+    const page = await ctx.newPage(), errors = [];
+    page.on('pageerror', e => errors.push(String(e)));
+    try {
+      await page.goto(base + 'wiki/?g=zjmud#/fuben');
+      await page.waitForSelector('main h2');
+      const text = await page.locator('main').innerText();
+      check('wiki: fuben page explains both entry items at ' + width,
+        /藏宝图/.test(text) && /卧龙令/.test(text) && /东方使者/.test(text) &&
+        /ask shizhe about 藏宝图/.test(text) && /每周只能领一次/.test(text) && /95%/.test(text) &&
+        /100 元宝/.test(text) && /use cangbao tu/.test(text) && /use wolong ling/.test(text));
+      check('wiki: fuben page explains where the map lands and the retry rule at ' + width,
+        /衡山/.test(text) && /峨嵋/.test(text) && /黑木崖/.test(text) && /泰山/.test(text) && /雪山/.test(text) &&
+        /看上去好像就在衡山的某间房附近/.test(text) && /毫无收获/.test(text) && /道具不消耗/.test(text) &&
+        /只有开图的人能开/.test(text) && /30 分钟/.test(text));
+      check('wiki: fuben page gives the team rules at ' + width,
+        /最多 5 人/.test(text) && /最多 1 人/.test(text) && /队长/.test(text) && /同一 IP/.test(text) &&
+        /杀人标记/.test(text) && /最低经验不能低于最高的一半/.test(text) && /2,000,000/.test(text));
+      check('wiki: fuben page no longer claims every entrance is upstairs at ' + width,
+        !/入口在各自的上层地图里/.test(text));
+      check('wiki: fuben page stays within viewport at ' + width, await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
+      check('wiki: fuben page has no page errors at ' + width, !errors.length, errors);
+    } finally { await ctx.close(); }
+  }
+}

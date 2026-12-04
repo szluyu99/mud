@@ -1933,6 +1933,49 @@ export function mallTable(mudlibDir) {
   };
 }
 
+// 副本入口：藏宝图、卧龙令和 fuben 命令的限制。
+export function fubenTable(mudlibDir) {
+  const fd = rd(path.join(mudlibDir, 'adm/daemons/fubend.c'));
+  const cmd = rd(path.join(mudlibDir, 'cmds/usr/fuben.c'));
+  const shizhe = rd(path.join(mudlibDir, 'adm/npc/shizhe.c'));
+  const feizei = rd(path.join(mudlibDir, 'clone/npc/feizei.c'));
+  const roombao = rd(path.join(mudlibDir, 'd/fuben/obj/roombao.h'));
+  const heifeng = rd(path.join(mudlibDir, 'd/fuben/obj/heifeng1.c'));
+  const wolong = rd(path.join(mudlibDir, 'clone/vip/ling_wolong.c'));
+  const n = (src, re, dft) => { const m = re.exec(src); return m ? Number(m[1]) : dft; };
+  const plain = (s) => String(s || '').replace(/\b(HI?[A-Z]{2}|NOR|BLK|RED|GRN|YEL|BLU|MAG|CYN|WHT)\b/g, '').replace(/\s+/g, ' ').trim();
+  const nm = (src) => plain((/set_name\(([^,]*),/.exec(src) || ['', ''])[1]).replace(/["“”]/g, '');
+  const idOf = (src) => ((/\(\{\s*"([^"]+)"/.exec(src) || [])[1] || '');
+  const list = [];
+  {
+    const re = /"(\w+)"\s*:\s*\(\s*\[\s*"name"\s*:\s*"([^"]+)"\s*,\s*"time"\s*:\s*(\d+)\s*,\s*"team"\s*:\s*(\d+)/g;
+    let m;
+    while ((m = re.exec(fd))) list.push({ key: m[1], name: m[2], time: Number(m[3]), team: Number(m[4]) });
+  }
+  const regions = [...((/room_place\s*=\s*\(\[([\s\S]*?)\]\)/.exec(roombao) || ['', ''])[1]).matchAll(/"([^"]+)"\s*:\s*"\/d\//g)].map((m) => m[1]);
+  return {
+    list,
+    regions,
+    weekly: /localtime\(nowfix\)\[7\]==localtime\(lastfix\)\[7\]/.test(shizhe),
+    week: {
+      vipDays: n(shizhe, /zjvip\/times"\) < (\d+)\*24\*3600/, 10),
+      birthdayDays: n(shizhe, /birthday"\)\) < (\d+)\*86400/, 7),
+      encPct: n(shizhe, /query_max_encumbrance\(\)\)>(\d+)/, 90),
+    },
+    feizeiDrop: n(feizei, /random\(100\) < (\d+)/, 95),
+    maps: [
+      { key: 'heifeng', name: nm(heifeng), id: idOf(heifeng), file: '/d/fuben/obj/heifeng1.c', where: '', randomRegion: true, price: 0, from: '东方使者 / 飞贼' },
+      { key: 'wolong', name: nm(wolong), id: idOf(wolong), file: '/clone/vip/ling_wolong.c', where: (/"where"\s*,\s*"([^"]+)"/.exec(wolong) || [])[1] || '', randomRegion: false, price: n(wolong, /set\("yuanbao"\s*,\s*(\d+)/, 100), from: '商城' },
+    ],
+    teams: {
+      max: n(cmd, /sizeof\(team\) > (\d+)\)/, 5),
+      minRatioPct: n(cmd, /min \/ \(max \/ 100\) < (\d+)/, 50),
+      maxGap: n(cmd, /\(max-min\)>(\d+)/, 2000000),
+    },
+    files: { fubend: '/adm/daemons/fubend.c', cmd: '/cmds/usr/fuben.c', shizhe: '/adm/npc/shizhe.c', feizei: '/clone/npc/feizei.c', roombao: '/d/fuben/obj/roombao.h', heifeng: '/d/fuben/obj/heifeng1.c', wolong: '/clone/vip/ling_wolong.c' },
+  };
+}
+
 // 屠人赛：在 /d/pk 的自由混战，剩一个人就是冠军。
 export function pkTable(mudlibDir) {
   const src = rd(path.join(mudlibDir, 'adm/daemons/pkd.c'));
