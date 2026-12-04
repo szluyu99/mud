@@ -192,6 +192,18 @@ export async function wikiFubenChecks(browser, base, check) {
       check('wiki: the npc list filters good npcs by stance at ' + width,
         goodOn === '正派' && /云游仙人/.test(goodList) && !/鹤笔翁/.test(goodList), goodList.slice(0, 200));
 
+      await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('邪派'));
+      await page.waitForSelector('main a.row');
+      const evilSearch = await page.locator('main').innerText();
+      check('wiki: searching a stance lists the npcs of that stance at ' + width,
+        /261 条/.test(evilSearch) && /肥肥/.test(evilSearch) && !/村姑/.test(evilSearch) &&
+        await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth <= 1), evilSearch.slice(0, 200));
+      await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('正派'));
+      await page.waitForSelector('main a.row');
+      const goodSearch = await page.locator('main').innerText();
+      check('wiki: searching the good stance lists the good npcs too at ' + width,
+        /691 条/.test(goodSearch) && /村姑/.test(goodSearch) && !/肥肥/.test(goodSearch), goodSearch.slice(0, 200));
+
       await page.goto(base + 'wiki/?g=zjmud#/npc//d/city/npc/wujiang');
       await page.waitForSelector('main h2');
       const wujiangText = await page.locator('main').innerText();
