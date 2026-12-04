@@ -1634,7 +1634,7 @@ export function suitTable(mudlibDir) {
   for (const f of walkC(dir)) {
     const src = rd(f);
     const rel = '/' + path.relative(mudlibDir, f).split(path.sep).join('/');
-    const nm = /set_name\(\s*(?:"([^"]*)"|([A-Z]+)\s*"([^"]*)"\s*[A-Z]*)\s*,\s*\(\{([^}]*)\}/.exec(src);
+    const nm = /set_name\(\s*(?:"([^"]*)"|([A-Z]+)\s*"([^"]*)"\s*[A-Z]*)\s*,\s*\(\s*\{([^}]*)\}/.exec(src);
     const short = nm ? plain(nm[1] || nm[3] || '') : '';
     const ids = nm ? (nm[4].match(/"([^"]+)"/g) || []).map((x) => x.replace(/"/g, '')) : [];
     const suitRaw = (src.match(/set\("suit"\s*,\s*(?:[A-Z]+\s*)?"([^"]*)"/) || [])[1] || '';

@@ -76,10 +76,11 @@
     return ARENA.has(f) ? ['门派竞技场：在自己门派报名，每周固定时段到点自动进场'] : [];
   };
   // 「东西从哪来」小结：卖/身上/掉/开
-  const WHERE_OF = (i) => {
+  const WHERE_OF = (i, f) => {
     const w = [];
     if (i.sold.length) w.push('卖'); if (i.carried.length) w.push('身上');
     if (i.drop && i.drop.length) w.push('掉'); if (i.inner && i.inner.length) w.push('开');
+    if (f && mallBuyable(f)) w.push('商城');
     return w.join(' ');
   };
   const atOf = (f) => (D.npcs[f] && D.npcs[f].at[0]) || '';
@@ -1160,7 +1161,7 @@
     return '<div class="phead"><h2>物品</h2><div class="muted">从武器、秘籍到一块干粮都在这里；点进去能看到谁卖、谁身上带着、谁倒下会掉。</div></div>' +
       chips(opts, f, '#/items') + '<div class="sorts">排序：<a href="#/items?f=' + enc(f) + '&s=value">价值</a> · <a href="#/items?f=' + enc(f) + '&s=weight">重量</a> · <a href="#/items?f=' + enc(f) + '&s=damage">伤害</a> · <a href="#/items?f=' + enc(f) + '&s=armor">防御</a></div>' + pline('筛出 <b>' + es.length + '</b> 件（有人卖 <b>' + solN + '</b> 件），按名字排。') + note + listPage(es, '#/items' + (f ? '?f=' + enc(f) : ''), page, ([k, i]) =>
       row('#/item/' + enc(k), i.name + (dup[i.name] > 1 ? ' ×' + dup[i.name] : ''), itemKind(i) + (i.use && i.use.length ? ' · 药材' : ''),
-        (i.value ? money(i.value) : '') + (WHERE_OF(i) ? ' · ' + WHERE_OF(i) : (i.orig ? ' · ' + origWord(i.orig) : !hasSource(i, k) ? ' · 来源不明' : ''))));
+        (i.value ? money(i.value) : '') + (WHERE_OF(i, k) ? ' · ' + WHERE_OF(i, k) : (i.orig ? ' · ' + origWord(i.orig) : !hasSource(i, k) ? ' · 来源不明' : ''))));
   }
   const propList = (p) => Object.entries(p || {}).filter(([, v]) => typeof v === 'number' && v).map(([k, v]) => '<span class="tag">' + esc((D.skills[k] ? skName(k) : PROP[k] || k) + ' ' + (v > 0 ? '+' : '') + v) + '</span>').join('');
   const PROP = { damage: '伤害', armor: '防御', dodge: '躲闪', parry: '招架', attack: '命中', per: '容貌', warm: '保暖', personality: '性格', int: '悟性', str: '膂力', con: '根骨', dex: '身法',
