@@ -47,6 +47,9 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '没人教没秘籍', null, {timeout: 12000});
     const noteachShown = Number((await page.locator('main').innerText()).match(/筛出 (\d+) 门/)?.[1]);
     check('wiki: the no-teaching filter lists every skill without teaching, learn or books records', noteachShown === noTeaching, {shown: noteachShown, expected: noTeaching});
+    await page.goto(base + 'wiki/?g=zjmud#/items?p=1');
+    await page.waitForSelector('main a.row');
+    check('wiki: mall items are labelled 商城 in the item list', /· 商城/.test(await page.locator('main').innerText()));
     await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('通行令牌'));
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /通行令牌/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
     const planText = await page.locator('main').innerText();
