@@ -178,6 +178,20 @@ export async function wikiFubenChecks(browser, base, check) {
       check('wiki: an evil npc shows its stance, not the raw shen_type as a 神 amount at ' + width,
         /立场[\s\S]{0,12}邪派/.test(oldText) && !/邪 1/.test(oldText), oldText);
 
+      await page.goto(base + 'wiki/?g=zjmud#/npcs?f=evil');
+      await page.waitForSelector('main a.row');
+      const evilList = await page.locator('main').innerText();
+      const evilOn = await page.locator('main .chips a.on').first().innerText();
+      check('wiki: the npc list filters evil npcs by stance at ' + width,
+        evilOn === '邪派' && /鹤笔翁/.test(evilList) && !/云游仙人/.test(evilList) &&
+        await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth <= 1), evilList.slice(0, 200));
+      await page.goto(base + 'wiki/?g=zjmud#/npcs?f=good');
+      await page.waitForSelector('main a.row');
+      const goodList = await page.locator('main').innerText();
+      const goodOn = await page.locator('main .chips a.on').first().innerText();
+      check('wiki: the npc list filters good npcs by stance at ' + width,
+        goodOn === '正派' && /云游仙人/.test(goodList) && !/鹤笔翁/.test(goodList), goodList.slice(0, 200));
+
       await page.goto(base + 'wiki/?g=zjmud#/npc//d/city/npc/wujiang');
       await page.waitForSelector('main h2');
       const wujiangText = await page.locator('main').innerText();

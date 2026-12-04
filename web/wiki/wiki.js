@@ -598,17 +598,19 @@
   }
 
   function npcs(f, page, sort) {
-    const opts = [['', '全部'], ['teach', '能拜师'], ['sell', '卖东西'], ['fam', '有门派'], ['noat', '没有固定位置']];
+    const opts = [['', '全部'], ['teach', '能拜师'], ['sell', '卖东西'], ['fam', '有门派'], ['good', '正派'], ['evil', '邪派'], ['noat', '没有固定位置']];
     let es = Object.entries(D.npcs);
     if (f === 'noat') es = es.filter(([, n]) => !n.at.length);
     if (f === 'teach') es = es.filter(([, n]) => n.teach && n.fam);
     else if (f === 'sell') es = es.filter(([, n]) => n.sell.length);
     else if (f === 'fam') es = es.filter(([, n]) => n.fam);
+    else if (f === 'good') es = es.filter(([, n]) => n.shen > 0);
+    else if (f === 'evil') es = es.filter(([, n]) => n.shen < 0);
     if (sort === 'qi') es.sort((a, b) => b[1].qi - a[1].qi || b[1].exp - a[1].exp);
     else if (sort === 'neili') es.sort((a, b) => b[1].neili - a[1].neili || b[1].exp - a[1].exp);
     else es.sort((a, b) => b[1].exp - a[1].exp);
     const teachN = es.filter(([, n]) => n.teach && n.fam).length, sellN = es.filter(([, n]) => n.sell.length).length;
-    return '<div class="phead"><h2>人物</h2><div class="muted">资料里能查到的都是站在固定房间里的 NPC；随机的、只在剧情里出现的查不到。</div></div>' +
+    return '<div class="phead"><h2>人物</h2><div class="muted">资料里能查到的都是站在固定房间里的 NPC；随机的、只在剧情里出现的查不到。「正派／邪派」按 NPC 的 <code>shen_type</code> 分，师门任务要求你和掌门立场相容。</div></div>' +
       chips(opts, f, '#/npcs') + '<div class="sorts">排序：<a href="#/npcs?f=' + enc(f) + '&s=exp">经验</a> · <a href="#/npcs?f=' + enc(f) + '&s=qi">气血</a> · <a href="#/npcs?f=' + enc(f) + '&s=neili">内力</a></div>' + pline('筛出 <b>' + es.length + '</b> 个（可拜师 <b>' + teachN + '</b> · 卖东西 <b>' + sellN + '</b>），按经验从高到低。') + listPage(es, '#/npcs' + (f ? '?f=' + f : ''), page, ([k, n]) =>
       row('#/npc/' + enc(k), n.name + (n.nick ? '「' + n.nick + '」' : ''), n.fam ? n.fam.n : '', n.at[0] ? roomLabel(n.at[0]) : n.orig ? (n.orig.length ? '由「' + (ORIG_KIND[n.orig[0][0]] || '其它') + '」叫出来' : '查不到怎么出现') : n.title));
   }
