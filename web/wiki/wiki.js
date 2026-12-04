@@ -5455,7 +5455,7 @@ function changesPage() {
     for (const f of teach) { const n = D.npcs[f]; for (const [s, lv] of Object.entries(n.sk)) if (D.skills[s] && D.skills[s].enable.length) sks.set(s, Math.max(sks.get(s) || 0, lv)); }
     const top = ns.slice().sort((a, b) => b.exp - a.exp)[0];
     const gens = ns.map((n) => n.fam.g).filter((g) => g > 0).sort((a, b) => a - b);
-    // 正邪：掌门的神；战力：经验最高的几位（掌门常常才几万经验，名下弟子才是真打手）
+    // 正邪：门人的 shen_type 立场；战力：经验最高的几位（掌门常常才几万经验，名下弟子才是真打手）
     let shen = 0;
     for (const n of ns) if (n.shen > 0) shen++; else if (n.shen < 0) shen--;
     const byExp = ns.filter((n) => n.exp).sort((a, b) => b.exp - a.exp).slice(0, 3);
@@ -5489,7 +5489,7 @@ function changesPage() {
         '<td style="width:45%"><span class="bar"><i style="width:' + Math.max(3, Math.round(f.power * 100 / maxP)) + '%"></i></span></td>' +
         '<td class="n">' + (f.byExp[0] ? esc(f.byExp[0].name) + ' ' + f.byExp[0].exp.toLocaleString() : '—') + '</td></tr>';
     }).join('');
-    return '<p class="muted">战力 = 门下经验最高的三位加起来；正邪按门人的「神」投票（正 vs 邪），看不出倾向的算中立。</p>' +
+    return '<p class="muted">战力 = 门下经验最高的三位加起来；正邪按门人的立场（<code>shen_type</code>）投票，看不出倾向的算中立。</p>' +
       '<table><tr><td>门派</td><td class="n">立场</td><td class="n">规模</td><td></td><td class="n">头号人物</td></tr>' + rows + '</table>';
   }
   // 两个门派的武功重叠：能一起练的有多少

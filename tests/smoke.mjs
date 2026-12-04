@@ -451,7 +451,7 @@ async function zjmudExtras(page, ctx) {
     return /门派势力/.test(t) && /武功重叠/.test(t) && /头号人物/.test(t);
   }, 8000);
   const fpTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
-  check('zjmud: wiki 门派 shows power and standing', fpOk && /(正|邪|中立)/.test(fpTxt) && /少林/.test(fpTxt), fpTxt.replace(/\s+/g, ' ').slice(200, 320));
+  check('zjmud: wiki 门派 shows power and standing', fpOk && /(正|邪|中立)/.test(fpTxt) && /少林/.test(fpTxt) && /按门人的立场/.test(fpTxt), fpTxt.replace(/\s+/g, ' ').slice(200, 320));
   check('zjmud: wiki 门派 draws the skill overlap matrix', await p2.evaluate(() => document.querySelectorAll('table.cmp .c').length > 100), await p2.evaluate(() => String(document.querySelectorAll('table.cmp .c').length) + ' cells'));
   await p2.evaluate(() => { location.hash = '#/fam/华山派'; });
   await until(p2, () => !!document.querySelector('main a.btn'), 5000);
