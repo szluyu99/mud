@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import { retainVerificationHistory } from '../tools/wiki-verify-history.mjs';
+import { wikiVerifyJudgeChecks } from './wiki-verify-judge.mjs';
 
 export async function wikiVerificationChecks(browser, base, check) {
+  wikiVerifyJudgeChecks(check);
   const source = JSON.parse(fs.readFileSync(new URL('../web/wiki/verify.json', import.meta.url), 'utf8'));
   check('wiki: verification totals reflect current records only', source.pass === source.items.filter(x => x.status === 'pass').length && source.total === source.items.length);
   const npc = source.items.find(x => x.id === 'auto-人物--d-shaolin-banruo8');
