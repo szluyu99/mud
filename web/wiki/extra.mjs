@@ -1733,7 +1733,7 @@ export function trainTable(mudlibDir) {
   };
 }
 
-// 恢复与吃喝：每秒回多少、饿到什么程度会掉气血。
+// 恢复与吃喝：每轮回多少、饿到什么程度会掉气血。恢复按 next_beat 安排的轮次结算，不是每秒。
 export function healTable(mudlibDir) {
   const dmg = rd(path.join(mudlibDir, 'feature/damage.c'));
   const hun = rd(path.join(mudlibDir, 'kungfu/condition/hunger.c'));

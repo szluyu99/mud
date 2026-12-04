@@ -480,7 +480,7 @@
       c('#/beg', '乞讨', '丐帮专属：skill 立方对精神，能向玩家要，失手最多挨一句滚') +
       c('#/breakup', '任督二脉', '两段闭关烧潜能换永久属性：精神翻倍、内力 +30%') +
       c('#/combine', '组合拳术', 'prepare/bei 两门空手功夫怎么配、哪些只能单向、连击怎么触发') +
-      c('#/heal', '恢复', '每秒回多少、断水断粮会怎样') +
+      c('#/heal', '恢复', '每轮回多少、断水断粮会怎样') +
       c('#/attr', '属性', '面板上的臂力悟性怎么被武功垫高') +
       c('#/school', '师徒', '怎么拜师、判师和被逐出门的代价') +
       c('#/level', '等级', '经验几档、升级不扣经验、技能点与天赋点') +
@@ -4063,7 +4063,7 @@ function changesPage() {
       section('每个属性管什么（都写进了公式）', '<ul class="plainlist">' +
         '<li><b>臂力</b>：攻击力（<code>skill_power</code> 攻击要 ×臂力÷30）、每一击的伤害加成（分段递增），以及食物与水的容量（<code>臂力×10+100</code>）。</li>' +
         '<li><b>悟性</b>：向人请教时每句涨多少（<code>5 + random((悟性+等级÷4)÷2)</code>）、请教的精神消耗（除以悟性）、读书时的顿悟判定（<code>random(悟性) &gt; 12</code> / <code>&gt; 14</code>）。</li>' +
-        '<li><b>根骨</b>：每秒回复的气血、精神、精力、内力全部以根骨为基数（见「恢复」页）。</li>' +
+        '<li><b>根骨</b>：每轮恢复的气血、精神、精力、内力全部以根骨为基数（见「恢复」页；恢复不是每秒结算，而是按轮安排）。</li>' +
         '<li><b>身法</b>：躲闪与招架的防御值（<code>skill_power</code> 防御要 ×身法÷30），也影响被命中的机率。</li>' +
         '</ul>') +
       section('先天值怎么涨：只有天赋点', '<ul class="plainlist">' +
@@ -4111,23 +4111,24 @@ function changesPage() {
     const H = D.heal;
     if (! H) return notFound();
     const n = (x) => Number(x).toLocaleString('en-US');
-    return '<h2>恢复与吃喝</h2><div class="muted">为什么别人回血快、你回血慢？为什么打坐半天内力不涨？答案在每秒一次的「恢复」里：气血、精神、内力、精力各有各的公式，而<b>水和食物空了会直接把恢复掐掉</b>。</div>' +
-      section('每秒回多少', '<div class="tw"><table class="verify"><thead><tr><th>项目</th><th>每秒回复</th><th>前提</th></tr></thead><tbody>' +
+    return '<h2>恢复与吃喝</h2><div class="muted">为什么别人回血快、你回血慢？为什么打坐半天内力不涨？答案在按轮安排的「恢复」里：气血、精神、内力、精力各有各的公式，而<b>水和食物空了会直接把恢复掐掉</b>。</div>' +
+      section('每轮回多少', '<div class="tw"><table class="verify"><thead><tr><th>项目</th><th>每轮回复</th><th>前提</th></tr></thead><tbody>' +
         '<tr><td>精神（jing）</td><td>根骨 + 精力上限÷' + H.jing + '</td><td>水不在 0</td></tr>' +
         '<tr><td>气血（qi）</td><td>根骨×' + H.qi + ' + 内力上限÷' + H.qiNeili + '</td><td>水不在 0，且不忙乱</td></tr>' +
         '<tr><td>精力（jingli）</td><td>根骨 + 内功等级÷' + H.jingli + '</td><td>食物不在 0</td></tr>' +
         '<tr><td>内力（neili）</td><td>根骨×2 + 内功等级÷' + H.neili + '</td><td>食物不在 0</td></tr>' +
         '</tbody></table></div>' +
+        '<p class="muted">源码不是每秒结算：每次恢复后把下一轮安排在当前时间 + 9～11 秒（<code>9 + random(3)</code>），心跳到期才执行。表里的数值都是「每轮」，不能当成每秒。</p>' +
         '<p>所以<b>根骨</b>是回复的核心属性，其次才是内功等级与内力上限。根骨高的人，同样打坐，涨得更快。</p>') +
-      section('上限也在慢慢补', '<p>受伤之后「气血」会先恢复，但<b>气血上限（eff_qi）</b>每秒只 +1 地往回爬，精神上限同理。所以重伤之后就算血看起来回满了，上限没回来之前还是很虚。</p>') +
-      section('吃喝：每秒 -' + H.decay + '，空了就出事', '<ul class="plainlist">' +
-        '<li>在正常房间里，每秒掉 <b>' + H.decay + ' 点食物</b>和 <b>' + H.decay + ' 点水</b>（在聊天室或正在做别的事时不掉）。</li>' +
+      section('上限也在慢慢补', '<p>受伤之后「气血」会先恢复，但<b>气血上限（eff_qi）</b>每轮只 +1 地往回爬，精神上限同理。所以重伤之后就算血看起来回满了，上限没回来之前还是很虚。</p>') +
+      section('吃喝：每轮 -' + H.decay + '，空了就出事', '<ul class="plainlist">' +
+        '<li>在正常房间里，每轮掉 <b>' + H.decay + ' 点食物</b>和 <b>' + H.decay + ' 点水</b>（在聊天室或正在做别的事时不掉）。</li>' +
         '<li>食物与水的上限都是 <code>臂力×' + H.capStr + ' + ' + H.capBase + '</code>，臂力越高越能装。</li>' +
         '<li><b>水见底</b>：整个恢复流程直接返回，气血精神都不再回（' + (H.waterGate ? '源码里 <code>if (water &lt; 1) return</code>' : '') + '）。</li>' +
         '<li><b>食物见底</b>：内力与精力不再回，并且开始进入「饥饿」状态。</li>' +
-        '<li>饿了 ' + H.hungerWarn[0] + ' 秒开始提示、' + H.hungerWarn[1] + ' 秒提示「快死了」，第 <b>' + H.hungerHurt + ' 秒起每秒扣 ' + H.hurtPer + ' 点气血和 ' + H.hurtPer + ' 点气血上限</b>。</li>' +
-        '<li>没满 ' + H.kidAge + ' 岁的角色饿到第 ' + H.hungerHurt + ' 秒会天降烤鸭和米酒，直接吃饱；充过值的账号（<code>zjvip/times</code>）也会有人送面包和牛奶。</li>' +
-        '<li>饿到第 2 秒起，游戏会自动翻你的背包，找出能吃能喝的东西自己吃（<code>eat</code> / <code>drink</code>），所以身上常备干粮是有用的。</li>' +
+        '<li>饥饿按「条件更新次数」计数，和恢复同一节奏（每轮约 9～11 秒）：第 ' + H.hungerWarn[0] + ' 次开始提示、第 ' + H.hungerWarn[1] + ' 次提示「快死了」；第 ' + H.hungerHurt + ' 次（大约两分钟）会扣 ' + H.hurtPer + ' 点气血和 ' + H.hurtPer + ' 点气血上限，然后把饥饿状态清掉。要是仍然没吃没喝，会从第 1 次重新计数——所以是隔一阵掉一次，不是每秒连续掉血。</li>' +
+        '<li>没满 ' + H.kidAge + ' 岁的角色饿到第 ' + H.hungerHurt + ' 次会天降烤鸭和米酒，直接吃饱；充过值的账号（<code>zjvip/times</code>）也会有人送面包和牛奶。</li>' +
+        '<li>饥饿计数到第 2 次起，游戏会自动翻你的背包，找出能吃能喝的东西自己吃（<code>eat</code> / <code>drink</code>），所以身上常备干粮是有用的。</li>' +
         '</ul>' +
         '<p class="muted">自己动手：<code>eat &lt;食物&gt;</code> 加食物，<code>drink &lt;容器&gt;</code> 每次加 30 点水。</p>') +
       section('实战上的三个结论', '<ol class="plainlist">' +
@@ -4135,7 +4136,7 @@ function changesPage() {
         '<li>出门打大架之前在背包里放几份干粮，饥饿状态是真实的掉血 debuff。</li>' +
         '<li>想回血快，堆根骨比堆内力上限更划算（内力上限只按 ÷' + H.qiNeili + ' 折算）。</li>' +
         '</ol>') +
-      section('出处', '<p class="muted"><code>' + esc(H.files.damage) + '</code>（每秒恢复与食物/水消耗、上限 <code>max_food_capacity</code>）、<code>' + esc(H.files.hunger) + '</code>（饥饿状态、天降烤鸭、扣血）、<code>' + esc(H.files.char) + '</code>（食物或水归零时上饥饿状态）、<code>' + esc(H.files.eat) + '</code> 与 <code>' + esc(H.files.drink) + '</code>（吃喝命令）。</p>') +
+      section('出处', '<p class="muted"><code>' + esc(H.files.damage) + '</code>（每轮恢复与食物/水消耗、上限 <code>max_food_capacity</code>）、<code>' + esc(H.files.hunger) + '</code>（饥饿状态、天降烤鸭、扣血）、<code>' + esc(H.files.char) + '</code>（食物或水归零时上饥饿状态；<code>next_beat</code> 安排下一轮恢复）、<code>' + esc(H.files.eat) + '</code> 与 <code>' + esc(H.files.drink) + '</code>（吃喝命令）。</p>') +
       section('打通任督二脉以后', '<p>如果你已经打通了任督二脉（见 <a href="#/breakup">任督二脉</a>），这一页的几个动作都会变便宜：<code>exert heal</code> 每次回的气 <b>×3</b>，<code>exert recover</code> 和 <code>exert regenerate</code> 所需内力分别只要 <b>80%</b> 和 <b>70%</b>；<code>exert inspire</code>（疗神）更是只有打通之后才能用。</p>');
   }
 
@@ -5887,7 +5888,7 @@ function changesPage() {
     ['all', '全部页面', '全部页面 目录 索引 导航 所有页面 找页面 sitemap', '七十多条路由按用途分组列全，找不到东西时从这里翻'],
     ['fight', '打斗规则', '打斗 命中 躲闪 招架 忙乱 伤害 加力 怒气 死亡 鬼门关 pvp 新手保护', '一招先判躲闪、再判招架，伤害和死亡代价都在这'],
     ['train', '修炼', '修炼 请教 学习 读书 打坐 练习 武功上限 潜能', '请教、读书、打坐三条路，条款和上限逐条写'],
-    ['heal', '恢复与吃喝', '恢复 回血 回气 每秒 喝水 吃饭 饿 断水 断粮', '每秒回多少、断水断粮几秒开始掉血'],
+    ['heal', '恢复与吃喝', '恢复 回血 回气 每轮 喝水 吃饭 饿 断水 断粮', '每轮回多少、断水断粮几次开始掉血'],
     ['attr', '属性与天赋', '属性 臂力 悟性 根骨 身法 天赋 天赋点 容貌', '面板数值怎么被武功垫高、天赋点怎么来'],
     ['school', '师徒', '拜师 师父 收徒 判师 逐出师门 辈分', '拜师门槛、判师代价、被逐出门掉几级'],
     ['level', '等级与经验', '等级 升等级 经验 技能点 天赋点 等级上限', '十三段经验门槛、升级不扣经验、技能点怎么花'],
@@ -6773,7 +6774,7 @@ function changesPage() {
       ['rules', '规则', '游戏里那些不成文的规矩'],
       ['fight', '打斗', '躲闪、招架、忙乱、伤害怎么算'],
       ['train', '修炼', '请教、读书、打坐各花什么、能涨到几级'],
-      ['heal', '恢复', '每秒回多少、断水断粮怎么掉血'],
+      ['heal', '恢复', '每轮回多少、断水断粮怎么掉血'],
       ['attr', '属性', '面板值怎么被武功垫高、天赋点怎么来'],
       ['level', '等级', '十三段经验门槛、升级不扣经验、技能点'],
       ['meridian', '经脉', '八条脉一百七十四穴，每穴加多少'],

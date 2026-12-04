@@ -20,6 +20,7 @@ import { wikiSkillCompareChecks } from './wiki-skill-compare.mjs';
 import { wikiVerificationChecks } from './wiki-verification.mjs';
 import { wikiRankingDataChecks } from './wiki-ranking-data.mjs';
 import { wikiRoleConnectionChecks } from './wiki-role-connection.mjs';
+import { wikiHealTimingChecks } from './wiki-heal-timing.mjs';
 
 const site = path.resolve(process.argv[2] || 'site');
 const only = process.argv.slice(3);
@@ -138,6 +139,7 @@ if (GAMES.includes('zjmud')) {
   await wikiVerificationChecks(browser, BASE, check);
   await wikiRankingDataChecks(browser, BASE, check);
   await wikiRoleConnectionChecks(browser, BASE, check);
+  await wikiHealTimingChecks(browser, BASE, check);
 }
 
 // ---------- zjmud only: wiki overlay, wiki map, routes from the wiki ----------
@@ -1065,8 +1067,8 @@ async function zjmudExtras(page, ctx) {
     const hlOk = await until(pgt, () => /恢复与吃喝/.test(document.querySelector('main')?.innerText || ''), 12000);
     const hlTxt = await pgt.evaluate(() => document.querySelector('main')?.innerText || '');
     const hlRows = await pgt.evaluate(() => document.querySelectorAll('main table tbody tr').length);
-    check('zjmud: wiki 恢复页写清每秒回复与断水断粮',
-      hlOk && hlRows >= 4 && /根骨×2/.test(hlTxt) && /水见底/.test(hlTxt) && /13 秒/.test(hlTxt) && /臂力×10 \+ 100/.test(hlTxt) && !trErr.length, trErr[0] || 'rows=' + hlRows);
+    check('zjmud: wiki 恢复页写清每轮回复与断水断粮',
+      hlOk && hlRows >= 4 && /根骨×2/.test(hlTxt) && /水见底/.test(hlTxt) && /第 13 次/.test(hlTxt) && /9～11 秒/.test(hlTxt) && /臂力×10 \+ 100/.test(hlTxt) && !trErr.length, trErr[0] || 'rows=' + hlRows);
     await ctxTr.close();
   }
 
