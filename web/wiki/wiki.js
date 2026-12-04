@@ -122,7 +122,13 @@
     for (const [k, s] of Object.entries(D.skills)) IDX.push(['skill', k, s.name, k, s.name + ' ' + k]);
     // 首屏只有名字：at/fam/value 这些要等详情包到了才有，取不到就当空
     for (const [k, n] of Object.entries(D.npcs)) IDX.push(['npc', k, n.name, (n.fam ? n.fam.n + ' ' : '') + (n.at && n.at[0] ? roomLabel(n.at[0]) : ''), n.name + ' ' + (n.id || '') + ' ' + (n.nick || '') + ' ' + (n.title || '')]);
-    for (const [k, i] of Object.entries(D.items)) IDX.push(['item', k, i.name, i.value ? money(i.value) : '', i.name + ' ' + k.split('/').pop()]);
+    // 同名物品（藏宝图、卧龙令、cloth…）只写价格分不清是哪一件，重名时补一句原文描述。
+    const itemNames = {};
+    for (const i of Object.values(D.items)) itemNames[i.name] = (itemNames[i.name] || 0) + 1;
+    for (const [k, i] of Object.entries(D.items)) {
+      const hint = itemNames[i.name] > 1 && i.long ? String(i.long).split(/[。\n]/)[0].trim().slice(0, 20) : '';
+      IDX.push(['item', k, i.name, (i.value ? money(i.value) : '') + (hint ? (i.value ? ' · ' : '') + hint : ''), i.name + ' ' + k.split('/').pop()]);
+    }
     for (const [k, r] of Object.entries(D.rooms)) IDX.push(['room', k, r.s, regionName(regionOf(k)), r.s + ' ' + regionName(regionOf(k))]);
     for (const k of Object.keys(D.fams)) IDX.push(['fam', k, k, D.fams[k].length + ' 人', k]);
   }

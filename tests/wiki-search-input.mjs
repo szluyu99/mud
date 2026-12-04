@@ -56,6 +56,17 @@ export async function wikiSearchInputChecks(browser, base, check) {
   for (const width of [390, 1280]) {
     const ctx = await context(width), page = await ctx.newPage();
     try {
+      await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('藏宝图'));
+      await page.waitForFunction(() => document.querySelectorAll('main a.row').length >= 3, null, {timeout: 12000});
+      const subs = (await page.locator('main a.row .s').allInnerTexts()).join(' | ');
+      check('wiki: duplicate item names show the description hint at ' + width,
+        /黑风寨/.test(subs) && /黑风山/.test(subs) && /卧龙堡/.test(subs) &&
+        await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth <= 1), subs);
+    } finally { await ctx.close(); }
+  }
+  for (const width of [390, 1280]) {
+    const ctx = await context(width), page = await ctx.newPage();
+    try {
       await page.goto(base + 'wiki/?g=zjmud#/'); await page.waitForSelector('main .homebar');
       const dimensions = await page.locator('#q').boundingBox();
       await page.click('#theme');
