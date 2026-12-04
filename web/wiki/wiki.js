@@ -4155,7 +4155,7 @@ function changesPage() {
     const giftRows = V.gifts.map((g) => '<tr><td class="n">VIP' + g.level + '</td><td>' + esc(g.reward) +
       '</td><td class="n">' + (g.need ? n(g.need) : '—') + '</td><td>' +
       (g.need ? (g.once ? '一次' : '可重复') : '<span class="muted">未开放</span>') + '</td></tr>').join('');
-    const cardRows = V.cards.map((c) => '<tr><td><a href="#/item/' + encodeURIComponent(c.id) + '">' +
+    const cardRows = V.cards.map((c) => '<tr><td><a href="#/item/' + encodeURIComponent(c.id.replace(/\.c$/, '')) + '">' +
       esc(c.name) + '</a></td><td class="n">' + (c.seconds >= 86400
         ? (c.seconds / 86400) + ' 天'
         : (c.seconds / 3600) + ' 小时') + '</td></tr>').join('');
@@ -4383,7 +4383,7 @@ function changesPage() {
     const overview = S.suits.map((x) => '<tr><td>' + esc(x.name) + '</td><td>' + x.lvl + '</td><td>' + x.count + ' 件</td><td>' + x.parts.length + ' 个部件</td><td>' + effStr(x.effLive) + '</td><td>' + effStr(x.effDead) + '</td></tr>').join('');
     const detail = S.suits.map((x) => section('部件：' + x.name + '（' + x.count + ' 件算一套）',
       '<div class="tw"><table class="verify"><thead><tr><th>部件</th><th>位置</th><th>防御</th></tr></thead><tbody>' +
-      x.parts.map((p) => '<tr><td><a href="#/item/' + encodeURIComponent(p.file) + '">' + esc(p.short || p.file) + '</a></td><td>' + esc(p.slot) + '</td><td>' + (p.arm || '—') + '</td></tr>').join('') +
+      x.parts.map((p) => '<tr><td><a href="#/item/' + encodeURIComponent(p.file.replace(/\.c$/, '')) + '">' + esc(p.short || p.file) + '</a></td><td>' + esc(p.slot) + '</td><td>' + (p.arm || '—') + '</td></tr>').join('') +
       '</tbody></table></div>' +
       '<p class="muted">源码里这一套写的件数是 ' + (x.counts || []).join('／') + '，部件文件 ' + x.parts.length + ' 个。' +
       (x.counts && x.counts.length > 1 ? '<b>件数自相矛盾</b>：不同部件写的件数不一样，穿几件都对不上「一套」。' : (x.parts.length > x.count ? '穿着其中任意 ' + x.count + ' 件就算整套，多出来的那一个部件是备选。' : (x.count > x.parts.length ? '<b>件数比实际部件还多</b>，永远凑不齐。' : ''))) +

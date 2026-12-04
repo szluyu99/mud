@@ -42,6 +42,16 @@ export async function wikiLoadingChecks(browser, base, check) {
     const opened = await ready(page, () => document.querySelector('main h2')?.textContent === '初级宝箱');
     check('wiki: clicking a yuanbao mall item opens its item page',
       opened && !/没有这个条目/.test(await page.locator('main').innerText()));
+    await page.goto(base + 'wiki/?g=zjmud#/vip');
+    await page.waitForFunction(() => /VIP 与会员/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const vipIds = await page.evaluate(() => [...document.querySelectorAll('main a[href^="#/item/"]')].map((a) => decodeURIComponent(a.getAttribute('href').slice('#/item/'.length))));
+    check('wiki: vip card links point at existing items',
+      vipIds.length >= 3 && vipIds.every((h) => items[h]), {ids: vipIds, bad: vipIds.filter((h) => !items[h])});
+    await page.goto(base + 'wiki/?g=zjmud#/suit');
+    await page.waitForFunction(() => /套装/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const suitIds = await page.evaluate(() => [...document.querySelectorAll('main a[href^="#/item/"]')].map((a) => decodeURIComponent(a.getAttribute('href').slice('#/item/'.length))));
+    check('wiki: suit part links point at existing items',
+      suitIds.length >= 20 && suitIds.every((h) => items[h]), {n: suitIds.length, bad: suitIds.filter((h) => !items[h]).slice(0, 3)});
     await ctx.close();
   }
   for (const fixture of ['skills', 'npcs', 'items', 'items-invalid']) {
