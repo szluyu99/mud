@@ -6,7 +6,7 @@
 //   import { genWiki } from './wiki/gen.mjs';
 //   const data = await genWiki({ driverDir, mudlibDir, config: 'config.zj' });
 import fs from 'node:fs';
-import { recruitInfo } from './recruit.mjs';
+import { recruitInfo, apprenticeAccepts } from './recruit.mjs';
 import { refIndex, itemOrigin, literalCreationTargets, npcOrigin, skillStats, pfmStats, skillOrigin, toughTable, helpIndex, itemStems, rankTable, arenaTable, meridianTable, orgTable, tradeTable, gemTable, cmdTable, forgeTable, mountTable, penaltyTable, autoTable, topsTable, saleTable, swearTable, marryTable, titleTable, levelTable, dailyTable, suitTable, fightTable, trainTable, healTable, schoolTable, attrTable, mallTable, fubenTable, pkTable, shimenTable, casinoTable, escortTable, rebornTable, vipTable, inventTable, leagueTable, deepTable, fameTable, newsTable, chatTable, settingsTable, expTable, natureTable, giftTable, stealTable, breakupTable, deriveTable, begTable, poisonTable, combineTable } from './extra.mjs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -631,12 +631,16 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     for (const [k, v] of Object.entries(n.sk || {})) if (typeof v === 'number') sk[k] = v;
     const skRange = {};
     for (const k of Object.keys(sk)) { const r = skillRangeOf(f, k); if (r) skRange[k] = r; }
+    // 有 attempt_apprentice 不等于会收徒：很多人的这个函数只写了一句「我不收弟子」。
+    // teach = 真的会收（源码里有 recruit）；appNo = 有这个函数但只拒绝。
+    const appt = n.teach ? apprenticeAccepts(mudlibDir, f) : 0;
     npcs[f] = {
       name: plain(n.name), id: (n.ids || [])[0] || '', nick: plain(n.nick), title: plain(n.title), rand: randName(f),
       gender: typeof n.gender === 'string' ? n.gender : '', age: num(n.age), ageRange: rangeOf(f, 'age'), exp: num(n.exp), expRange: expRangeOf(f), qi: num(n.qi), qiRange: rangeOf(f, 'max_qi'), jing: num(n.jing), jingRange: rangeOf(f, 'max_jing'), neili: num(n.neili), neiliRange: rangeOf(f, 'max_neili'),
       shen: num(n.shen), long: plain(n.long),
       fam: n.fam && typeof n.fam.n === 'string' ? { n: plain(n.fam.n), g: num(n.fam.g), t: plain(n.fam.t) } : null,
-      sk, skRange, map: n.map && typeof n.map === 'object' ? n.map : {}, teach: n.teach ? 1 : 0,
+      sk, skRange, map: n.map && typeof n.map === 'object' ? n.map : {},
+      teachFn: n.teach ? 1 : 0, teach: n.teach && appt !== 0 ? 1 : 0, appNo: n.teach && appt === 0 ? 1 : 0,
       lt: n.lt ? learnOpen(mudlibDir, f) : 0,
       sell: (n.sell || []).filter((x) => typeof x === 'string').map(norm),
       inv: (n.inv || []).map(norm),
@@ -704,7 +708,7 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   for (const [nf, n] of Object.entries(npcs)) for (const k of Object.keys(n.sk)) {
     if (!skills[k]) continue;
     skills[k].know++;
-    if (n.teach && n.fam) skills[k].teach.push([nf, n.sk[k]]);
+    if (n.teachFn && n.fam) skills[k].teach.push([nf, n.sk[k]]);
   }
   for (const s of Object.values(skills)) s.teach.sort((a, b) => b[1] - a[1]);
   for (const [f, it] of Object.entries(items)) if (it.book && skills[it.book.s]) skills[it.book.s].books.push(f);

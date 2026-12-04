@@ -105,14 +105,53 @@ function split(cond, sep) {
 const IGN = (a) => /^!\s*\(?\s*\w+\s*=\s*\w+->query\("family"\)\s*\)?$/.test(a.trim()) || /family_name"\s*\]?\s*\)?\s*==/.test(a);
 const SKIP = /permit_recruit|detach|betrayer|master_id|is_bad|is_good|query_temp|find_call_out|apprentice_avail|family\/|query\("id"\)|query\("name"\)|query\("couple|query\("marry/;
 
+// 读 NPC 源码，并把 #include "x.h" 一并展开（门派公共的拜师逻辑常放在 .h 里）。
+// 带前导 / 的 include 按 mudlib 根目录解析，同目录的按 NPC 所在目录解析。
+function readSource(mudlibDir, npcFile) {
+  const strip = (src) => Buffer.from(src, 'latin1').toString('utf8');
+  const seen = new Set();
+  const load = (file, depth) => {
+    const abs = path.resolve(file);
+    if (depth > 6 || seen.has(abs)) return '';
+    seen.add(abs);
+    let src;
+    try { src = strip(fs.readFileSync(abs, 'latin1')); } catch { return ''; }
+    return src.replace(/#include\s+"([^"]+)"/g, (m, h) => {
+      const inc = h.startsWith('/') ? path.join(mudlibDir, h) : path.join(path.dirname(abs), h);
+      return load(inc, depth + 1) || m;
+    });
+  };
+  return load(path.join(mudlibDir, npcFile + '.c'), 0) || null;
+}
+
+// attempt_apprentice 里有没有真的收下徒弟（command("recruit ...")）。
+// 1 = 会收徒，0 = 源码里只拒绝，null = 找不到函数、判断不了。
+export function apprenticeAccepts(mudlibDir, npcFile) {
+  const src = readSource(mudlibDir, npcFile);
+  if (!src) return null;
+  const top = funcBody(src, 'attempt_apprentice');
+  if (!top) return null;
+  const fns = [top];
+  // 有的掌门把收徒放在 call_out 或 do_recruit/recruit_apprentice 这类辅助函数里。
+  const seen = new Set(['attempt_apprentice']);
+  for (let i = 0; i < fns.length && i < 4; i++) {
+    for (const m of fns[i].body.matchAll(/(?:call_out\s*\(\s*"(\w+)"|\b(\w+)\s*\(\s*\w+\s*\)\s*[;)])/g)) {
+      const n = m[1] || m[2];
+      if (!n || seen.has(n) || /^(command|query|set|add|tell_object|write|message_vision|return|if|while|permit_recruit|destruct)$/.test(n)) continue;
+      seen.add(n);
+      const f = funcBody(src, n);
+      if (f) fns.push(f);
+    }
+  }
+  const clean = (s) => s.replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  if (fns.some((f) => /\brecruit\b/.test(clean(f.body)))) return 1;
+  // 少数掌门要玩家先拍马（flatter），收徒写在另一个回调里：整份源码里能找到 recruit 就算收。
+  return /\brecruit\b/.test(clean(src)) ? 1 : 0;
+}
+
 export function recruitInfo(mudlibDir, npcFile, skName) {
-  let src;
-  try { src = fs.readFileSync(path.join(mudlibDir, npcFile + '.c'), 'latin1'); } catch { return null; }
-  src = Buffer.from(src, 'latin1').toString('utf8');
-  // 同目录的 #include "x.h" 一并读进来（门派公共的拜师逻辑常放在 .h 里）
-  src = src.replace(/#include\s+"([^"]+)"/g, (m, h) => {
-    try { return fs.readFileSync(path.join(mudlibDir, path.dirname(npcFile), h), 'utf8'); } catch { return m; }
-  });
+  const src = readSource(mudlibDir, npcFile);
+  if (!src) return null;
   const top = funcBody(src, 'attempt_apprentice');
   if (!top) return null;
   const fns = [top];

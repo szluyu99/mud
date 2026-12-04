@@ -1874,7 +1874,7 @@ async function zjmudExtras(page, ctx) {
   const learnTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
   check('zjmud: wiki 收徒 lists who takes disciples', learnOk && /位师父愿意收徒/.test(learnTxt) && /最好进门的/.test(learnTxt), learnTxt.replace(/\s+/g, ' ').slice(0, 120));
   await p2.evaluate(() => { location.hash = '#/learnskill/blade'; });
-  const lsOk = await until(p2, () => /谁能教你/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const lsOk = await until(p2, () => /谁教这门/.test(document.querySelector('main')?.innerText || ''), 8000);
   const lsTxt = await p2.evaluate(() => (document.querySelector('main') || {}).innerText || '');
   check('zjmud: wiki 收徒 answers "who teaches this"', lsOk && /收徒条件/.test(lsTxt) && /教到/.test(lsTxt), lsTxt.replace(/\s+/g, ' ').slice(0, 120));
 

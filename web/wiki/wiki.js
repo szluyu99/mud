@@ -234,7 +234,7 @@
         if (c === 'sell' && !matchList(n.sell, null, v)) return false;
         if (c === 'carry' && !matchList(n.inv, null, v)) return false;
         if (c === 'drop' && !matchList(n.drop, null, v)) return false;
-        if (c === 'teach' && !(n.teach && (matchSkillMap(n.map, v) || matchSkillMap(n.sk, v)))) return false;
+        if (c === 'teach' && !(n.teachFn && (matchSkillMap(n.map, v) || matchSkillMap(n.sk, v)))) return false;
         if ((c === 'learn' || c === 'know' || c === 'master') && !(matchSkillMap(n.sk, v) || matchSkillMap(n.map, v))) return false;
         if (c === 'region' && !((n.at || []).some((r) => hasW(regionName(regionOf(r)), v)) || hasW(n.fam && n.fam.n, v))) return false;
         if (c === 'wt' && !Object.keys(n.map || {}).some((k) => hasW(skName(k), v))) return false;
@@ -285,7 +285,7 @@
     let extra = '';
     if (kind === 'npc') {
       const n = D.npcs[k];
-      extra = [n.fam ? n.fam.n : '', Object.keys(n.map || {}).map(skName).join(' ') + ' ' + (n.teach ? '师父 ' : ''),
+      extra = [n.fam ? n.fam.n : '', Object.keys(n.map || {}).map(skName).join(' ') + ' ' + (n.teachFn ? '师父 ' : ''),
         (n.sell || []).map((it) => D.items[it] ? D.items[it].name : '').join(' '),
         (n.inv || []).map((it) => D.items[it] ? D.items[it].name : '').join(' ')].join(' ');
     } else if (kind === 'skill') {
@@ -575,7 +575,7 @@
       section('学和练', skillGates(s)) +
       section('招式数值（静态 action 表）', skillMoves(s)) +
       section('绝招', s.pfm.length ? pfmTable(s) : '') +
-      section('哪里学（能收徒的师父，按远近和等级）', s.teach.length ? (() => {
+      section('哪里学（会这门功夫的师父，按远近和等级）', s.teach.length ? (() => {
         const rows = s.teach.map(([f, lv]) => ({ f, lv, n: D.npcs[f], e: D.npcs[f] && D.npcs[f].at[0] ? near(D.npcs[f].at[0]) : null }))
           .sort((a, b) => (a.e ? a.e.n : 9999) - (b.e ? b.e.n : 9999) || b.lv - a.lv);
         const best = Math.max(...s.teach.map(([, lv]) => lv));
@@ -587,7 +587,8 @@
           '<table>' + rows.slice(0, 40).map(({ f, lv, n, e }) => {
             const at = n && n.at[0];
             const reqs = ((n && n.rc && n.rc.req) || []).map((r) => r.t).filter(Boolean);
-            const gate = reqs.length ? '<br><span class="muted">门槛：' + esc(reqs.slice(0, 3).join('、')) + (reqs.length > 3 ? ' 等' : '') + '</span>' : '';
+            const gate = reqs.length ? '<br><span class="muted">门槛：' + esc(reqs.slice(0, 3).join('、')) + (reqs.length > 3 ? ' 等' : '') + '</span>'
+              : n && n.appNo ? '<br><span class="muted">不收徒</span>' : '';
             return '<tr><td>' + npcLink(f) + (n && n.fam ? ' <span class="muted">' + esc(n.fam.n) + '</span>' : '') + (at ? '<br><span class="muted">' + roomLink(at) + '</span>' : '') + gate + '</td>' +
               '<td class="n">' + lv + ' 级<br><span class="muted">' + esc(nearText(e)) + '</span></td><td>' + (at ? goBtn(at, '去') : '') + '</td></tr>';
           }).join('') + '</table>' + (rows.length > 40 ? '<p class="muted">另有 ' + (rows.length - 40) + ' 位师父，用搜索找名字。</p>' : '');
@@ -1075,7 +1076,7 @@
       '<div class="muted">' + esc(n.title) + (n.id ? ' · ' + esc(n.id) : '') +
         (n.rand ? ' · 名字每次进游戏随机（这类 NPC 的 name 由 NPC_D->generate_cn_name 生成）' : '') + '</div>' +
       kv([['门派', n.fam ? link('fam', n.fam.n, n.fam.n) + ' 第 ' + n.fam.g + ' 代' + (n.fam.t ? ' ' + esc(n.fam.t) : '') : ''],
-        ['收徒', n.teach && n.fam ? '可以拜师（apprentice ' + esc(n.id) + '）' : ''], ['性别', esc(n.gender)], ['年龄', statNote(n.age, n.ageRange)],
+        ['收徒', n.teach && n.fam ? '可以拜师（apprentice ' + esc(n.id) + '）' : n.appNo ? '不收徒（源码里只写了拒绝）' : ''], ['性别', esc(n.gender)], ['年龄', statNote(n.age, n.ageRange)],
         ['经验', expText(n) + (n.expRange ? ' <span class="muted">（每次生成随机）</span>' : '')], ['气血', statNote(n.qi, n.qiRange)], ['精', statNote(n.jing, n.jingRange)], ['内力', statNote(n.neili, n.neiliRange)], ['立场', stance]]) +
       (n.teach && n.fam ? section('拜师条件', '<div id="rcbox">' + recruitBox(n, STATS, f) + '</div>') : '') +
       (n.long ? '<h3>描述</h3><div class="long">' + esc(n.long) + '</div>' : '') +
@@ -1887,7 +1888,7 @@
     if (sk) {
       const t = (D.skills[sk] && D.skills[sk].teach) || [];
       const list = t.map(([f, lv]) => ({ f, lv, n: D.npcs[f], e: D.npcs[f] && D.npcs[f].at[0] ? near(D.npcs[f].at[0]) : null })).sort(nearSort);
-      return '<h2>' + esc(skName(sk)) + '：谁能教你</h2><div class="muted">' + list.length + ' 位师父，按远近排。条件是「收徒」的门槛，跟这门功夫本身的等级要求是两回事。</div>' +
+      return '<h2>' + esc(skName(sk)) + '：谁教这门</h2><div class="muted">' + list.length + ' 位会这门功夫的师父，按远近排。条件是「收徒」的门槛，跟这门功夫本身的等级要求是两回事；标「不收徒」的人只肯教同门或特定传人，不能拜他为师。</div>' +
         '<p><a class="btn" href="#/school">拜师、判师和被逐出门的规则 →</a> <a class="btn" href="#/shimen">学会之后跟师父做任务拿经验 →</a></p>' +
         (list.length ? '<table><thead><tr><th>师父</th><th>门派</th><th class="n">教到</th><th>在哪</th><th>收徒条件</th><th></th></tr></thead><tbody>' +
           list.map(({ f, lv, n, e }) => {
@@ -1895,14 +1896,14 @@
             const req = ((n && n.rc && n.rc.req) || []).map((r) => r.t).filter(Boolean);
             return '<tr><td>' + npcLink(f) + '</td><td>' + (n && n.fam ? esc(n.fam.n) : '') + '</td><td class="n">' + lv + ' 级</td>' +
               '<td>' + (at ? roomLink(at) : '') + (e ? ' <span class="muted">' + esc(nearText(e)) + '</span>' : '') + '</td>' +
-              '<td>' + (req.length ? esc(req.join('；')) : '<span class="muted">没有额外条件</span>') + '</td>' +
+              '<td>' + (req.length ? esc(req.join('；')) : n && n.appNo ? '<span class="muted">不收徒</span>' : '<span class="muted">资料里没解析到条件</span>') + '</td>' +
               '<td>' + (at ? goBtn(at, '去') : '') + '</td></tr>';
           }).join('') + '</tbody></table>' : '<p class="muted">资料里没有收这门功夫的师父。</p>');
     }
     const fams = {};
     for (const [k, n] of teachNpcs) { const f = n.fam ? n.fam.n : '无门派'; (fams[f] = fams[f] || []).push([k, n]); }
     const keys = Object.keys(fams).sort((a, b) => fams[b].length - fams[a].length);
-    return '<h2>收徒的人</h2><div class="muted">' + teachNpcs.length + ' 位师父愿意收徒（另有 ' + (Object.values(D.npcs).filter((n) => n.teach).length - teachNpcs.length) + ' 位会教功夫但资料里没写收徒条件）。点门派看这一门谁收、差什么。</div>' +
+    return '<h2>收徒的人</h2><div class="muted">' + teachNpcs.length + ' 位师父愿意收徒（另有 ' + (Object.values(D.npcs).filter((n) => n.teach).length - teachNpcs.length) + ' 位也收徒，但源码里没解析到明确门槛）。点门派看这一门谁收、差什么。</div>' +
       '<div class="cards2">' + keys.map((f) => {
         const list = fams[f];
         const low = list.map(([, n]) => n).sort((a, b) => a.exp - b.exp)[0];
@@ -1919,7 +1920,7 @@
         const req = ((n.rc && n.rc.req) || []).map((r) => r.t).filter(Boolean);
         return '<tr><td>' + npcLink(k) + '</td><td>' + esc(n.fam.t || '') + '（第 ' + (n.fam.g || 0) + ' 代）</td><td class="n">' + expText(n) + '</td>' +
           '<td>' + (n.at[0] ? roomLink(n.at[0]) : '') + (e ? ' <span class="muted">' + esc(nearText(e)) + '</span>' : '') + '</td>' +
-          '<td>' + (req.length ? esc(req.join('；')) : '<span class="muted">没有额外条件</span>') + '</td>' +
+          '<td>' + (req.length ? esc(req.join('；')) : '<span class="muted">资料里没解析到条件</span>') + '</td>' +
           '<td>' + (n.at[0] ? goBtn(n.at[0], '去') : '') + '</td></tr>';
       }).join('') + '</tbody></table>';
   }

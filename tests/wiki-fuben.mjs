@@ -206,6 +206,22 @@ export async function wikiFubenChecks(browser, base, check) {
       check('wiki: the npc list intro admits some npcs have no fixed room at ' + width,
         /大多数 NPC 能查到固定位置/.test(evilList) && /「没有固定位置」看这些/.test(evilList) && !/都是站在固定房间里/.test(evilList), evilList.slice(0, 200));
 
+      await page.goto(base + 'wiki/?g=zjmud#/npcs?f=teach');
+      await page.waitForSelector('main a.row');
+      const teachList = await page.locator('main').innerText();
+      check('wiki: the 能拜师 list leaves out npcs whose source only refuses at ' + width,
+        /筛出 162 个/.test(teachList) && /张三丰/.test(teachList) && !/向问天/.test(teachList), teachList.slice(0, 160));
+      await page.goto(base + 'wiki/?g=zjmud#/npc//d/heimuya/npc/xiang');
+      await page.waitForSelector('main h2');
+      const xiangText = await page.locator('main').innerText();
+      check('wiki: a npc who refuses apprentices says so instead of 可以拜师 at ' + width,
+        /不收徒（源码里只写了拒绝）/.test(xiangText) && !/可以拜师/.test(xiangText), xiangText.slice(0, 200));
+      await page.goto(base + 'wiki/?g=zjmud#/npc//kungfu/class/shaolin/cheng-guan');
+      await page.waitForSelector('main h2');
+      const chengText = await page.locator('main').innerText();
+      check('wiki: a shaolin master gets his recruit conditions from the included header at ' + width,
+        /须先拜入少林派/.test(chengText) && /身份必须是和尚/.test(chengText), chengText.slice(0, 300));
+
       await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('邪派'));
       await page.waitForSelector('main a.row');
       const evilSearch = await page.locator('main').innerText();
