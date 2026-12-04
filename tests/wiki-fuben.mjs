@@ -90,6 +90,11 @@ export async function wikiFubenChecks(browser, base, check) {
         /怎么用：开副本/.test(mapText) && /use cangbao tu/.test(mapText) && /地点是随机的/.test(mapText) &&
         /先 look/.test(mapText) && /道具不消耗/.test(mapText) && /只有你能开/.test(mapText) &&
         /副本入口、组队限制和关闭时间/.test(mapText));
+      const dropSection = await page.locator('main h3', {hasText: '谁倒下会掉'}).first()
+        .evaluate((el) => { let n = el.nextElementSibling, t = ''; while (n && n.tagName !== 'H3') { t += n.innerText || ''; n = n.nextElementSibling; } return t; })
+        .catch(() => '');
+      check('wiki: only a real death drop is listed for the map, not the envoy who gives it at ' + width,
+        /飞贼/.test(dropSection) && !/东方使者/.test(dropSection), dropSection);
 
       await page.goto(base + 'wiki/?g=zjmud#/item//clone/vip/ling_wolong');
       await page.waitForSelector('main h2');

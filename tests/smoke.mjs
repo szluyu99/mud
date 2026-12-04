@@ -363,7 +363,7 @@ async function zjmudExtras(page, ctx) {
   await p2.evaluate(() => { location.hash = '#/find/loot'; });
   const lootOk = await until(p2, () => /掉落：打谁能拿到什么/.test(document.querySelector('main')?.innerText || '') && document.querySelectorAll('main table tr').length > 8, 8000);
   check('zjmud: wiki 寻物 lists what drops from whom', lootOk, await p2.evaluate(() => String(document.querySelectorAll('main table tr').length) + ' rows'));
-  await p2.evaluate(() => { location.hash = '#/npc/' + encodeURIComponent('/kungfu/class/hu/hufei'); });
+  await p2.evaluate(() => { location.hash = '#/npc/' + encodeURIComponent('/clone/npc/feizei'); });
   const dropOk = await until(p2, () => /倒下会掉/.test(document.querySelector('main')?.innerText || ''), 8000);
   check('zjmud: wiki 人物 shows what he drops', dropOk);
   // 地图纠错

@@ -92,13 +92,41 @@ function learnOpen(mudlibDir, f) {
   return m && /^\s*return\s+1\s*;\s*$/.test(m[1].replace(/\/\/[^\n]*/g, '')) ? 1 : 2;
 }
 // 谁会掉东西：NPC 源码里 new("/clone/...")（die()、被打、开箱子都会走到这里）
+// die() 的函数体。NPC 在 create()/ask() 里 new 出来的东西不一定死亡掉落，
+// 只把写在 die() 里的 new 当成「倒下会掉」；别的来源仍由「谁身上有」「别处提到」覆盖。
+function dieBodies(src) {
+  const re = /(?:void|int|mixed|object|string)\s+die\s*\([^)]*\)\s*\{/g;
+  let out = '', m;
+  while ((m = re.exec(src))) {
+    const start = src.indexOf('{', m.index);
+    if (start < 0) continue;
+    let depth = 0, quote = null, esc = false, line = false, block = false;
+    for (let j = start; j < src.length; j++) {
+      const c = src[j], n = src[j + 1];
+      if (line) { if (c === '\n') line = false; continue; }
+      if (block) { if (c === '*' && n === '/') { block = false; j++; } continue; }
+      if (quote) {
+        if (esc) esc = false;
+        else if (c === '\\') esc = true;
+        else if (c === quote) quote = null;
+        continue;
+      }
+      if (c === '/' && n === '/') { line = true; j++; continue; }
+      if (c === '/' && n === '*') { block = true; j++; continue; }
+      if (c === '"' || c === "'") { quote = c; continue; }
+      if (c === '{') depth++;
+      else if (c === '}' && --depth === 0) { out += src.slice(start, j + 1); re.lastIndex = j + 1; break; }
+    }
+  }
+  return out;
+}
 function dropItems(mudlibDir, npcFiles, itemSet) {
   const out = {};
   for (const f of npcFiles) {
     let src = '';
     try { src = fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8'); } catch (e) { continue; }
     const got = [];
-    for (const m of src.matchAll(/new\s*\(\s*"([^"]+)"\s*\)/g)) {
+    for (const m of dieBodies(src).matchAll(/new\s*\(\s*"([^"]+)"\s*\)/g)) {
       const it = norm(m[1]);
       if (itemSet.has(it) && !got.includes(it)) got.push(it);
     }
