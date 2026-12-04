@@ -191,6 +191,8 @@ export async function wikiFubenChecks(browser, base, check) {
       const goodOn = await page.locator('main .chips a.on').first().innerText();
       check('wiki: the npc list filters good npcs by stance at ' + width,
         goodOn === '正派' && /云游仙人/.test(goodList) && !/鹤笔翁/.test(goodList), goodList.slice(0, 200));
+      check('wiki: the npc list intro admits some npcs have no fixed room at ' + width,
+        /大多数 NPC 能查到固定位置/.test(evilList) && /「没有固定位置」看这些/.test(evilList) && !/都是站在固定房间里/.test(evilList), evilList.slice(0, 200));
 
       await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('邪派'));
       await page.waitForSelector('main a.row');
