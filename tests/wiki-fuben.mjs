@@ -65,6 +65,8 @@ export async function wikiFubenChecks(browser, base, check) {
       check('wiki: fuben page gives the team rules at ' + width,
         /最多 5 人/.test(text) && /最多 1 人/.test(text) && /队长/.test(text) && /同一 IP/.test(text) &&
         /杀人标记/.test(text) && /最低经验不能低于最高的一半/.test(text) && /2,000,000/.test(text));
+      check('wiki: fuben page shows real boss experience instead of zero at ' + width,
+        /悍匪[\s\S]{0,40}\d{1,3}(,\d{3})+ 经验/.test(text) && /教头[\s\S]{0,40}\d{1,3}(,\d{3})+ 经验/.test(text) && !/\b0 经验/.test(text));
       check('wiki: fuben page no longer claims every entrance is upstairs at ' + width,
         !/入口在各自的上层地图里/.test(text));
       check('wiki: fuben page stays within viewport at ' + width, await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
