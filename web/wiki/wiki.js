@@ -545,7 +545,7 @@
       section('可以激发为', s.enable.length ? '<div class="tags">' + s.enable.map((e) => skLink(e).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
       (cmpCands(s).length > 1 ? section('和同类武功比', '<div class="tags"><a class="tag" href="#/cmp/' + enc(id) + '">同类 ' + cmpCands(s).length + ' 门排一排</a></div>') : '') +
       section('学和练', skillGates(s)) +
-      section('招式数值（随等级解锁）', skillMoves(s)) +
+      section('招式数值（静态 action 表）', skillMoves(s)) +
       section('绝招', s.pfm.length ? pfmTable(s) : '') +
       section('哪里学（能收徒的师父，按远近和等级）', s.teach.length ? (() => {
         const rows = s.teach.map(([f, lv]) => ({ f, lv, n: D.npcs[f], e: D.npcs[f] && D.npcs[f].at[0] ? near(D.npcs[f].at[0]) : null }))
@@ -1483,15 +1483,15 @@
     const a = (s.st && s.st.act) || [];
     if (!a.length) return '';
     const cols = ['damage', 'force', 'attack', 'dodge', 'parry'].filter((k) => a.some((x) => x[k] != null));
-    const H = { damage: '伤害', force: '力道', attack: '命中', dodge: '躲闪', parry: '招架' };
+    const H = { damage: 'damage（%）', force: 'force（%）', attack: '命中（attack）', dodge: '躲闪（dodge）', parry: '招架（parry）' };
     const best = {};
-    for (const k of cols) best[k] = Math.max(...a.map((x) => x[k] || 0));
+    for (const k of cols) best[k] = Math.max(...a.map((x) => x[k]).filter((n) => typeof n === 'number'));
     const hasSay = a.some((x) => x.a);
-    return '<div class="tw"><table class="moves"><thead><tr><th class="n">等级</th><th>招式</th>' + (hasSay ? '<th>出招时打出来的话</th>' : '') + cols.map((k) => '<th class="n">' + H[k] + '</th>').join('') + '<th>伤害类型</th></tr></thead><tbody>' +
-      a.map((x) => '<tr><td class="n">' + (x.lvl || 0) + '</td><td>' + esc(x.n || '—') + '</td>' +
+    return '<div class="tw"><table class="moves"><thead><tr><th class="n">lvl 字段</th><th>招式</th>' + (hasSay ? '<th>出招时打出来的话</th>' : '') + cols.map((k) => '<th class="n">' + H[k] + '</th>').join('') + '<th>伤害类型</th></tr></thead><tbody>' +
+      a.map((x) => '<tr><td class="n">' + (x.lvl == null ? '—' : x.lvl) + '</td><td>' + esc(x.n || '—') + '</td>' +
         (hasSay ? '<td class="mv">' + (x.a ? esc(x.a) : '<span class="muted">没写</span>') + '</td>' : '') +
-        cols.map((k) => '<td class="n' + (x[k] === best[k] && best[k] ? ' hi' : '') + '">' + (x[k] == null ? '' : x[k]) + '</td>').join('') + '<td>' + esc(x.t || '') + '</td></tr>').join('') +
-      '</tbody></table></div><p class="muted">等级到了就会解锁那一招，出招时从已解锁的招里随机挑（越高级的越容易挑中）。数值是加成，不是最终伤害，最终伤害见<a href="#/rules">规则</a>页。' + (hasSay ? '「出招时打出来的话」是游戏里原样的文字，<code>$N</code>/<code>$n</code>/<code>$w</code>/<code>$l</code> 已经换成了「你 / 对手 / 兵器 / 要害」。' : '') + '</p>';
+        cols.map((k) => '<td class="n' + (x[k] === best[k] && best[k] ? ' hi' : '') + '">' + (x[k] == null ? '—' : x[k] + (k === 'damage' || k === 'force' ? '%' : '')) + '</td>').join('') + '<td>' + esc(x.t || '') + '</td></tr>').join('') +
+      '</tbody></table></div><p class="muted">lvl 是静态 action 表里的阈值字段；实际可选条件与择招概率由各自的 query_action() 决定，部分实现需要严格超过该值，不能统一当成实际解锁等级。普通命中中 damage／force 是比例加成，不是最终伤害点数；其他列保留各自的原始动作字段含义。战斗机制见<a href="#/fight">打斗规则</a>。' + (hasSay ? '「出招时打出来的话」是游戏里原样的文字，<code>$N</code>/<code>$n</code>/<code>$w</code>/<code>$l</code> 已经换成了「你 / 对手 / 兵器 / 要害」。' : '') + '</p>';
   }
   function pfmTable(s) {
     return '<table class="pfm">' + s.pfm.filter((p) => p.name).map((p) => {
@@ -1561,9 +1561,8 @@
   // ---------- 武功对比：同一类激发位置（剑法/掌法/内功…）的武功排一排 ----------
   function cmpStat(s) {
     const acts = (s.st && s.st.act) || [];
-    let dmg = 0, force = 0;
-    for (const a of acts) { dmg = Math.max(dmg, a.damage || 0); force = Math.max(force, a.force || 0); }
-    return { dmg, force, acts: acts.length, pfm: (s.pfm || []).length, lv: acts.reduce((m, a) => Math.max(m, a.lvl || 0), 0) };
+    const maxField = (key) => { const values = acts.map((a) => a[key]).filter((n) => typeof n === 'number'); return values.length ? Math.max(...values) : null; };
+    return { dmg: maxField('damage'), force: maxField('force'), acts: acts.length, pfm: (s.pfm || []).length, lv: maxField('lvl') };
   }
   // 几乎每门功夫都能激发成「基本招架」，拿它当同类会把剑法和掌法混在一起，所以只比其它激发位置
   const CMP_SKIP = new Set(['parry']);
@@ -1573,7 +1572,7 @@
     if (!en.size) return [];
     return Object.entries(D.skills).filter(([, x]) => x.type === 'martial' && (x.st && (x.st.act || []).length) && cmpBasis(x).some((e) => en.has(e)));
   }
-  function skillComparePage(id, type = '') {
+  function skillComparePage(id, type = '', filter = '') {
     if (!id) {
       const groups = new Map();
       for (const [k, s] of Object.entries(D.skills)) {
@@ -1593,24 +1592,34 @@
     const s = D.skills[id];
     if (!s) return notFound();
     const selectedType = cmpBasis(s).includes(type) ? type : '';
-    const cands = cmpCands(s).filter(([, x]) => !selectedType || cmpBasis(x).includes(selectedType));
-    if (!cands.length) return '<h2>武功对比</h2><p class="muted">「' + esc(s.name) + '」没有可比的同类（源码里没有同类武功的招式表）。</p>';
-    cands.sort((a, b) => cmpStat(b[1]).dmg - cmpStat(a[1]).dmg || cmpStat(b[1]).force - cmpStat(a[1]).force);
+    const all = cmpCands(s).filter(([, x]) => !selectedType || cmpBasis(x).includes(selectedType));
+    if (!all.length) return '<h2>武功对比</h2><p class="muted">「' + esc(s.name) + '」没有可比的同类（当前未解析到同类招式表）。</p>';
+    const hasTeaching = (x) => !!(x.teach || []).length, hasBooks = (x) => !!(x.books || []).length;
+    const matches = (x, f) => f === 'teach' ? hasTeaching(x) : f === 'books' ? hasBooks(x) : f === 'unrecorded' ? !hasTeaching(x) && !hasBooks(x) : true;
+    const current = ['teach', 'books', 'unrecorded'].includes(filter) ? filter : '';
+    const base = '#/cmp/' + enc(id) + (selectedType ? '?type=' + enc(selectedType) : '');
+    const options = [['', '全部'], ['teach', '教学记录'], ['books', '秘籍记录'], ['unrecorded', '无常规学习记录']];
+    const filters = '<div class="chips">' + options.map(([f, label]) => '<a href="' + base + (f ? (selectedType ? '&' : '?') + 'f=' + f : '') + '" class="' + (current === f ? 'on' : '') + '"' + (current === f ? ' aria-current="true"' : '') + '>' + esc(label) + ' ' + all.filter(([, x]) => matches(x, f)).length + '</a>').join('') + '</div>';
+    const cands = all.filter(([, x]) => matches(x, current));
+    cands.sort((a, b) => compareRecordedNumbers(cmpStat(a[1]).dmg, cmpStat(b[1]).dmg, 'desc') || compareRecordedNumbers(cmpStat(a[1]).force, cmpStat(b[1]).force, 'desc'));
     const rows = cands.map(([k, x]) => {
       const t = cmpStat(x);
       const me = k === id;
-      return '<tr' + (me ? ' class="top"' : '') + '><td>' + (me ? '<b>' + esc(x.name) + '</b> <span class="muted">本门</span>' : skLink(k)) + '</td>' +
-        '<td class="n">' + (t.dmg || '') + '</td><td class="n">' + (t.force || '') + '</td><td class="n">' + t.acts + '</td>' +
-        '<td class="n">' + (t.pfm || '') + '</td><td class="n">' + (t.lv || '') + '</td><td class="n">' + (x.know || '') + '</td></tr>';
+      const source = hasTeaching(x) || hasBooks(x) ? '教学 ' + (x.teach || []).length + '／秘籍 ' + (x.books || []).length : (SK_WHY[x.orig?.why] || ['获取方式待查'])[0];
+      return '<tr data-skill="' + esc(k) + '"' + (me ? ' class="top"' : '') + '><td>' + (me ? '<b>' + esc(x.name) + '</b> <span class="muted">本门</span>' : skLink(k)) + '</td>' +
+        '<td class="n">' + (t.dmg == null ? '—' : t.dmg + '%') + '</td><td class="n">' + (t.force == null ? '—' : t.force + '%') + '</td><td class="n">' + t.acts + '</td>' +
+        '<td class="n">' + t.pfm + '</td><td class="n">' + (t.lv == null ? '—' : t.lv) + '</td><td class="n">' + (x.know || 0) + '</td><td><a href="#/skill/' + enc(k) + '">' + esc(source) + '</a></td></tr>';
     }).join('');
     const en = (selectedType ? [selectedType] : cmpBasis(s)).map((e) => D.skills[e] ? skName(e) : e).join('、');
     return '<h2>武功对比：' + esc(s.name) + '</h2>' +
-      '<div class="muted">同一类（可激发为 <b>' + esc(en || '—') + '</b>）的武功一共 ' + cands.length + ' 门，按招式里的最高伤害排。数值是源码 <code>action</code> 表里写的，不是战斗中实测的伤害。</div>' +
-      '<div class="tw"><table class="slot"><thead><tr><th>武功</th><th class="n">最高伤害</th><th class="n">最高 force</th><th class="n">招式</th><th class="n">绝招</th><th class="n">最晚招式等级</th><th class="n">会的人</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-      '<p class="muted">「会的人」是源码里把这门功夫写进 <code>skills</code> 的 NPC 数量（不含玩家）。要看每招要多少级、多少内力，点进武功页的「招式数值」。<a href="#/skills">全部武功</a> · <a href="#/pfm">绝招</a></p>';
+      '<div class="muted">同类（可激发为 <b>' + esc(en || '—') + '</b>）共 ' + all.length + ' 门，当前筛出 ' + cands.length + ' 门。按静态 damage 字段上限排列，不是实战伤害或最强武功排名。</div>' + filters +
+      '<p class="muted">普通命中路径中，<code>damage += action["damage"] × damage ÷ 100</code>，<code>force</code> 同样按百分比作用于力量附加项；所以表里的 100% 不是固定 100 点伤害。基数、随机值、内功、装备及后续结算都会影响结果，perform 还可能独立计算。</p>' +
+      '<div class="tw" tabindex="0" role="region" aria-labelledby="skill-compare-caption"><table id="skill-compare" class="slot"><caption id="skill-compare-caption" class="visually-hidden">武功对比：' + esc(s.name) + '</caption><thead><tr><th scope="col">武功</th><th scope="col" class="n" data-field="damage">damage 上限</th><th scope="col" class="n" data-field="force">force 上限</th><th scope="col" class="n">静态招式</th><th scope="col" class="n">绝招记录</th><th scope="col" class="n">最高 lvl 字段</th><th scope="col" class="n">NPC 记录</th><th scope="col">学习记录／线索</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      (!cands.length ? '<p class="muted">当前筛选未找到匹配记录，可切回全部继续核对。</p>' : '') +
+      '<p class="muted">「—」表示没有解析到该静态字段，不能当成总伤害为 0；明确的 0% 和负值会保留。教学、秘籍和其他线索都还需核对门槛、对象与入口。比例说明依据 <code>adm/daemons/combatd.c</code> 的普通命中路径；<a href="#/skills">全部武功</a> · <a href="#/pfm">绝招</a>。</p>';
   }
 
-  function compareEquipmentValues(a, b, direction) {
+  function compareRecordedNumbers(a, b, direction) {
     if (a == null) return b == null ? 0 : 1;
     if (b == null) return -1;
     return (direction === 'asc' ? 1 : -1) * (a - b);
@@ -1643,7 +1652,7 @@
       return typeof v === 'number' ? v : null;
     };
     all.sort((a, b) => value(b[1], 'main') - value(a[1], 'main') || (a[1].w || 0) - (b[1].w || 0));
-    all.sort((a, b) => compareEquipmentValues(value(a[1], sort), value(b[1], sort), direction));
+    all.sort((a, b) => compareRecordedNumbers(value(a[1], sort), value(b[1], sort), direction));
     const from = (i) => ((i.sold || []).length ? npcName(i.sold[0]) + ' 卖' : (i.drop || []).length ? npcName(i.drop[0]) + ' 掉' : (i.carried || []).length ? npcName(i.carried[0]) + ' 身上' : (i.found || []).length ? '地上能捡' : i.orig ? origWord(i.orig) : '来源待查');
     const header = (label, field) => '<th scope="col" class="n" data-type="number"' + (sort === field ? ' aria-sort="' + (direction === 'asc' ? 'ascending' : 'descending') + '"' : '') + '><button type="button" class="equipment-sort" data-equipment-sort="' + esc(field) + '" aria-description="可排序" commandfor="equipment-compare" command="--sort">' + esc(label) + '<span class="sort-arrow" aria-hidden="true"></span></button></th>';
     const cell = (v, signed = false) => '<td class="n"' + (v == null ? '' : ' data-value="' + v + '"') + '>' + (v == null ? '—' : (signed && v > 0 ? '+' : '') + v) + '</td>';
@@ -1660,7 +1669,7 @@
       const direction = th.getAttribute('aria-sort') === 'ascending' ? 'desc' : 'asc';
       const index = th.cellIndex, body = table.tBodies[0];
       const rows = [...body.rows].map((row) => ({row, value: row.cells[index].hasAttribute('data-value') ? Number(row.cells[index].dataset.value) : null}));
-      rows.sort((a, b) => compareEquipmentValues(a.value, b.value, direction));
+      rows.sort((a, b) => compareRecordedNumbers(a.value, b.value, direction));
       for (const h of table.tHead.rows[0].cells) h.removeAttribute('aria-sort');
       th.setAttribute('aria-sort', direction === 'asc' ? 'ascending' : 'descending');
       for (const {row} of rows) { row.classList.remove('top'); if (typeof body.moveBefore === 'function') body.moveBefore(row, null); else body.appendChild(row); }
@@ -7150,7 +7159,7 @@ function changesPage() {
       case 'roadmap': html = roadmapPage(); break;
       case 'dead': html = deadPage(); break;
       case 'today': html = todayPage(); break;
-      case 'cmp': html = skillComparePage(key, prm.get('type') || ''); break;
+      case 'cmp': html = skillComparePage(key, prm.get('type') || '', f); break;
       case 'changes': html = changesPage(); break;
       case 'jj': html = jjPage(); break;
       case 'tree': html = key ? treePage(key) : treeIndex(); break;

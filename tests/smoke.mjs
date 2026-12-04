@@ -16,6 +16,7 @@ import { wikiSearchInputChecks } from './wiki-search-input.mjs';
 import { wikiBaseOriginsChecks } from './wiki-base-origins.mjs';
 import { wikiItemOutputsChecks } from './wiki-item-outputs.mjs';
 import { wikiEquipmentSortChecks } from './wiki-equipment-sort.mjs';
+import { wikiSkillCompareChecks } from './wiki-skill-compare.mjs';
 
 const site = path.resolve(process.argv[2] || 'site');
 const only = process.argv.slice(3);
@@ -130,6 +131,7 @@ if (GAMES.includes('zjmud')) {
   await wikiBaseOriginsChecks(browser, BASE, check);
   await wikiItemOutputsChecks(browser, BASE, check);
   await wikiEquipmentSortChecks(browser, BASE, check);
+  await wikiSkillCompareChecks(browser, BASE, check);
 }
 
 // ---------- zjmud only: wiki overlay, wiki map, routes from the wiki ----------
@@ -888,7 +890,7 @@ async function zjmudExtras(page, ctx) {
     const cpTxt = await pgc.evaluate(() => document.querySelector('main')?.innerText || '');
     const cpRows = await pgc.evaluate(() => document.querySelectorAll('main table tbody tr').length);
     check('zjmud: wiki 武功对比页只排同类、写清数值出处',
-      cpOk && cpRows >= 20 && /基本剑法/.test(cpTxt) && /最高伤害/.test(cpTxt) && /不是战斗中实测/.test(cpTxt) && !cpErr.length, cpErr[0] || 'rows=' + cpRows);
+      cpOk && cpRows >= 20 && /基本剑法/.test(cpTxt) && /damage 上限/.test(cpTxt) && /不是实战伤害或最强武功排名/.test(cpTxt) && !cpErr.length, cpErr[0] || 'rows=' + cpRows);
     await pgc.goto(BASE + 'wiki/?g=zjmud#/skill/huashan-sword', { waitUntil: 'domcontentloaded' });
     const skOk = await until(pgc, () => /同类 40 门排一排/.test(document.querySelector('main')?.innerText || ''), 12000);
     check('zjmud: wiki 武功页能跳到同类对比', skOk, '');
