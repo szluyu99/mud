@@ -66,6 +66,9 @@ export async function wikiFubenChecks(browser, base, check) {
   check('wiki: random age appears both before and after the base number',
     /set\("age", random\(10\) \+ 30\)/.test(read('d/city/npc/wujiang.c')) &&
     /set\("age", 20 \+ random\(20\)\)/.test(read('d/beijing/npc/lama.c')));
+  check('wiki: some npcs roll their skill levels in source',
+    /set_skill\("unarmed",\s*100\+random\(50\)\)/.test(read('d/tulong/tulong/npc/yuan.c')) &&
+    /set_skill\("unarmed",\s*15\+random\(10\)\)/.test(read('d/wudang/npc/xiaocui.c')));
   check('wiki: the senior map points at a fuben type the server never registers',
     /set\("fuben_type",\s*"canglong"\)/.test(canglong1) && /void init\(\)[\s\S]{0,80}do_copy\(\)/.test(canglong1) &&
     !/"canglong"\s*:\s*\(\s*\[/.test(fdb) && /创建失败，无此副本/.test(fdb));
@@ -159,6 +162,9 @@ export async function wikiFubenChecks(browser, base, check) {
       check('wiki: an npc with random qi and neili shows both ranges at ' + width,
         /2,500–3,499/.test(yuanText) && /1,000–1,499/.test(yuanText) &&
         (yuanText.match(/每次生成随机/g) || []).length >= 2, yuanText);
+      check('wiki: an npc with random skill levels shows their ranges at ' + width,
+        /100–149 级/.test(yuanText) && /带区间的武功等级/.test(yuanText) &&
+        /按本次抓到的等级排/.test(yuanText), yuanText);
 
       await page.goto(base + 'wiki/?g=zjmud#/npc//d/city/npc/wujiang');
       await page.waitForSelector('main h2');
@@ -171,7 +177,7 @@ export async function wikiFubenChecks(browser, base, check) {
       const xiaoyaoText = await page.locator('main').innerText();
       check('wiki: a fixed-stat npc is not marked random by another object\'s set at ' + width,
         /75/.test(xiaoyaoText) && /6,200/.test(xiaoyaoText) && /7,700/.test(xiaoyaoText) &&
-        !/500–599/.test(xiaoyaoText) && !/每次生成随机/.test(xiaoyaoText), xiaoyaoText);
+        !/500–599/.test(xiaoyaoText) && !/每次生成随机/.test(xiaoyaoText) && !/按本次抓到的等级排/.test(xiaoyaoText), xiaoyaoText);
 
       await page.goto(base + 'wiki/?g=zjmud#/item//clone/vip/ling_wolong');
       await page.waitForSelector('main h2');

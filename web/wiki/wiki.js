@@ -442,10 +442,12 @@
     return section(title || '在哪', fs.slice(0, 6).map((f) => '<div class="wherebox">' + roomLink(f) + goBox(f) + '</div>').join('') +
       (fs.length > 6 ? '<div class="muted">另有 ' + (fs.length - 6) + ' 处</div>' : ''));
   }
-  const skillTable = (sk, map) => {
+  const skillTable = (sk, ranges) => {
     const ks = Object.keys(sk).sort((a, b) => sk[b] - sk[a]);
     if (!ks.length) return '';
-    return '<table>' + ks.map((k) => '<tr><td>' + skLink(k) + (map && Object.values(map).includes(k) ? '' : '') + '</td><td class="n">' + sk[k] + ' 级</td></tr>').join('') + '</table>';
+    const any = ks.some((k) => ranges && ranges[k]);
+    return '<table>' + ks.map((k) => '<tr><td>' + skLink(k) + '</td><td class="n">' + (ranges && ranges[k] ? rangeText(ranges[k]) : sk[k]) + ' 级</td></tr>').join('') + '</table>' +
+      (any ? '<p class="muted">带区间的武功等级是每次生成时 random() 出来的。</p>' : '');
   };
   // ---------- pages ----------
   const PAGE = 60;
@@ -1078,7 +1080,7 @@
       section('他常待的地方', (n.at.length ? '' : n.orig && n.orig.length ? '<div class="note">未解析到固定位置，以下文件里有相关引用；生成方式和触发入口还需核对：</div>' + origHtml(n.orig, '个人')
         : '<div class="note">当前位置和生成线索尚未解析到，不能据此断定人物不会出现。还需核对动态创建、继承或其他入口。</div>') + showWhere(n.at) + atlasHint(n.at[0])) +
       section('强弱', npcPower(n)) +
-      section('武功', skillTable(n.sk, n.map)) +
+      section('武功', skillTable(n.sk, n.skRange)) +
       section('出售', n.sell.length ? '<table>' + n.sell.map((i) => '<tr><td>' + itemLink(i) + '</td><td class="n">' + money(D.items[i] ? D.items[i].value : 0) + '</td></tr>').join('') + '</table>' : '') +
       section('身上带着', n.inv.length ? '<div class="tags">' + [...new Set(n.inv)].map((i) => itemLink(i).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
       section('倒下会掉', n.drop.length ? '<div class="tags">' + n.drop.map((i) => itemLink(i).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
@@ -1581,7 +1583,7 @@
     const rank = Object.values(D.npcs).filter((x) => x.exp > n.exp).length + 1;
     return kv([['游戏里看他', '<b>' + esc(toughOf(n.exp)) + '</b>（look 他时显示的评价，第 ' + (toughIdx(n.exp) + 1) + ' / ' + D.tough.desc.length + ' 档' + (n.expRange ? '，按本次抓到的那次数值' : '') + '）'],
       ['经验排名', '全部 ' + Object.keys(D.npcs).length + ' 个 NPC 里第 ' + rank + ' · <a href="#/power?b=' + toughIdx(n.exp) + '">同档的人</a>' + (n.expRange ? '（按本次抓到的经验排）' : '')],
-      ['最拿手', top.map(([k, v]) => skLink(k) + ' ' + v).join('、')]]);
+      ['最拿手', top.map(([k, v]) => skLink(k) + ' ' + v).join('、') + (top.some(([k]) => n.skRange && n.skRange[k]) ? '（按本次抓到的等级排，实际等级见下面的区间）' : '')]]);
   }
   function powerPage(b) {
     const T = D.tough;
