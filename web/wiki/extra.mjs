@@ -1712,6 +1712,7 @@ export function trainTable(mudlibDir) {
   const exer = rd(path.join(mudlibDir, 'cmds/skill/exercise.c'));
   const skill = rd(path.join(mudlibDir, 'feature/skill.c'));
   const user = rd(path.join(mudlibDir, 'clone/user/user.c'));
+  const cfg = rd(path.join(mudlibDir, 'config.zj'));
   const n = (src, re, dft) => { const m = re.exec(src); return m ? Number(m[1]) : dft; };
   return {
     learn: {
@@ -1732,6 +1733,11 @@ export function trainTable(mudlibDir) {
     },
     neili: {
       costDiv: n(exer, /exercise_cost = me->query\("max_neili"\)\/(\d+)/, 3),
+      forceMin: n(exer, /query_skill\("force",1\)<(\d+)\)/, 10),
+      enableMin: n(exer, /query_skill\(map_temp\["force"\]\)<(\d+)\)/, 10),
+      jingPct: n(exer, /query\("jing"\) \* 100 \/ \(int\)me->query\("max_jing"\) < (\d+)/, 60),
+      steps: (exer.match(/case \d+:/g) || []).length || 4,
+      beatMs: n(cfg, /heartbeat interval msec : (\d+)/, 2000),
       levelDiv: n(exer, /query_skill\(map_temp\["force"\]\)\)\/(\d+)\+random\((\d+)\)/, 5),
       randSpan: n(exer, /random\((\d+)\)\+exercise_cost/, 9),
       autoMin: n(exer, /if \(exercise_cost < (\d+) \)\s*\n\s*exercise_cost = \d+/, 10),

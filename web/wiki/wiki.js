@@ -4148,11 +4148,11 @@ function changesPage() {
     const expNote = '<div class="combo"><b>想弄清「为什么练了不涨」</b>：看 <a class="tag" href="#/exp">武功升级</a> <span class="muted">（每级要多少熟练度、等级³÷10 的经验门槛、死一次掉几级）</span></div>';
     const lvOf = (exp) => Math.floor(Math.pow(exp * T.limit.cubeDiv, 1 / 3));
     const limitRows = expList.map((e) => '<tr><td>' + n(e) + '</td><td>' + lvOf(e) + ' 级</td></tr>').join('');
-    return '<h2>修炼</h2><div class="muted">武功不是打出来的，是练出来的。游戏里有三条涨功的路，各自花的东西不一样：<b>请教</b>花潜能、<b>读书</b>花精神、<b>打坐练气</b>花气血。三条路都受同一个上限管着。</div>' +
+    return '<h2>修炼</h2><div class="muted">武功不是打出来的，是练出来的。游戏里有三条涨功的路，各自花的东西不一样：<b>请教</b>花潜能、<b>读书</b>花精神、<b>打坐练气</b>花气血。三条路都受同一条技能等级上限管着（见文末）。</div>' +
       section('三条路各花什么', '<div class="tw"><table class="verify"><thead><tr><th>路子</th><th>命令</th><th>花什么</th><th>每下涨多少</th></tr></thead><tbody>' +
         '<tr><td>向人请教</td><td><code>learn|xue &lt;某人&gt; [about] &lt;技能&gt; &lt;次数&gt;</code></td><td>1 点潜能 + 精神</td><td>' + T.learn.upBase + ' + random(⌊(悟性 + 等级÷' + T.learn.intQuarter + ')÷2⌋)</td></tr>' +
         '<tr><td>读书自学</td><td><code>study|du &lt;书&gt; [次数]</code></td><td>精神（还要识字）</td><td>识字等级÷' + T.study.perLiterate + ' + 1</td></tr>' +
-        '<tr><td>打坐练气</td><td><code>exercise|dazuo</code></td><td>气血</td><td>内功等级÷' + T.neili.levelDiv + ' + random(' + T.neili.randSpan + ') + 消耗的气血</td></tr>' +
+        '<tr><td>打坐练气</td><td><code>exercise|dazuo</code></td><td>气血</td><td>激发内功等级÷' + T.neili.levelDiv + ' + random(' + T.neili.randSpan + ') + 消耗的气血</td></tr>' +
         '</tbody></table></div>') +
       section('请教：潜能换等级', '<ul class="plainlist">' +
         '<li>每请教一次扣 <b>1 点潜能</b>（准确说是「潜能 − 已学点数」，见 <code>learned_points</code>），所以潜能没攒下来之前学不动。</li>' +
@@ -4169,11 +4169,13 @@ function changesPage() {
         '<li>一次最多读 ' + T.study.maxRounds + ' 行，命令里的次数最多 ' + n(T.study.argMax) + '。</li>' +
         '</ul>') +
       section('打坐练气：气血换内力', '<ul class="plainlist">' +
-        '<li><code>exercise</code> 一次消耗 <code>当前内力上限÷' + T.neili.costDiv + '</code> 的气血，换来 <code>内功等级÷' + T.neili.levelDiv + ' + random(' + T.neili.randSpan + ') + 消耗掉的气血</code> 的内力。</li>' +
+        '<li>坐下之前先看三件事：基本内功（<code>force</code>）至少 ' + T.neili.forceMin + ' 级；已经 <code>enable force &lt;内功&gt;</code>，而且这门内功也至少 ' + T.neili.enableMin + ' 级；当前精不低于上限的 ' + T.neili.jingPct + '%（不够会提示「精不够，无法控制内息的流动」）。</li>' +
+        '<li>坐下不是立刻结算：每次心跳报一处穴道（百会 → 印堂 → 檀中 → 百会），第 ' + (T.neili.steps + 1) + ' 次心跳才收功。按 ' + (T.neili.beatMs / 1000) + ' 秒心跳算，一轮大约 ' + Math.round((T.neili.steps + 1) * T.neili.beatMs / 1000) + ' 秒，气血也在这时才扣。</li>' +
+        '<li><code>exercise</code> 一次消耗 <code>当前内力上限÷' + T.neili.costDiv + '</code> 的气血，换来 <code>激发的那门内功等级÷' + T.neili.levelDiv + ' + random(' + T.neili.randSpan + ') + 消耗掉的气血</code> 的内力（这里的等级是激发出来的内功，不是基本内功）。</li>' +
         '<li>不带参数时按「内力上限÷' + T.neili.costDiv + '」定消耗，先压到不超过当前气血的一半，再保证不少于 ' + T.neili.autoMin + ' 点。</li>' +
         '<li>想涨<b>内力上限</b>，一轮练完时当前内力必须达到上限的 <b>' + T.neili.gateMul + ' 倍</b>；没到就只涨当前内力，不会加上限——这是「打坐半天上限不涨」最常见的原因。</li>' +
         '<li>到了 ' + T.neili.gateMul + ' 倍才开始判断：上限已到 <code>query_neili_limit()</code> 就提示瓶颈、当前内力压回上限；否则上限 <b>+1</b>，当前内力也清零回上限，攒不下来，得重新练。</li>' +
-        '<li>中途 <code>halt</code> 停手会把当前内力压到最多 ' + T.neili.gateMul + '×上限（多出来的丢掉），也不会触发上限 +1，得把最后一轮练完。</li>' +
+        '<li>中途 <code>halt</code> 停手会把当前内力压到最多 ' + T.neili.gateMul + '×上限（多出来的丢掉），也不会触发上限 +1，得把最后一轮练完；而且这一轮的气血还没扣，等于白坐一轮。</li>' +
         '<li>上限本身由内功决定：取你学过的内功类武功里最高的 <code>(force 等级÷' + T.neili.limitBaseDiv + ' + 这门内功等级) × ' + T.neili.limitUnit + ' + 这门的内力加成</code>' +
           (T.neili.breakup ? '；打通任督二脉再 +30%' : '') +
           (T.neili.mysteryMul ? '；<code>special_skill/mystery</code> 再 +根骨×' + T.neili.mysteryMul : '') +
@@ -5896,7 +5898,7 @@ function changesPage() {
   const PAGE_INDEX = [
     ['all', '全部页面', '全部页面 目录 索引 导航 所有页面 找页面 sitemap', '七十多条路由按用途分组列全，找不到东西时从这里翻'],
     ['fight', '打斗规则', '打斗 命中 躲闪 招架 忙乱 伤害 加力 怒气 死亡 鬼门关 pvp 新手保护', '一招先判躲闪、再判招架，伤害和死亡代价都在这'],
-    ['train', '修炼', '修炼 请教 学习 读书 打坐 练习 武功上限 潜能 内力上限 瓶颈 内力不涨', '请教、读书、打坐三条路，条款和内力上限逐条写'],
+    ['train', '修炼', '修炼 请教 学习 读书 打坐 练习 武功上限 潜能 内力上限 瓶颈 内力不涨 打坐不动 精不够', '请教、读书、打坐三条路，条款、前提与内力上限逐条写'],
     ['heal', '恢复与吃喝', '恢复 回血 回气 每轮 喝水 吃饭 饿 断水 断粮', '每轮回多少、断水断粮几次开始掉血'],
     ['attr', '属性与天赋', '属性 臂力 悟性 根骨 身法 天赋 天赋点 容貌', '面板数值怎么被武功垫高、天赋点怎么来'],
     ['school', '师徒', '拜师 师父 收徒 判师 逐出师门 辈分', '拜师门槛、判师代价、被逐出门掉几级'],
