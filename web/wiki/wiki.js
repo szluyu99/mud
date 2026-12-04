@@ -1162,7 +1162,7 @@
         const cmd = '<code>use ' + esc(fm.id) + '</code>';
         const place = fm.randomRegion
           ? '地点是随机的：先 <code>look</code> 看图上写的「就在某处某间附近」，再到那间房 ' + cmd + '。'
-          : '到 <a href="#/room/' + enc(fm.where) + '"><code>' + esc(fm.where) + '</code></a> ' + cmd + '。';
+          : '到 ' + roomLink(fm.where) + ' ' + cmd + '。';
         const F = D.fuben || {};
         const howGet = fm.key === 'heifeng'
           ? '<p>拿法：东方使者 <code>ask shizhe about 藏宝图</code>（每周一次，会员、生日、负重都要达标），或者抓飞贼——他倒下时 ' + (F.feizeiDrop || 95) + '% 掉一张。</p>'
@@ -7229,6 +7229,10 @@ function changesPage() {
     const kind = slash < 0 ? p : p.slice(0, slash), key = slash < 0 ? '' : decodeURIComponent(p.slice(slash + 1));
     if (DETAIL_KINDS.includes(kind)) {
       try { await ensureDetails(); } catch (e) { loadFailed('详情数据', e); return; }
+      if (revision !== routeRevision) return;
+      // 人物、物品、武功、门派等详情页都会写「在哪儿」并给带路按钮；
+      // 不先载入房间表，地点只能退回 /d/city/kedian 这种源码路径。
+      try { await ensureRooms(); } catch (e) { loadFailed('地点数据', e); return; }
       if (revision !== routeRevision) return;
     }
     if (['rooms', 'room', 'region', 'atlas', 'place', 'check', 'gates', 'stats', 'find', 'walk', 'net', 'search', 'route', 'combo', 'labels', 'power', 'stats', 'jj', 'marry', 'level', 'daily', 'fuben'].includes(kind)) {

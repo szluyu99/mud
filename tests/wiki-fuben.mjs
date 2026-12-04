@@ -106,13 +106,21 @@ export async function wikiFubenChecks(browser, base, check) {
         .catch(() => '');
       check('wiki: only a real death drop is listed for the map, not the envoy who gives it at ' + width,
         /飞贼/.test(dropSection) && !/东方使者/.test(dropSection), dropSection);
+      check('wiki: the treasure map page resolves the envoy\'s room name at ' + width,
+        /宝昌客栈/.test(mapText) && !/\/d\/city\/kedian/.test(mapText));
+
+      await page.goto(base + 'wiki/?g=zjmud#/npc//adm/npc/shizhe');
+      await page.waitForSelector('main h2');
+      const shizheText = await page.locator('main').innerText();
+      check('wiki: a npc detail page shows the room name for where he stays at ' + width,
+        /宝昌客栈/.test(shizheText) && !/\/d\/city\/kedian/.test(shizheText));
 
       await page.goto(base + 'wiki/?g=zjmud#/item//clone/vip/ling_wolong');
       await page.waitForSelector('main h2');
       const lingText = await page.locator('main').innerText();
       check('wiki: the wolong token item says where and how to use it at ' + width,
         /怎么用：开副本/.test(lingText) && /use wolong ling/.test(lingText) &&
-        /\/d\/beijing\/road1/.test(lingText) && !errors.length, errors);
+        /北京·大驿道/.test(lingText) && !/\/d\/beijing\/road1/.test(lingText) && !errors.length, errors);
     } finally { await ctx.close(); }
   }
 }
