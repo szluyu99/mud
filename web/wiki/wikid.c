@@ -135,6 +135,7 @@ void do_npc(string f)
 	m["age"] = ob->query("age");
 	m["exp"] = ob->query("combat_exp");
 	m["qi"] = ob->query("max_qi");
+	m["jing"] = ob->query("max_jing");
 	m["neili"] = ob->query("max_neili");
 	m["shen"] = ob->query("shen_type");
 	m["long"] = ob->query("long");

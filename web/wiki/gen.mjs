@@ -633,7 +633,7 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     for (const k of Object.keys(sk)) { const r = skillRangeOf(f, k); if (r) skRange[k] = r; }
     npcs[f] = {
       name: plain(n.name), id: (n.ids || [])[0] || '', nick: plain(n.nick), title: plain(n.title), rand: randName(f),
-      gender: typeof n.gender === 'string' ? n.gender : '', age: num(n.age), ageRange: rangeOf(f, 'age'), exp: num(n.exp), expRange: expRangeOf(f), qi: num(n.qi), qiRange: rangeOf(f, 'max_qi'), neili: num(n.neili), neiliRange: rangeOf(f, 'max_neili'),
+      gender: typeof n.gender === 'string' ? n.gender : '', age: num(n.age), ageRange: rangeOf(f, 'age'), exp: num(n.exp), expRange: expRangeOf(f), qi: num(n.qi), qiRange: rangeOf(f, 'max_qi'), jing: num(n.jing), jingRange: rangeOf(f, 'max_jing'), neili: num(n.neili), neiliRange: rangeOf(f, 'max_neili'),
       shen: num(n.shen), long: plain(n.long),
       fam: n.fam && typeof n.fam.n === 'string' ? { n: plain(n.fam.n), g: num(n.fam.g), t: plain(n.fam.t) } : null,
       sk, skRange, map: n.map && typeof n.map === 'object' ? n.map : {}, teach: n.teach ? 1 : 0,

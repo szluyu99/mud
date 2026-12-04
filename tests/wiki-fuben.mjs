@@ -63,6 +63,10 @@ export async function wikiFubenChecks(browser, base, check) {
     /set\("max_qi",\s*800\s*\+\s*random\(800\)\)/.test(read('d/shenlong/npc/old.c')) &&
     /set\("max_qi",\s*2500\s*\+\s*random\(1000\)\)/.test(read('d/tulong/tulong/npc/yuan.c')) &&
     /set\("max_neili",\s*1000\s*\+\s*random\(500\)\)/.test(read('d/tulong/tulong/npc/yuan.c')));
+  check('wiki: npc jing comes from the game object and is sometimes rolled too',
+    /set\("max_jing",\s*400\s*\+\s*random\(400\)\)/.test(read('d/shenlong/npc/old.c')) &&
+    /set\("max_jing",\s*2500\+random\(1000\)\)/.test(read('d/tulong/tulong/npc/yuan.c')) &&
+    /m\["jing"\] = ob->query\("max_jing"\)/.test(fs.readFileSync(new URL('../web/wiki/wikid.c', import.meta.url), 'utf8')));
   check('wiki: random age appears both before and after the base number',
     /set\("age", random\(10\) \+ 30\)/.test(read('d/city/npc/wujiang.c')) &&
     /set\("age", 20 \+ random\(20\)\)/.test(read('d/beijing/npc/lama.c')));
@@ -165,6 +169,12 @@ export async function wikiFubenChecks(browser, base, check) {
       check('wiki: an npc with random skill levels shows their ranges at ' + width,
         /100–149 级/.test(yuanText) && /带区间的武功等级/.test(yuanText) &&
         /按本次抓到的等级排/.test(yuanText), yuanText);
+
+      await page.goto(base + 'wiki/?g=zjmud#/npc//d/shenlong/npc/old');
+      await page.waitForSelector('main h2');
+      const oldText = await page.locator('main').innerText();
+      check('wiki: an npc detail page shows jing, with a range when it is rolled at ' + width,
+        /400–799/.test(oldText) && /气血[\s\S]{0,30}800–1,599/.test(oldText), oldText);
 
       await page.goto(base + 'wiki/?g=zjmud#/npc//d/city/npc/wujiang');
       await page.waitForSelector('main h2');
