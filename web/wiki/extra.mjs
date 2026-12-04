@@ -1910,7 +1910,7 @@ export function mallTable(mudlibDir) {
     const src = rd(f);
     const yb = Number((src.match(/set\("yuanbao"\s*,\s*(\d+)/) || [])[1] || 0);
     if (!yb) continue;
-    const nm = /set_name\(\s*(?:"([^"]*)"|([A-Z]+)\s*"([^"]*)"\s*[A-Z]*)\s*,\s*\(\{([^}]*)\}/.exec(src);
+    const nm = /set_name\(\s*(?:"([^"]*)"|([A-Z]+)\s*"([^"]*)"\s*[A-Z]*)\s*,\s*\(\s*\{([^}]*)\}/.exec(src);
     const rel = '/' + path.relative(mudlibDir, f).split(path.sep).join('/');
     items.push({
       id: rel,

@@ -47,6 +47,11 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '没人教没秘籍', null, {timeout: 12000});
     const noteachShown = Number((await page.locator('main').innerText()).match(/筛出 (\d+) 门/)?.[1]);
     check('wiki: the no-teaching filter lists every skill without teaching, learn or books records', noteachShown === noTeaching, {shown: noteachShown, expected: noTeaching});
+    await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('通行令牌'));
+    await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /通行令牌/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+    const planText = await page.locator('main').innerText();
+    check('wiki: the item plan includes the yuanbao shop as a way to get a mall item',
+      /元宝商城/.test(planText) && /myshop/.test(planText) && /1 元宝/.test(planText), planText.slice(0, 260));
     await page.goto(base + 'wiki/?g=zjmud#/skill/beiming-shengong');
     await page.waitForFunction(() => document.querySelector('main h2')?.textContent === '北冥神功', null, {timeout: 12000});
     const beiText = await page.locator('main').innerText();

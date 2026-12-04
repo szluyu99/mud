@@ -33,6 +33,10 @@ export async function wikiLoadingChecks(browser, base, check) {
   {
     const ctx = await context(), page = await ctx.newPage();
     const {items} = await (await fetch(base + 'wiki/zjmud.items.json')).json();
+    const {mall} = await (await fetch(base + 'wiki/zjmud.meta.json')).json();
+    check('wiki: every yuanbao mall entry has a real item name',
+      mall.items.every((x) => !/\.c$/.test(x.name) && items[x.id.replace(/\.c$/, '')] && items[x.id.replace(/\.c$/, '')].name === x.name),
+      {bad: mall.items.filter((x) => /\.c$/.test(x.name)).slice(0, 3)});
     await page.goto(base + 'wiki/?g=zjmud#/mall');
     await page.waitForFunction(() => /元宝商城/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
     const hrefs = await page.evaluate(() => [...document.querySelectorAll('main a[href^="#/item/"]')].map((a) => decodeURIComponent(a.getAttribute('href').slice('#/item/'.length))));

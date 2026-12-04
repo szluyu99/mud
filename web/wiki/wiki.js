@@ -1056,10 +1056,15 @@
           cmd: at ? 'goto ' + at + '\nask ' + (a2.n.id || '') + ' about ' + a2.e.k : '', cmdBtn: at ? goBtn(at, '去') : '',
           need: (a2.e.cond || []).slice(0, 4), note: (a2.e.a || (a2.e.ans || [])[0] || '').replace(/\$[Nn]/g, '你').slice(0, 60), hard: 1 });
       }
+      const mall = mallOf(f);
+      if (mall && !mall.noShop) steps.push({ title: '元宝商城买「' + i.name + '」', kindLabel: '商城', where: '随时输入 myshop 就能打开，不用走到店铺',
+        cmd: 'myshop', note: mall.yuanbao + ' 元宝' + (D.mall && D.mall.discount ? '；每月 ' + D.mall.discount.days[0] + '–' + D.mall.discount.days[1] + ' 号 ' + D.mall.discount.fix + '% 价' : '') });
       if (!steps.length) steps.push({ title: '获取方式待查', kindLabel: '缺口', note: '当前提取结果没有给出生成／获取线索，不等于游戏里没有。请继续核对动态路径、生成逻辑或其他入口（见缺口说明）。' });
       // 一键复制：只拼能直接 goto 的那些
       const seq = steps.map((x) => x.cmd).filter(Boolean);
-      return head + form + '<h3>' + esc(i.name) + '</h3>' + kv([['类型', itemKind(i) || '物品'], ['价格', i.value ? money(i.value) : ''], ['从哪来', srcs.length ? srcs.map((x) => PLAN_KIND[x.k] || x.k).join('、') : '资料里没写']]) +
+      const from = srcs.map((x) => PLAN_KIND[x.k] || x.k);
+      if (mall && !mall.noShop) from.push('元宝商城');
+      return head + form + '<h3>' + esc(i.name) + '</h3>' + kv([['类型', itemKind(i) || '物品'], ['价格', i.value ? money(i.value) : ''], ['从哪来', from.length ? from.join('、') : '资料里没写']]) +
         '<ol class="plan">' + steps.map((x, n2) => planStepHtml(x, n2 + 1)).join('') + '</ol>' +
         (seq.length > 1 ? '<p class="muted">能直接走的命令（复制到游戏里逐条发）：</p><div class="routecmd"><code>' + esc(seq.join('\n')) + '</code><button class="btn" data-copy>复制</button></div>' : '') +
         '<p class="muted"><a class="btn" href="#/item/' + enc(f) + '">看这件东西的完整页 →</a> <a class="btn" href="#/ask/' + enc(key) + '">看相关问话 →</a></p>';
