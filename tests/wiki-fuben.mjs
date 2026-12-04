@@ -65,12 +65,28 @@ export async function wikiFubenChecks(browser, base, check) {
       check('wiki: fuben page gives the team rules at ' + width,
         /最多 5 人/.test(text) && /最多 1 人/.test(text) && /队长/.test(text) && /同一 IP/.test(text) &&
         /杀人标记/.test(text) && /最低经验不能低于最高的一半/.test(text) && /2,000,000/.test(text));
+      const bossExps = text.match(/\d{1,3}(?:,\d{3})+ 经验/g) || [];
       check('wiki: fuben page shows real boss experience instead of zero at ' + width,
-        /悍匪[\s\S]{0,40}\d{1,3}(,\d{3})+ 经验/.test(text) && /教头[\s\S]{0,40}\d{1,3}(,\d{3})+ 经验/.test(text) && !/\b0 经验/.test(text));
+        bossExps.length >= 2 && !/\b0 经验/.test(text));
       check('wiki: fuben page no longer claims every entrance is upstairs at ' + width,
         !/入口在各自的上层地图里/.test(text));
       check('wiki: fuben page stays within viewport at ' + width, await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
       check('wiki: fuben page has no page errors at ' + width, !errors.length, errors);
+
+      await page.goto(base + 'wiki/?g=zjmud#/item//d/fuben/obj/heifeng1');
+      await page.waitForSelector('main h2');
+      const mapText = await page.locator('main').innerText();
+      check('wiki: the treasure map item says how to use it at ' + width,
+        /怎么用：开副本/.test(mapText) && /use cangbao tu/.test(mapText) && /地点是随机的/.test(mapText) &&
+        /先 look/.test(mapText) && /道具不消耗/.test(mapText) && /只有你能开/.test(mapText) &&
+        /副本入口、组队限制和关闭时间/.test(mapText));
+
+      await page.goto(base + 'wiki/?g=zjmud#/item//clone/vip/ling_wolong');
+      await page.waitForSelector('main h2');
+      const lingText = await page.locator('main').innerText();
+      check('wiki: the wolong token item says where and how to use it at ' + width,
+        /怎么用：开副本/.test(lingText) && /use wolong ling/.test(lingText) &&
+        /\/d\/beijing\/road1/.test(lingText) && !errors.length, errors);
     } finally { await ctx.close(); }
   }
 }

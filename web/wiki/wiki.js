@@ -1150,6 +1150,16 @@
           '<p class="muted"><a href="#/slot/' + enc(slotKey) + '">看全部 ' + list.length + ' 件</a></p>');
       })() +
       (i.long ? '<h3>描述</h3><div class="long">' + esc(i.long) + '</div>' : '') +
+      (() => {
+        const fm = D.fuben && (D.fuben.maps || []).find((x) => x.file === f + '.c');
+        if (!fm) return '';
+        const cmd = '<code>use ' + esc(fm.id) + '</code>';
+        const place = fm.randomRegion
+          ? '地点是随机的：先 <code>look</code> 看图上写的「就在某处某间附近」，再到那间房 ' + cmd + '。'
+          : '到 <a href="#/room/' + enc(fm.where) + '"><code>' + esc(fm.where) + '</code></a> ' + cmd + '。';
+        return section('怎么用：开副本', '<p>' + place + '位置不对只会「毫无收获」，道具不消耗；开出洞口后只有你能开，队友由你带队进。</p>' +
+          '<p class="muted"><a href="#/fuben">副本入口、组队限制和关闭时间</a></p>');
+      })() +
       section('谁在卖', i.sold.length ? (() => {
         const rows = i.sold.map((n) => ({ n, at: atOf(n), e: atOf(n) ? near(atOf(n)) : null })).sort(nearSort);
         return '<table>' + rows.map(({ n, at, e }) => '<tr><td>' + npcLink(n) + '</td><td class="n">' + (at ? nearText(e) : '') + '</td><td>' + (at ? roomLink(at) + goBtn(at, '去') : '') + '</td></tr>').join('') + '</table>';
