@@ -214,6 +214,11 @@ export async function wikiFubenChecks(browser, base, check) {
       const teachList = await page.locator('main').innerText();
       check('wiki: the 能拜师 list leaves out npcs whose source only refuses at ' + width,
         /筛出 162 个/.test(teachList) && /张三丰/.test(teachList) && !/向问天/.test(teachList), teachList.slice(0, 160));
+      await page.goto(base + 'wiki/?g=zjmud#/learn');
+      await page.waitForSelector('main h2');
+      const learnOverview = await page.locator('main').innerText();
+      check('wiki: the 收徒 overview includes families whose conditions were not parsed at ' + width,
+        /162 位师父愿意收徒（其中 33 位源码里没解析到明确门槛）/.test(learnOverview) && /关外胡家/.test(learnOverview), learnOverview.slice(0, 200));
       await page.goto(base + 'wiki/?g=zjmud#/npc//d/heimuya/npc/xiang');
       await page.waitForSelector('main h2');
       const xiangText = await page.locator('main').innerText();

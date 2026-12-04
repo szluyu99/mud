@@ -1894,7 +1894,7 @@
 
   // ---------- 收徒（反查：想学什么，谁收） ----------
   function learnPage(sk, page) {
-    const teachNpcs = Object.entries(D.npcs).filter(([, n]) => n.teach && n.rc && (n.rc.req || []).length);
+    const teachNpcs = Object.entries(D.npcs).filter(([, n]) => n.teach && n.fam);
     if (sk) {
       const t = (D.skills[sk] && D.skills[sk].teach) || [];
       const list = t.map(([f, lv]) => ({ f, lv, n: D.npcs[f], e: D.npcs[f] && D.npcs[f].at[0] ? near(D.npcs[f].at[0]) : null })).sort(nearSort);
@@ -1919,13 +1919,14 @@
     const fams = {};
     for (const [k, n] of teachNpcs) { const f = n.fam ? n.fam.n : '无门派'; (fams[f] = fams[f] || []).push([k, n]); }
     const keys = Object.keys(fams).sort((a, b) => fams[b].length - fams[a].length);
-    return '<h2>收徒的人</h2><div class="muted">' + teachNpcs.length + ' 位师父愿意收徒（另有 ' + (Object.values(D.npcs).filter((n) => n.teach).length - teachNpcs.length) + ' 位也收徒，但源码里没解析到明确门槛）。点门派看这一门谁收、差什么。</div>' +
+    const noReq = teachNpcs.filter(([, n]) => !(n.rc && (n.rc.req || []).length)).length;
+    return '<h2>收徒的人</h2><div class="muted">' + teachNpcs.length + ' 位师父愿意收徒（其中 ' + noReq + ' 位源码里没解析到明确门槛）。点门派看这一门谁收、差什么。</div>' +
       '<div class="cards2">' + keys.map((f) => {
         const list = fams[f];
         const low = list.map(([, n]) => n).sort((a, b) => a.exp - b.exp)[0];
         return card('#/learn/' + enc(f), f + ' ' + list.length + ' 位', '最好进门的：' + low.name + '（' + expText(low) + ' 经验）');
       }).join('') + '</div>' +
-      '<h3>想学某门功夫？</h3><p class="muted">武功页每一门都有「我想学这门：谁收徒」的链接，也可以从 <a href="#/skills?f=pfm">绝招索引</a> 反着找。</p>';
+      '<h3>想学某门功夫？</h3><p class="muted">武功页每一门都有「我想学这门：谁教、差什么条件」的链接，也可以从 <a href="#/skills?f=pfm">绝招索引</a> 反着找。</p>';
   }
   function learnFam(famName, page) {
     const list = Object.entries(D.npcs).filter(([, n]) => n.teach && n.fam && n.fam.n === famName)
