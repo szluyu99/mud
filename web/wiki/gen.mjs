@@ -1209,8 +1209,10 @@ function stripC(src) {
 
   // ---- 数据缺口：只写「静态反查能看到的事实」，不猜价值 ----
   const gapPlain = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe);
+  // 元宝商城摆出来卖的也算来源；标了 no_shop（不摆出来）的不算
+  const mallBuyable = new Set((mall.items || []).filter((x) => !x.noShop).map((x) => x.id.replace(/\.c$/, '')));
   const gapItems = [];
-  for (const [f, x] of Object.entries(items)) if (!(x.orig && x.orig.length) && !gapPlain(x)) gapItems.push({ f, name: x.name });
+  for (const [f, x] of Object.entries(items)) if (!(x.orig && x.orig.length) && !gapPlain(x) && !mallBuyable.has(f)) gapItems.push({ f, name: x.name });
   const gapSkills = [];
   let gapLearnOnly = 0;
   for (const [id, s] of Object.entries(skills)) {

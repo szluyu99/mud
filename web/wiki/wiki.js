@@ -1124,23 +1124,25 @@
     if (i.food || i.water) return '食物';
     return '';
   }
-  const hasSource = (i) => !!((i.sold || []).length || (i.carried || []).length || (i.found || []).length ||
+  const mallOf = (f) => ((D.mall && (D.mall.items || []).find((x) => x.id === f + '.c')) || null);
+  const mallBuyable = (f) => { const m = mallOf(f); return !!(m && !m.noShop); };
+  const hasSource = (i, f) => !!(mallBuyable(f) || (i.sold || []).length || (i.carried || []).length || (i.found || []).length ||
     (i.drop || []).length || (i.inner || []).length || i.recipe);
   function items(f, page, sort) {
     const opts = [['', '全部'], ['秘籍', '秘籍'], ['武器', '武器'], ['防具', '防具'], ['食物', '食物'], ['材料', '药材'], ['sold', '有卖'], ['nosrc', '来源不明'], ['traced', '反查到出处'], ['orphan', '未反查到出处']];
     let es = Object.entries(D.items);
     if (f === 'sold') es = es.filter(([, i]) => (i.sold || []).length);
     else if (f === '材料') es = es.filter(([, i]) => i.use && i.use.length);
-    else if (f === 'nosrc') es = es.filter(([, i]) => !hasSource(i));
+    else if (f === 'nosrc') es = es.filter(([k, i]) => !hasSource(i, k));
     else if (f === 'traced') es = es.filter(([, i]) => i.orig && i.orig.length);
-    else if (f === 'orphan') es = es.filter(([, i]) => !hasSource(i) && !(i.orig || []).length);
+    else if (f === 'orphan') es = es.filter(([k, i]) => !hasSource(i, k) && !(i.orig || []).length);
     else if (f) es = es.filter(([, i]) => itemKind(i) === f);
     if (sort === 'value') es.sort((a, b) => b[1].value - a[1].value || byName(a, b));
     else if (sort === 'weight') es.sort((a, b) => a[1].w - b[1].w || byName(a, b));
     else if (sort === 'damage') es.sort((a, b) => Math.max(...(b[1].dmg || [0, 0])) - Math.max(...(a[1].dmg || [0, 0])) || byName(a, b));
     else if (sort === 'armor') es.sort((a, b) => (b[1].arm || 0) - (a[1].arm || 0) || byName(a, b));
     else es.sort(byName);
-    const oT = Object.values(D.items).filter((i) => !hasSource(i) && (i.orig || []).length).length, oO = Object.values(D.items).filter((i) => !hasSource(i) && !(i.orig || []).length).length;
+    const oT = Object.entries(D.items).filter(([k, i]) => !hasSource(i, k) && (i.orig || []).length).length, oO = Object.entries(D.items).filter(([k, i]) => !hasSource(i, k) && !(i.orig || []).length).length;
     const note = f === 'nosrc'
       ? '<p class="muted">这 ' + es.length + ' 项没有解析到直接来源／产出记录。其中 <a href="#/items?f=traced">' + oT + ' 件有代码引用</a>可继续核对，<a href="#/items?f=orphan">' + oO + ' 件尚未反查到出处</a>；这些数字不代表游戏里一定拿不到。</p>'
       : f === 'traced' ? '<p class="muted">这些条目有静态代码引用；引用不等于一定会给玩家，还需核对调用对象、条件和入口。</p>'
@@ -1152,7 +1154,7 @@
     return '<div class="phead"><h2>物品</h2><div class="muted">从武器、秘籍到一块干粮都在这里；点进去能看到谁卖、谁身上带着、谁倒下会掉。</div></div>' +
       chips(opts, f, '#/items') + '<div class="sorts">排序：<a href="#/items?f=' + enc(f) + '&s=value">价值</a> · <a href="#/items?f=' + enc(f) + '&s=weight">重量</a> · <a href="#/items?f=' + enc(f) + '&s=damage">伤害</a> · <a href="#/items?f=' + enc(f) + '&s=armor">防御</a></div>' + pline('筛出 <b>' + es.length + '</b> 件（有人卖 <b>' + solN + '</b> 件），按名字排。') + note + listPage(es, '#/items' + (f ? '?f=' + enc(f) : ''), page, ([k, i]) =>
       row('#/item/' + enc(k), i.name + (dup[i.name] > 1 ? ' ×' + dup[i.name] : ''), itemKind(i) + (i.use && i.use.length ? ' · 药材' : ''),
-        (i.value ? money(i.value) : '') + (WHERE_OF(i) ? ' · ' + WHERE_OF(i) : (i.orig ? ' · ' + origWord(i.orig) : !hasSource(i) ? ' · 来源不明' : ''))));
+        (i.value ? money(i.value) : '') + (WHERE_OF(i) ? ' · ' + WHERE_OF(i) : (i.orig ? ' · ' + origWord(i.orig) : !hasSource(i, k) ? ' · 来源不明' : ''))));
   }
   const propList = (p) => Object.entries(p || {}).filter(([, v]) => typeof v === 'number' && v).map(([k, v]) => '<span class="tag">' + esc((D.skills[k] ? skName(k) : PROP[k] || k) + ' ' + (v > 0 ? '+' : '') + v) + '</span>').join('');
   const PROP = { damage: '伤害', armor: '防御', dodge: '躲闪', parry: '招架', attack: '命中', per: '容貌', warm: '保暖', personality: '性格', int: '悟性', str: '膂力', con: '根骨', dex: '身法',
@@ -1268,7 +1270,7 @@
       ((i.orig && (i.orig.length || !mallItem)) ? section('从哪来（源码反查）', origHtml(i.orig)) : '') +
       itemProbe(f) +
       (merOfItem(f) ? section('用处：冲奇经八脉', merOfItem(f)) : '') +
-      (!hasSource(i) && !i.orig ? '<p class="muted">' + (i.use && i.use.length
+      (!hasSource(i, f) && !i.orig ? '<p class="muted">' + (i.use && i.use.length
         ? '这是配药用的药材：能配 ' + i.use.length + ' 种药，详见下面的「能配什么药」。'
         : (itemKind(i) === '秘籍' ? '这本秘籍查不到固定出处：多半是某个 NPC 身上、任务奖励或者特殊场合才拿得到。'
           : (itemKind(i) === '武器' || itemKind(i) === '防具') ? '这件装备查不到固定出处：一般是随机掉落或任务奖励，偶尔是某个高手的随身之物。'
@@ -1381,7 +1383,7 @@
     const withGo = rf.filter((f) => R[f].go).length;
     const mine = (f) => (N[f] || {});
     const nReach = nf.filter((f) => (mine(f).at || []).length).length;
-    const itSrc = itf.filter((f) => hasSource(I[f])).length;
+    const itSrc = itf.filter((f) => hasSource(I[f], f)).length;
     const sTeach = sf.filter((f) => (S[f].teach || []).length).length;
     const sPfm = sf.filter((f) => (S[f].pfm || []).length).length;
     const fams = Object.keys(D.fams || {}).filter((k) => D.fams[k].length);
@@ -1396,7 +1398,7 @@
     const npcRow = (f) => '<tr><td>' + npcLink(f) + '</td><td class="n">' + esc((mine(f).at || []).map(roomName).join('、') || '没有固定位置') + '</td><td class="r">' + num(mine(f).qi) + '</td><td class="r">' + num(mine(f).exp) + '</td></tr>';
     // 完整度看板：每一类「该有的东西」有多少已经写清楚了；缺口可以点进去看是哪些
     const pct = (a, b) => (b ? Math.round(a * 1000 / b) / 10 : 0);
-    const itCovered = itf.filter((f) => hasSource(I[f]) || (I[f].orig || []).length).length;
+    const itCovered = itf.filter((f) => hasSource(I[f], f) || (I[f].orig || []).length).length;
     const itUnresolved = itf.length - itCovered;
     const sCovered = sf.filter((f) => (S[f].teach || []).length || (S[f].learn || []).length || (S[f].books || []).length || ['story', 'item', 'gift'].includes(S[f].orig?.why)).length;
     const sMissingTeaching = sf.filter((f) => !(S[f].teach || []).length && !(S[f].learn || []).length && !(S[f].books || []).length).length;
@@ -1416,7 +1418,7 @@
     };
     const board = section('完整度', '<div class="muted">这里统计静态记录／线索覆盖率，不是获取或学习成功率。暂无记录的不算已覆盖；代码引用、NPC 使用或图中有路线，都还需要核对对象、条件和入口。</div>' +
       '<table id="coverage-table" class="board"><thead><tr><th scope="col">哪一类</th><th scope="col">示意</th><th scope="col" class="r">覆盖</th><th scope="col" class="r">条数</th><th scope="col">待核对</th></tr></thead><tbody>' +
-      bar('物品：来源／关联线索', itCovered, itf.length, '#/items?f=orphan', '未反查到出处', num(itUnresolved) + ' 件待查；含来源、产出、配方与引用') +
+      bar('物品：来源／关联线索', itCovered, itf.length, '#/items?f=orphan', '未反查到出处', num(itUnresolved) + ' 件待查；含商店、商城、产出、配方与引用') +
       bar('武功：教学／赋值线索', sCovered, sf.length, '#/gap', '核对获取方式', '按教学、请教、秘籍、赋值字段统计') +
       bar('人物：位置／引用记录', nReach + nOrig, nf.length, '#/npcs?f=noat', '核对动态位置') +
       bar('房间：有路线线索', reach, rf.length, '#/check', '核对入口', '通行门槛仍待核对') +
@@ -4658,7 +4660,7 @@ function changesPage() {
       '</tbody></table>';
 
     h += section('物品：未识别来源线索（' + (I.list || []).length + '）',
-      '<p><b>怎么判定的</b>：构建时没有识别到其他文件的来源引用，也没有聚合到商店、NPC 携带、地面摆放、掉落、容器产出或配方记录。</p>' +
+      '<p><b>怎么判定的</b>：构建时没有识别到其他文件的来源引用，也没有聚合到商店、元宝商城、NPC 携带、地面摆放、掉落、容器产出或配方记录。</p>' +
       '<p><b>这个数字不能证明什么</b>：它不能证明全库没有提到这件物品，更不能证明游戏里拿不到。动态拼接路径、继承或运行时生成可能未被提取器识别；确实废弃的文件也可能在这里，但要单独核对。详情页留空表示尚未确认来源。</p>' +
       '<table class="verify"><thead><tr><th>物品</th><th>文件</th><th>备注</th></tr></thead><tbody>' + itemRows + '</tbody></table>' + more((I.list || []).length));
 

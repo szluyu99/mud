@@ -3,10 +3,12 @@ import {textContrast} from './text-contrast.mjs';
 
 export async function wikiSourceCoverageChecks(browser, base, check) {
   const json = async (file) => { const r = await fetch(base + 'wiki/' + file); if (!r.ok) throw new Error(file + ' HTTP ' + r.status); return r.json(); };
-  const [{items}, {skills}] = await Promise.all([json('zjmud.items.json'), json('zjmud.skills.json')]);
-  const related = (i) => ['sold', 'carried', 'found', 'drop', 'inner'].some((k) => (i[k] || []).length) || !!i.recipe;
-  const knownItems = Object.values(items).filter((i) => related(i) || (i.orig || []).length).length;
-  const unknownItems = Object.entries(items).filter(([,i]) => !related(i) && !(i.orig || []).length);
+  const [{items}, {skills}, meta] = await Promise.all([json('zjmud.items.json'), json('zjmud.skills.json'), json('zjmud.meta.json')]);
+  const mallBuy = new Set(((meta.mall && meta.mall.items) || []).filter((x) => !x.noShop).map((x) => x.id.replace(/\.c$/, '')));
+  const related = (i, id) => ['sold', 'carried', 'found', 'drop', 'inner'].some((k) => (i[k] || []).length) || !!i.recipe || mallBuy.has(id);
+  const knownItems = Object.entries(items).filter(([id, i]) => related(i, id) || (i.orig || []).length).length;
+  const unknownItems = Object.entries(items).filter(([id, i]) => !related(i, id) && !(i.orig || []).length);
+  const noDirect = Object.entries(items).filter(([id, i]) => !related(i, id)).length;
   const knownSkills = Object.values(skills).filter((s) => (s.teach || []).length || (s.learn || []).length || (s.books || []).length || ['story', 'item', 'gift'].includes(s.orig?.why)).length;
   const noTeaching = Object.values(skills).filter((s) => !(s.teach || []).length && !(s.learn || []).length && !(s.books || []).length).length;
   const moves = Object.values(skills).filter((s) => s.type === 'martial' && (s.st?.act || []).length).length;
@@ -41,6 +43,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const actualItems = await page.evaluate(() => [...document.querySelectorAll('main a.row[href^="#/item/"]')].map((a) => decodeURIComponent(a.getAttribute('href').slice('#/item/'.length))));
     const expected = new Set(unknownItems.map(([id]) => id));
     check('wiki: old orphan URLs still list untraced items without claiming they are unobtainable', actualItems.length > 20 && actualItems.every((id) => expected.has(id)) && !/残留·拿不到|全库没有任何文件会产生/.test(await page.locator('main').innerText()));
+    await page.goto(base + 'wiki/?g=zjmud#/items?f=nosrc');
+    await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '来源不明', null, {timeout: 12000});
+    const nosrcShown = Number((await page.locator('main').innerText()).match(/筛出 (\d+) 件/)?.[1]);
+    check('wiki: items sold in the yuanbao shop are not counted as unknown source', nosrcShown === noDirect, {shown: nosrcShown, expected: noDirect});
     const sample = unknownItems.find(([id]) => id === '/clone/baoshi/ccrystal') || unknownItems[0];
     await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent(sample[0]));
     await page.waitForFunction((name) => document.querySelector('main h2')?.textContent === name, sample[1].name, {timeout: 15000});
