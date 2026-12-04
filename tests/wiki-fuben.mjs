@@ -63,6 +63,9 @@ export async function wikiFubenChecks(browser, base, check) {
     /set\("max_qi",\s*800\s*\+\s*random\(800\)\)/.test(read('d/shenlong/npc/old.c')) &&
     /set\("max_qi",\s*2500\s*\+\s*random\(1000\)\)/.test(read('d/tulong/tulong/npc/yuan.c')) &&
     /set\("max_neili",\s*1000\s*\+\s*random\(500\)\)/.test(read('d/tulong/tulong/npc/yuan.c')));
+  check('wiki: random age appears both before and after the base number',
+    /set\("age", random\(10\) \+ 30\)/.test(read('d/city/npc/wujiang.c')) &&
+    /set\("age", 20 \+ random\(20\)\)/.test(read('d/beijing/npc/lama.c')));
   check('wiki: the senior map points at a fuben type the server never registers',
     /set\("fuben_type",\s*"canglong"\)/.test(canglong1) && /void init\(\)[\s\S]{0,80}do_copy\(\)/.test(canglong1) &&
     !/"canglong"\s*:\s*\(\s*\[/.test(fdb) && /创建失败，无此副本/.test(fdb));
@@ -157,11 +160,18 @@ export async function wikiFubenChecks(browser, base, check) {
         /2,500–3,499/.test(yuanText) && /1,000–1,499/.test(yuanText) &&
         (yuanText.match(/每次生成随机/g) || []).length >= 2, yuanText);
 
+      await page.goto(base + 'wiki/?g=zjmud#/npc//d/city/npc/wujiang');
+      await page.waitForSelector('main h2');
+      const wujiangText = await page.locator('main').innerText();
+      check('wiki: an npc with random age shows the age range at ' + width,
+        /30–39/.test(wujiangText) && /每次生成随机/.test(wujiangText), wujiangText);
+
       await page.goto(base + 'wiki/?g=zjmud#/npc//kungfu/class/xiaoyao/xiaoyaozi');
       await page.waitForSelector('main h2');
       const xiaoyaoText = await page.locator('main').innerText();
       check('wiki: a fixed-stat npc is not marked random by another object\'s set at ' + width,
-        /6,200/.test(xiaoyaoText) && /7,700/.test(xiaoyaoText) && !/500–599/.test(xiaoyaoText), xiaoyaoText);
+        /75/.test(xiaoyaoText) && /6,200/.test(xiaoyaoText) && /7,700/.test(xiaoyaoText) &&
+        !/500–599/.test(xiaoyaoText) && !/每次生成随机/.test(xiaoyaoText), xiaoyaoText);
 
       await page.goto(base + 'wiki/?g=zjmud#/item//clone/vip/ling_wolong');
       await page.waitForSelector('main h2');
