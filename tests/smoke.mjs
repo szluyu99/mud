@@ -19,6 +19,7 @@ import { wikiEquipmentSortChecks } from './wiki-equipment-sort.mjs';
 import { wikiSkillCompareChecks } from './wiki-skill-compare.mjs';
 import { wikiVerificationChecks } from './wiki-verification.mjs';
 import { wikiRankingDataChecks } from './wiki-ranking-data.mjs';
+import { wikiRoleConnectionChecks } from './wiki-role-connection.mjs';
 
 const site = path.resolve(process.argv[2] || 'site');
 const only = process.argv.slice(3);
@@ -136,6 +137,7 @@ if (GAMES.includes('zjmud')) {
   await wikiSkillCompareChecks(browser, BASE, check);
   await wikiVerificationChecks(browser, BASE, check);
   await wikiRankingDataChecks(browser, BASE, check);
+  await wikiRoleConnectionChecks(browser, BASE, check);
 }
 
 // ---------- zjmud only: wiki overlay, wiki map, routes from the wiki ----------
@@ -1452,8 +1454,9 @@ async function zjmudExtras(page, ctx) {
     check('zjmud: 我的角色没连上时说清数据从哪来、怎么连',
       /没有一个开着的游戏窗口回应/.test(meTxt) && /MudWasm\.lpc/.test(meTxt) && /giveStats/.test(meTxt),
       '');
-    check('zjmud: 我的角色给手机和电脑分开的连法',
-      /同一个标签页/.test(meTxt) && /后台标签页/.test(meTxt) && /BroadcastChannel/.test(meTxt) &&
+    check('zjmud: 我的角色区分嵌入读取与同源跨标签页连接',
+      /不是必须在同一个标签页/.test(meTxt) && /独立标签页也可以连接/.test(meTxt) && /存储分区/.test(meTxt) &&
+      /后台标签页/.test(meTxt) && /BroadcastChannel/.test(meTxt) && /postMessage/.test(meTxt) &&
       /重新读取/.test(meTxt) && /不依赖角色数据/.test(meTxt) && !meErr.length, '');
     await ctxMe.close();
   }

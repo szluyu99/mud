@@ -6962,13 +6962,13 @@ function changesPage() {
       const wait = waited < 3
         ? '正在向游戏窗口要角色数据，已经问了 ' + waited + ' 秒…'
         : '问了 ' + waited + ' 秒，没有一个开着的游戏窗口回应。';
-      const gameUrl = location.origin + location.pathname.replace(/\/wiki\/[^/]*$/, '/zjmud/');
+      const gameUrl = new URL('../' + enc(game) + '/', location.href).href;
       return '<h2>我的角色</h2><div class="muted" id="mewait">' + wait + '</div>' +
         section('这一页的数据从哪来', '<p>百科自己不登录。它把一句「把你的属性和武功给我」发给同源的另一个页面——也就是开着的游戏窗口，游戏那边用 <code>mudwasm_stats</code> 读出来再回话（<code>web/minimap.js</code> 的 <code>giveStats()</code>）。所以<b>没有开着的游戏，这一页就没有数据可显示</b>，这不是加载失败。</p>') +
         section('按这个顺序查', '<ol class="route">' +
           '<li><b>游戏页面开着，并且已经进了游戏</b>。停在登录页、或者还在加载不行——源码里要 <code>MudWasm.lpc</code> 就绪才会回话，登录页上的 <code>MudWasm</code> 还没有 <code>lpc</code>。</li>' +
-          '<li><b>手机上：游戏和百科要在同一个标签页</b>。从游戏右上角的「百科」按钮进来（它会把 <code>?embed=1</code> 带上，直接嵌在游戏页面里），或者从游戏里点「查百科」。另开一个浏览器标签、换一个浏览器、用无痕窗口都拿不到——BroadcastChannel 只认同源且同一次打开的页面。</li>' +
-          '<li><b>电脑上：游戏可以留在后台标签页</b>，只要那个标签页没关。然后在这里点下面这行「重新读取」。</li>' +
+          '<li><b>从游戏里的「百科」或「查百科」打开</b>，会带上 <code>?embed=1</code>，嵌入页通过同源 <code>postMessage</code> 向所在的游戏页面读取。手机后台标签页可能被浏览器暂停，优先用这个入口，不是必须在同一个标签页。</li>' +
+          '<li><b>独立标签页也可以连接</b>：游戏与百科要在同一个浏览器、同一个存储分区内，地址同源（协议、主机和端口都相同），并且选择同一个游戏。<code>BroadcastChannel</code> 不要求两个页面同时打开；游戏留在后台标签页也可以，但必须能及时回应。换浏览器、普通窗口与无痕窗口混用、或后台页被暂停时不能指望连通。回到游戏确认已进入，再在这里点「重新读取」。</li>' +
           '<li><b>还是不行</b>：直接看 <a href="#/skills">武功</a>、<a href="#/npcs">人物</a>、<a href="#/items">物品</a>、<a href="#/atlas">全景图</a> 这些页——它们不依赖角色数据。</li>' +
           '</ol>' +
           '<p><a href="#/me" data-reload="1">重新读取</a> · 游戏地址 <code>' + esc(gameUrl) + '</code> <button class="mini" data-copy="' + esc(gameUrl) + '">复制</button></p>') +
@@ -6978,7 +6978,7 @@ function changesPage() {
           '<li>门派、师父、身份、年龄、所在地（可以直接点进那个地点）。</li>' +
           '<li>按你的条件筛出来的师父：条件都满足的排前面，差一条的会写清差什么、怎么补。</li>' +
           '</ul>') +
-        '<p class="muted">隐私上不用担心：数据只在浏览器这一侧用，百科页面不往服务器发任何东西；关掉游戏窗口就什么都没有了。</p>';
+        '<p class="muted">角色快照只用于本浏览器页面内的展示与比对，读取过程不把角色数据上传服务器。关闭游戏不会清空百科已经收到的快照；重新加载百科页会丢弃这份内存快照，再尝试向游戏读取。</p>';
     }
     const s = st.s || {}, p = st.p || {};
     const master = st.master && Object.entries(D.npcs).find(([, n]) => n.id === st.master && n.fam && n.fam.n === st.fam);
@@ -7026,7 +7026,7 @@ function changesPage() {
       (near.length ? section('只差一条的师父（' + near.length + '）', rows(near.slice(0, 20).map(line)) + more(near, 20)) : '') +
       (unk.length ? section('没读出条件的师父（' + unk.length + '）', rows(unk.slice(0, 20).map(line)) + more(unk, 20)) : '') +
       '<div class="muted">只按源码里读得出的条件判断。师父可能还有别的要求（比如先找低辈分的弟子拜师），点进去看原话。</div>';
-    return h + '<p class="muted">数据在你打开这一页时从游戏里读出；<a href="#/me" data-reload="1">刷新</a>。</p>';
+    return h + '<p class="muted">这里是最近一次读取的角色快照，不会随游戏实时更新；关闭游戏也不会自动清空。<a href="#/me" data-reload="1">重新读取</a>需要游戏页面回应；重新加载百科页会丢弃这份内存快照，再尝试读取。角色数据不上传服务器。</p>';
   }
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
@@ -7051,6 +7051,51 @@ function changesPage() {
     if (!roomsLoading) roomsLoading = fetch(enc(game) + '.rooms.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((rooms) => { D.rooms = rooms; IDX = null; RD = null; GR = null; GROUND = null; GOUT = null; buildIndex(); })
       .catch((e) => { roomsLoading = null; throw e; });
     return roomsLoading;
+  }
+  // 首次路由和角色异步回复共用渲染，避免正文 / 目录 / 表格包裹结构在刷新时丢失。
+  function renderContent(html, kind) {
+    // 页面目录：把正文里的 <h3> 收成右上角的一条索引（PC 常驻、窄屏当卡片放在正文上方）
+    let content = html, side = null;
+    if (PAGENAV[kind] && kind !== 'atlas') {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = html;
+      const hs = [...tmp.querySelectorAll('h3')].filter((x) => (x.textContent || '').trim());
+      if (hs.length >= 3) {
+        const list = hs.map((x, i) => {
+          const id = 'sec' + i;
+          x.id = id;
+          const label = (x.textContent || '').trim().replace(/（\d+）$/, '');
+          const sub = (x.textContent || '').match(/（(\d+)）$/);
+          return '<a href="#' + id + '"' + (sub ? ' class="s"' : '') + ' onclick="event.preventDefault();var e=document.getElementById(\'' + id + '\');if(e)window.scrollTo({top:e.getBoundingClientRect().top+scrollY-78,behavior:\'smooth\'})">' +
+            esc(label) + '</a>';
+        });
+        const inner = list.join('') + '<a class="backtop" href="#" onclick="event.preventDefault();window.scrollTo({top:0,behavior:\'smooth\'})">回到顶部 ↑</a>';
+        side = window.innerWidth >= 1100
+          ? '<div class="colside"><b class="t">本页目录</b>' + inner + '</div>'
+          : '<details class="colsidetoc"><summary>本页目录 · ' + hs.length + ' 节</summary>' + inner + '</details>';
+        content = tmp.innerHTML;
+      }
+    }
+    main.classList.toggle('cols', !!side);
+    main.classList.toggle('colmain', false);
+    main.innerHTML = side ? '<div class="colmain">' + content + '</div>' + side : content;
+    // 宽表格在窄屏里自己横向滚，别把整个页面撑宽
+    for (const t of main.querySelectorAll('table')) {
+      const par = t.parentElement;
+      let box = par;
+      if (!par.classList.contains('tw')) {
+        box = document.createElement('div');
+        box.className = 'tw';
+        par.insertBefore(box, t);
+        box.appendChild(t);
+      }
+      if (t.classList.contains('slot') || t.id === 'verify-records') {
+        box.tabIndex = 0;
+        box.setAttribute('role', 'region');
+        if (!box.hasAttribute('aria-labelledby')) box.setAttribute('aria-label', t.id === 'verify-records' ? '当前实测记录与证据' : (main.querySelector('h2')?.textContent || '数据') + '对比表');
+        for (const th of t.querySelectorAll('thead th')) th.scope = 'col';
+      }
+    }
   }
   let routeRevision = 0;
   let searchComposing = false, searchInputVersion = 0;
@@ -7186,8 +7231,12 @@ function changesPage() {
       case 'atlas': html = atlasPage(key, prm.get('r') || ''); break;
       case 'me':
         html = mePage();
-        askStats(() => { if (/^#\/me\b/.test(location.hash)) main.innerHTML = mePage(); }, true);
-        setTimeout(() => { const w = document.getElementById('mewait'); if (w && !STATS) main.innerHTML = mePage(); }, 2800);
+        askStats(() => { if (revision === routeRevision && /^#\/me\b/.test(location.hash)) renderContent(mePage(), 'me'); }, true);
+        setTimeout(() => {
+          if (revision !== routeRevision || STATS) return;
+          const w = document.getElementById('mewait');
+          if (w) w.textContent = '问了 ' + Math.round((Date.now() - statsAt) / 1000) + ' 秒，没有一个开着的游戏窗口回应。';
+        }, 2800);
         break;
       case 'fam': html = fam(key); break;
       case 'search': {
@@ -7208,48 +7257,7 @@ function changesPage() {
     for (const d of document.querySelectorAll('nav .navrow')) {
       d.classList.toggle('on', !!d.querySelector('a[data-t="' + tab + '"]'));
     }
-    // 页面目录：把正文里的 <h3> 收成右上角的一条索引（PC 常驻、窄屏当卡片放在正文上方）
-    let content = html, side = null;
-    if (PAGENAV[kind] && kind !== 'atlas') {
-      const tmp = document.createElement('div');
-      tmp.innerHTML = html;
-      const hs = [...tmp.querySelectorAll('h3')].filter((x) => (x.textContent || '').trim());
-      if (hs.length >= 3) {
-        const list = hs.map((x, i) => {
-          const id = 'sec' + i;
-          x.id = id;
-          const label = (x.textContent || '').trim().replace(/（\d+）$/, '');
-          const sub = (x.textContent || '').match(/（(\d+)）$/);
-          return '<a href="#' + id + '"' + (sub ? ' class="s"' : '') + ' onclick="event.preventDefault();var e=document.getElementById(\'' + id + '\');if(e)window.scrollTo({top:e.getBoundingClientRect().top+scrollY-78,behavior:\'smooth\'})">' +
-            esc(label) + '</a>';
-        });
-        const inner = list.join('') + '<a class="backtop" href="#" onclick="event.preventDefault();window.scrollTo({top:0,behavior:\'smooth\'})">回到顶部 ↑</a>';
-        side = window.innerWidth >= 1100
-          ? '<div class="colside"><b class="t">本页目录</b>' + inner + '</div>'
-          : '<details class="colsidetoc"><summary>本页目录 · ' + hs.length + ' 节</summary>' + inner + '</details>';
-        content = tmp.innerHTML;
-      }
-    }
-    main.classList.toggle('cols', !!side);
-    main.classList.toggle('colmain', false);
-    main.innerHTML = side ? '<div class="colmain">' + content + '</div>' + side : content;
-    // 宽表格在窄屏里自己横向滚，别把整个页面撑宽
-    for (const t of main.querySelectorAll('table')) {
-      const par = t.parentElement;
-      let box = par;
-      if (!par.classList.contains('tw')) {
-        box = document.createElement('div');
-        box.className = 'tw';
-        par.insertBefore(box, t);
-        box.appendChild(t);
-      }
-      if (t.classList.contains('slot') || t.id === 'verify-records') {
-        box.tabIndex = 0;
-        box.setAttribute('role', 'region');
-        if (!box.hasAttribute('aria-labelledby')) box.setAttribute('aria-label', t.id === 'verify-records' ? '当前实测记录与证据' : (main.querySelector('h2')?.textContent || '数据') + '对比表');
-        for (const th of t.querySelectorAll('thead th')) th.scope = 'col';
-      }
-    }
+    renderContent(html, kind);
     if (kind === 'npc') {
       const af = main.querySelector('[data-ask-filter]');
       if (af) af.addEventListener('input', () => {
