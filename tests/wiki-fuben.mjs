@@ -175,6 +175,8 @@ export async function wikiFubenChecks(browser, base, check) {
       const oldText = await page.locator('main').innerText();
       check('wiki: an npc detail page shows jing, with a range when it is rolled at ' + width,
         /400–799/.test(oldText) && /气血[\s\S]{0,30}800–1,599/.test(oldText), oldText);
+      check('wiki: an evil npc shows its stance, not the raw shen_type as a 神 amount at ' + width,
+        /立场[\s\S]{0,12}邪派/.test(oldText) && !/邪 1/.test(oldText), oldText);
 
       await page.goto(base + 'wiki/?g=zjmud#/npc//d/city/npc/wujiang');
       await page.waitForSelector('main h2');
@@ -188,6 +190,8 @@ export async function wikiFubenChecks(browser, base, check) {
       check('wiki: a fixed-stat npc is not marked random by another object\'s set at ' + width,
         /75/.test(xiaoyaoText) && /6,200/.test(xiaoyaoText) && /7,700/.test(xiaoyaoText) &&
         !/500–599/.test(xiaoyaoText) && !/每次生成随机/.test(xiaoyaoText) && !/按本次抓到的等级排/.test(xiaoyaoText), xiaoyaoText);
+      check('wiki: a good npc shows a positive stance at ' + width,
+        /立场[\s\S]{0,12}正派/.test(xiaoyaoText) && !/正 1/.test(xiaoyaoText), xiaoyaoText);
 
       await page.goto(base + 'wiki/?g=zjmud#/item//clone/vip/ling_wolong');
       await page.waitForSelector('main h2');

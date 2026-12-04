@@ -1061,13 +1061,13 @@
   function npc(f) {
     const n = D.npcs[f];
     if (!n) return notFound();
-    const shen = n.shen > 0 ? '正 ' + n.shen : n.shen < 0 ? '邪 ' + -n.shen : '';
+    const stance = n.shen > 0 ? '正派' : n.shen < 0 ? '邪派' : '中立';
     return '<h2>' + esc(n.name) + (n.nick ? ' <span class="muted">「' + esc(n.nick) + '」</span>' : '') + '</h2>' +
       '<div class="muted">' + esc(n.title) + (n.id ? ' · ' + esc(n.id) : '') +
         (n.rand ? ' · 名字每次进游戏随机（这类 NPC 的 name 由 NPC_D->generate_cn_name 生成）' : '') + '</div>' +
       kv([['门派', n.fam ? link('fam', n.fam.n, n.fam.n) + ' 第 ' + n.fam.g + ' 代' + (n.fam.t ? ' ' + esc(n.fam.t) : '') : ''],
         ['收徒', n.teach && n.fam ? '可以拜师（apprentice ' + esc(n.id) + '）' : ''], ['性别', esc(n.gender)], ['年龄', statNote(n.age, n.ageRange)],
-        ['经验', expText(n) + (n.expRange ? ' <span class="muted">（每次生成随机）</span>' : '')], ['气血', statNote(n.qi, n.qiRange)], ['精', statNote(n.jing, n.jingRange)], ['内力', statNote(n.neili, n.neiliRange)], ['神', shen]]) +
+        ['经验', expText(n) + (n.expRange ? ' <span class="muted">（每次生成随机）</span>' : '')], ['气血', statNote(n.qi, n.qiRange)], ['精', statNote(n.jing, n.jingRange)], ['内力', statNote(n.neili, n.neiliRange)], ['立场', stance]]) +
       (n.teach && n.fam ? section('拜师条件', '<div id="rcbox">' + recruitBox(n, STATS, f) + '</div>') : '') +
       (n.long ? '<h3>描述</h3><div class="long">' + esc(n.long) + '</div>' : '') +
       section('问他的话', askTable(n)) +
