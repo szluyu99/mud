@@ -2,6 +2,7 @@
 //   node tools/wiki-verify.mjs              抽样跑一遍，覆盖 verify.json 的 items（保留半自动条目）
 //   node tools/wiki-verify.mjs --n 40       每类抽多少条
 //   node tools/wiki-verify.mjs --out x.json 换输出位置
+// 默认创建新的系统临时目录；--lib <目录> 只接受空临时目录，已有数据一律不覆盖。
 // 用例类别（kind）：
 //   房间     goto <房间> 后窗口里出现房间名和出口；房间里的 NPC 文件路径也在窗口里出现
 //   人物     NPC 所在房间 goto 之后，窗口里的「名字:look 文件#序号」能对上
@@ -14,6 +15,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { retainVerificationHistory } from './wiki-verify-history.mjs';
 import { judgeVerification as judge, stripVerificationOutput as strip } from './wiki-verify-judge.mjs';
+import { createVerificationLibrary } from './wiki-verify-library.mjs';
 
 const require = createRequire(import.meta.url);
 const HERE = path.dirname(new URL(import.meta.url).pathname);
@@ -27,11 +29,10 @@ const OUT = path.resolve(opt('out', path.join(HERE, '../web/wiki/verify.json')))
 const TRY = opt('try', '');
 const SITE = path.join(ROOT, 'site/wiki');
 const DRV = process.env.DRV || '/Users/luzhenyu/github/mud-wasm/fluffos-wasm/fluffos.js';
-const LIB = opt('lib', '/tmp/zt-verify');
-// 用一份临时拷贝，往 wizlist 里加测试账号（不要污染仓库里的 mudlib）
+const LIB = createVerificationLibrary(path.join(ROOT, 'games/zjmud/mudlib'), opt('lib'));
+console.log('temporary mudlib: ' + LIB);
+// 每次使用独立临时拷贝；--lib 只接受空临时目录，不删除、不覆盖旧数据。
 {
-  fs.rmSync(LIB, { recursive: true, force: true });
-  fs.cpSync(path.join(ROOT, 'games/zjmud/mudlib'), LIB, { recursive: true });
   const wl = path.join(LIB, 'adm/etc/wizlist');
   const cur = fs.readFileSync(wl, 'utf8');
   if (!/^testacc /m.test(cur)) fs.writeFileSync(wl, cur.trimEnd() + '\ntestacc (admin)\n');
