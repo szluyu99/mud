@@ -84,6 +84,8 @@ export async function wikiFubenChecks(browser, base, check) {
       check('wiki: fuben table names each instance in Chinese and keeps the raw key underneath at ' + width,
         /黑风寨/.test(tableText) && /卧龙堡/.test(tableText) && /千尺瀑/.test(tableText) && /西夏校场/.test(tableText) &&
         /heifeng/.test(tableText) && /qianchipu/.test(tableText) && /xixia/.test(tableText), tableText);
+      check('wiki: a trial fuben without a static boss says so instead of claiming the data is missing at ' + width,
+        /没有固定 boss/.test(tableText) && /试炼／挑战场/.test(tableText) && !/没写/.test(tableText), tableText);
       check('wiki: fuben page no longer claims every entrance is upstairs at ' + width,
         !/入口在各自的上层地图里/.test(text));
       check('wiki: fuben page stays within viewport at ' + width, await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));

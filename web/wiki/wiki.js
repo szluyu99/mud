@@ -1966,9 +1966,12 @@
       '<table><thead><tr><th>副本</th><th class="n">间数</th><th>boss</th><th>怎么进</th></tr></thead><tbody>' +
       rows0.map(({ k, rooms, boss, nf }) => {
         const title = (fb(k) || {}).name || (D.rooms[rooms[0]] && D.rooms[rooms[0]].s) || k;
+        // 千尺瀑、西夏校场这类是 no_fight 的试炼/挑战场：房间里没有静态 NPC，
+        // boss 要在里面做动作才会出来，所以不能按「资料没写」处理。
+        const trial = !boss && rooms.some((f) => D.rooms[f].nf && (D.rooms[f].al || []).length);
         return '<tr><td><b>' + esc(title) + '</b><br><span class="muted"><code>' + esc(k) + '</code> · <code>' + esc(rooms[0]) + '</code></span></td>' +
           '<td class="n">' + rooms.length + (nf ? '<br><span class="muted">' + nf + ' 间不能动武</span>' : '') + '</td>' +
-          '<td>' + (boss ? npcLink(boss[0]) + '<br><span class="muted">' + (boss[1].exp || 0).toLocaleString() + ' 经验</span>' : '<span class="muted">没写</span>') + '</td>' +
+          '<td>' + (boss ? npcLink(boss[0]) + '<br><span class="muted">' + (boss[1].exp || 0).toLocaleString() + ' 经验</span>' : '<span class="muted">没有固定 boss' + (trial ? '<br>试炼／挑战场' : '') + '</span>') + '</td>' +
           '<td>' + (entry(k) || '<span class="muted">没查到入口，可能是旧副本</span>') + '</td></tr>';
       }).join('') + '</tbody></table>';
   }
