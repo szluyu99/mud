@@ -92,8 +92,11 @@
     const g = Math.floor(v / 10000), s = Math.floor((v % 10000) / 100), c = v % 100;
     return (g ? g + '两黄金' : '') + (s ? s + '两白银' : '') + (c && !g ? c + '文铜钱' : '') || '—';
   };
-  // 源码里 random() 出来的经验：显示区间，别把抓取时的那个数当成固定值。
-  const expText = (n) => (n && n.expRange ? n.expRange[0].toLocaleString() + '–' + n.expRange[1].toLocaleString() : ((n && n.exp) || 0).toLocaleString());
+  // 源码里 random() 出来的属性：显示区间，别把抓取时的那个数当成固定值。
+  const rangeText = (r) => r[0].toLocaleString() + '–' + r[1].toLocaleString();
+  const expText = (n) => (n && n.expRange ? rangeText(n.expRange) : ((n && n.exp) || 0).toLocaleString());
+  const statText = (v, r) => (r ? rangeText(r) : (v == null ? '' : Number(v).toLocaleString()));
+  const statNote = (v, r) => r ? rangeText(r) + ' <span class="muted">（每次生成随机）</span>' : statText(v, r);
   const TYPE = { martial: '武功', knowledge: '知识', art: '技艺' };
   // 「出处」：源码里谁提到了这个文件（extra.mjs 的反查表）。[类别, 引用者, 标题?]
   const ORIG_KIND = { quest: '任务奖励', story: '奇遇', event: '活动/系统发放', box: '宝箱礼包', fuben: '副本', npc: 'NPC 给/身上', sysnpc: '系统 NPC',
@@ -1062,7 +1065,7 @@
         (n.rand ? ' · 名字每次进游戏随机（这类 NPC 的 name 由 NPC_D->generate_cn_name 生成）' : '') + '</div>' +
       kv([['门派', n.fam ? link('fam', n.fam.n, n.fam.n) + ' 第 ' + n.fam.g + ' 代' + (n.fam.t ? ' ' + esc(n.fam.t) : '') : ''],
         ['收徒', n.teach && n.fam ? '可以拜师（apprentice ' + esc(n.id) + '）' : ''], ['性别', esc(n.gender)], ['年龄', n.age],
-        ['经验', expText(n) + (n.expRange ? ' <span class="muted">（每次生成随机）</span>' : '')], ['气血', n.qi], ['内力', n.neili], ['神', shen]]) +
+        ['经验', expText(n) + (n.expRange ? ' <span class="muted">（每次生成随机）</span>' : '')], ['气血', statNote(n.qi, n.qiRange)], ['内力', statNote(n.neili, n.neiliRange)], ['神', shen]]) +
       (n.teach && n.fam ? section('拜师条件', '<div id="rcbox">' + recruitBox(n, STATS, f) + '</div>') : '') +
       (n.long ? '<h3>描述</h3><div class="long">' + esc(n.long) + '</div>' : '') +
       section('问他的话', askTable(n)) +
@@ -1605,7 +1608,7 @@
     }
     const list = (buckets[bi] || []).sort((x, y) => y[1].exp - x[1].exp);
     return head + '<h3>' + esc(T.desc[bi] || '') + '（' + list.length + ' 人）</h3><table><thead><tr><th>人物</th><th>门派</th><th class="n">经验</th><th class="n">气血</th><th class="n">内力</th><th>在哪</th></tr></thead><tbody>' +
-      list.slice(0, 200).map(([f, n]) => '<tr><td>' + npcLink(f) + '</td><td>' + (n.fam ? esc(n.fam.n) : '') + '</td><td class="n">' + expText(n) + '</td><td class="n">' + (n.qi || '') + '</td><td class="n">' + (n.neili || '') + '</td><td>' + (n.at[0] ? roomLink(n.at[0]) : '<span class="muted">不固定</span>') + '</td></tr>').join('') +
+      list.slice(0, 200).map(([f, n]) => '<tr><td>' + npcLink(f) + '</td><td>' + (n.fam ? esc(n.fam.n) : '') + '</td><td class="n">' + expText(n) + '</td><td class="n">' + statText(n.qi, n.qiRange) + '</td><td class="n">' + statText(n.neili, n.neiliRange) + '</td><td>' + (n.at[0] ? roomLink(n.at[0]) : '<span class="muted">不固定</span>') + '</td></tr>').join('') +
       '</tbody></table><p><a class="btn" href="#/power">← 全部分档</a></p>';
   }
 
