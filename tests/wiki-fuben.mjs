@@ -108,6 +108,9 @@ export async function wikiFubenChecks(browser, base, check) {
         /头目/.test(tableText) && /只列抓取时经验最高的一个/.test(text) && /谁最高每回可能不同/.test(text));
       check('wiki: the fuben table says the senior map cannot open its old instance at ' + width,
         /高级藏宝图：开不了/.test(tableText) && /无此副本/.test(tableText) && !/高级藏宝图：看图上的地点/.test(tableText), tableText);
+      const canglongRow = await page.locator('main table tbody tr', {hasText: 'canglong'}).innerText();
+      check('wiki: the single old fuben is marked as an old copy that cannot be entered at ' + width,
+        /旧副本/.test(canglongRow) && /开不了/.test(canglongRow), canglongRow);
       check('wiki: fuben page no longer claims every entrance is upstairs at ' + width,
         !/入口在各自的上层地图里/.test(text));
       check('wiki: fuben page stays within viewport at ' + width, await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));

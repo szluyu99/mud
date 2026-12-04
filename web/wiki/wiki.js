@@ -1972,7 +1972,7 @@
       for (const f of rooms) for (const n of (D.rooms[f].n || [])) if (D.npcs[n]) npcs.push(n);
       const boss = npcs.map((n) => [n, D.npcs[n]]).sort((a, b) => (b[1].exp || 0) - (a[1].exp || 0))[0];
       const nf = rooms.filter((f) => D.rooms[f].nf).length;
-      return { k, rooms, boss, nf };
+      return { k, rooms, boss, nf, old: !!brokenMap(k) };
     }).sort((a, b) => b.rooms.length - a.rooms.length);
     const entry = (k) => {
       const m = fmap(k), bm = brokenMap(k), f = fb(k), fixed = fixedIn[k] || [];
@@ -2002,12 +2002,12 @@
     return '<h2>副本</h2><div class="muted">' + rows0.length + ' 个副本，' + rows0.reduce((n, r) => n + r.rooms.length, 0) + ' 间房。副本房间是运行时生成的，画不到全景图上；入口要么是上层地图里的固定门，要么靠藏宝图/令牌开。</div>' +
       guide +
       '<table><thead><tr><th>副本</th><th class="n">间数</th><th>头目</th><th>怎么进</th></tr></thead><tbody>' +
-      rows0.map(({ k, rooms, boss, nf }) => {
+      rows0.map(({ k, rooms, boss, nf, old }) => {
         const title = (fb(k) || {}).name || (D.rooms[rooms[0]] && D.rooms[rooms[0]].s) || k;
         // 千尺瀑、西夏校场这类是 no_fight 的试炼/挑战场：房间里没有静态 NPC，
         // boss 要在里面做动作才会出来，所以不能按「资料没写」处理。
         const trial = !boss && rooms.some((f) => D.rooms[f].nf && (D.rooms[f].al || []).length);
-        return '<tr><td><b>' + esc(title) + '</b><br><span class="muted"><code>' + esc(k) + '</code> · <code>' + esc(rooms[0]) + '</code></span></td>' +
+        return '<tr><td><b>' + esc(title) + '</b>' + (old ? ' <span class="muted">旧副本</span>' : '') + '<br><span class="muted"><code>' + esc(k) + '</code> · <code>' + esc(rooms[0]) + '</code></span></td>' +
           '<td class="n">' + rooms.length + (nf ? '<br><span class="muted">' + nf + ' 间不能动武</span>' : '') + '</td>' +
           '<td>' + (boss ? npcLink(boss[0]) + '<br><span class="muted">' + expText(boss[1]) + ' 经验' + (boss[1].expRange ? '（每次生成随机）' : '') + '</span>' : '<span class="muted">没有固定 boss' + (trial ? '<br>试炼／挑战场' : '') + '</span>') + '</td>' +
           '<td>' + (entry(k) || '<span class="muted">没查到入口，可能是旧副本</span>') + '</td></tr>';
