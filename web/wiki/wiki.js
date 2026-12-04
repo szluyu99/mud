@@ -1126,9 +1126,12 @@
   function item(f) {
     const i = D.items[f];
     if (!i) return notFound();
+    const mallItem = D.mall && (D.mall.items || []).find((x) => x.id === f + '.c');
     const inner = i.inner || [];
     return '<h2>' + esc(i.name) + '</h2><div class="muted">' + esc(itemKind(i) || '物品') + (i.skt ? ' · ' + esc(skName(i.skt)) : '') + (i.at ? ' · ' + esc(i.at) : '') + '</div>' +
-      kv([['价格', i.value ? money(i.value) : ''], ['重量', i.w ? i.w + '' : ''], ['食物', i.food ? '可吃 ' + i.food : ''], ['饮水', i.water ? '可以喝' : '']]) +
+      kv([['价格', i.value ? money(i.value) : ''], ['重量', i.w ? i.w + '' : ''],
+        ['元宝商城', mallItem ? '<a href="#/mall">' + mallItem.yuanbao + ' 元宝</a>' + (mallItem.noShop ? '<span class="muted">（不摆出来）</span>' : '') : ''],
+        ['食物', i.food ? '可吃 ' + i.food : ''], ['饮水', i.water ? '可以喝' : '']]) +
       (i.book ? section('秘籍', kv([['武功', skLink(i.book.s)], ['等级', i.book.min + ' → ' + i.book.max], ['需要经验', i.book.exp ? i.book.exp.toLocaleString() : '']])) : '') +
       section('属性', (i.wp || i.ap) ? '<div class="tags">' + propList(i.wp) + propList(i.ap) + '</div>' : '') +
       (() => {
@@ -1191,7 +1194,7 @@
         return row('#/item/' + enc(mf), m ? m.name : mf, r ? r.herbs.length + ' 味药材' : '', r ? reqText(r) : '');
       })) : '') +
       showWhere(i.found, '地上能捡到') +
-      (i.orig ? section('从哪来（源码反查）', origHtml(i.orig)) : '') +
+      ((i.orig && (i.orig.length || !mallItem)) ? section('从哪来（源码反查）', origHtml(i.orig)) : '') +
       itemProbe(f) +
       (merOfItem(f) ? section('用处：冲奇经八脉', merOfItem(f)) : '') +
       (!hasSource(i) && !i.orig ? '<p class="muted">' + (i.use && i.use.length
