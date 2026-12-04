@@ -4115,18 +4115,18 @@ function changesPage() {
       section('每轮回多少', '<div class="tw"><table class="verify"><thead><tr><th>项目</th><th>每轮回复</th><th>前提</th></tr></thead><tbody>' +
         '<tr><td>精神（jing）</td><td>根骨 + 精力上限÷' + H.jing + '</td><td>水不在 0</td></tr>' +
         '<tr><td>气血（qi）</td><td>根骨×' + H.qi + ' + 内力上限÷' + H.qiNeili + '</td><td>水不在 0，且不忙乱</td></tr>' +
-        '<tr><td>精力（jingli）</td><td>根骨 + 基本内功等级÷' + H.jingli + '</td><td>食物不在 0</td></tr>' +
-        '<tr><td>内力（neili）</td><td>根骨×2 + 基本内功等级÷' + H.neili + '</td><td>食物不在 0</td></tr>' +
+        '<tr><td>精力（jingli）</td><td>根骨 + 内功等级（基本＋激发）÷' + H.jingli + '</td><td>食物不在 0</td></tr>' +
+        '<tr><td>内力（neili）</td><td>根骨×2 + 内功等级（基本＋激发）÷' + H.neili + '</td><td>食物不在 0</td></tr>' +
         '</tbody></table></div>' +
         '<p class="muted">源码不是每秒结算：每次恢复后把下一轮安排在当前时间 + 9～11 秒（<code>9 + random(3)</code>），心跳到期才执行。表里的数值都是「每轮」，不能当成每秒。</p>' +
-        '<p>所以<b>根骨</b>是回复的核心属性，其次是基本内功等级与内力上限。换算一下：每 +1 点根骨，回气相当于 +' + (H.qi * H.qiNeili) + ' 点内力上限，回精相当于 +' + H.jing + ' 点精力上限。根骨高的人，同样站着不动，回得更快。</p>') +
+        '<p>所以<b>根骨</b>是回复的核心属性，其次是内功等级（基本内功＋激发内功之和）与内力上限。换算一下：每 +1 点根骨，回气相当于 +' + (H.qi * H.qiNeili) + ' 点内力上限，回精相当于 +' + H.jing + ' 点精力上限。根骨高的人，同样站着不动，回得更快。</p>') +
       section('上限也在慢慢补', '<p>受伤之后「气血」会先恢复，但<b>气血上限（eff_qi）</b>每轮只 +1 地往回爬，精神上限同理。所以重伤之后就算血看起来回满了，上限没回来之前还是很虚。</p>') +
       section('运功疗伤：heal / recover / regenerate', '<p class="muted">三条 <code>exert</code> 命令都要求先 <code>enable force</code> 激发一门内功，忙的时候也用不了。最容易被搞混的一点：<b>疗伤（heal）修的是气血上限，当前气血要等每轮自然恢复慢慢补上去。</b></p>' +
         '<ul class="plainlist">' +
-        '<li><b><code>exert heal</code>（疗伤）</b>：每轮（约 ' + (H.exert.beatMs || 2000) / 1000 + ' 秒心跳）把气血上限补 <code>' + H.exert.cureBase + ' + 基本内功÷' + H.exert.cureDiv + '</code>（打通任督 ×' + H.exert.cureMul + '），同时扣 ' + H.exert.healCost + ' 点内力，补满或内力不足 ' + H.exert.healNeiliMin + ' 就停。开练要求：激发的内功 ≥ ' + H.exert.forceMin + ' 级、内力 ≥ ' + H.exert.healNeiliMin + '、气血上限不低于上限的 1/' + H.exert.dangerDiv + '（伤太重会被拒绝）。中途 <code>halt</code> 会再扣 ' + H.exert.haltCost + ' 点内力。</li>' +
-        '<li><b><code>exert recover</code></b>：把当前气血补到气血上限，耗内力大约 <code>缺口×' + H.exert.recDiv + '÷基本内功</code>（基本内功到 ' + H.exert.recGateSkill + ' 级以后换成 <code>缺口÷' + H.exert.recHighDiv + ' − 缺口×基本内功÷' + H.exert.recHighForceDiv + '</code>），最低 ' + H.exert.recMinCost + ' 点；内力不够就按手头内力少回一点。打通任督后消耗 ×' + (H.exert.recBreakupPct / 100) + '。</li>' +
-        '<li><b><code>exert regenerate</code></b>：把当前精神补到精神上限，耗内力 <code>缺口×' + H.exert.regenCostMul + '÷基本内功</code>，最低 ' + H.exert.regenMin + ' 点；内力不够同样按手头内力少回。打通任督后消耗 ×' + (H.exert.regenBreakupPct / 100) + '。</li>' +
-        '<li>战斗中不能疗伤；<code>recover</code> 和 <code>regenerate</code> 可以在战斗中救急，但会忙 ' + H.exert.fightBusy + ' 秒（学了 <code>special_skill/self</code> 不忙）。三条命令的公式都按<b>基本内功</b>等级算，不是激发的那门内功。</li>' +
+        '<li><b><code>exert heal</code>（疗伤）</b>：每轮（约 ' + (H.exert.beatMs || 2000) / 1000 + ' 秒心跳）把气血上限补 <code>' + H.exert.cureBase + ' + 内功等级÷' + H.exert.cureDiv + '</code>（打通任督 ×' + H.exert.cureMul + '），同时扣 ' + H.exert.healCost + ' 点内力，补满或内力不足 ' + H.exert.healNeiliMin + ' 就停。开练要求：激发的内功 ≥ ' + H.exert.forceMin + ' 级、内力 ≥ ' + H.exert.healNeiliMin + '、气血上限不低于上限的 1/' + H.exert.dangerDiv + '（伤太重会被拒绝）。中途 <code>halt</code> 会再扣 ' + H.exert.haltCost + ' 点内力。</li>' +
+        '<li><b><code>exert recover</code></b>：把当前气血补到气血上限，耗内力大约 <code>缺口×' + H.exert.recDiv + '÷内功等级</code>（内功等级到 ' + H.exert.recGateSkill + ' 级以后换成 <code>缺口÷' + H.exert.recHighDiv + ' − 缺口×内功等级÷' + H.exert.recHighForceDiv + '</code>），最低 ' + H.exert.recMinCost + ' 点；内力不够就按手头内力少回一点。打通任督后消耗 ×' + (H.exert.recBreakupPct / 100) + '。</li>' +
+        '<li><b><code>exert regenerate</code></b>：把当前精神补到精神上限，耗内力 <code>缺口×' + H.exert.regenCostMul + '÷内功等级</code>，最低 ' + H.exert.regenMin + ' 点；内力不够同样按手头内力少回。打通任督后消耗 ×' + (H.exert.regenBreakupPct / 100) + '。</li>' +
+        '<li>战斗中不能疗伤；<code>recover</code> 和 <code>regenerate</code> 可以在战斗中救急，但会忙 ' + H.exert.fightBusy + ' 秒（学了 <code>special_skill/self</code> 不忙）。这里的「内功等级」是 <code>query_skill("force")</code>：<b>基本内功＋已激发内功之和</b>（套装、经脉加成也算），不是只看激发的那门。</li>' +
         '</ul>') +
       section('吃喝：每轮 -' + H.decay + '，空了就出事', '<ul class="plainlist">' +
         '<li>在正常房间里，每轮掉 <b>' + H.decay + ' 点食物</b>和 <b>' + H.decay + ' 点水</b>（在聊天室或正在做别的事时不掉）。</li>' +
