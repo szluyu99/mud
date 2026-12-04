@@ -1134,7 +1134,7 @@
     if (f === 'sold') es = es.filter(([, i]) => (i.sold || []).length);
     else if (f === '材料') es = es.filter(([, i]) => i.use && i.use.length);
     else if (f === 'nosrc') es = es.filter(([k, i]) => !hasSource(i, k));
-    else if (f === 'traced') es = es.filter(([, i]) => i.orig && i.orig.length);
+    else if (f === 'traced') es = es.filter(([k, i]) => !hasSource(i, k) && (i.orig || []).length);
     else if (f === 'orphan') es = es.filter(([k, i]) => !hasSource(i, k) && !(i.orig || []).length);
     else if (f) es = es.filter(([, i]) => itemKind(i) === f);
     if (sort === 'value') es.sort((a, b) => b[1].value - a[1].value || byName(a, b));

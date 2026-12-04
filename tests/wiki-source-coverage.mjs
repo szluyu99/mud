@@ -47,6 +47,11 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '来源不明', null, {timeout: 12000});
     const nosrcShown = Number((await page.locator('main').innerText()).match(/筛出 (\d+) 件/)?.[1]);
     check('wiki: items sold in the yuanbao shop are not counted as unknown source', nosrcShown === noDirect, {shown: nosrcShown, expected: noDirect});
+    const tracedExpected = Object.entries(items).filter(([id, i]) => !related(i, id) && (i.orig || []).length).length;
+    await page.goto(base + 'wiki/?g=zjmud#/items?f=traced');
+    await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '反查到出处', null, {timeout: 12000});
+    const tracedShown = Number((await page.locator('main').innerText()).match(/筛出 (\d+) 件/)?.[1]);
+    check('wiki: traced items are exactly those without a direct source but with code references', tracedShown === tracedExpected, {shown: tracedShown, expected: tracedExpected});
     const sample = unknownItems.find(([id]) => id === '/clone/baoshi/ccrystal') || unknownItems[0];
     await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent(sample[0]));
     await page.waitForFunction((name) => document.querySelector('main h2')?.textContent === name, sample[1].name, {timeout: 15000});
