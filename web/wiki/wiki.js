@@ -1974,9 +1974,10 @@
       '<p>开图的人在洞口打 <code>fuben</code> 看本地副本列表，再 <code>fuben 副本编号</code> 进去——<b>只有开图的人能开</b>，队友由队长带进去。副本 ' + (hf ? Math.round(hf.time / 60) : 30) + ' 分钟后自动关闭，里面的人被请回入口房间。</p>' +
       '<p>组队限制（' + esc(hf ? hf.name : '黑风寨') + '最多 ' + (hf ? hf.team : 5) + ' 人，' + esc(wl ? wl.name : '卧龙堡') + '最多 ' + (wl ? wl.team : 1) + ' 人）：队友都得在洞口同一间房、身上没有杀人标记；同一 IP 的不能一起进；队伍最多 ' + F.teams.max + ' 人，只有队长能操作；经验差距太大也不行——最低经验不能低于最高的一半，两人的经验差不能超过 ' + Number(F.teams.maxGap || 0).toLocaleString('en-US') + '。</p>' +
       (F.files ? '<p class="muted">出处：<code>' + esc(F.files.fubend) + '</code>（副本表、定时关闭）、<code>' + esc(F.files.cmd) + '</code>（<code>fuben</code> 命令与组队限制）、<code>' + esc(F.files.shizhe) + '</code>、<code>' + esc(F.files.feizei) + '</code>（藏宝图来源）、<code>' + esc(F.files.heifeng) + '</code> / <code>' + esc(F.files.wolong) + '</code>（入口道具）、<code>' + esc(F.files.roombao) + '</code>（随机地点）。</p>' : '')) : '';
+    const anyRandomBoss = rows0.some((r) => r.boss && r.boss[1].expRange);
     return '<h2>副本</h2><div class="muted">' + rows0.length + ' 个副本，' + rows0.reduce((n, r) => n + r.rooms.length, 0) + ' 间房。副本房间是运行时生成的，画不到全景图上；入口要么是上层地图里的固定门，要么靠藏宝图/令牌开。</div>' +
       guide +
-      '<table><thead><tr><th>副本</th><th class="n">间数</th><th>boss</th><th>怎么进</th></tr></thead><tbody>' +
+      '<table><thead><tr><th>副本</th><th class="n">间数</th><th>头目</th><th>怎么进</th></tr></thead><tbody>' +
       rows0.map(({ k, rooms, boss, nf }) => {
         const title = (fb(k) || {}).name || (D.rooms[rooms[0]] && D.rooms[rooms[0]].s) || k;
         // 千尺瀑、西夏校场这类是 no_fight 的试炼/挑战场：房间里没有静态 NPC，
@@ -1986,7 +1987,8 @@
           '<td class="n">' + rooms.length + (nf ? '<br><span class="muted">' + nf + ' 间不能动武</span>' : '') + '</td>' +
           '<td>' + (boss ? npcLink(boss[0]) + '<br><span class="muted">' + expText(boss[1]) + ' 经验' + (boss[1].expRange ? '（每次生成随机）' : '') + '</span>' : '<span class="muted">没有固定 boss' + (trial ? '<br>试炼／挑战场' : '') + '</span>') + '</td>' +
           '<td>' + (entry(k) || '<span class="muted">没查到入口，可能是旧副本</span>') + '</td></tr>';
-      }).join('') + '</tbody></table>';
+      }).join('') + '</tbody></table>' +
+      (anyRandomBoss ? '<p class="muted">「头目」只列抓取时经验最高的一个；有的副本里几个头目的经验都是每次生成时随机，谁最高每回可能不同。</p>' : '');
   }
 
   function checkPage() {

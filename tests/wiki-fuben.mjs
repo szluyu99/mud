@@ -91,6 +91,8 @@ export async function wikiFubenChecks(browser, base, check) {
         /heifeng/.test(tableText) && /qianchipu/.test(tableText) && /xixia/.test(tableText), tableText);
       check('wiki: a trial fuben without a static boss says so instead of claiming the data is missing at ' + width,
         /没有固定 boss/.test(tableText) && /试炼／挑战场/.test(tableText) && !/没写/.test(tableText), tableText);
+      check('wiki: the fuben leader column says it is the highest sampled experience and may change at ' + width,
+        /头目/.test(tableText) && /只列抓取时经验最高的一个/.test(text) && /谁最高每回可能不同/.test(text));
       check('wiki: fuben page no longer claims every entrance is upstairs at ' + width,
         !/入口在各自的上层地图里/.test(text));
       check('wiki: fuben page stays within viewport at ' + width, await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
