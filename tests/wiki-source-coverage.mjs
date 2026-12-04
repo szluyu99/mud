@@ -7,8 +7,8 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
   const related = (i) => ['sold', 'carried', 'found', 'drop', 'inner'].some((k) => (i[k] || []).length) || !!i.recipe;
   const knownItems = Object.values(items).filter((i) => related(i) || (i.orig || []).length).length;
   const unknownItems = Object.entries(items).filter(([,i]) => !related(i) && !(i.orig || []).length);
-  const knownSkills = Object.values(skills).filter((s) => (s.teach || []).length || (s.books || []).length || ['story', 'item', 'gift'].includes(s.orig?.why)).length;
-  const noTeaching = Object.values(skills).filter((s) => !(s.teach || []).length && !(s.books || []).length).length;
+  const knownSkills = Object.values(skills).filter((s) => (s.teach || []).length || (s.learn || []).length || (s.books || []).length || ['story', 'item', 'gift'].includes(s.orig?.why)).length;
+  const noTeaching = Object.values(skills).filter((s) => !(s.teach || []).length && !(s.learn || []).length && !(s.books || []).length).length;
   const moves = Object.values(skills).filter((s) => s.type === 'martial' && (s.st?.act || []).length).length;
   const martial = Object.values(skills).filter((s) => s.type === 'martial').length;
   const pfms = Object.values(skills).flatMap((s) => s.pfm || []);
@@ -33,8 +33,8 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     check('wiki: skill coverage counts teaching, books or assignment clues, not inferred NPC-only status', skillRow?.pair[0] === knownSkills && skillRow.pair[1] === Object.keys(skills).length, skillRow);
     check('wiki: move and perform coverage require actual recorded fields', JSON.stringify(find('武学：静态招式表')?.pair) === JSON.stringify([moves, martial]) && JSON.stringify(find('绝招：门槛／内力记录')?.pair) === JSON.stringify([pfmRecords, pfms.length]));
     check('wiki: every meter matches its displayed numerator, denominator and percentage', rows.every((r) => r.pair.length === 2 && r.pair[0] >= 0 && r.pair[0] <= r.pair[1] && r.percent === (r.pair[1] ? Math.round(r.pair[0]*1000/r.pair[1])/10 : 0) && r.width === r.percent && r.decorative && r.title.includes(r.percent + '%')));
-    const missing = await page.evaluate(() => [...document.querySelectorAll('main tr')].filter((r) => r.cells[0]?.textContent === '未解析到师父和秘籍的武功').map((r) => Number(r.cells[1].textContent.replace(/,/g, '')))[0]);
-    check('wiki: missing-teaching count uses the skills.books array', missing === noTeaching, {expected: noTeaching, actual: missing});
+    const missing = await page.evaluate(() => [...document.querySelectorAll('main tr')].filter((r) => r.cells[0]?.textContent === '未解析到教学、请教和秘籍的武功').map((r) => Number(r.cells[1].textContent.replace(/,/g, '')))[0]);
+    check('wiki: missing-teaching count uses teaching, learn and books records', missing === noTeaching, {expected: noTeaching, actual: missing});
     check('wiki: coverage explains static evidence instead of guaranteed acquisition', /不是获取或学习成功率/.test(await page.locator('main').innerText()));
     await page.goto(base + 'wiki/?g=zjmud#/items?f=orphan');
     await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '未反查到出处', null, {timeout: 12000});

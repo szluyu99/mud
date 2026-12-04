@@ -1072,6 +1072,13 @@
         cmd: 'goto ' + t2.n.at[0], cmdBtn: goBtn(t2.n.at[0], '去'), need: req, note: '到地方发 apprentice ' + (t2.n.id || '') });
     }
     for (const b of (sk.books || []).slice(0, 3)) steps.push({ title: '读「' + D.items[b].name + '」', kindLabel: '秘籍', where: D.items[b].sold[0] ? npcName(D.items[b].sold[0]) + ' 有卖' : D.items[b].found[0] ? roomLink(D.items[b].found[0]) : '', note: D.items[b].book ? D.items[b].book.min + ' → ' + D.items[b].book.max + ' 级' : '' });
+    for (const [nf, lv] of (sk.learn || []).slice(0, 4)) {
+      const ln = D.npcs[nf];
+      if (!ln) continue;
+      const lat = ln.at && ln.at[0];
+      steps.push({ title: '找' + ln.name + '请教（不拜师，教到 ' + lv + ' 级）', kindLabel: '请教', where: lat ? roomLink(lat) : '位置不固定',
+        cmd: lat ? 'goto ' + lat : '', cmdBtn: lat ? goBtn(lat, '去') : '', note: ln.learnGate ? '只传' + ln.learnGate : '源码 recognize_apprentice 放行' });
+    }
     if (!steps.length) steps.push({ title: '没人教、也没秘籍', kindLabel: '缺口', note: (sk.orig && SK_WHY[sk.orig.why] ? SK_WHY[sk.orig.why][0] + '：' + SK_WHY[sk.orig.why][1] : '资料里没写怎么学。') });
     return head + form + '<h3>' + esc(sk.name) + '</h3>' + kv([['类型', TYPE[sk.type] || sk.type], ['能当', (sk.enable || []).map(skName).join('、')]]) +
       '<ol class="plan">' + steps.map((x, n2) => planStepHtml(x, n2 + 1)).join('') + '</ol>' +
@@ -1391,8 +1398,8 @@
     const pct = (a, b) => (b ? Math.round(a * 1000 / b) / 10 : 0);
     const itCovered = itf.filter((f) => hasSource(I[f]) || (I[f].orig || []).length).length;
     const itUnresolved = itf.length - itCovered;
-    const sCovered = sf.filter((f) => (S[f].teach || []).length || (S[f].books || []).length || ['story', 'item', 'gift'].includes(S[f].orig?.why)).length;
-    const sMissingTeaching = sf.filter((f) => !(S[f].teach || []).length && !(S[f].books || []).length).length;
+    const sCovered = sf.filter((f) => (S[f].teach || []).length || (S[f].learn || []).length || (S[f].books || []).length || ['story', 'item', 'gift'].includes(S[f].orig?.why)).length;
+    const sMissingTeaching = sf.filter((f) => !(S[f].teach || []).length && !(S[f].learn || []).length && !(S[f].books || []).length).length;
     const nNo = nf.filter((f) => !(N[f].at || []).length);
     const nOrig = nNo.filter((f) => N[f].orig && N[f].orig.length).length;
     const sMoves = sf.filter((f) => S[f].type === 'martial' && (S[f].st?.act || []).length).length, sMartial = sf.filter((f) => S[f].type === 'martial').length;
@@ -1410,7 +1417,7 @@
     const board = section('完整度', '<div class="muted">这里统计静态记录／线索覆盖率，不是获取或学习成功率。暂无记录的不算已覆盖；代码引用、NPC 使用或图中有路线，都还需要核对对象、条件和入口。</div>' +
       '<table id="coverage-table" class="board"><thead><tr><th scope="col">哪一类</th><th scope="col">示意</th><th scope="col" class="r">覆盖</th><th scope="col" class="r">条数</th><th scope="col">待核对</th></tr></thead><tbody>' +
       bar('物品：来源／关联线索', itCovered, itf.length, '#/items?f=orphan', '未反查到出处', num(itUnresolved) + ' 件待查；含来源、产出、配方与引用') +
-      bar('武功：教学／赋值线索', sCovered, sf.length, '#/gap', '核对获取方式', '按教学、秘籍、赋值字段统计') +
+      bar('武功：教学／赋值线索', sCovered, sf.length, '#/gap', '核对获取方式', '按教学、请教、秘籍、赋值字段统计') +
       bar('人物：位置／引用记录', nReach + nOrig, nf.length, '#/npcs?f=noat', '核对动态位置') +
       bar('房间：有路线线索', reach, rf.length, '#/check', '核对入口', '通行门槛仍待核对') +
       bar('武学：静态招式表', sMoves, sMartial, '#/skills?f=martial', '', '仅计非空招式表') +
@@ -1434,7 +1441,7 @@
         '<tr><td>有 go 路线记录的房间</td><td class="r">' + num(withGo) + '</td><td class="muted">已经生成路线记录，仍需核对通行条件</td><td></td></tr>',
         '<tr><td>没有固定位置记录的人物</td><td class="r">' + num(nf.length - nReach) + '</td><td class="muted">可能是动态生成，也可能是位置尚未解析</td><td></td></tr>',
         '<tr><td>没有直接来源／产出记录的物品</td><td class="r">' + num(itf.length - itSrc) + '</td><td class="muted">仍可能有代码引用或尚未识别的获取逻辑</td><td><a class="mini" href="#/items?f=nosrc">看看</a></td></tr>',
-        '<tr><td>未解析到师父和秘籍的武功</td><td class="r">' + num(sMissingTeaching) + '</td><td class="muted">可继续核对赋值代码或其他入口，不等于玩家学不到</td><td><a class="mini" href="#/gap">看看线索</a></td></tr>',
+        '<tr><td>未解析到教学、请教和秘籍的武功</td><td class="r">' + num(sMissingTeaching) + '</td><td class="muted">可继续核对赋值代码或其他入口，不等于玩家学不到</td><td><a class="mini" href="#/gap">看看线索</a></td></tr>',
         '<tr><td>有绝招的武功</td><td class="r">' + num(sPfm) + '</td><td class="muted">带 pfm 的技能</td><td><a class="mini" href="#/skills?f=pfm">看看</a></td></tr>',
         '<tr><td>药方</td><td class="r">' + num((D.recipes || []).length) + '</td><td class="muted">能配出成品的方子</td><td><a class="mini" href="#/make">看看</a></td></tr>',
       ])) +
@@ -1685,7 +1692,7 @@
     const rows = cands.map(([k, x]) => {
       const t = cmpStat(x);
       const me = k === id;
-      const source = hasTeaching(x) || hasBooks(x) ? '教学 ' + (x.teach || []).length + '／秘籍 ' + (x.books || []).length : (SK_WHY[x.orig?.why] || ['获取方式待查'])[0];
+      const source = hasTeaching(x) || hasBooks(x) ? '教学 ' + (x.teach || []).length + '／秘籍 ' + (x.books || []).length : (x.learn || []).length ? '不拜师能请教 ' + x.learn.length + ' 位' : (SK_WHY[x.orig?.why] || ['获取方式待查'])[0];
       return '<tr data-skill="' + esc(k) + '"' + (me ? ' class="top"' : '') + '><td>' + (me ? '<b>' + esc(x.name) + '</b> <span class="muted">本门</span>' : skLink(k)) + '</td>' +
         '<td class="n">' + (t.dmg == null ? '—' : t.dmg + '%') + '</td><td class="n">' + (t.force == null ? '—' : t.force + '%') + '</td><td class="n">' + t.acts + '</td>' +
         '<td class="n">' + t.pfm + '</td><td class="n">' + (t.lv == null ? '—' : t.lv) + '</td><td class="n">' + (x.know || 0) + '</td><td><a href="#/skill/' + enc(k) + '">' + esc(source) + '</a></td></tr>';
@@ -4612,7 +4619,7 @@ function changesPage() {
   function gapPage(filter = '') {
     const G = D.gap || {};
     const I = G.items || { total: 0, list: [] };
-    const S = G.skills || { total: 0, list: [] };
+    const S = G.skills || { total: 0, list: [], learnOnly: 0 };
     const N = G.npcs || { total: 0, noAt: [], noAsk: 0 };
     const pc = (a, b) => (b ? (a * 100 / b).toFixed(1) + '%' : '—');
     const CAP = 80;
@@ -4645,7 +4652,7 @@ function changesPage() {
       '<div class="muted">下面的数量反映当前静态提取结果，不代表游戏里一定没有。动态路径、继承、运行时生成和没有识别出的代码分支都可能留下缺口。每类附判定规则；没有依据就保持未确认，不把未知写成不存在。</div>' +
       '<table class="board"><thead><tr><th>这一类</th><th>数量</th><th>占全部</th></tr></thead><tbody>' +
       '<tr><td>物品：未识别来源线索</td><td>' + (I.list || []).length + ' / ' + (I.total || 0) + '</td><td>' + pc((I.list || []).length, I.total) + '</td></tr>' +
-      '<tr><td>武功：未解析到师父或秘籍</td><td>' + (S.list || []).length + ' / ' + (S.total || 0) + '</td><td>' + pc((S.list || []).length, S.total) + '</td></tr>' +
+      '<tr><td>武功：未解析到教学、请教或秘籍</td><td>' + (S.list || []).length + ' / ' + (S.total || 0) + '</td><td>' + pc((S.list || []).length, S.total) + '</td></tr>' +
       '<tr><td>人物：没有固定位置</td><td>' + (N.noAt || []).length + ' / ' + (N.total || 0) + '</td><td>' + pc((N.noAt || []).length, N.total) + '</td></tr>' +
       '<tr><td>人物：没有问话话题</td><td>' + (N.noAsk || 0) + ' / ' + (N.total || 0) + '</td><td>' + pc(N.noAsk || 0, N.total) + '</td></tr>' +
       '</tbody></table>';
@@ -4655,8 +4662,9 @@ function changesPage() {
       '<p><b>这个数字不能证明什么</b>：它不能证明全库没有提到这件物品，更不能证明游戏里拿不到。动态拼接路径、继承或运行时生成可能未被提取器识别；确实废弃的文件也可能在这里，但要单独核对。详情页留空表示尚未确认来源。</p>' +
       '<table class="verify"><thead><tr><th>物品</th><th>文件</th><th>备注</th></tr></thead><tbody>' + itemRows + '</tbody></table>' + more((I.list || []).length));
 
-    h += section('武功：未解析到师父或秘籍（' + (S.list || []).length + '）',
-      '<p><b>怎么判定的</b>：提取结果中 <code>teach</code> 和 <code>books</code> 都为空。这只说明没有常规教学或秘籍记录，不说明玩家一定学不到。</p>' +
+    h += section('武功：未解析到师父、请教或秘籍（' + (S.list || []).length + '）',
+      '<p><b>怎么判定的</b>：提取结果中 <code>teach</code>、<code>learn</code>（recognize_apprentice 放行）和 <code>books</code> 都为空。这只说明没有常规教学、请教或秘籍记录，不说明玩家一定学不到。</p>' +
+      (S.learnOnly ? '<p>另有 ' + S.learnOnly + ' 门<b>不拜师也能请教</b>（源码 recognize_apprentice 放行），已有师父记录，不计入这里；在武功页和「收徒」里能查到。</p>' : '') +
       '<p>其中 ' + counts.source + ' 门已找到赋值／提升代码，' + counts.reference + ' 门仅有其他代码引用，' + counts.npc + ' 门仅有 NPC 使用记录，' + counts.unknown + ' 门暂未识别明确线索。下表可按证据类型筛选；数量始终来自当前构建数据。</p>' +
       '<p><b>如何读线索</b>：赋值代码仍需核对调用对象、触发条件和可达入口，不能直接当成玩家获取途径；其他武功文件提到它，也不等于它就是可学习的子招。NPC 会这门功夫，不等于玩家能向该 NPC 学，也不能反过来断言它必定是 NPC 专用。</p>' + filters +
       '<table id="gap-skills" class="verify"><thead><tr><th scope="col">武功</th><th scope="col">id</th><th scope="col">类型</th><th scope="col">当前线索</th></tr></thead><tbody>' + skillRows + '</tbody></table>' + more(visibleSkills.length));

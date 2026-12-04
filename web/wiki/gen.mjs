@@ -1212,14 +1212,20 @@ function stripC(src) {
   const gapItems = [];
   for (const [f, x] of Object.entries(items)) if (!(x.orig && x.orig.length) && !gapPlain(x)) gapItems.push({ f, name: x.name });
   const gapSkills = [];
-  for (const [id, s] of Object.entries(skills)) if (!(s.teach && s.teach.length) && !(s.books && s.books.length)) gapSkills.push({ id, name: s.name, type: s.type });
+  let gapLearnOnly = 0;
+  for (const [id, s] of Object.entries(skills)) {
+    if ((s.teach && s.teach.length) || (s.books && s.books.length)) continue;
+    // recognize_apprentice 已解析到师父（不收徒但能请教）的，不算「没师父也没秘籍」
+    if (s.learn && s.learn.length) { gapLearnOnly++; continue; }
+    gapSkills.push({ id, name: s.name, type: s.type });
+  }
   const gapNpcAt = [];
   for (const [f, n] of Object.entries(npcs)) if (!(n.at && n.at.length)) gapNpcAt.push({ f, name: n.name });
   let gapNpcAsk = 0;
   for (const n of Object.values(npcs)) if (!(n.ask && n.ask.length)) gapNpcAsk++;
   const gap = {
     items: { total: Object.keys(items).length, list: gapItems },
-    skills: { total: Object.keys(skills).length, list: gapSkills },
+    skills: { total: Object.keys(skills).length, list: gapSkills, learnOnly: gapLearnOnly },
     npcs: { total: Object.keys(npcs).length, noAt: gapNpcAt, noAsk: gapNpcAsk },
   };
   return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, markSrc, markUse, markStep, roomActs, scenes, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help, helpIdx, itemStem: stems.uniq, itemStemOf: stems.stemOf, rank, jj, mer, org, trade, gem, cmd, forge, mount, penalty, auto, gap, tops, sale, swear, marry, titleCfg, level, daily, suit, fight, train, heal, school, attr, mall, fuben, pk, shimen, casino, vip: vipTable(mudlibDir), invent: inventTable(mudlibDir), league: leagueTable(mudlibDir), deep: deepTable(mudlibDir), fame: fameTable(mudlibDir), news: newsTable(mudlibDir), chat: chatTable(mudlibDir), settings: settingsTable(mudlibDir), exp: expTable(mudlibDir), nature: natureTable(mudlibDir), gift: giftTable(mudlibDir), steal: stealTable(mudlibDir), breakup: breakupTable(mudlibDir), derive: deriveTable(mudlibDir), beg: begTable(mudlibDir), poison: poisonTable(mudlibDir), combine: combineTable(mudlibDir),

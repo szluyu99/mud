@@ -3,7 +3,8 @@ export async function wikiGapChecks(browser, base, check) {
   const response = await fetch(base + 'wiki/zjmud.skills.json');
   if (!response.ok) throw new Error('gap fixture HTTP ' + response.status);
   const {skills} = await response.json();
-  const missing = Object.entries(skills).filter(([,s]) => !(s.teach || []).length && !(s.books || []).length);
+  const missing = Object.entries(skills).filter(([,s]) => !(s.teach || []).length && !(s.books || []).length && !(s.learn || []).length);
+  const learnOnly = Object.entries(skills).filter(([,s]) => !(s.teach || []).length && !(s.books || []).length && (s.learn || []).length);
   const group = (s) => ['story', 'item', 'gift'].includes(s.orig?.why) ? 'source' : ['part', 'base'].includes(s.orig?.why) ? 'reference' : s.orig?.why === 'npc' ? 'npc' : 'unknown';
   const ctx = await browser.newContext({viewport: {width: 390, height: 844}, serviceWorkers: 'block'}), page = await ctx.newPage();
   const errors = [];
@@ -13,6 +14,10 @@ export async function wikiGapChecks(browser, base, check) {
     const loaded = await page.waitForSelector('#gap-skills', {timeout: 12000}).then(() => true, () => false);
     const text = await page.locator('main').innerText();
     check('wiki: data gaps describe parser limits, not guaranteed unavailability', loaded && /不代表游戏里一定没有/.test(text) && !/没写的就真的是学不到|全库没有一行提到它/.test(text));
+    check('wiki: recognize_apprentice teachers are excluded from the skill gap', loaded && learnOnly.length > 0 &&
+      text.includes('另有 ' + learnOnly.length + ' 门'), {learnOnly: learnOnly.length});
+    const gapRow = await page.evaluate(() => [...document.querySelectorAll('#gap-skills tbody tr td:first-child a')].map((a) => decodeURIComponent(a.getAttribute('href').slice('#/skill/'.length))));
+    check('wiki: learn-only skills never appear in the unmet-teacher gap list', learnOnly.every(([id]) => !gapRow.includes(id)));
     if (!loaded) return;
     for (const kind of ['source', 'reference', 'npc', 'unknown']) {
       const expected = missing.filter(([,s]) => group(s) === kind).map(([id]) => id);
