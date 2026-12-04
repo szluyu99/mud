@@ -1962,7 +1962,8 @@
       guide +
       '<table><thead><tr><th>副本</th><th class="n">间数</th><th>boss</th><th>怎么进</th></tr></thead><tbody>' +
       rows0.map(({ k, rooms, boss, nf }) => {
-        return '<tr><td><b>' + esc(k) + '</b><br><span class="muted"><code>' + esc(rooms[0]) + '</code></span></td>' +
+        const title = (fb(k) || {}).name || (D.rooms[rooms[0]] && D.rooms[rooms[0]].s) || k;
+        return '<tr><td><b>' + esc(title) + '</b><br><span class="muted"><code>' + esc(k) + '</code> · <code>' + esc(rooms[0]) + '</code></span></td>' +
           '<td class="n">' + rooms.length + (nf ? '<br><span class="muted">' + nf + ' 间不能动武</span>' : '') + '</td>' +
           '<td>' + (boss ? npcLink(boss[0]) + '<br><span class="muted">' + (boss[1].exp || 0).toLocaleString() + ' 经验</span>' : '<span class="muted">没写</span>') + '</td>' +
           '<td>' + (entry(k) || '<span class="muted">没查到入口，可能是旧副本</span>') + '</td></tr>';

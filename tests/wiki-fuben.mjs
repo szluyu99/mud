@@ -78,6 +78,10 @@ export async function wikiFubenChecks(browser, base, check) {
       const bossExps = text.match(/\d{1,3}(?:,\d{3})+ 经验/g) || [];
       check('wiki: fuben page shows real boss experience instead of zero at ' + width,
         bossExps.length >= 2 && !/\b0 经验/.test(text));
+      const tableText = await page.locator('main table').first().innerText();
+      check('wiki: fuben table names each instance in Chinese and keeps the raw key underneath at ' + width,
+        /黑风寨/.test(tableText) && /卧龙堡/.test(tableText) && /千尺瀑/.test(tableText) && /西夏校场/.test(tableText) &&
+        /heifeng/.test(tableText) && /qianchipu/.test(tableText) && /xixia/.test(tableText), tableText);
       check('wiki: fuben page no longer claims every entrance is upstairs at ' + width,
         !/入口在各自的上层地图里/.test(text));
       check('wiki: fuben page stays within viewport at ' + width, await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
