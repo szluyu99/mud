@@ -18,6 +18,7 @@ export async function wikiHealTimingChecks(browser, base, check) {
   check('wiki: halting heal costs another 100 neili', /int halt_healing[\s\S]{0,400}query\("neili"\) > 100[\s\S]{0,80}add\("neili", -100\)/.test(healCmd));
   check('wiki: exert recover costs gap*100/force with a 20 minimum and 0.8 breakup factor', /q \* 100 \/ me->query_skill\("force"\)/.test(recCmd) && /q \/ 5 - q \* me->query_skill\("force"\)\/20000/.test(recCmd) && /if \(n < 20\)\s*\n\s*n = 20/.test(recCmd) && /n = n \* 8 \/ 10/.test(recCmd) && /receive_heal\("qi", q\)/.test(recCmd));
   check('wiki: exert regenerate costs gap*60/force with a 20 minimum and 0.7 breakup factor', /neili_cost = heal \* 60 \/ lvl/.test(regenCmd) && /if \(neili_cost < 20\) neili_cost = 20/.test(regenCmd) && /neili_cost = neili_cost \* 7 \/ 10/.test(regenCmd) && /receive_heal\("jing", heal\)/.test(regenCmd));
+  check('wiki: jingli and neili regen use base force while qi regen uses max_neili', /my\["jingli"\] \+= my\["con"\] \+ \(int\)me->query_skill\("force"\) \/ 6/.test(damage) && /my\["neili"\] \+= my\["con"\] \* 2 \+ \(int\)me->query_skill\("force"\) \/ 3/.test(damage) && /my\["qi"\] \+= \(my\["con"\] \* 2 \+ my\["max_neili"\] \/ 20\) \/ scale/.test(damage));
   check('wiki: curing raises eff_qi while healing raises current qi', /int receive_curing[\s\S]{0,500}set\(\s*"eff_" \+ type, val \+ heal\)/.test(damage) && /int receive_heal[\s\S]{0,400}set\(type, val\)/.test(damage));
   for (const width of [390, 1280]) {
     const ctx = await browser.newContext({viewport:{width,height:844},serviceWorkers:'block'});
@@ -31,6 +32,8 @@ export async function wikiHealTimingChecks(browser, base, check) {
       check('wiki: heal page explains hunger counts and one-off damage at ' + width, /条件更新次数/.test(text) && /第 4 次开始提示/.test(text) && /第 7 次提示/.test(text) && /第 13 次/.test(text) && /大约两分钟/.test(text) && /重新计数/.test(text) && /隔一阵掉一次/.test(text) && !/13 秒/.test(text));
       check('wiki: heal page retains water and food gates with capacities at ' + width, /水见底/.test(text) && /食物见底/.test(text) && /臂力×10 \+ 100/.test(text) && /根骨×2/.test(text));
       check('wiki: heal page keeps the minor and auto-eat rules at ' + width, /没满 16 岁/.test(text) && /第 2 次起/.test(text) && /天降烤鸭/.test(text));
+      check('wiki: heal page names base force and gives root equivalence at ' + width, /基本内功等级÷6/.test(text) && /基本内功等级÷3/.test(text) && /回气相当于 \+40 点内力上限/.test(text) && /回精相当于 \+10 点精力上限/.test(text));
+      check('wiki: heal page sends neili-limit questions to the train page at ' + width, /打坐涨内力上限是另一套规则/.test(text) && /见 修炼/.test(text) && await page.evaluate(() => !!document.querySelector('main a[href="#/train"]')));
       check('wiki: heal page explains exert heal rounds and requirements at ' + width, /运功疗伤/.test(text) && /修的是气血上限/.test(text) && /10 \+ 基本内功÷3/.test(text) && /扣 50 点内力/.test(text) && /不低于上限的 1\/5/.test(text) && /再扣 100 点内力/.test(text));
       check('wiki: heal page states recover and regenerate formulas at ' + width, /缺口×100÷基本内功/.test(text) && /缺口÷5 − 缺口×基本内功÷20000/.test(text) && /最低 20/.test(text) && /×0\.8/.test(text) && /缺口×60÷基本内功/.test(text) && /×0\.7/.test(text));
       check('wiki: heal page says recover works in combat but heal does not at ' + width, /战斗中不能疗伤/.test(text) && /忙 2 秒/.test(text) && /基本内功/.test(text) && /不是激发的那门内功/.test(text));

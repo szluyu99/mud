@@ -4111,15 +4111,15 @@ function changesPage() {
     const H = D.heal;
     if (! H) return notFound();
     const n = (x) => Number(x).toLocaleString('en-US');
-    return '<h2>恢复与吃喝</h2><div class="muted">为什么别人回血快、你回血慢？为什么打坐半天内力不涨？答案在按轮安排的「恢复」里：气血、精神、内力、精力各有各的公式，而<b>水和食物空了会直接把恢复掐掉</b>。</div>' +
+    return '<h2>恢复与吃喝</h2><div class="muted">为什么别人回血快、你回血慢？为什么挂一晚精神还是没满？答案在按轮安排的「恢复」里：气血、精神、内力、精力各有各的公式，而<b>水和食物空了会直接把恢复掐掉</b>。打坐涨内力上限是另一套规则，见 <a href="#/train">修炼</a>。</div>' +
       section('每轮回多少', '<div class="tw"><table class="verify"><thead><tr><th>项目</th><th>每轮回复</th><th>前提</th></tr></thead><tbody>' +
         '<tr><td>精神（jing）</td><td>根骨 + 精力上限÷' + H.jing + '</td><td>水不在 0</td></tr>' +
         '<tr><td>气血（qi）</td><td>根骨×' + H.qi + ' + 内力上限÷' + H.qiNeili + '</td><td>水不在 0，且不忙乱</td></tr>' +
-        '<tr><td>精力（jingli）</td><td>根骨 + 内功等级÷' + H.jingli + '</td><td>食物不在 0</td></tr>' +
-        '<tr><td>内力（neili）</td><td>根骨×2 + 内功等级÷' + H.neili + '</td><td>食物不在 0</td></tr>' +
+        '<tr><td>精力（jingli）</td><td>根骨 + 基本内功等级÷' + H.jingli + '</td><td>食物不在 0</td></tr>' +
+        '<tr><td>内力（neili）</td><td>根骨×2 + 基本内功等级÷' + H.neili + '</td><td>食物不在 0</td></tr>' +
         '</tbody></table></div>' +
         '<p class="muted">源码不是每秒结算：每次恢复后把下一轮安排在当前时间 + 9～11 秒（<code>9 + random(3)</code>），心跳到期才执行。表里的数值都是「每轮」，不能当成每秒。</p>' +
-        '<p>所以<b>根骨</b>是回复的核心属性，其次才是内功等级与内力上限。根骨高的人，同样打坐，涨得更快。</p>') +
+        '<p>所以<b>根骨</b>是回复的核心属性，其次是基本内功等级与内力上限。换算一下：每 +1 点根骨，回气相当于 +' + (H.qi * H.qiNeili) + ' 点内力上限，回精相当于 +' + H.jing + ' 点精力上限。根骨高的人，同样站着不动，回得更快。</p>') +
       section('上限也在慢慢补', '<p>受伤之后「气血」会先恢复，但<b>气血上限（eff_qi）</b>每轮只 +1 地往回爬，精神上限同理。所以重伤之后就算血看起来回满了，上限没回来之前还是很虚。</p>') +
       section('运功疗伤：heal / recover / regenerate', '<p class="muted">三条 <code>exert</code> 命令都要求先 <code>enable force</code> 激发一门内功，忙的时候也用不了。最容易被搞混的一点：<b>疗伤（heal）修的是气血上限，当前气血要等每轮自然恢复慢慢补上去。</b></p>' +
         '<ul class="plainlist">' +
