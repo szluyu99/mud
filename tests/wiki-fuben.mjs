@@ -257,6 +257,11 @@ export async function wikiFubenChecks(browser, base, check) {
       const sunCard = await page.locator('main .famcard[href="#/fam/' + encodeURIComponent('日月神教') + '"]').innerText();
       check('wiki: the family card separates zero recruiters from its art count at ' + width,
         /0 位收徒/.test(sunCard) && /[1-9]\d* 门武功/.test(sunCard), sunCard);
+      await page.goto(base + 'wiki/?g=zjmud#/tree/' + encodeURIComponent('华山前辈'));
+      await page.waitForFunction(() => /华山前辈/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
+      const fengCard = await page.locator('main a.gcard[href="#/npc/' + encodeURIComponent('/kungfu/class/huashan/feng') + '"]').innerText();
+      check('wiki: a master who refuses apprentices is still marked as teaching in the family tree at ' + width,
+        /教 \d+ 门/.test(fengCard) && !/不教武功/.test(fengCard), fengCard);
 
       await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('邪派'));
       await page.waitForSelector('main a.row');

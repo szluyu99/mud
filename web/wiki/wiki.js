@@ -1343,7 +1343,7 @@
     for (const [f, n] of ns) { const g = genOf(n); if (!by.has(g)) by.set(g, []); by.get(g).push([f, n]); }
     const gens = [...by.keys()].sort((a, b) => (a === 0 ? 1e9 : a) - (b === 0 ? 1e9 : b));
     const rows = gens.map((g) => {
-      const list = by.get(g).sort((a, b) => (b[1].teach ? 1 : 0) - (a[1].teach ? 1 : 0) || b[1].exp - a[1].exp);
+      const list = by.get(g).sort((a, b) => (b[1].teachFn ? 1 : 0) - (a[1].teachFn ? 1 : 0) || b[1].exp - a[1].exp);
       return '<div class="genrow"><div class="genhead"><b>' + (g ? '第 ' + g + ' 代' : '没标代数') + '</b><span>' + list.length + ' 人</span></div>' +
         '<div class="gwrap">' + list.map(([f, n]) => {
           const at = n.at[0];
@@ -1355,7 +1355,7 @@
           return '<a class="gcard" href="#/npc/' + enc(f) + '"><b>' + esc(n.name) + '</b>' +
             '<div class="r">' + esc(roleOf(n)) + '</div>' +
             '<div class="m">' + esc(loc) + '</div>' +
-            '<div class="m">' + (n.teach ? '教 ' + skills + ' 门' : '不教武功') + ((n.sell || []).length ? ' · 卖 ' + n.sell.length + ' 样' : '') + '</div></a>';
+            '<div class="m">' + (n.teachFn ? '教 ' + skills + ' 门' : '不教武功') + ((n.sell || []).length ? ' · 卖 ' + n.sell.length + ' 样' : '') + '</div></a>';
         }).join('') + '</div></div>';
     }).join('');
     return '<h2>' + esc(k) + ' · 代数</h2><div class="muted">共 ' + ns.length + ' 人，' + (gens.filter((g) => g).length) + ' 个世代。同一代并列；点名字看他的武功、在哪儿、要不要收徒。</div>' +
