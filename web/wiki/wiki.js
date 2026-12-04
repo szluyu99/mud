@@ -4187,7 +4187,7 @@ function changesPage() {
     const M = D.mall;
     if (! M) return notFound();
     const n = (x) => Number(x).toLocaleString('en-US');
-    const rows = M.items.map((x) => '<tr><td><a href="#/item/' + encodeURIComponent(x.id) + '">' + esc(x.name) + '</a></td><td class="n">' + n(x.yuanbao) + '</td><td>' + esc(x.cat) + '</td><td>' + (x.noShop ? '<span class="muted">不摆出来</span>' : '能买') + '</td></tr>').join('');
+    const rows = M.items.map((x) => '<tr><td><a href="#/item/' + encodeURIComponent(x.id.replace(/\.c$/, '')) + '">' + esc(x.name) + '</a></td><td class="n">' + n(x.yuanbao) + '</td><td>' + esc(x.cat) + '</td><td>' + (x.noShop ? '<span class="muted">不摆出来</span>' : '能买') + '</td></tr>').join('');
     const cheap = M.items[0], dear = M.items[M.items.length - 1];
     return '<h2>元宝商城</h2><div class="chips"><a class="tag" href="#/vip">VIP 与会员：等级、成就、特权</a></div>' + '<div class="muted">游戏里花钱的地方分两套货币：<b>银子/黄金</b>（打怪、任务、买卖）和<b>元宝</b>（充值或活动）。这一页是元宝商城（<code>myshop</code>，也叫随身商城）里所有标了元宝价的东西。</div>' +
       section('怎么用', '<ul class="plainlist">' +

@@ -30,6 +30,20 @@ export async function wikiLoadingChecks(browser, base, check) {
       /基本内功/.test(text) && /剑法入门/.test(text), text.slice(0, 200));
     await ctx.close();
   }
+  {
+    const ctx = await context(), page = await ctx.newPage();
+    const {items} = await (await fetch(base + 'wiki/zjmud.items.json')).json();
+    await page.goto(base + 'wiki/?g=zjmud#/mall');
+    await page.waitForFunction(() => /元宝商城/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const hrefs = await page.evaluate(() => [...document.querySelectorAll('main a[href^="#/item/"]')].map((a) => decodeURIComponent(a.getAttribute('href').slice('#/item/'.length))));
+    check('wiki: every yuanbao mall link points at an existing item',
+      hrefs.length >= 60 && hrefs.every((h) => items[h]), {n: hrefs.length, bad: hrefs.filter((h) => !items[h]).slice(0, 3)});
+    await page.click('main a[href^="#/item/"]');
+    const opened = await ready(page, () => document.querySelector('main h2')?.textContent === '初级宝箱');
+    check('wiki: clicking a yuanbao mall item opens its item page',
+      opened && !/没有这个条目/.test(await page.locator('main').innerText()));
+    await ctx.close();
+  }
   for (const fixture of ['skills', 'npcs', 'items', 'items-invalid']) {
     const pack = fixture.replace('-invalid', '');
     const ctx = await context(), page = await ctx.newPage();
