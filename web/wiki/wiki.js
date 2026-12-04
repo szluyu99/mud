@@ -4170,7 +4170,15 @@ function changesPage() {
         '</ul>') +
       section('打坐练气：气血换内力', '<ul class="plainlist">' +
         '<li><code>exercise</code> 一次消耗 <code>当前内力上限÷' + T.neili.costDiv + '</code> 的气血，换来 <code>内功等级÷' + T.neili.levelDiv + ' + random(' + T.neili.randSpan + ') + 消耗掉的气血</code> 的内力。</li>' +
-        '<li>内力的天花板由内功等级和 <code>query_neili_limit()</code> 决定，到顶了再怎么打坐也不涨，得先提高内功等级。</li>' +
+        '<li>不带参数时按「内力上限÷' + T.neili.costDiv + '」定消耗，先压到不超过当前气血的一半，再保证不少于 ' + T.neili.autoMin + ' 点。</li>' +
+        '<li>想涨<b>内力上限</b>，一轮练完时当前内力必须达到上限的 <b>' + T.neili.gateMul + ' 倍</b>；没到就只涨当前内力，不会加上限——这是「打坐半天上限不涨」最常见的原因。</li>' +
+        '<li>到了 ' + T.neili.gateMul + ' 倍才开始判断：上限已到 <code>query_neili_limit()</code> 就提示瓶颈、当前内力压回上限；否则上限 <b>+1</b>，当前内力也清零回上限，攒不下来，得重新练。</li>' +
+        '<li>中途 <code>halt</code> 停手会把当前内力压到最多 ' + T.neili.gateMul + '×上限（多出来的丢掉），也不会触发上限 +1，得把最后一轮练完。</li>' +
+        '<li>上限本身由内功决定：取你学过的内功类武功里最高的 <code>(force 等级÷' + T.neili.limitBaseDiv + ' + 这门内功等级) × ' + T.neili.limitUnit + ' + 这门的内力加成</code>' +
+          (T.neili.breakup ? '；打通任督二脉再 +30%' : '') +
+          (T.neili.mysteryMul ? '；<code>special_skill/mystery</code> 再 +根骨×' + T.neili.mysteryMul : '') +
+          (T.neili.bonzeBonus ? '；少林、峨嵋、雪山寺、血刀门的僧人再 +' + T.neili.bonzeBonus : '') + '。</li>' +
+        ((T.neili.linji || []).length ? '<li>临济十二庄有 ' + T.neili.linji.length + ' 个特例：' + T.neili.linji.map(([sk, mx, add]) => '练到 ' + sk + ' 级、且内力上限<b>正好</b> ' + mx + ' → 上限 +' + add).join('；') + '。注意是「正好」，先被别的加成顶过去就错过了。</li>' : '') +
         '<li>打坐和练气都会让别人有机会偷袭，别在人多的地方闭眼。</li>' +
         '</ul>') +
       section('技能最高能到几级：由实战经验决定', '<p>武功和毒术都受同一条限制：<b>等级³ ÷ ' + T.limit.cubeDiv + ' 不能超过实战经验</b>（<code>feature/skill.c</code> 的 <code>can_improve_skill</code>）。反过来说，经验决定你能到几级：</p>' +
@@ -4178,7 +4186,7 @@ function changesPage() {
         '<p class="muted">知识类（读书、道学）和技术类（打造、炼丹）不受这条限制。</p>') +
       expNote +
       section('激发：学了不等于会用', '<p>学到的武功要 <code>enable &lt;种类&gt; &lt;武功&gt;</code> 才算「用上」：一种用途同时只能激发一门（内功、轻功、招架、各类兵器各一门），<code>enable</code> 不带参数看当前激发，<code>enable none</code> 收起来。</p>') +
-      section('出处', '<p class="muted"><code>' + esc(T.files.learn) + '</code>（请教公式）、<code>' + esc(T.files.study) + '</code>（读书）、<code>' + esc(T.files.exercise) + '</code>（打坐练气）、<code>' + esc(T.files.enable) + '</code>（激发）、<code>' + esc(T.files.skill) + '</code>（等级上限与认知加成）。</p>');
+      section('出处', '<p class="muted"><code>' + esc(T.files.learn) + '</code>（请教公式）、<code>' + esc(T.files.study) + '</code>（读书）、<code>' + esc(T.files.exercise) + '</code>（打坐练气与内力上限的 2 倍门槛）、<code>' + esc(T.files.user) + '</code>（<code>query_neili_limit</code> 的算法）、<code>' + esc(T.files.enable) + '</code>（激发）、<code>' + esc(T.files.skill) + '</code>（等级上限与认知加成）。</p>');
   }
 
   function suitPage() {
@@ -5887,7 +5895,7 @@ function changesPage() {
   const PAGE_INDEX = [
     ['all', '全部页面', '全部页面 目录 索引 导航 所有页面 找页面 sitemap', '七十多条路由按用途分组列全，找不到东西时从这里翻'],
     ['fight', '打斗规则', '打斗 命中 躲闪 招架 忙乱 伤害 加力 怒气 死亡 鬼门关 pvp 新手保护', '一招先判躲闪、再判招架，伤害和死亡代价都在这'],
-    ['train', '修炼', '修炼 请教 学习 读书 打坐 练习 武功上限 潜能', '请教、读书、打坐三条路，条款和上限逐条写'],
+    ['train', '修炼', '修炼 请教 学习 读书 打坐 练习 武功上限 潜能 内力上限 瓶颈 内力不涨', '请教、读书、打坐三条路，条款和内力上限逐条写'],
     ['heal', '恢复与吃喝', '恢复 回血 回气 每轮 喝水 吃饭 饿 断水 断粮', '每轮回多少、断水断粮几次开始掉血'],
     ['attr', '属性与天赋', '属性 臂力 悟性 根骨 身法 天赋 天赋点 容貌', '面板数值怎么被武功垫高、天赋点怎么来'],
     ['school', '师徒', '拜师 师父 收徒 判师 逐出师门 辈分', '拜师门槛、判师代价、被逐出门掉几级'],

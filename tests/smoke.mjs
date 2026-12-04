@@ -21,6 +21,7 @@ import { wikiVerificationChecks } from './wiki-verification.mjs';
 import { wikiRankingDataChecks } from './wiki-ranking-data.mjs';
 import { wikiRoleConnectionChecks } from './wiki-role-connection.mjs';
 import { wikiHealTimingChecks } from './wiki-heal-timing.mjs';
+import { wikiTrainNeiliChecks } from './wiki-train-neili.mjs';
 
 const site = path.resolve(process.argv[2] || 'site');
 const only = process.argv.slice(3);
@@ -140,6 +141,7 @@ if (GAMES.includes('zjmud')) {
   await wikiRankingDataChecks(browser, BASE, check);
   await wikiRoleConnectionChecks(browser, BASE, check);
   await wikiHealTimingChecks(browser, BASE, check);
+  await wikiTrainNeiliChecks(browser, BASE, check);
 }
 
 // ---------- zjmud only: wiki overlay, wiki map, routes from the wiki ----------
@@ -1061,8 +1063,8 @@ async function zjmudExtras(page, ctx) {
     const trOk = await until(pgt, () => /三条路/.test(document.querySelector('main')?.innerText || ''), 12000);
     const trTxt = await pgt.evaluate(() => document.querySelector('main')?.innerText || '');
     const trRows = await pgt.evaluate(() => document.querySelectorAll('main table tbody tr').length);
-    check('zjmud: wiki 修炼页写清三条涨功路与上限',
-      trOk && trRows >= 11 && /learn\|xue/.test(trTxt) && /1 点潜能/.test(trTxt) && /等级³ ÷ 10/.test(trTxt) && /enable/.test(trTxt) && !trErr.length, trErr[0] || 'rows=' + trRows);
+    check('zjmud: wiki 修炼页写清三条涨功路与内力上限',
+      trOk && trRows >= 11 && /learn\|xue/.test(trTxt) && /1 点潜能/.test(trTxt) && /等级³ ÷ 10/.test(trTxt) && /enable/.test(trTxt) && /2 倍/.test(trTxt) && /query_neili_limit\(\)/.test(trTxt) && !trErr.length, trErr[0] || 'rows=' + trRows);
     await pgt.goto(BASE + 'wiki/?g=zjmud#/heal', { waitUntil: 'domcontentloaded' });
     const hlOk = await until(pgt, () => /恢复与吃喝/.test(document.querySelector('main')?.innerText || ''), 12000);
     const hlTxt = await pgt.evaluate(() => document.querySelector('main')?.innerText || '');

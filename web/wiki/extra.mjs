@@ -1705,6 +1705,7 @@ export function trainTable(mudlibDir) {
   const study = rd(path.join(mudlibDir, 'cmds/skill/study.c'));
   const exer = rd(path.join(mudlibDir, 'cmds/skill/exercise.c'));
   const skill = rd(path.join(mudlibDir, 'feature/skill.c'));
+  const user = rd(path.join(mudlibDir, 'clone/user/user.c'));
   const n = (src, re, dft) => { const m = re.exec(src); return m ? Number(m[1]) : dft; };
   return {
     learn: {
@@ -1727,9 +1728,24 @@ export function trainTable(mudlibDir) {
       costDiv: n(exer, /exercise_cost = me->query\("max_neili"\)\/(\d+)/, 3),
       levelDiv: n(exer, /query_skill\(map_temp\["force"\]\)\)\/(\d+)\+random\((\d+)\)/, 5),
       randSpan: n(exer, /random\((\d+)\)\+exercise_cost/, 9),
+      autoMin: n(exer, /if \(exercise_cost < (\d+) \)\s*\n\s*exercise_cost = \d+/, 10),
+      gateMul: n(exer, /\(int\)me->query\("neili"\) < \(int\)me->query\("max_neili"\) \* (\d+)\)/, 2),
+      stopClamp: /\(int\)me->query\("neili"\) > \(int\)me->query\("max_neili"\) \* \d+\)/.test(exer),
+      limitBaseDiv: n(user, /base_lvl = \(\(int\) skills\["force"\]\) \/ (\d+)/, 2),
+      limitUnit: n(user, /tmp = \(base_lvl \+ lvl\) \* (\d+)/, 10),
+      breakup: /query\("breakup"\)[\s\S]{0,60}neili_limit \+= neili_limit \* 3 \/ 10/.test(user),
+      mysteryMul: n(user, /special_skill\/mystery"\)\)\s*\n\s*neili_limit \+= query\("con"\) \* (\d+)/, 15),
+      bonzeBonus: n(user, /fam == "血刀门"\)\)\s*\n\s*neili_limit \+= (\d+)/, 500),
+      linji: (() => {
+        const out = [];
+        const re = /query_skill\("linji-zhuang",1\) == (\d+) &&\(int\)me->query\("max_neili"\) == (\d+)\)[\s\S]{0,140}?add\("max_neili", (\d+)\)/g;
+        let m;
+        while ((m = re.exec(exer))) out.push([Number(m[1]), Number(m[2]), Number(m[3])]);
+        return out.length ? out : [[100, 500, 100], [300, 1000, 200]];
+      })(),
     },
     limit: { cubeDiv: n(skill, /lvl \* lvl \* lvl \/ (\d+) > exp/, 10) },
-    files: { learn: '/cmds/skill/learn.c', study: '/cmds/skill/study.c', exercise: '/cmds/skill/exercise.c', enable: '/cmds/skill/enable.c', skill: '/feature/skill.c' },
+    files: { learn: '/cmds/skill/learn.c', study: '/cmds/skill/study.c', exercise: '/cmds/skill/exercise.c', enable: '/cmds/skill/enable.c', skill: '/feature/skill.c', user: '/clone/user/user.c' },
   };
 }
 
