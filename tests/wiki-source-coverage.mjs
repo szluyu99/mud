@@ -43,6 +43,11 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const actualItems = await page.evaluate(() => [...document.querySelectorAll('main a.row[href^="#/item/"]')].map((a) => decodeURIComponent(a.getAttribute('href').slice('#/item/'.length))));
     const expected = new Set(unknownItems.map(([id]) => id));
     check('wiki: old orphan URLs still list untraced items without claiming they are unobtainable', actualItems.length > 20 && actualItems.every((id) => expected.has(id)) && !/残留·拿不到|全库没有任何文件会产生/.test(await page.locator('main').innerText()));
+    await page.goto(base + 'wiki/?g=zjmud#/skill/beiming-shengong');
+    await page.waitForFunction(() => document.querySelector('main h2')?.textContent === '北冥神功', null, {timeout: 12000});
+    const beiText = await page.locator('main').innerText();
+    check('wiki: a skill whose only book has no traced source points at the gap page',
+      /资料里没查到这本书的出处/.test(beiText) && /缺口说明/.test(beiText), beiText.slice(0, 220));
     await page.goto(base + 'wiki/?g=zjmud#/items?f=nosrc');
     await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '来源不明', null, {timeout: 12000});
     const nosrcShown = Number((await page.locator('main').innerText()).match(/筛出 (\d+) 件/)?.[1]);
