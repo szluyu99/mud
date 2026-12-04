@@ -5208,7 +5208,7 @@ function changesPage() {
     const ns = l.map((f) => [f, D.npcs[f]]).sort((a, b) => a[1].fam.g - b[1].fam.g || b[1].exp - a[1].exp);
     const teachList = ns.filter(([, n]) => n.teach && n.fam);
     const sks = {};
-    for (const [, n] of ns) if (n.teach) for (const s of Object.keys(n.sk)) if (D.skills[s] && D.skills[s].enable.length) sks[s] = Math.max(sks[s] || 0, n.sk[s]);
+    for (const [, n] of ns) if (n.teachFn) for (const s of Object.keys(n.sk)) if (D.skills[s] && D.skills[s].enable.length) sks[s] = Math.max(sks[s] || 0, n.sk[s]);
     const npcArt = helpFamArts(k, true);
     const famArt = helpFamArts(k, false);
     return '<h2>' + esc(k) + '</h2>' +
@@ -5479,8 +5479,9 @@ function changesPage() {
     const l = D.fams[k] || [];
     const ns = l.map((f) => D.npcs[f]).filter(Boolean);
     const teach = l.filter((f) => D.npcs[f] && D.npcs[f].teach);
+    // 门派武功按「会教本门的人」算：只拒绝收徒的长辈也能教同门，不等于门派没武功。
     const sks = new Map();
-    for (const f of teach) { const n = D.npcs[f]; for (const [s, lv] of Object.entries(n.sk)) if (D.skills[s] && D.skills[s].enable.length) sks.set(s, Math.max(sks.get(s) || 0, lv)); }
+    for (const n of ns) if (n.teachFn) for (const [s, lv] of Object.entries(n.sk)) if (D.skills[s] && D.skills[s].enable.length) sks.set(s, Math.max(sks.get(s) || 0, lv));
     const top = ns.slice().sort((a, b) => b.exp - a.exp)[0];
     const gens = ns.map((n) => n.fam.g).filter((g) => g > 0).sort((a, b) => a - b);
     // 正邪：门人的 shen_type 立场；战力：经验最高的几位（掌门常常才几万经验，名下弟子才是真打手）

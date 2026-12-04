@@ -247,6 +247,16 @@ export async function wikiFubenChecks(browser, base, check) {
       const baisheng = await page.locator('main').innerText();
       check('wiki: a recognize-only teacher states his family gate at ' + width,
         /不拜师也能学/.test(baisheng) && /只传关外胡家/.test(baisheng), baisheng.slice(0, 220));
+      await page.goto(base + 'wiki/?g=zjmud#/fam/' + encodeURIComponent('日月神教'));
+      await page.waitForFunction(() => /日月神教/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
+      const sunText = await page.locator('main').innerText();
+      check('wiki: a family whose elders refuse apprentices still shows its arts at ' + width,
+        /门派武功/.test(sunText) && /蟾蜍步法/.test(sunText), sunText.slice(0, 220));
+      await page.goto(base + 'wiki/?g=zjmud#/fams');
+      await page.waitForSelector('main .famgrid');
+      const sunCard = await page.locator('main .famcard[href="#/fam/' + encodeURIComponent('日月神教') + '"]').innerText();
+      check('wiki: the family card separates zero recruiters from its art count at ' + width,
+        /0 位收徒/.test(sunCard) && /[1-9]\d* 门武功/.test(sunCard), sunCard);
 
       await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('邪派'));
       await page.waitForSelector('main a.row');
