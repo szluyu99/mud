@@ -19,6 +19,7 @@ export async function wikiHealTimingChecks(browser, base, check) {
   check('wiki: exert recover costs gap*100/force with a 20 minimum and 0.8 breakup factor', /q \* 100 \/ me->query_skill\("force"\)/.test(recCmd) && /q \/ 5 - q \* me->query_skill\("force"\)\/20000/.test(recCmd) && /if \(n < 20\)\s*\n\s*n = 20/.test(recCmd) && /n = n \* 8 \/ 10/.test(recCmd) && /receive_heal\("qi", q\)/.test(recCmd));
   check('wiki: exert regenerate costs gap*60/force with a 20 minimum and 0.7 breakup factor', /neili_cost = heal \* 60 \/ lvl/.test(regenCmd) && /if \(neili_cost < 20\) neili_cost = 20/.test(regenCmd) && /neili_cost = neili_cost \* 7 \/ 10/.test(regenCmd) && /receive_heal\("jing", heal\)/.test(regenCmd));
   check('wiki: jingli and neili regen use query_skill force while qi regen uses max_neili', /my\["jingli"\] \+= my\["con"\] \+ \(int\)me->query_skill\("force"\) \/ 6/.test(damage) && /my\["neili"\] \+= my\["con"\] \* 2 \+ \(int\)me->query_skill\("force"\) \/ 3/.test(damage) && /my\["qi"\] \+= \(my\["con"\] \* 2 \+ my\["max_neili"\] \/ 20\) \/ scale/.test(damage));
+  check('wiki: recover and regenerate require a 10-point gap and 20 neili', /if \(q < 10\)/.test(recCmd) && /if \(heal < 10\)/.test(regenCmd) && /query\("neili"\) < 20/.test(recCmd));
   check('wiki: curing raises eff_qi while healing raises current qi', /int receive_curing[\s\S]{0,500}set\(\s*"eff_" \+ type, val \+ heal\)/.test(damage) && /int receive_heal[\s\S]{0,400}set\(type, val\)/.test(damage));
   for (const width of [390, 1280]) {
     const ctx = await browser.newContext({viewport:{width,height:844},serviceWorkers:'block'});
@@ -37,6 +38,7 @@ export async function wikiHealTimingChecks(browser, base, check) {
       check('wiki: heal page explains exert heal rounds and requirements at ' + width, /运功疗伤/.test(text) && /修的是气血上限/.test(text) && /10 \+ 内功等级÷3/.test(text) && /扣 50 点内力/.test(text) && /不低于上限的 1\/5/.test(text) && /再扣 100 点内力/.test(text));
       check('wiki: heal page states recover and regenerate formulas at ' + width, /缺口×100÷内功等级/.test(text) && /缺口÷5 − 缺口×内功等级÷20000/.test(text) && /最低 20/.test(text) && /×0\.8/.test(text) && /缺口×60÷内功等级/.test(text) && /×0\.7/.test(text));
       check('wiki: heal page says recover works in combat but heal does not at ' + width, /战斗中不能疗伤/.test(text) && /忙 2 秒/.test(text) && /基本内功＋已激发内功之和/.test(text) && /不是只看激发的那门/.test(text));
+      check('wiki: heal page states round count, gap and low-neili limits at ' + width, /缺口 ÷（10＋内功等级÷3）/.test(text) && /每轮 50 点内力/.test(text) && /不够就扣光/.test(text) && /只能给自己用/.test(text) && /缺口不到 10 点/.test(text) && /气力充沛/.test(text) && /精气旺盛/.test(text) && /内力少于 20 点直接失败/.test(text));
       check('wiki: heal page stays within viewport at ' + width, await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
       check('wiki: heal page has no page errors at ' + width, !errors.length, errors);
     } finally {await ctx.close();}

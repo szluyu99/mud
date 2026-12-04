@@ -1797,6 +1797,8 @@ export function healTable(mudlibDir) {
       healCost: n(healC, /me->add\("neili", -(\d+)\)/, 50),
       haltCost: n(healC, /me->query\("neili"\) > (\d+)\)/, 100),
       recNeiliMin: n(recC, /query\("neili"\) < (\d+)\)/, 20),
+      recoverMinGap: n(recC, /if \(q < (\d+)\)/, 10),
+      regenMinGap: n(regenC, /if \(heal < (\d+)\)/, 10),
       recGateSkill: n(recC, /query_skill\("force"\)<(\d+)/, 500),
       recDiv: n(recC, /q \* (\d+) \/ me->query_skill\("force"\)/, 100),
       recHighDiv: n(recC, /q \/ (\d+) - q \* me->query_skill/, 5),
