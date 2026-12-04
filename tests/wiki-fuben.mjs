@@ -82,6 +82,9 @@ export async function wikiFubenChecks(browser, base, check) {
   check('wiki: the old wolong token has no room or use effect, unlike the current one',
     !/fuben_type|set\("where"|do_effect/.test(oldLing) &&
     /set\("fuben_type",\s*"wolong"\)/.test(ling) && /int do_effect\(object me\)/.test(ling));
+  check('wiki: item ids are dumped from the game object and kept for search',
+    /void do_item\(string f\)[\s\S]{0,300}?m\["ids"\] = ob->parse_command_id_list\(\)/.test(fs.readFileSync(new URL('../web/wiki/wikid.c', import.meta.url), 'utf8')) &&
+    /ids: Array\.isArray\(it\.ids\)/.test(fs.readFileSync(new URL('../web/wiki/gen.mjs', import.meta.url), 'utf8')));
 
   for (const width of [390, 1280]) {
     const ctx = await browser.newContext({viewport: {width, height: 844}, serviceWorkers: 'block'});
@@ -147,6 +150,15 @@ export async function wikiFubenChecks(browser, base, check) {
         /飞贼/.test(dropSection) && !/东方使者/.test(dropSection), dropSection);
       check('wiki: the treasure map page resolves the envoy\'s room name at ' + width,
         /宝昌客栈/.test(mapText) && !/\/d\/city\/kedian/.test(mapText));
+      check('wiki: the item header shows the name players type in game at ' + width,
+        /游戏里叫[\s\S]{0,30}cangbao tu/.test(await page.locator('main h2 + div').innerText()));
+
+      await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('wolong ling'));
+      await page.waitForSelector('main a.row');
+      const aliasSearch = await page.locator('main').innerText();
+      check('wiki: searching the in-game item name finds it and tells the two tokens apart at ' + width,
+        /卧龙令/.test(aliasSearch) && /能开副本/.test(aliasSearch) && /开不了副本/.test(aliasSearch) &&
+        await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth <= 1), aliasSearch.slice(0, 200));
 
       await page.goto(base + 'wiki/?g=zjmud#/npc//adm/npc/shizhe');
       await page.waitForSelector('main h2');

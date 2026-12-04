@@ -142,7 +142,9 @@
       const fm = fubenItem[k + '.c'];
       // 旧版和新版副本道具同名，搜索结果里先说清能不能开、地点是不是固定。
       const fstat = fm ? (fm.broken || fm.noEffect ? '开不了副本' : (fm.legacy ? '旧版，地点固定' : '能开副本')) : '';
-      IDX.push(['item', k, i.name, [i.value ? money(i.value) : '', fstat, hint].filter(Boolean).join(' · '), i.name + ' ' + k.split('/').pop()]);
+      // 物品的英文别名（set_name 的 id）也进搜索：玩家常按游戏里敲的词查东西。
+      const alias = i.ids && i.ids.length ? ' ' + i.ids.join(' ') : '';
+      IDX.push(['item', k, i.name, [i.value ? money(i.value) : '', fstat, hint].filter(Boolean).join(' · '), i.name + ' ' + k.split('/').pop() + alias]);
     }
     for (const [k, r] of Object.entries(D.rooms)) IDX.push(['room', k, r.s, regionName(regionOf(k)), r.s + ' ' + regionName(regionOf(k))]);
     for (const k of Object.keys(D.fams)) IDX.push(['fam', k, k, D.fams[k].length + ' 人', k]);
@@ -1156,7 +1158,8 @@
     if (!i) return notFound();
     const mallItem = D.mall && (D.mall.items || []).find((x) => x.id === f + '.c');
     const inner = i.inner || [];
-    return '<h2>' + esc(i.name) + '</h2><div class="muted">' + esc(itemKind(i) || '物品') + (i.skt ? ' · ' + esc(skName(i.skt)) : '') + (i.at ? ' · ' + esc(i.at) : '') + '</div>' +
+    return '<h2>' + esc(i.name) + '</h2><div class="muted">' + esc(itemKind(i) || '物品') + (i.skt ? ' · ' + esc(skName(i.skt)) : '') + (i.at ? ' · ' + esc(i.at) : '') +
+      (i.ids && i.ids.length ? ' · 游戏里叫 ' + i.ids.slice(0, 3).map((x) => '<code>' + esc(x) + '</code>').join('、') : '') + '</div>' +
       kv([['价格', i.value ? money(i.value) : ''], ['重量', i.w ? i.w + '' : ''],
         ['元宝商城', mallItem ? '<a href="#/mall">' + mallItem.yuanbao + ' 元宝</a>' + (mallItem.noShop ? '<span class="muted">（不摆出来）</span>' : '') : ''],
         ['食物', i.food ? '可吃 ' + i.food : ''], ['饮水', i.water ? '可以喝' : '']]) +

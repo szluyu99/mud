@@ -652,7 +652,8 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     const f = norm(it.f);
     const book = it.skill && typeof it.skill === 'object' && typeof it.skill.name === 'string' ? it.skill : null;
     items[f] = {
-      name: plain(it.name), rand: randName(f), unit: plain(it.unit), value: num(it.value), w: num(it.w), long: plain(it.long),
+      name: plain(it.name), ids: Array.isArray(it.ids) ? it.ids.map(plain).filter(Boolean) : [],
+      rand: randName(f), unit: plain(it.unit), value: num(it.value), w: num(it.w), long: plain(it.long),
       book: book ? { s: book.name, min: num(book.min_skill), max: num(book.max_skill), exp: num(book.exp_required) } : null,
       wp: it.wp && typeof it.wp === 'object' ? it.wp : null, ap: it.ap && typeof it.ap === 'object' ? it.ap : null,
       // dmg/arm = 武器伤害区间、防具防御区间（面板排名用）

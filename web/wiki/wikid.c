@@ -225,6 +225,7 @@ void do_item(string f)
 	if (! stringp(ob->query("name"))) { destruct(ob); return; }
 	m["f"] = f;
 	m["name"] = ob->query("name");
+	m["ids"] = ob->parse_command_id_list();
 	m["unit"] = ob->query("unit");
 	m["value"] = ob->query("value");
 	m["w"] = ob->query_weight();
