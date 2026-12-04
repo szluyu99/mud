@@ -254,6 +254,11 @@ export async function wikiFubenChecks(browser, base, check) {
       check('wiki: the learn page separates recruiters from recognize-only teachers at ' + width,
         /0 位愿意收徒的师父/.test(baishengTeach) && /没有愿意收徒的师父/.test(baishengTeach) &&
         /不拜师也能请教/.test(baishengTeach) && /胡逸之/.test(baishengTeach), baishengTeach.slice(0, 260));
+      await page.goto(base + 'wiki/?g=zjmud#/skills');
+      await page.waitForSelector('main a.row');
+      const skillsText = await page.locator('main').innerText();
+      check('wiki: the skills list marks recognize-only teaching instead of NPC use at ' + width,
+        /不拜师可请教 1 位/.test(skillsText) && /不拜师可请教/.test(skillsText), skillsText.slice(0, 220));
       await page.goto(base + 'wiki/?g=zjmud#/fam/' + encodeURIComponent('日月神教'));
       await page.waitForFunction(() => /日月神教/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
       const sunText = await page.locator('main').innerText();

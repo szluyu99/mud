@@ -558,9 +558,10 @@
     else if (sort === 'pfm') es.sort((a, b) => b[1].pfm.length - a[1].pfm.length || byName(a, b));
     else es.sort(byName);
     const pfmN = es.filter(([, s]) => s.pfm.length).length, teachN = es.filter(([, s]) => s.teach.length).length;
+    const learnN = es.filter(([, s]) => !s.teach.length && (s.learn || []).length).length;
     return '<div class="phead"><h2>武功</h2><div class="muted">武功、知识、基本功夫都在这里；能当兵器技能用的会标出来。</div></div>' +
-      chips(types, f, '#/skills') + '<div class="sorts">排序：<a href="#/skills?f=' + enc(f) + '&s=count">师父数</a> · <a href="#/skills?f=' + enc(f) + '&s=pfm">绝招数</a></div>' + pline('筛出 <b>' + es.length + '</b> 门（有师父教 <b>' + teachN + '</b> · 有绝招 <b>' + pfmN + '</b>），按名字排。') + listPage(es, '#/skills' + (f ? '?f=' + f : ''), page, ([k, s]) =>
-      row('#/skill/' + enc(k), s.name, s.teach.length ? s.teach.length + ' 位师父' : s.orig ? (SK_WHY[s.orig.why] || [''])[0] : '', (TYPE[s.type] || s.type) + (s.enable.length ? ' · 可当 ' + s.enable.map(skName).join('、') : '')));
+      chips(types, f, '#/skills') + '<div class="sorts">排序：<a href="#/skills?f=' + enc(f) + '&s=count">师父数</a> · <a href="#/skills?f=' + enc(f) + '&s=pfm">绝招数</a></div>' + pline('筛出 <b>' + es.length + '</b> 门（有师父教 <b>' + teachN + '</b> · 不拜师可请教 <b>' + learnN + '</b> · 有绝招 <b>' + pfmN + '</b>），按名字排。') + listPage(es, '#/skills' + (f ? '?f=' + f : ''), page, ([k, s]) =>
+      row('#/skill/' + enc(k), s.name, s.teach.length ? s.teach.length + ' 位师父' : (s.learn || []).length ? '不拜师可请教 ' + s.learn.length + ' 位' : s.orig ? (SK_WHY[s.orig.why] || [''])[0] : '', (TYPE[s.type] || s.type) + (s.enable.length ? ' · 可当 ' + s.enable.map(skName).join('、') : '')));
   }
   function skill(id) {
     const s = D.skills[id];
