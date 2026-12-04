@@ -1167,16 +1167,25 @@
       (() => {
         const fm = D.fuben && (D.fuben.maps || []).find((x) => x.file === f + '.c');
         if (!fm) return '';
+        const F = D.fuben || {};
         const cmd = '<code>use ' + esc(fm.id) + '</code>';
+        if (fm.broken) {
+          const open = (F.list || []).map((x) => x.name).join('、');
+          return section('怎么用：开不了副本', '<p>这张图的副本类型是 <code>' + esc(fm.key) + '</code>，但服务端副本表只登记了 ' + esc(open) + '。到图上标的地点 ' + cmd + '，只会看到「创建失败，无此副本！」，图也不会消失。</p>' +
+            '<p class="muted"><a href="#/fuben">看现在能开的副本</a></p>');
+        }
         const place = fm.randomRegion
           ? '地点是随机的：先 <code>look</code> 看图上写的「就在某处某间附近」，再到那间房 ' + cmd + '。'
           : '到 ' + roomLink(fm.where) + ' ' + cmd + '。';
-        const F = D.fuben || {};
-        const howGet = fm.key === 'heifeng'
+        const howGet = fm.key === 'heifeng' && !fm.legacy
           ? '<p>拿法：东方使者 <code>ask shizhe about 藏宝图</code>（每周一次，会员、生日、负重都要达标），或者抓飞贼——他倒下时 ' + (F.feizeiDrop || 95) + '% 掉一张。</p>'
           : '';
+        // clone/baotu 下两张旧图没有被任何 NPC、商店或任务引用，但手里有旧图的玩家仍能照常开。
+        const legacy = fm.legacy
+          ? '<p>这是旧版藏宝图：地点固定，和现在东方使者／商城发的那张不是同一件。现在发的是另一件；这一件在当前源码里找不到会发它的 NPC、商店或任务。</p>'
+          : '';
         return section('怎么用：开副本', '<p>' + place + '位置不对只会「毫无收获」，道具不消耗；开出洞口后只有你能开，队友由你带队进。</p>' +
-          howGet +
+          howGet + legacy +
           '<p class="muted"><a href="#/fuben">副本入口、组队限制和关闭时间</a></p>');
       })() +
       section('谁在卖', i.sold.length ? (() => {
@@ -1943,7 +1952,8 @@
     }
     const F = D.fuben;
     const fb = (k) => (F && (F.list || []).find((x) => x.key === k)) || null;
-    const fmap = (k) => (F && (F.maps || []).find((x) => x.key === k)) || null;
+    const fmap = (k) => (F && (F.maps || []).find((x) => x.key === k && !x.broken)) || null;
+    const brokenMap = (k) => (F && (F.maps || []).find((x) => x.key === k && x.broken)) || null;
     const rows0 = keys.map((k) => {
       const rooms = groups[k];
       const npcs = [];
@@ -1953,13 +1963,15 @@
       return { k, rooms, boss, nf };
     }).sort((a, b) => b.rooms.length - a.rooms.length);
     const entry = (k) => {
-      const m = fmap(k), f = fb(k), fixed = fixedIn[k] || [];
+      const m = fmap(k), bm = brokenMap(k), f = fb(k), fixed = fixedIn[k] || [];
       const bits = [];
       if (m) {
         if (m.randomRegion) bits.push(m.name + '：看图上的地点，到那间房 <code>use ' + esc(m.id) + '</code>');
         else bits.push(m.name + '（' + m.price + ' 元宝）：到 ' + (D.rooms[m.where] ? roomLink(m.where) : '<code>' + esc(m.where) + '</code>') + ' <code>use ' + esc(m.id) + '</code>');
         if (f) bits.push('<span class="muted">副本 ' + Math.round(f.time / 60) + ' 分钟</span>');
       }
+      // 高级藏宝图写着 canglong，但服务端副本表没登记这个类型，use 只会报无此副本。
+      if (bm) bits.push(bm.name + '：开不了，<code>use ' + esc(bm.id) + '</code> 只提示「创建失败，无此副本！」');
       if (fixed.length) bits.push('<span class="muted">固定门：</span>' + fixed.slice(0, 3).map((x) => '从 ' + roomLink(x.from) + ' 往' + esc(DIRS[x.dir] || x.dir)).join('；'));
       return bits.join('<br>');
     };

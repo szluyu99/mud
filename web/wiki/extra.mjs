@@ -1942,6 +1942,11 @@ export function fubenTable(mudlibDir) {
   const roombao = rd(path.join(mudlibDir, 'd/fuben/obj/roombao.h'));
   const heifeng = rd(path.join(mudlibDir, 'd/fuben/obj/heifeng1.c'));
   const wolong = rd(path.join(mudlibDir, 'clone/vip/ling_wolong.c'));
+  // clone/baotu 下是旧版藏宝图：地点写死、没有产出代码；canglong1 的 fuben_type
+  // 是 canglong，但服务端副本表没登记，use 只会提示无此副本。
+  const oldHeifeng = rd(path.join(mudlibDir, 'clone/baotu/heifeng1.c'));
+  const oldWolong = rd(path.join(mudlibDir, 'clone/baotu/wolong.c'));
+  const canglong = rd(path.join(mudlibDir, 'd/fuben/obj/canglong1.c'));
   const n = (src, re, dft) => { const m = re.exec(src); return m ? Number(m[1]) : dft; };
   const plain = (s) => String(s || '').replace(/\b(HI?[A-Z]{2}|NOR|BLK|RED|GRN|YEL|BLU|MAG|CYN|WHT)\b/g, '').replace(/\s+/g, ' ').trim();
   const nm = (src) => plain((/set_name\(([^,]*),/.exec(src) || ['', ''])[1]).replace(/["“”]/g, '');
@@ -1966,6 +1971,9 @@ export function fubenTable(mudlibDir) {
     maps: [
       { key: 'heifeng', name: nm(heifeng), id: idOf(heifeng), file: '/d/fuben/obj/heifeng1.c', where: '', randomRegion: true, price: 0, from: '东方使者 / 飞贼' },
       { key: 'wolong', name: nm(wolong), id: idOf(wolong), file: '/clone/vip/ling_wolong.c', where: (/"where"\s*,\s*"([^"]+)"/.exec(wolong) || [])[1] || '', randomRegion: false, price: n(wolong, /set\("yuanbao"\s*,\s*(\d+)/, 100), from: '商城' },
+      { key: 'heifeng', name: nm(oldHeifeng), id: idOf(oldHeifeng), file: '/clone/baotu/heifeng1.c', where: (/"where"\s*,\s*"([^"]+)"/.exec(oldHeifeng) || [])[1] || '', randomRegion: false, price: 0, from: '旧版', legacy: true },
+      { key: 'wolong', name: nm(oldWolong), id: idOf(oldWolong), file: '/clone/baotu/wolong.c', where: (/"where"\s*,\s*"([^"]+)"/.exec(oldWolong) || [])[1] || '', randomRegion: false, price: 0, from: '旧版', legacy: true },
+      { key: 'canglong', name: nm(canglong), id: idOf(canglong), file: '/d/fuben/obj/canglong1.c', where: '', randomRegion: true, price: 0, from: '', broken: !list.some((x) => x.key === 'canglong') },
     ],
     teams: {
       max: n(cmd, /sizeof\(team\) > (\d+)\)/, 5),

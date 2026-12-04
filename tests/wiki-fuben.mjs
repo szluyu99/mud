@@ -12,6 +12,9 @@ export async function wikiFubenChecks(browser, base, check) {
   const qianchi = read('d/huashan/qianchi.c');
   const beidajie = read('d/lingzhou/beidajie.c');
   const lunjian = read('d/lunjian/enter.c');
+  const canglong1 = read('d/fuben/obj/canglong1.c');
+  const oldHeifeng = read('clone/baotu/heifeng1.c');
+  const oldWolong = read('clone/baotu/wolong.c');
 
   check('wiki: the fuben table has heifeng at 30 minutes and 5 players, wolong at 1',
     /"heifeng"\s*:\s*\(\s*\[\s*"name"\s*:\s*"黑风寨"[\s\S]{0,100}?"time"\s*:\s*1800[\s\S]{0,60}?"team"\s*:\s*5/.test(fdb) &&
@@ -55,6 +58,12 @@ export async function wikiFubenChecks(browser, base, check) {
   check('wiki: fuben bosses roll their experience in source',
     /set\("combat_exp",\s*1000000\s*\+\s*random\(3000000\)\)/.test(read('d/fuben/wolong/npc/zjiaotou.c')) &&
     /set\("combat_exp",\s*1000000\s*\+\s*random\(3000000\)\)/.test(read('d/fuben/npc/hanfeitou.c')));
+  check('wiki: the senior map points at a fuben type the server never registers',
+    /set\("fuben_type",\s*"canglong"\)/.test(canglong1) && /void init\(\)[\s\S]{0,80}do_copy\(\)/.test(canglong1) &&
+    !/"canglong"\s*:\s*\(\s*\[/.test(fdb) && /创建失败，无此副本/.test(fdb));
+  check('wiki: legacy maps fix their room in the file and no current producer hands them out',
+    /set\("where",\s*"\/d\/city\/jiaowai7"\)/.test(oldHeifeng) && /set\("where",\s*"\/d\/city\/jiaowai7"\)/.test(oldWolong) &&
+    /d\/fuben\/obj\/heifeng1/.test(shizhe + feizei) && !/clone\/baotu/.test(shizhe + feizei));
 
   for (const width of [390, 1280]) {
     const ctx = await browser.newContext({viewport: {width, height: 844}, serviceWorkers: 'block'});
@@ -93,6 +102,8 @@ export async function wikiFubenChecks(browser, base, check) {
         /没有固定 boss/.test(tableText) && /试炼／挑战场/.test(tableText) && !/没写/.test(tableText), tableText);
       check('wiki: the fuben leader column says it is the highest sampled experience and may change at ' + width,
         /头目/.test(tableText) && /只列抓取时经验最高的一个/.test(text) && /谁最高每回可能不同/.test(text));
+      check('wiki: the fuben table says the senior map cannot open its old instance at ' + width,
+        /高级藏宝图：开不了/.test(tableText) && /无此副本/.test(tableText) && !/高级藏宝图：看图上的地点/.test(tableText), tableText);
       check('wiki: fuben page no longer claims every entrance is upstairs at ' + width,
         !/入口在各自的上层地图里/.test(text));
       check('wiki: fuben page stays within viewport at ' + width, await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
@@ -134,6 +145,20 @@ export async function wikiFubenChecks(browser, base, check) {
       check('wiki: the wolong token item says where and how to use it at ' + width,
         /怎么用：开副本/.test(lingText) && /use wolong ling/.test(lingText) &&
         /北京·大驿道/.test(lingText) && !/\/d\/beijing\/road1/.test(lingText) && !errors.length, errors);
+
+      await page.goto(base + 'wiki/?g=zjmud#/item//d/fuben/obj/canglong1');
+      await page.waitForSelector('main h2');
+      const seniorText = await page.locator('main').innerText();
+      check('wiki: the senior map page says it cannot open the fuben and why at ' + width,
+        /开不了副本/.test(seniorText) && /无此副本/.test(seniorText) && /黑风寨、卧龙堡/.test(seniorText) &&
+        !/怎么用：开副本/.test(seniorText), seniorText);
+
+      await page.goto(base + 'wiki/?g=zjmud#/item//clone/baotu/heifeng1');
+      await page.waitForSelector('main h2');
+      const oldMapText = await page.locator('main').innerText();
+      check('wiki: a legacy treasure map page gives its fixed room and says it is the old version at ' + width,
+        /旧版藏宝图/.test(oldMapText) && /扬州·草地/.test(oldMapText) && /use cang baotu/.test(oldMapText) &&
+        !/\/d\/city\/jiaowai7/.test(oldMapText) && !/拿法/.test(oldMapText), oldMapText);
     } finally { await ctx.close(); }
   }
 }
