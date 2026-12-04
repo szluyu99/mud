@@ -4409,21 +4409,24 @@ function changesPage() {
       return '<tr><td><b>' + esc(b.label) + '</b></td><td>' + esc(b.fieldName || b.field) + '</td><td class="n">' + (b.min ? '要大于 ' + b.min.toLocaleString('en-US') : '') + '</td>' +
         '<td><code>tops ' + esc(b.type) + '</code>' + (ADMIN.has(b.type) ? ' <span class="muted">（只有巫师能看）</span>' : '') + '</td><td>' + extra + '</td></tr>';
     }).join('');
-    return '<h2>排行榜（tops）</h2><div class="muted">榜是服务器上按玩家数据排的，百科不存真实名次，只写清楚每个榜按什么排、门槛多少、什么时候更新。</div>' +
+    return '<h2>排行榜（tops）</h2><div class="muted">榜由当前游戏的 TOP_D 按已采集的角色数据排序；百科不存真实名次，只写清楚每个榜按什么排、门槛多少、什么时候更新。浏览器单机版不是跨玩家的公共服务器榜。</div>' +
       '<div class="card"><div class="cardt">游戏里怎么看</div><p>输入 <code>tops</code> 会弹出榜单菜单（普通玩家五项，巫师多一个充值榜）；想看某一榜的第二页用 <code>tops 修为 2</code>。每页 10 名。</p></div>' +
       section('六个榜', '<table class="verify"><thead><tr><th>榜</th><th>按什么排</th><th>上榜门槛</th><th>命令</th><th>相关</th></tr></thead><tbody>' + rows + '</tbody></table>' +
         '<p class="muted">修为榜的门槛最高，经验不到 10 万根本不会进榜；其它五个榜只要求那个数字大于 10。财富榜数的是<b>随身带着的钱</b>（零钱、银子、金子都按文折算后加总），存在钱庄或银票里的不算。</p>') +
       section('数据从哪来、什么时候变', '<ul class="plainlist">' +
-        '<li>登录时把角色当前数值写进服务器的 <code>' + esc(T.files.data) + '</code>（<code>' + esc(T.files.daemon) + '</code> 负责存），所以<b>不上线的角色名次会停在最后登录那一刻</b>。</li>' +
-        '<li>' + (T.cleanDays ? T.cleanDays + ' 天没登录的角色会被直接从榜里删掉' : '') + '，再上线会重新排。</li>' +
-        '<li>' + (T.weekly ? '每周一 00:00 把所有人的师门次数清零，所以师门榜比的是「这一周做了多少次」' : '') + '。</li>' +
-        '<li>存盘每 10 秒一次（心跳里按秒数取模），刚变化的数字要等下一次存盘才落到文件里。</li>' +
+        '<li><code>tops</code> 读取 <code>TOP_D</code> 的<b>内存记录</b>并排序，不是每次从存盘文件读取；<b>更新榜单数据和写盘是两回事</b>。</li>' +
+        '<li>登录时采集角色数值；角色活着时，心跳检测到距上次自动存盘<b>超过 60 秒</b>，也会再次采集到榜单内存。完成师门任务时，另有直接增加榜单师门计数的调用。</li>' +
+        '<li>离线角色显示的是 <code>TOP_D</code> <b>最后收到的数值</b>，不是保证停在最后登录那一刻，也不表示离线期间仍在实时更新。</li>' +
+        '<li>榜单守护对象启动时，清理' + (T.cleanDays ? '超过 ' + T.cleanDays + ' 天没有更新的' : '过期的') + '记录；再登录会重新采集。</li>' +
+        '<li>' + (T.weekly ? '周一 00:00 的心跳会把所有人的榜单师门次数清零，所以师门榜按本周计数排序' : '师门计数按守护对象里的记录排序') + '。</li>' +
+        '<li>自动写盘的条件取的是<b>分钟数</b>：<code>s / 10 == 0</code> 使用整数除法，所以是每小时 <b>00–09 分</b>的心跳调用 <code>save()</code>，并非每 10 秒定时写盘。守护对象移除或 <code>mud_shutdown()</code> 时也会写到 <code>' + esc(T.files.data) + '</code>。</li>' +
+        '<li>以上说明的是游戏守护对象的采集与写盘调用，不等于浏览器存档已同步完成，也不能保证直接关标签页就一定保留最新榜单。</li>' +
         '</ul>') +
       section('两个要留意的地方', '<ul class="plainlist">' +
         '<li><b>充值榜只有巫师能看</b>，普通玩家输 <code>tops</code> 的菜单里没有这一项，翻页时给的是「你无权查看」。</li>' +
         (T.oddity ? '<li><b>师门榜有一个历史遗留</b>：源码里对 id 为 <code>player</code> 的那一条单独除以 7（<code>sort_shimen</code> 里的特例），其它角色按原数排。</li>' : '') +
         '</ul>') +
-      section('出处', '<p class="muted"><code>' + esc(T.files.cmd) + '</code>（菜单、翻页、各榜排序与门槛）、<code>' + esc(T.files.daemon) + '</code>（写入字段、周一清零、30 天清理）。页面不展示线上真实榜单，也不做「谁最强」的判断。</p>');
+      section('出处', '<p class="muted"><code>' + esc(T.files.cmd) + '</code>（菜单、翻页、各榜排序与门槛）、<code>' + esc(T.files.daemon) + '</code>（内存字段、周一清零、启动清理与写盘条件）、<code>adm/daemons/logind.c</code>（登录采集）、<code>inherit/char/char.c</code>（角色自动存盘后的采集）、<code>adm/daemons/questd.c</code>（师门计数更新）。页面不展示线上真实榜单，也不做「谁最强」的判断。</p>');
   }
 
   function gapPage(filter = '') {

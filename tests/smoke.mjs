@@ -18,6 +18,7 @@ import { wikiItemOutputsChecks } from './wiki-item-outputs.mjs';
 import { wikiEquipmentSortChecks } from './wiki-equipment-sort.mjs';
 import { wikiSkillCompareChecks } from './wiki-skill-compare.mjs';
 import { wikiVerificationChecks } from './wiki-verification.mjs';
+import { wikiRankingDataChecks } from './wiki-ranking-data.mjs';
 
 const site = path.resolve(process.argv[2] || 'site');
 const only = process.argv.slice(3);
@@ -134,6 +135,7 @@ if (GAMES.includes('zjmud')) {
   await wikiEquipmentSortChecks(browser, BASE, check);
   await wikiSkillCompareChecks(browser, BASE, check);
   await wikiVerificationChecks(browser, BASE, check);
+  await wikiRankingDataChecks(browser, BASE, check);
 }
 
 // ---------- zjmud only: wiki overlay, wiki map, routes from the wiki ----------
@@ -914,8 +916,8 @@ async function zjmudExtras(page, ctx) {
     const tpRows = await pgt.evaluate(() => document.querySelectorAll('main table tbody tr').length);
     check('zjmud: wiki 排行页写清六个榜和上榜门槛',
       tpOk && tpRows >= 6 && /修为榜/.test(tpTxt) && /100,000/.test(tpTxt) && /随身带着的钱/.test(tpTxt) && /只有巫师能看/.test(tpTxt) && !tpErr.length, tpErr[0] || 'rows=' + tpRows);
-    check('zjmud: wiki 排行页说明章节更新与清理',
-      /每周一 00:00/.test(tpTxt) && /30 天没登录/.test(tpTxt) && /除以 7/.test(tpTxt) && /data\/topd/.test(tpTxt), '');
+    check('zjmud: wiki 排行页说明采集更新与启动清理',
+      /周一 00:00 的心跳/.test(tpTxt) && /榜单守护对象启动时，清理超过 30 天没有更新/.test(tpTxt) && /最后收到的数值/.test(tpTxt) && /00–09 分/.test(tpTxt) && /除以 7/.test(tpTxt) && /data\/topd/.test(tpTxt), '');
     await ctxT.close();
   }
 
