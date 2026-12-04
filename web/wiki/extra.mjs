@@ -1947,6 +1947,7 @@ export function fubenTable(mudlibDir) {
   const oldHeifeng = rd(path.join(mudlibDir, 'clone/baotu/heifeng1.c'));
   const oldWolong = rd(path.join(mudlibDir, 'clone/baotu/wolong.c'));
   const canglong = rd(path.join(mudlibDir, 'd/fuben/obj/canglong1.c'));
+  const oldLing = rd(path.join(mudlibDir, 'clone/shizhe/ling_wolong.c'));
   const n = (src, re, dft) => { const m = re.exec(src); return m ? Number(m[1]) : dft; };
   const plain = (s) => String(s || '').replace(/\b(HI?[A-Z]{2}|NOR|BLK|RED|GRN|YEL|BLU|MAG|CYN|WHT)\b/g, '').replace(/\s+/g, ' ').trim();
   const nm = (src) => plain((/set_name\(([^,]*),/.exec(src) || ['', ''])[1]).replace(/["“”]/g, '');
@@ -1973,6 +1974,7 @@ export function fubenTable(mudlibDir) {
       { key: 'wolong', name: nm(wolong), id: idOf(wolong), file: '/clone/vip/ling_wolong.c', where: (/"where"\s*,\s*"([^"]+)"/.exec(wolong) || [])[1] || '', randomRegion: false, price: n(wolong, /set\("yuanbao"\s*,\s*(\d+)/, 100), from: '商城' },
       { key: 'heifeng', name: nm(oldHeifeng), id: idOf(oldHeifeng), file: '/clone/baotu/heifeng1.c', where: (/"where"\s*,\s*"([^"]+)"/.exec(oldHeifeng) || [])[1] || '', randomRegion: false, price: 0, from: '旧版', legacy: true },
       { key: 'wolong', name: nm(oldWolong), id: idOf(oldWolong), file: '/clone/baotu/wolong.c', where: (/"where"\s*,\s*"([^"]+)"/.exec(oldWolong) || [])[1] || '', randomRegion: false, price: 0, from: '旧版', legacy: true },
+      { key: 'wolong', name: nm(oldLing), id: idOf(oldLing), file: '/clone/shizhe/ling_wolong.c', where: '', randomRegion: false, price: 0, from: '旧版', legacy: true, noEffect: !/do_effect\s*\(/.test(oldLing) && !/only_do_effect/.test(oldLing) },
       { key: 'canglong', name: nm(canglong), id: idOf(canglong), file: '/d/fuben/obj/canglong1.c', where: '', randomRegion: true, price: 0, from: '', broken: !list.some((x) => x.key === 'canglong') },
     ],
     teams: {

@@ -62,6 +62,15 @@ export async function wikiSearchInputChecks(browser, base, check) {
       check('wiki: duplicate item names show the description hint at ' + width,
         /黑风寨/.test(subs) && /黑风山/.test(subs) && /卧龙堡/.test(subs) &&
         await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth <= 1), subs);
+      check('wiki: treasure maps say whether they can open a fuben at ' + width,
+        /能开副本/.test(subs) && /旧版，地点固定/.test(subs) && /开不了副本/.test(subs), subs);
+
+      await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('卧龙令'));
+      await page.waitForFunction(() => document.querySelectorAll('main a.row').length >= 2, null, {timeout: 12000});
+      const lingSubs = (await page.locator('main a.row .s').allInnerTexts()).join(' | ');
+      check('wiki: the old and current wolong tokens are distinguishable in search at ' + width,
+        /开不了副本/.test(lingSubs) && /能开副本/.test(lingSubs) &&
+        await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth <= 1), lingSubs);
     } finally { await ctx.close(); }
   }
   for (const width of [390, 1280]) {

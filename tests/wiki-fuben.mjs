@@ -15,6 +15,7 @@ export async function wikiFubenChecks(browser, base, check) {
   const canglong1 = read('d/fuben/obj/canglong1.c');
   const oldHeifeng = read('clone/baotu/heifeng1.c');
   const oldWolong = read('clone/baotu/wolong.c');
+  const oldLing = read('clone/shizhe/ling_wolong.c');
 
   check('wiki: the fuben table has heifeng at 30 minutes and 5 players, wolong at 1',
     /"heifeng"\s*:\s*\(\s*\[\s*"name"\s*:\s*"黑风寨"[\s\S]{0,100}?"time"\s*:\s*1800[\s\S]{0,60}?"team"\s*:\s*5/.test(fdb) &&
@@ -64,6 +65,9 @@ export async function wikiFubenChecks(browser, base, check) {
   check('wiki: legacy maps fix their room in the file and no current producer hands them out',
     /set\("where",\s*"\/d\/city\/jiaowai7"\)/.test(oldHeifeng) && /set\("where",\s*"\/d\/city\/jiaowai7"\)/.test(oldWolong) &&
     /d\/fuben\/obj\/heifeng1/.test(shizhe + feizei) && !/clone\/baotu/.test(shizhe + feizei));
+  check('wiki: the old wolong token has no room or use effect, unlike the current one',
+    !/fuben_type|set\("where"|do_effect/.test(oldLing) &&
+    /set\("fuben_type",\s*"wolong"\)/.test(ling) && /int do_effect\(object me\)/.test(ling));
 
   for (const width of [390, 1280]) {
     const ctx = await browser.newContext({viewport: {width, height: 844}, serviceWorkers: 'block'});
@@ -159,6 +163,13 @@ export async function wikiFubenChecks(browser, base, check) {
       check('wiki: a legacy treasure map page gives its fixed room and says it is the old version at ' + width,
         /旧版藏宝图/.test(oldMapText) && /扬州·草地/.test(oldMapText) && /use cang baotu/.test(oldMapText) &&
         !/\/d\/city\/jiaowai7/.test(oldMapText) && !/拿法/.test(oldMapText), oldMapText);
+
+      await page.goto(base + 'wiki/?g=zjmud#/item//clone/shizhe/ling_wolong');
+      await page.waitForSelector('main h2');
+      const oldLingText = await page.locator('main').innerText();
+      check('wiki: the old wolong token page says it has no use effect and points at the current one at ' + width,
+        /开不了副本/.test(oldLingText) && /不能这样使用/.test(oldLingText) &&
+        /另一枚卧龙令/.test(oldLingText) && /商城 100 元宝/.test(oldLingText) && !/怎么用：开副本/.test(oldLingText), oldLingText);
     } finally { await ctx.close(); }
   }
 }

@@ -127,9 +127,14 @@
     // 同名物品（藏宝图、卧龙令、cloth…）只写价格分不清是哪一件，重名时补一句原文描述。
     const itemNames = {};
     for (const i of Object.values(D.items)) itemNames[i.name] = (itemNames[i.name] || 0) + 1;
+    const fubenItem = {};
+    for (const m of ((D.fuben && D.fuben.maps) || [])) fubenItem[m.file] = m;
     for (const [k, i] of Object.entries(D.items)) {
       const hint = itemNames[i.name] > 1 && i.long ? String(i.long).split(/[。\n]/)[0].trim().slice(0, 20) : '';
-      IDX.push(['item', k, i.name, (i.value ? money(i.value) : '') + (hint ? (i.value ? ' · ' : '') + hint : ''), i.name + ' ' + k.split('/').pop()]);
+      const fm = fubenItem[k + '.c'];
+      // 旧版和新版副本道具同名，搜索结果里先说清能不能开、地点是不是固定。
+      const fstat = fm ? (fm.broken || fm.noEffect ? '开不了副本' : (fm.legacy ? '旧版，地点固定' : '能开副本')) : '';
+      IDX.push(['item', k, i.name, [i.value ? money(i.value) : '', fstat, hint].filter(Boolean).join(' · '), i.name + ' ' + k.split('/').pop()]);
     }
     for (const [k, r] of Object.entries(D.rooms)) IDX.push(['room', k, r.s, regionName(regionOf(k)), r.s + ' ' + regionName(regionOf(k))]);
     for (const k of Object.keys(D.fams)) IDX.push(['fam', k, k, D.fams[k].length + ' 人', k]);
@@ -1172,6 +1177,13 @@
         if (fm.broken) {
           const open = (F.list || []).map((x) => x.name).join('、');
           return section('怎么用：开不了副本', '<p>这张图的副本类型是 <code>' + esc(fm.key) + '</code>，但服务端副本表只登记了 ' + esc(open) + '。到图上标的地点 ' + cmd + '，只会看到「创建失败，无此副本！」，图也不会消失。</p>' +
+            '<p class="muted"><a href="#/fuben">看现在能开的副本</a></p>');
+        }
+        // clone/shizhe 下的旧卧龙令没有 where/fuben_type，也没有 do_effect，use 不生效。
+        if (fm.noEffect) {
+          const cur = (F.maps || []).find((x) => x.key === fm.key && !x.legacy && !x.broken);
+          const now = cur ? '现在能开副本的是另一枚' + esc(cur.name) + (cur.price ? '（商城 ' + cur.price + ' 元宝）' : '') + '。' : '';
+          return section('怎么用：开不了副本', '<p>这是旧版' + esc(fm.name) + '：没有 <code>where</code>／<code>fuben_type</code>，也没有 <code>do_effect()</code>，<code>use</code> 只会提示「不能这样使用」，不会开副本。' + now + '</p>' +
             '<p class="muted"><a href="#/fuben">看现在能开的副本</a></p>');
         }
         const place = fm.randomRegion
