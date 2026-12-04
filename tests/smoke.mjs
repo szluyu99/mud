@@ -22,6 +22,7 @@ import { wikiRankingDataChecks } from './wiki-ranking-data.mjs';
 import { wikiRoleConnectionChecks } from './wiki-role-connection.mjs';
 import { wikiHealTimingChecks } from './wiki-heal-timing.mjs';
 import { wikiTrainNeiliChecks } from './wiki-train-neili.mjs';
+import { wikiDailyOnlineChecks } from './wiki-daily-online.mjs';
 
 const site = path.resolve(process.argv[2] || 'site');
 const only = process.argv.slice(3);
@@ -142,6 +143,7 @@ if (GAMES.includes('zjmud')) {
   await wikiRoleConnectionChecks(browser, BASE, check);
   await wikiHealTimingChecks(browser, BASE, check);
   await wikiTrainNeiliChecks(browser, BASE, check);
+  await wikiDailyOnlineChecks(browser, BASE, check);
 }
 
 // ---------- zjmud only: wiki overlay, wiki map, routes from the wiki ----------
@@ -1018,7 +1020,7 @@ async function zjmudExtras(page, ctx) {
     check('zjmud: wiki 每日页写清两套签到与掉落机率',
       dyOk && dyRows >= 16 && /day_sign/.test(dyTxt) && /5,000/.test(dyTxt) && /冲脉丹/.test(dyTxt) && /第 1 天 20%/.test(dyTxt) && /第 6 天 70%/.test(dyTxt) && !dyErr.length, dyErr[0] || 'rows=' + dyRows);
     check('zjmud: wiki 每日页写清在线奖励与节日礼包',
-      /getreward -online/.test(dyTxt) && /1,800/.test(dyTxt) && /43,200/.test(dyTxt) && /节日礼包/.test(dyTxt) && /劳动节/.test(dyTxt), '');
+      /getreward -online/.test(dyTxt) && /1,800/.test(dyTxt) && /43,200/.test(dyTxt) && /约 30 分钟/.test(dyTxt) && /约 12 小时/.test(dyTxt) && /节日礼包/.test(dyTxt) && /劳动节/.test(dyTxt), '');
     await ctxDy.close();
   }
 
@@ -1273,7 +1275,7 @@ async function zjmudExtras(page, ctx) {
     const tTxt = await pgt.evaluate(() => document.querySelector('main')?.innerText || '');
     const tRows = await pgt.evaluate(() => document.querySelectorAll('main table tbody tr').length);
     check('zjmud: wiki 今天页把每天、每周、每月的时间点排在一起',
-      tOk && tRows >= 12 && /day_sign/.test(tTxt) && /21:09 前报名/.test(tTxt) && /每周六/.test(tTxt) && /每月 1–3 号/.test(tTxt) && /约 15 分钟/.test(tTxt) && !tErr.length, tErr[0] || 'rows=' + tRows);
+      tOk && tRows >= 12 && /day_sign/.test(tTxt) && /21:09 前报名/.test(tTxt) && /每周六/.test(tTxt) && /每月 1–3 号/.test(tTxt) && /约 30 分钟/.test(tTxt) && /15 分 47 秒/.test(tTxt) && !tErr.length, tErr[0] || 'rows=' + tRows);
     await ctxT.close();
   }
 

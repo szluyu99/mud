@@ -1589,7 +1589,11 @@ export function dailyTable(mudlibDir) {
   const d = rd(path.join(mudlibDir, 'cmds/usr/daysign.c'));
   const g = rd(path.join(mudlibDir, 'cmds/usr/getreward.c'));
   const gd = rd(path.join(mudlibDir, 'adm/daemons/giftd.c'));
+  const chr = rd(path.join(mudlibDir, 'inherit/char/char.c'));
+  const cfg = rd(path.join(mudlibDir, 'config.zj'));
   const num = (src, re, dft) => { const m = re.exec(src); return m ? Number(m[1]) : dft; };
+  const onlinePer = num(chr, /add\("online_time",\s*(\d+)\)/, 2);
+  const beatMs = num(cfg, /heartbeat interval msec : (\d+)/, 2000);
   const holiday = [];
   const re = /"name"\s*:\s*"([^"]+)"[\s\S]{0,120}?"month"\s*:\s*(\d+)[\s\S]{0,80}?"daymin"\s*:\s*(\d+)[\s\S]{0,80}?"daymax"\s*:\s*(\d+)/g;
   let m;
@@ -1612,10 +1616,12 @@ export function dailyTable(mudlibDir) {
     online: {
       gate: num(g, /onlinetime<60\*(\d+)/, 30) * 60,
       cap: num(g, /onlinetime>60\*60\*(\d+)/, 12) * 3600,
-      per: 2,
+      per: onlinePer,
+      beatMs,
+      perSec: onlinePer * 1000 / beatMs,
     },
     holiday,
-    files: { temple: '/d/city/wumiao.c', cmd: '/cmds/usr/daysign.c', online: '/cmds/usr/getreward.c', gift: '/adm/daemons/giftd.c' },
+    files: { temple: '/d/city/wumiao.c', cmd: '/cmds/usr/daysign.c', online: '/cmds/usr/getreward.c', gift: '/adm/daemons/giftd.c', config: '/config.zj' },
   };
 }
 

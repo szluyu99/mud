@@ -2802,7 +2802,7 @@ function changesPage() {
       ROW.push('<tr><td><b>' + when + '</b></td><td>' + what + '</td><td>' + where + '</td><td>' + gate + '</td><td><a href="#/' + href + '">' + label + '</a></td></tr>');
     if (DL.temple) pull('每天一次', '武庙签到 <code>day_sign</code>', '<a href="#/room/' + enc(DL.temple.room) + '">扬州武庙</a>', '+' + numFmt(DL.temple.exp) + ' 经验、同额潜能、一颗冲脉丹（下品），再抽一次礼包', 'daily', '每日页');
     if (DL.streak) pull('每天一次', '连签 <code>daysign</code>', '任意地方', numFmt(DL.streak.base) + ' + random(' + numFmt(DL.streak.roll) + ') + 连续天数×' + numFmt(DL.streak.perDay) + ' 经验与潜能；礼包概率 (10 + 天数×10)%，第 6 天 70%', 'daily', '每日页');
-    if (DL.online) pull('每 ' + Math.round(DL.online.gate / DL.online.per / 60) + ' 分钟', '在线奖励 <code>getreward</code>', '任意地方', '每秒记 ' + DL.online.per + ' 点，攒 ' + numFmt(DL.online.gate) + ' 点（约 ' + Math.round(DL.online.gate / DL.online.per / 60) + ' 分钟）能领一次，最多攒 ' + Math.round(DL.online.cap / DL.online.per / 3600) + ' 小时；经验=点数、潜能=点数÷2、铜钱=点数', 'daily', '每日页');
+    if (DL.online) pull('每 ' + Math.round(DL.online.gate / (DL.online.perSec || 1) / 60) + ' 分钟', '在线奖励 <code>getreward</code>', '任意地方', '每 ' + ((DL.online.beatMs || 2000) / 1000) + ' 秒心跳 +' + DL.online.per + ' 点（约每秒 ' + (DL.online.perSec || 1) + ' 点），攒 ' + numFmt(DL.online.gate) + ' 点（约 ' + Math.round(DL.online.gate / (DL.online.perSec || 1) / 60) + ' 分钟）能领一次，最多攒 ' + Math.round(DL.online.cap / (DL.online.perSec || 1) / 3600) + ' 小时；经验=点数、潜能=点数÷2、铜钱=点数', 'daily', '每日页');
     if (D.shimen) pull('每天不限', '师门任务 <code>quest <师父></code>', '门派师父身边', '每次有时限（约 15 分 47 秒），经验 3–5 万之间师父不派活', 'shimen', '师门任务');
     if (D.escort) pull('每天 ' + D.escort.dailyJobs + ' 次', '护镖', '<a href="#/room/' + enc(D.escort.room || '/d/fuzhou/biaojuzt') + '">福州福威镖局</a>', D.escort.team.min + '–' + D.escort.team.max + ' 人组队、每人 ≥' + numFmt(D.escort.perPlayer.expMin) + ' 经验、存款 ≥' + numFmt(D.escort.perPlayer.balanceMin) + ' 文', 'escort', '护镖页');
     (PK.tiers || []).forEach((t) => pull('每天 ' + t.from + '–' + t.to, '屠人赛 <code>sign</code>', '<a href="#/room/' + enc((PK.rooms && PK.rooms.entry) || '/d/pk/entry') + '">屠人赛报名处</a>', '经验 ' + numFmt(t.expMin) + '–' + numFmt(t.expMax), 'pk', '屠人赛'));
@@ -2825,7 +2825,7 @@ function changesPage() {
       section('时间表', '<table class="verify"><thead><tr><th>什么时候</th><th>做什么</th><th>在哪</th><th>门槛 / 给什么</th><th>看哪页</th></tr></thead><tbody>' + ROW.join('') + '</tbody></table>') +
       section('一天最省事的顺序', '<ol class="plainlist">' +
         '<li>上线先 <code>day_sign</code>（武庙）和 <code>daysign</code>，两个都是每天一次，顺手。</li>' +
-        '<li><code>getreward</code> 看一眼能领多少——它是按在线时间攒的（每秒 ' + (DL.online ? DL.online.per : 2) + ' 点），攒满 ' + (DL.online ? Math.round(DL.online.cap / DL.online.per / 3600) : 6) + ' 小时不领就停了。</li>' +
+        '<li><code>getreward</code> 看一眼能领多少——它是按在线时间攒的（每 ' + ((DL.online && DL.online.beatMs || 2000) / 1000) + ' 秒心跳 +' + (DL.online ? DL.online.per : 2) + ' 点，约每秒 ' + ((DL.online && DL.online.perSec) || 1) + ' 点），攒满 ' + (DL.online ? Math.round(DL.online.cap / (DL.online.perSec || 1) / 3600) : 12) + ' 小时不领就停了。</li>' +
         '<li>去师父那里 <code>quest <师父></code> 接师门任务，有 15 分钟左右的时限，先做完再干别的。</li>' +
         '<li>想练功就 <code>autotrain</code>（挂机页），想赚钱就组队护镖——护镖一天只有 ' + (D.escort ? D.escort.dailyJobs : 5) + ' 次，别浪费。</li>' +
         '<li>20:00 或 21:00 有屠人赛，六、日的 21:00 是门派竞技和论剑，' + (JJ.hour ? JJ.hour + ':00' : '21:00') + ' 前记得报名。</li>' +
@@ -4232,7 +4232,8 @@ function changesPage() {
     const D0 = D.daily;
     if (! D0) return notFound();
     const T = D0.temple, S = D0.streak, O = D0.online;
-    const mins = Math.round(O.gate / 2 / 60), capH = Math.round(O.cap / 2 / 3600);
+    const rate = O.perSec || 1, beatS = (O.beatMs || 2000) / 1000;
+    const mins = Math.round(O.gate / rate / 60), capH = Math.round(O.cap / rate / 3600);
     const giftRow = (D0.holiday || []).map((h) => '<tr><td>' + esc(h.name.replace(/\d+$/, '')) + '</td><td>' + h.month + ' 月 ' + (h.daymin === h.daymax ? h.daymin : h.daymin + '–' + h.daymax) + ' 日</td></tr>').join('');
     return '<h2>每日与在线奖励</h2><div class="muted">这里的三样东西都是「一天一次」或「攒着领」，不用抢：武庙签到、连续签到、在线时长换经验。前两样是两套不同的代码，可以分别拿。</div>' +
       '<div class="chips"><a class="tag" href="#/today">按时间看：今天能做什么</a> <a class="tag" href="#/roadmap">按经验看：成长路线</a></div>' +
@@ -4250,7 +4251,7 @@ function changesPage() {
         '<tr><td>断签</td><td>昨天没签，连续天数直接归零（「连续记录从今天开始」）</td></tr>' +
         '<tr><td>额外掉落</td><td>天书、葡萄各 <code>(' + S.giftBase + ' + 连续天数 × ' + S.giftBase + ')%</code>：第 1 天 ' + (S.giftBase * 2) + '%，签到第 ' + S.maxDays + ' 天 ' + (S.giftBase + S.maxDays * S.giftBase) + '%</td></tr>' +
         '</tbody></table>') +
-      section('在线时长换经验', '<p>在线时间每秒记 ' + O.per + ' 点（心跳里 <code>add("online_time",' + O.per + ')</code>）。攒到 ' + f2(O.gate) + ' 点就能打 <code>getreward -online</code> 领：</p>' +
+      section('在线时长换经验', '<p>在线时间按心跳记：每 ' + beatS + ' 秒 +' + O.per + ' 点（约每秒 ' + rate + ' 点），不是每秒都加。攒到 ' + f2(O.gate) + ' 点就能打 <code>getreward -online</code> 领：</p>' +
         '<table class="verify"><thead><tr><th>项目</th><th>数值</th></tr></thead><tbody>' +
         '<tr><td>门槛</td><td>' + f2(O.gate) + ' 点，约 ' + mins + ' 分钟</td></tr>' +
         '<tr><td>上限</td><td>' + f2(O.cap) + ' 点，约 ' + capH + ' 小时（超了按上限算）</td></tr>' +
@@ -4260,7 +4261,7 @@ function changesPage() {
         '<p class="muted">举例：攒满上限 ' + f2(O.cap) + ' 点，一次能拿 ' + f2(O.cap) + ' 经验、' + f2(Math.round(O.cap / 2)) + ' 潜能、' + f2(O.cap) + ' 文钱。</p>') +
       section('节日礼包', '<p>节日当天（表里那几天）签到或上线时，<code>GIFT_D</code> 会随机给一件节日道具，同一节日每天限一次。</p>' +
         '<table class="verify"><thead><tr><th>节日</th><th>日期</th></tr></thead><tbody>' + giftRow + '</tbody></table>') +
-      section('出处', '<p class="muted"><code>' + esc(D0.files.temple) + '</code>（武庙签到 ' + f2(T.exp) + ' 经验、冲脉丹）、<code>' + esc(D0.files.cmd) + '</code>（连续签到 ' + S.maxDays + ' 天、每天 +' + f2(S.perDay) + '）、<code>' + esc(D0.files.online) + '</code>（在线奖励门槛与上限）、<code>' + esc(D0.files.gift) + '</code>（节日礼包表）、<code>/inherit/char/char.c</code>（每秒记 ' + O.per + ' 点在线时间）。</p>');
+      section('出处', '<p class="muted"><code>' + esc(D0.files.temple) + '</code>（武庙签到 ' + f2(T.exp) + ' 经验、冲脉丹）、<code>' + esc(D0.files.cmd) + '</code>（连续签到 ' + S.maxDays + ' 天、每天 +' + f2(S.perDay) + '）、<code>' + esc(D0.files.online) + '</code>（在线奖励门槛与上限）、<code>/inherit/char/char.c</code>（心跳里 <code>add("online_time",' + O.per + ')</code>）、<code>' + esc(D0.files.config) + '</code>（heartbeat interval ' + (O.beatMs || 2000) + ' ms）、<code>' + esc(D0.files.gift) + '</code>（节日礼包表）。</p>');
   }
 
   function levelPage() {
