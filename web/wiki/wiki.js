@@ -548,9 +548,9 @@
   // 列表页顶部的小结：现在筛出来多少、按什么排的
   function pline(txt) { return txt ? '<div class="pline">' + txt + '</div>' : ''; }
   function skills(f, page, sort) {
-    const types = [['', '全部'], ['martial', '武功'], ['knowledge', '知识'], ['basic', '基本功夫'], ['pfm', '有绝招'], ['noteach', '没师父没秘籍']];
+    const types = [['', '全部'], ['martial', '武功'], ['knowledge', '知识'], ['basic', '基本功夫'], ['pfm', '有绝招'], ['noteach', '没人教没秘籍']];
     let es = Object.entries(D.skills);
-    if (f === 'noteach') es = es.filter(([, s]) => s.orig);
+    if (f === 'noteach') es = es.filter(([, s]) => !s.teach.length && !(s.learn || []).length && !s.books.length);
     else if (f === 'basic') es = es.filter(([, s]) => !s.enable.length && s.type === 'martial');
     else if (f === 'pfm') es = es.filter(([, s]) => s.pfm.length);
     else if (f) es = es.filter(([, s]) => s.type === f);

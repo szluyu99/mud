@@ -43,6 +43,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const actualItems = await page.evaluate(() => [...document.querySelectorAll('main a.row[href^="#/item/"]')].map((a) => decodeURIComponent(a.getAttribute('href').slice('#/item/'.length))));
     const expected = new Set(unknownItems.map(([id]) => id));
     check('wiki: old orphan URLs still list untraced items without claiming they are unobtainable', actualItems.length > 20 && actualItems.every((id) => expected.has(id)) && !/残留·拿不到|全库没有任何文件会产生/.test(await page.locator('main').innerText()));
+    await page.goto(base + 'wiki/?g=zjmud#/skills?f=noteach');
+    await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '没人教没秘籍', null, {timeout: 12000});
+    const noteachShown = Number((await page.locator('main').innerText()).match(/筛出 (\d+) 门/)?.[1]);
+    check('wiki: the no-teaching filter lists every skill without teaching, learn or books records', noteachShown === noTeaching, {shown: noteachShown, expected: noTeaching});
     await page.goto(base + 'wiki/?g=zjmud#/skill/beiming-shengong');
     await page.waitForFunction(() => document.querySelector('main h2')?.textContent === '北冥神功', null, {timeout: 12000});
     const beiText = await page.locator('main').innerText();
