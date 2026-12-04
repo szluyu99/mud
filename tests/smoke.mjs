@@ -24,6 +24,7 @@ import { wikiHealTimingChecks } from './wiki-heal-timing.mjs';
 import { wikiTrainNeiliChecks } from './wiki-train-neili.mjs';
 import { wikiDailyOnlineChecks } from './wiki-daily-online.mjs';
 import { wikiDeathPenaltyChecks } from './wiki-death-penalty.mjs';
+import { wikiFleeChecks } from './wiki-flee.mjs';
 
 const site = path.resolve(process.argv[2] || 'site');
 const only = process.argv.slice(3);
@@ -146,6 +147,7 @@ if (GAMES.includes('zjmud')) {
   await wikiTrainNeiliChecks(browser, BASE, check);
   await wikiDailyOnlineChecks(browser, BASE, check);
   await wikiDeathPenaltyChecks(browser, BASE, check);
+  await wikiFleeChecks(browser, BASE, check);
 }
 
 // ---------- zjmud only: wiki overlay, wiki map, routes from the wiki ----------

@@ -1691,6 +1691,7 @@ export function fightTable(mudlibDir) {
   const d = rd(path.join(mudlibDir, 'feature/damage.c'));
   const u = rd(path.join(mudlibDir, 'clone/user/user.c'));
   const k = rd(path.join(mudlibDir, 'clone/vip/special/kuilei.c'));
+  const g = rd(path.join(mudlibDir, 'cmds/std/go.c'));
   const num = (src, re, dft) => { const m = re.exec(src); return m ? Number(m[1]) : dft; };
   return {
     pvpDamage: num(c, /PVP_DAMAGE_SCALE\s*=\s*(\d+)/, 70),
@@ -1709,9 +1710,12 @@ export function fightTable(mudlibDir) {
     deathPotentialExp: num(c, /vs\["potential"\] > vs\["learned_points"\] && vs\["combat_exp"\] > (\d+)/, 337500),
     kuileiYuanbao: num(k, /"yuanbao"\s*,\s*(\d+)/, 100),
     kuileiRoom: '/d/city/wumiao',
+    fleeDexMul: num(g, /fp += my\["dex"\] \* (\d+)/, 15),
+    fleeGuardDiv: num(g, /\(fp \/ 2 \+ random\(fp\)\) < \(gp\*(\d+)\/6\)/, 5),
+    fleeBusy: num(g, /me->start_busy\((\d+)\);\s*\n\s*if \(me->is_fighting\(g_ob\)\)/, 1),
     deathRoom: '/d/death/gate',
     strBands: (c.match(/if \(str < (\d+)\)\s*damage \+= damage \* str \/ (\d+);/) || []).slice(1),
-    files: { combat: '/adm/daemons/combatd.c', damage: '/feature/damage.c', attribute: '/feature/attribute.c', user: '/clone/user/user.c', kuilei: '/clone/vip/special/kuilei.c' },
+    files: { combat: '/adm/daemons/combatd.c', damage: '/feature/damage.c', attribute: '/feature/attribute.c', user: '/clone/user/user.c', kuilei: '/clone/vip/special/kuilei.c', go: '/cmds/std/go.c', yanwu: '/clone/misc/yanwu.c', shexiang: '/clone/misc/shexiang.c' },
   };
 }
 

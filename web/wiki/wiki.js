@@ -2685,6 +2685,11 @@ function changesPage() {
         '<li>减防御：减去 <code>apply/armor ÷ 4</code> 与对方护甲加成，最低保底 1 点。</li>' +
         '<li>玩家打玩家：整体再乘 <b>' + F.pvpDamage + '%</b>（创伤乘 ' + F.pvpWound + '%），所以 PK 不会一击秒人。</li>' +
         '</ol>') +
+      section('打不过怎么走', '<p>战斗中往任意方向走（<code>go &lt;方向&gt;</code>）就是逃跑；忙乱或闭关（<code>doing</code>）时根本不能移动。能动的时候，每个正在打你的人、以及专门拦路的守卫都会挨个判一次：</p>' +
+        '<p class="routecmd">你的身法值 = 轻功等级 + 基础身法×' + F.fleeDexMul + '；拦你的人守备值 = 轻功等级 + 它的基础身法×' + F.fleeDexMul + '</p>' +
+        '<p>判定是 <code>身法值÷2 + random(身法值) &lt; 守备值×' + F.fleeGuardDiv + '÷6</code>：成立就被拦下，逃跑失败并 <b>忙 ' + F.fleeBusy + ' 秒</b>。两边数值一样时大约 <b>2/3</b> 能走掉；你的身法值达到对方的 <b>5/3 倍</b>就必定成功，低到对方的 <b>5/9</b> 以下就必定被拦。这里的身法取存档里的基础值，不含轻功、装备和套装的加成；轻功等级则按基本＋激发＋加成算。</p>' +
+        '<p>被玩家拦住时还有一条蛮力路：你的 <code>内功等级（基本＋激发） + 臂力×2</code> 超过对方 <b>2 倍</b> 就把它撞出 50–99 点创伤，<b>3 倍</b> 是 100–199 点，<b>4 倍</b> 直接撞晕，然后照样走出去。NPC 守卫不吃这套，只能老老实实过身法判定。</p>' +
+        '<p><b>烟雾弹</b>（<code>yanwu dan</code>）和<b>麝香粉</b>（<code>shexiang fen</code>）用 <code>apply</code> 可以强制脱身；对方江湖阅历（<code>score</code>）比你高得越多越容易被识破——差距 20 万时烟雾弹约 3/4 被识破，麝香粉差距 50 万也只有一半机会被看穿。把 <code>set wimpy_apply yanwu</code>（或 <code>shexiang fen</code>）设好，气或精掉到 <code><a href="#/settings">wimpy</a></code> 比例时会自动扔一颗，比你手动 apply 稳。</p>') +
       section('打不过会不会死', '<p>玩家对玩家：对方<b>经验不到 ' + n(F.noDieExp) + '</b> 又被人有意打晕时，会随机走 ' + F.escapeKinds + ' 种「神秘人出手相救」剧情之一，<b>不会真死</b>。这是新手保护。</p>' +
         '<p>真死之后，人变成鬼魂被送到 <a href="#/room/' + encodeURIComponent(F.deathRoom) + '">鬼门关</a>，气血和精神都压到 1，尸体留在原地（身上的装备在尸体里，可以捡回来）。同时结算这些损失：</p>' +
         '<ul class="plainlist">' +
@@ -2698,7 +2703,7 @@ function changesPage() {
         '<p><b>替身傀儡</b>（<code>tishen kuilei</code>，元宝商城 ' + F.kuileiYuanbao + ' 元宝一个）是唯一的免单方式：真死那一下自动消耗 1 个，公告「使用了替身傀儡免去了死亡惩罚」，以上损失一条都不结算，也不进鬼门关、不留尸体、死亡次数不 +1；人被送回 <a href="#/room/' + encodeURIComponent(F.kuileiRoom) + '">扬州武庙</a>，气血和精神仍然是 1。傀儡不能丢、给、卖。</p>' +
         '<p class="muted">至于「死亡保护」：源码在死亡时写入 <b>' + F.dieProtect + ' 小时</b>的 <code>die_protect</code>，但攻击判定要求「上次死亡 + ' + F.dieProtect + ' 小时 &gt; 现在 + ' + (F.dieProtectGrace / 3600) + ' 小时」，算下来净保护期只有 <b>' + Math.max(0, F.dieProtect - F.dieProtectGrace / 3600) + ' 小时</b>——按现在的源码等于没有保护。而且玩家一旦对别人动手，还会顺手删掉自己的保护字段。PK 时别指望它。</p>') +
       section('熟练度什么时候涨', '<p>打比自己经验高的对手才可能涨：命中判定里 <code>random(悟性) &gt; 12</code>（挨打方）或 <code>&gt; 14</code>（躲闪方）才算「顿悟」，并且双方经验都要低于 <b>' + n(F.expLimit) + '</b>。潜能满了（<code>potential ≥ 潜能上限</code>）也不再涨。</p>') +
-      section('出处', '<p class="muted"><code>' + esc(F.files.combat) + '</code>（躲闪/招架/伤害/经验奖励、PVP ' + F.pvpDamage + '%、死亡惩罚与击杀奖励）、<code>' + esc(F.files.damage) + '</code>（死亡、尸体、鬼魂、鬼门关、保护字段与替身傀儡）、<code>' + esc(F.files.user) + '</code>（死亡保护判定）、<code>' + esc(F.files.kuilei) + '</code>（替身傀儡）、<code>' + esc(F.files.attribute) + '</code>（臂力/身法进到攻击与防御）。</p>');
+      section('出处', '<p class="muted"><code>' + esc(F.files.combat) + '</code>（躲闪/招架/伤害/经验奖励、PVP ' + F.pvpDamage + '%、死亡惩罚与击杀奖励）、<code>' + esc(F.files.damage) + '</code>（死亡、尸体、鬼魂、鬼门关、保护字段与替身傀儡）、<code>' + esc(F.files.user) + '</code>（死亡保护判定）、<code>' + esc(F.files.kuilei) + '</code>（替身傀儡）、<code>' + esc(F.files.go) + '</code>（逃跑判定与强闯）、<code>' + esc(F.files.yanwu) + '</code>、<code>' + esc(F.files.shexiang) + '</code>（强制脱身道具）、<code>' + esc(F.files.attribute) + '</code>（臂力/身法进到攻击与防御）。</p>');
   }
 
   function casinoPage() {
@@ -5916,7 +5921,7 @@ function changesPage() {
   // 系统页索引：搜索时先给出一排「这些页讲的就是这个」，避免在实体结果里翻半天。
   const PAGE_INDEX = [
     ['all', '全部页面', '全部页面 目录 索引 导航 所有页面 找页面 sitemap', '七十多条路由按用途分组列全，找不到东西时从这里翻'],
-    ['fight', '打斗规则', '打斗 命中 躲闪 招架 忙乱 伤害 加力 怒气 死亡 死一次 死亡惩罚 替身傀儡 鬼门关 武庙 死亡保护 pvp 新手保护', '一招先判躲闪、再判招架，伤害和死亡代价都在这'],
+    ['fight', '打斗规则', '打斗 命中 躲闪 招架 忙乱 伤害 加力 怒气 死亡 死一次 死亡惩罚 替身傀儡 逃跑 脱身 烟雾弹 麝香粉 鬼门关 武庙 死亡保护 pvp 新手保护', '一招先判躲闪、再判招架，伤害、逃跑和死亡代价都在这'],
     ['train', '修炼', '修炼 请教 学习 读书 打坐 练习 武功上限 潜能 内力上限 瓶颈 内力不涨 打坐不动 精不够', '请教、读书、打坐三条路，条款、前提与内力上限逐条写'],
     ['heal', '恢复与吃喝', '恢复 回血 回气 每轮 喝水 吃饭 饿 断水 断粮 疗伤 recover regenerate 回精 回气 运功', '每轮回多少、断水断粮几次开始掉血、运功疗伤回多少'],
     ['attr', '属性与天赋', '属性 臂力 悟性 根骨 身法 天赋 天赋点 容貌', '面板数值怎么被武功垫高、天赋点怎么来'],
