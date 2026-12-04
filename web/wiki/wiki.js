@@ -611,7 +611,7 @@
       })() : '') +
       section('秘籍', s.books.length ? '<table>' + s.books.map((b) => { const it = D.items[b]; return '<tr><td>' + itemLink(b) + '</td><td class="n">' + (it && it.book ? it.book.min + '→' + it.book.max + ' 级' : '') + '</td></tr>'; }).join('') + '</table>' : '') +
       (s.teach.length || (s.learn || []).length ? '<p class="muted"><a href="#/learnskill/' + enc(id) + '">我想学这门：谁教、差什么条件 →</a></p>' : '') +
-      (s.teach.length || s.books.length ? '' : section('怎么学到', skillOrigHtml(id, s))) +
+      (s.teach.length || s.books.length ? '' : section('怎么学到', ((s.learn || []).length ? '<div class="note">这门没有常规拜师或秘籍记录，但有 ' + s.learn.length + ' 位不收徒的师父肯用 <code>learn</code> 请教（见上表）。</div>' : '') + skillOrigHtml(id, s))) +
       '<p class="muted">会这门功夫的人物共 ' + s.know + ' 个。</p>';
   }
 
@@ -1915,7 +1915,8 @@
           '<td>' + (n && n.at[0] ? roomLink(n.at[0]) : '') + (e ? ' <span class="muted">' + esc(nearText(e)) + '</span>' : '') +
             (n && n.learnGate ? '<br><span class="muted">只传' + esc(n.learnGate) + '</span>' : '') + '</td>' +
           '<td>' + (n && n.at[0] ? goBtn(n.at[0], '去') : '') + '</td></tr>').join('') + '</tbody></table>' : '';
-      return '<h2>' + esc(skName(sk)) + '：谁教这门</h2><div class="muted">' + list.length + ' 位会这门功夫的师父，按远近排。条件是「收徒」的门槛，跟这门功夫本身的等级要求是两回事；标「不收徒」的人只肯教同门或特定传人，不能拜他为师。</div>' +
+      const learnHint = learnList.length ? '；另有 ' + learnList.length + ' 位不收徒，只肯用 <code>learn</code> 请教' : '';
+      return '<h2>' + esc(skName(sk)) + '：谁教这门</h2><div class="muted">' + list.length + ' 位愿意收徒的师父，按远近排' + learnHint + '。条件是「收徒」的门槛，跟这门功夫本身的等级要求是两回事；标「不收徒」的人只肯教同门或特定传人，不能拜他为师。</div>' +
         '<p><a class="btn" href="#/school">拜师、判师和被逐出门的规则 →</a> <a class="btn" href="#/shimen">学会之后跟师父做任务拿经验 →</a></p>' +
         (list.length ? '<table><thead><tr><th>师父</th><th>门派</th><th class="n">教到</th><th>在哪</th><th>收徒条件</th><th></th></tr></thead><tbody>' +
           list.map(({ f, lv, n, e }) => {
@@ -1925,7 +1926,8 @@
               '<td>' + (at ? roomLink(at) : '') + (e ? ' <span class="muted">' + esc(nearText(e)) + '</span>' : '') + '</td>' +
               '<td>' + (req.length ? esc(req.join('；')) : n && n.appNo ? '<span class="muted">' + (n.learnSk && n.learnSk.includes(sk) ? '不收徒，这门能请教' : '不收徒') + '</span>' : '<span class="muted">资料里没解析到条件</span>') + '</td>' +
               '<td>' + (at ? goBtn(at, '去') : '') + '</td></tr>';
-          }).join('') + '</tbody></table>' : '<p class="muted">资料里没有收这门功夫的师父。</p>') + learnBox;
+          }).join('') + '</tbody></table>'
+          : '<p class="muted">' + (learnList.length ? '没有愿意收徒的师父；下面这几位不收徒，但源码里对这门放行，可以请教。' : '资料里没有收这门功夫的师父。') + '</p>') + learnBox;
     }
     const fams = {};
     for (const [k, n] of teachNpcs) { const f = n.fam ? n.fam.n : '无门派'; (fams[f] = fams[f] || []).push([k, n]); }
@@ -1956,7 +1958,10 @@
   // ---------- 新手指引 ----------
   function startPage() {
     const city = '/d/city/kedian';
-    const basics = Object.entries(D.skills).filter(([, s]) => s.type === 'basic' && s.books.length);
+    // 基本功夫在数据里是 martial（没有单独的 basic 类型），按名字和秘籍记录找
+    const ORDER = { force: 0, dodge: 1, parry: 2, sword: 3, blade: 4, unarmed: 5 };
+    const basics = Object.entries(D.skills).filter(([, s]) => /^基本/.test(s.name) && (s.books || []).length)
+      .sort((a, b) => ((ORDER[a[0]] ?? 9) - (ORDER[b[0]] ?? 9)) || a[1].name.localeCompare(b[1].name, 'zh'));
     const teachCity = Object.entries(D.npcs).filter(([, n]) => n.teach && n.rc && n.at[0] && regionOf(n.at[0]) === 'city')
       .sort((a, b) => (a[1].exp || 0) - (b[1].exp || 0));
     const rcv = (D.quests && D.quests.supplies && D.quests.supplies.rcv) || [];
@@ -6214,7 +6219,7 @@ function changesPage() {
     return helpTextLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings', 'exp', 'nature', 'gift', 'steal', 'breakup', 'derive', 'beg', 'poison', 'combine', 'fuben' ];
+  const DETAIL_KINDS = ['skill', 'learnskill', 'start', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings', 'exp', 'nature', 'gift', 'steal', 'breakup', 'derive', 'beg', 'poison', 'combine', 'fuben' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {

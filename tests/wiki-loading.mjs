@@ -11,6 +11,25 @@ export async function wikiLoadingChecks(browser, base, check) {
     check('wiki: direct poison link loads full item, NPC and skill data', loaded && ['skills', 'npcs', 'items'].every((k) => requests.some((p) => p.endsWith('zjmud.' + k + '.json'))));
     await ctx.close();
   }
+  {
+    const ctx = await context(), page = await ctx.newPage();
+    await page.goto(base + 'wiki/?g=zjmud#/learnskill/baisheng-daofa');
+    const loaded = await ready(page, () => /不拜师也能请教/.test(document.querySelector('main')?.innerText || ''));
+    const text = await page.locator('main').innerText();
+    check('wiki: direct learnskill link loads skill details instead of zero teachers',
+      loaded && /另有 1 位不收徒/.test(text) && !/资料里没有收这门功夫的师父/.test(text), text.slice(0, 160));
+    await ctx.close();
+  }
+  {
+    const ctx = await context(), page = await ctx.newPage();
+    await page.goto(base + 'wiki/?g=zjmud#/start');
+    const loaded = await ready(page, () => /第一天怎么走/.test(document.querySelector('main')?.innerText || ''));
+    const text = await page.locator('main').innerText();
+    check('wiki: direct start link loads npc, item and room details',
+      loaded && /宝昌客栈/.test(text) && !/\/d\/city\/kedian/.test(text) && /收徒的师父/.test(text) &&
+      /基本内功/.test(text) && /剑法入门/.test(text), text.slice(0, 200));
+    await ctx.close();
+  }
   for (const fixture of ['skills', 'npcs', 'items', 'items-invalid']) {
     const pack = fixture.replace('-invalid', '');
     const ctx = await context(), page = await ctx.newPage();

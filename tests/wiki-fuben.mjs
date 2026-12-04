@@ -246,7 +246,14 @@ export async function wikiFubenChecks(browser, base, check) {
       await page.waitForFunction(() => document.querySelector('main h2')?.textContent === '百胜刀法', null, {timeout: 12000});
       const baisheng = await page.locator('main').innerText();
       check('wiki: a recognize-only teacher states his family gate at ' + width,
-        /不拜师也能学/.test(baisheng) && /只传关外胡家/.test(baisheng), baisheng.slice(0, 220));
+        /不拜师也能学/.test(baisheng) && /只传关外胡家/.test(baisheng) &&
+        /没有常规拜师或秘籍记录/.test(baisheng) && /1 位不收徒的师父/.test(baisheng), baisheng.slice(0, 220));
+      await page.goto(base + 'wiki/?g=zjmud#/learnskill/baisheng-daofa');
+      await page.waitForFunction(() => /百胜刀法：谁教这门/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
+      const baishengTeach = await page.locator('main').innerText();
+      check('wiki: the learn page separates recruiters from recognize-only teachers at ' + width,
+        /0 位愿意收徒的师父/.test(baishengTeach) && /没有愿意收徒的师父/.test(baishengTeach) &&
+        /不拜师也能请教/.test(baishengTeach) && /胡逸之/.test(baishengTeach), baishengTeach.slice(0, 260));
       await page.goto(base + 'wiki/?g=zjmud#/fam/' + encodeURIComponent('日月神教'));
       await page.waitForFunction(() => /日月神教/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
       const sunText = await page.locator('main').innerText();
@@ -317,6 +324,18 @@ export async function wikiFubenChecks(browser, base, check) {
       check('wiki: the old wolong token page says it has no use effect and points at the current one at ' + width,
         /开不了副本/.test(oldLingText) && /不能这样使用/.test(oldLingText) &&
         /另一枚卧龙令/.test(oldLingText) && /商城 100 元宝/.test(oldLingText) && !/怎么用：开副本/.test(oldLingText), oldLingText);
+    } finally { await ctx.close(); }
+  }
+  // 详情包是懒加载的：直接打开 /learnskill（不是从武功页点进来）也要先补全，否则会显示 0 位师父
+  {
+    const ctx = await browser.newContext({viewport: {width: 390, height: 844}, serviceWorkers: 'block'});
+    const page = await ctx.newPage();
+    try {
+      await page.goto(base + 'wiki/?g=zjmud#/learnskill/baisheng-daofa');
+      const ok = await page.waitForFunction(() => /不拜师也能请教/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000}).then(() => true, () => false);
+      const text = await page.locator('main').innerText();
+      check('wiki: a direct learnskill link loads the skill detail instead of showing zero teachers',
+        ok && /另有 1 位不收徒/.test(text) && !/资料里没有收这门功夫的师父/.test(text), text.slice(0, 240));
     } finally { await ctx.close(); }
   }
 }
