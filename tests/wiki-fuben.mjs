@@ -98,6 +98,9 @@ export async function wikiFubenChecks(browser, base, check) {
         /怎么用：开副本/.test(mapText) && /use cangbao tu/.test(mapText) && /地点是随机的/.test(mapText) &&
         /先 look/.test(mapText) && /道具不消耗/.test(mapText) && /只有你能开/.test(mapText) &&
         /副本入口、组队限制和关闭时间/.test(mapText));
+      check('wiki: the treasure map item says where to get it at ' + width,
+        /拿法/.test(mapText) && /东方使者/.test(mapText) && /每周一次/.test(mapText) &&
+        /飞贼/.test(mapText) && /95%/.test(mapText));
       const dropSection = await page.locator('main h3', {hasText: '谁倒下会掉'}).first()
         .evaluate((el) => { let n = el.nextElementSibling, t = ''; while (n && n.tagName !== 'H3') { t += n.innerText || ''; n = n.nextElementSibling; } return t; })
         .catch(() => '');

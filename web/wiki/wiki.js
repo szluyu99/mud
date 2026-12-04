@@ -1163,7 +1163,12 @@
         const place = fm.randomRegion
           ? '地点是随机的：先 <code>look</code> 看图上写的「就在某处某间附近」，再到那间房 ' + cmd + '。'
           : '到 <a href="#/room/' + enc(fm.where) + '"><code>' + esc(fm.where) + '</code></a> ' + cmd + '。';
+        const F = D.fuben || {};
+        const howGet = fm.key === 'heifeng'
+          ? '<p>拿法：东方使者 <code>ask shizhe about 藏宝图</code>（每周一次，会员、生日、负重都要达标），或者抓飞贼——他倒下时 ' + (F.feizeiDrop || 95) + '% 掉一张。</p>'
+          : '';
         return section('怎么用：开副本', '<p>' + place + '位置不对只会「毫无收获」，道具不消耗；开出洞口后只有你能开，队友由你带队进。</p>' +
+          howGet +
           '<p class="muted"><a href="#/fuben">副本入口、组队限制和关闭时间</a></p>');
       })() +
       section('谁在卖', i.sold.length ? (() => {
