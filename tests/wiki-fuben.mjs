@@ -52,6 +52,9 @@ export async function wikiFubenChecks(browser, base, check) {
     /"north"\s*:\s*"\/d\/fuben\/qianchipu\/qianchipu"/.test(qianchi) &&
     /"west"\s*:\s*"\/d\/fuben\/xixia\/jiaochang"/.test(beidajie) &&
     /"south"\s*:\s*OUTROOM/.test(lunjian) && /#define OUTROOM "\/d\/fuben\/qianchipu\/qianchipu"/.test(lunjian));
+  check('wiki: fuben bosses roll their experience in source',
+    /set\("combat_exp",\s*1000000\s*\+\s*random\(3000000\)\)/.test(read('d/fuben/wolong/npc/zjiaotou.c')) &&
+    /set\("combat_exp",\s*1000000\s*\+\s*random\(3000000\)\)/.test(read('d/fuben/npc/hanfeitou.c')));
 
   for (const width of [390, 1280]) {
     const ctx = await browser.newContext({viewport: {width, height: 844}, serviceWorkers: 'block'});
@@ -77,9 +80,11 @@ export async function wikiFubenChecks(browser, base, check) {
         /北大街/.test(text) && /往西/.test(text) && /qianchipu[\s\S]{0,160}固定门/.test(text));
       check('wiki: an unnamed region shows only the room name, not the raw directory key at ' + width,
         /华山之巅/.test(text) && !/lunjian·/.test(text));
-      const bossExps = text.match(/\d{1,3}(?:,\d{3})+ 经验/g) || [];
+      const bossExps = text.match(/\d{1,3}(?:,\d{3})+(?:–\d{1,3}(?:,\d{3})+)? 经验/g) || [];
       check('wiki: fuben page shows real boss experience instead of zero at ' + width,
         bossExps.length >= 2 && !/\b0 经验/.test(text));
+      check('wiki: a boss whose experience is rolled on spawn shows the range, not one sample at ' + width,
+        /1,000,000–3,999,999 经验/.test(text) && /每次生成随机/.test(text));
       const tableText = await page.locator('main table').first().innerText();
       check('wiki: fuben table names each instance in Chinese and keeps the raw key underneath at ' + width,
         /黑风寨/.test(tableText) && /卧龙堡/.test(tableText) && /千尺瀑/.test(tableText) && /西夏校场/.test(tableText) &&
@@ -114,6 +119,12 @@ export async function wikiFubenChecks(browser, base, check) {
       const shizheText = await page.locator('main').innerText();
       check('wiki: a npc detail page shows the room name for where he stays at ' + width,
         /宝昌客栈/.test(shizheText) && !/\/d\/city\/kedian/.test(shizheText));
+
+      await page.goto(base + 'wiki/?g=zjmud#/npc//d/fuben/wolong/npc/zjiaotou');
+      await page.waitForSelector('main h2');
+      const bossText = await page.locator('main').innerText();
+      check('wiki: a random-experience boss page shows the source range and says it is per spawn at ' + width,
+        /1,000,000–3,999,999/.test(bossText) && /每次生成随机/.test(bossText));
 
       await page.goto(base + 'wiki/?g=zjmud#/item//clone/vip/ling_wolong');
       await page.waitForSelector('main h2');

@@ -92,6 +92,8 @@
     const g = Math.floor(v / 10000), s = Math.floor((v % 10000) / 100), c = v % 100;
     return (g ? g + '两黄金' : '') + (s ? s + '两白银' : '') + (c && !g ? c + '文铜钱' : '') || '—';
   };
+  // 源码里 random() 出来的经验：显示区间，别把抓取时的那个数当成固定值。
+  const expText = (n) => (n && n.expRange ? n.expRange[0].toLocaleString() + '–' + n.expRange[1].toLocaleString() : ((n && n.exp) || 0).toLocaleString());
   const TYPE = { martial: '武功', knowledge: '知识', art: '技艺' };
   // 「出处」：源码里谁提到了这个文件（extra.mjs 的反查表）。[类别, 引用者, 标题?]
   const ORIG_KIND = { quest: '任务奖励', story: '奇遇', event: '活动/系统发放', box: '宝箱礼包', fuben: '副本', npc: 'NPC 给/身上', sysnpc: '系统 NPC',
@@ -1055,7 +1057,7 @@
         (n.rand ? ' · 名字每次进游戏随机（这类 NPC 的 name 由 NPC_D->generate_cn_name 生成）' : '') + '</div>' +
       kv([['门派', n.fam ? link('fam', n.fam.n, n.fam.n) + ' 第 ' + n.fam.g + ' 代' + (n.fam.t ? ' ' + esc(n.fam.t) : '') : ''],
         ['收徒', n.teach && n.fam ? '可以拜师（apprentice ' + esc(n.id) + '）' : ''], ['性别', esc(n.gender)], ['年龄', n.age],
-        ['经验', n.exp.toLocaleString()], ['气血', n.qi], ['内力', n.neili], ['神', shen]]) +
+        ['经验', expText(n) + (n.expRange ? ' <span class="muted">（每次生成随机）</span>' : '')], ['气血', n.qi], ['内力', n.neili], ['神', shen]]) +
       (n.teach && n.fam ? section('拜师条件', '<div id="rcbox">' + recruitBox(n, STATS, f) + '</div>') : '') +
       (n.long ? '<h3>描述</h3><div class="long">' + esc(n.long) + '</div>' : '') +
       section('问他的话', askTable(n)) +
@@ -1553,8 +1555,8 @@
     if (!D.tough || !n.exp) return '';
     const top = Object.entries(n.sk || {}).filter(([k]) => D.skills[k] && D.skills[k].type === 'martial').sort((a, b) => b[1] - a[1]).slice(0, 3);
     const rank = Object.values(D.npcs).filter((x) => x.exp > n.exp).length + 1;
-    return kv([['游戏里看他', '<b>' + esc(toughOf(n.exp)) + '</b>（look 他时显示的评价，第 ' + (toughIdx(n.exp) + 1) + ' / ' + D.tough.desc.length + ' 档）'],
-      ['经验排名', '全部 ' + Object.keys(D.npcs).length + ' 个 NPC 里第 ' + rank + ' · <a href="#/power?b=' + toughIdx(n.exp) + '">同档的人</a>'],
+    return kv([['游戏里看他', '<b>' + esc(toughOf(n.exp)) + '</b>（look 他时显示的评价，第 ' + (toughIdx(n.exp) + 1) + ' / ' + D.tough.desc.length + ' 档' + (n.expRange ? '，按本次抓到的那次数值' : '') + '）'],
+      ['经验排名', '全部 ' + Object.keys(D.npcs).length + ' 个 NPC 里第 ' + rank + ' · <a href="#/power?b=' + toughIdx(n.exp) + '">同档的人</a>' + (n.expRange ? '（按本次抓到的经验排）' : '')],
       ['最拿手', top.map(([k, v]) => skLink(k) + ' ' + v).join('、')]]);
   }
   function powerPage(b) {
@@ -1564,7 +1566,7 @@
     const buckets = T.desc.map(() => []);
     for (const e of all) buckets[toughIdx(e[1].exp)].push(e);
     const bi = b === '' || b == null ? -1 : +b;
-    const head = '<h2>NPC 强弱</h2><div class="muted">按游戏里 look 一个人时给的评价分档（cmds/std/look.c 的表，只看经验），一共 ' + T.desc.length + ' 档。经验区间是游戏代码里写死的，看人前心里有个数。</div>';
+    const head = '<h2>NPC 强弱</h2><div class="muted">按游戏里 look 一个人时给的评价分档（cmds/std/look.c 的表，只看经验），一共 ' + T.desc.length + ' 档。经验区间是游戏代码里写死的，看人前心里有个数。带「–」的经验是源码里用 random() 生成的，每次刷新不同；分档和排序按本次抓到的数值。</div>';
     if (bi < 0) {
       return head + '<table><thead><tr><th class="n">档</th><th>评价</th><th class="n">经验从</th><th class="n">人数</th><th>代表人物</th></tr></thead><tbody>' +
         T.desc.map((d, i) => {
@@ -1582,7 +1584,7 @@
     }
     const list = (buckets[bi] || []).sort((x, y) => y[1].exp - x[1].exp);
     return head + '<h3>' + esc(T.desc[bi] || '') + '（' + list.length + ' 人）</h3><table><thead><tr><th>人物</th><th>门派</th><th class="n">经验</th><th class="n">气血</th><th class="n">内力</th><th>在哪</th></tr></thead><tbody>' +
-      list.slice(0, 200).map(([f, n]) => '<tr><td>' + npcLink(f) + '</td><td>' + (n.fam ? esc(n.fam.n) : '') + '</td><td class="n">' + n.exp.toLocaleString() + '</td><td class="n">' + (n.qi || '') + '</td><td class="n">' + (n.neili || '') + '</td><td>' + (n.at[0] ? roomLink(n.at[0]) : '<span class="muted">不固定</span>') + '</td></tr>').join('') +
+      list.slice(0, 200).map(([f, n]) => '<tr><td>' + npcLink(f) + '</td><td>' + (n.fam ? esc(n.fam.n) : '') + '</td><td class="n">' + expText(n) + '</td><td class="n">' + (n.qi || '') + '</td><td class="n">' + (n.neili || '') + '</td><td>' + (n.at[0] ? roomLink(n.at[0]) : '<span class="muted">不固定</span>') + '</td></tr>').join('') +
       '</tbody></table><p><a class="btn" href="#/power">← 全部分档</a></p>';
   }
 
@@ -1868,7 +1870,7 @@
       '<div class="cards2">' + keys.map((f) => {
         const list = fams[f];
         const low = list.map(([, n]) => n).sort((a, b) => a.exp - b.exp)[0];
-        return card('#/learn/' + enc(f), f + ' ' + list.length + ' 位', '最好进门的：' + low.name + '（' + (low.exp || 0).toLocaleString() + ' 经验）');
+        return card('#/learn/' + enc(f), f + ' ' + list.length + ' 位', '最好进门的：' + low.name + '（' + expText(low) + ' 经验）');
       }).join('') + '</div>' +
       '<h3>想学某门功夫？</h3><p class="muted">武功页每一门都有「我想学这门：谁收徒」的链接，也可以从 <a href="#/skills?f=pfm">绝招索引</a> 反着找。</p>';
   }
@@ -1879,7 +1881,7 @@
       '<table><thead><tr><th>师父</th><th>身份</th><th class="n">经验</th><th>在哪</th><th>收徒条件</th><th></th></tr></thead><tbody>' +
       list.map(({ k, n, e }) => {
         const req = ((n.rc && n.rc.req) || []).map((r) => r.t).filter(Boolean);
-        return '<tr><td>' + npcLink(k) + '</td><td>' + esc(n.fam.t || '') + '（第 ' + (n.fam.g || 0) + ' 代）</td><td class="n">' + (n.exp || 0).toLocaleString() + '</td>' +
+        return '<tr><td>' + npcLink(k) + '</td><td>' + esc(n.fam.t || '') + '（第 ' + (n.fam.g || 0) + ' 代）</td><td class="n">' + expText(n) + '</td>' +
           '<td>' + (n.at[0] ? roomLink(n.at[0]) : '') + (e ? ' <span class="muted">' + esc(nearText(e)) + '</span>' : '') + '</td>' +
           '<td>' + (req.length ? esc(req.join('；')) : '<span class="muted">没有额外条件</span>') + '</td>' +
           '<td>' + (n.at[0] ? goBtn(n.at[0], '去') : '') + '</td></tr>';
@@ -1904,7 +1906,7 @@
       step('三', '找个师父', '<p>扬州城里收徒的师父，按入门门槛从低到高：</p><table>' +
         teachCity.slice(0, 6).map(([k, n]) => {
           const req = ((n.rc && n.rc.req) || []).map((r) => r.t).filter(Boolean);
-          return '<tr><td>' + npcLink(k) + '</td><td class="n">' + (n.exp || 0).toLocaleString() + '</td><td>' + (req.length ? esc(req.join('；')) : '没有额外条件') + '</td><td>' + (n.at[0] ? goBtn(n.at[0], '去') : '') + '</td></tr>';
+          return '<tr><td>' + npcLink(k) + '</td><td class="n">' + expText(n) + '</td><td>' + (req.length ? esc(req.join('；')) : '没有额外条件') + '</td><td>' + (n.at[0] ? goBtn(n.at[0], '去') : '') + '</td></tr>';
         }).join('') + '</table><p class="muted">完整的收徒情况见 <a href="#/learn">收徒</a>。</p>') +
       step('四', '赚点钱', '<p>扬州能卖东西的商人：</p><table>' +
         shops.slice(0, 6).map(([k, n]) => '<tr><td>' + npcLink(k) + '</td><td class="muted">' + esc(n.sell.slice(0, 3).map((g) => itemName(g)).join('、')) + '</td><td>' + (n.at[0] ? goBtn(n.at[0], '去') : '') + '</td></tr>').join('') + '</table>' +
@@ -1982,7 +1984,7 @@
         const trial = !boss && rooms.some((f) => D.rooms[f].nf && (D.rooms[f].al || []).length);
         return '<tr><td><b>' + esc(title) + '</b><br><span class="muted"><code>' + esc(k) + '</code> · <code>' + esc(rooms[0]) + '</code></span></td>' +
           '<td class="n">' + rooms.length + (nf ? '<br><span class="muted">' + nf + ' 间不能动武</span>' : '') + '</td>' +
-          '<td>' + (boss ? npcLink(boss[0]) + '<br><span class="muted">' + (boss[1].exp || 0).toLocaleString() + ' 经验</span>' : '<span class="muted">没有固定 boss' + (trial ? '<br>试炼／挑战场' : '') + '</span>') + '</td>' +
+          '<td>' + (boss ? npcLink(boss[0]) + '<br><span class="muted">' + expText(boss[1]) + ' 经验' + (boss[1].expRange ? '（每次生成随机）' : '') + '</span>' : '<span class="muted">没有固定 boss' + (trial ? '<br>试炼／挑战场' : '') + '</span>') + '</td>' +
           '<td>' + (entry(k) || '<span class="muted">没查到入口，可能是旧副本</span>') + '</td></tr>';
       }).join('') + '</tbody></table>';
   }

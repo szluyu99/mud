@@ -585,6 +585,27 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     return v;
   };
 
+  // 有些 NPC 的经验是 create() 里 random() 出来的（卧龙堡的教头、总管都是），
+  // dump 只拿到生成那一次的数，不能当成固定值。能看懂简单写法就给个区间。
+  const expRangeCache = new Map();
+  const expRangeOf = (f) => {
+    if (expRangeCache.has(f)) return expRangeCache.get(f);
+    let out = null;
+    try {
+      const src = fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8');
+      const m = /set\s*\(\s*"combat_exp"\s*,\s*([^;]+?)\)\s*;/.exec(src);
+      if (m) {
+        const e = m[1].replace(/\s+/g, '');
+        let a, b, r;
+        if ((r = /^(\d+)\+random\((\d+)\)$/.exec(e))) { a = +r[1]; b = a + +r[2] - 1; }
+        else if ((r = /^random\((\d+)\)$/.exec(e))) { a = 0; b = +r[1] - 1; }
+        if (b >= a) out = [a, b];
+      }
+    } catch (e) { /* 读不到就不标 */ }
+    expRangeCache.set(f, out);
+    return out;
+  };
+
   // npcs
   const npcs = {};
   for (const n of raw.npc) {
@@ -593,7 +614,7 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     for (const [k, v] of Object.entries(n.sk || {})) if (typeof v === 'number') sk[k] = v;
     npcs[f] = {
       name: plain(n.name), id: (n.ids || [])[0] || '', nick: plain(n.nick), title: plain(n.title), rand: randName(f),
-      gender: typeof n.gender === 'string' ? n.gender : '', age: num(n.age), exp: num(n.exp), qi: num(n.qi), neili: num(n.neili),
+      gender: typeof n.gender === 'string' ? n.gender : '', age: num(n.age), exp: num(n.exp), expRange: expRangeOf(f), qi: num(n.qi), neili: num(n.neili),
       shen: num(n.shen), long: plain(n.long),
       fam: n.fam && typeof n.fam.n === 'string' ? { n: plain(n.fam.n), g: num(n.fam.g), t: plain(n.fam.t) } : null,
       sk, map: n.map && typeof n.map === 'object' ? n.map : {}, teach: n.teach ? 1 : 0,
