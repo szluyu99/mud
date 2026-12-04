@@ -4129,7 +4129,9 @@ function changesPage() {
         '<li>战斗中不能疗伤；<code>recover</code> 和 <code>regenerate</code> 可以在战斗中救急，但会忙 ' + H.exert.fightBusy + ' 秒（学了 <code>special_skill/self</code> 不忙）。这里的「内功等级」是 <code>query_skill("force")</code>：<b>基本内功＋已激发内功之和</b>（套装、经脉加成也算），不是只看激发的那门。</li>' +
         '</ul>') +
       section('吃喝：每轮 -' + H.decay + '，空了就出事', '<ul class="plainlist">' +
-        '<li>在正常房间里，每轮掉 <b>' + H.decay + ' 点食物</b>和 <b>' + H.decay + ' 点水</b>（在聊天室或正在做别的事时不掉）。</li>' +
+        '<li>在正常房间里，每轮掉 <b>' + H.decay + ' 点食物</b>和 <b>' + H.decay + ' 点水</b>。</li>' +
+        '<li><b>聊天室（含拱猪房）会暂停整段恢复</b>：气血、精神、内力、精力都不回，食物和水也不掉，饥饿也不会继续扣血。想回血回气，先离开聊天室。</li>' +
+        '<li>身上挂着 <code>doing</code>（闭关、打通任督等）时，恢复和吃喝消耗同样暂停；饥饿判定不受这个影响。</li>' +
         '<li>食物与水的上限都是 <code>臂力×' + H.capStr + ' + ' + H.capBase + '</code>，臂力越高越能装。</li>' +
         '<li><b>水见底</b>：整个恢复流程直接返回，气血精神都不再回（' + (H.waterGate ? '源码里 <code>if (water &lt; 1) return</code>' : '') + '）。</li>' +
         '<li><b>食物见底</b>：内力与精力不再回，并且开始进入「饥饿」状态。</li>' +

@@ -11,6 +11,7 @@ export async function wikiHealTimingChecks(browser, base, check) {
   check('wiki: hunger counts condition updates and is reapplied at one', /apply_condition\("hunger", duration \+ 1\)/.test(hunger) && /apply_condition\("hunger", 1\)/.test(character));
   check('wiki: hunger damage fires once at the threshold then clears the condition', /duration >= (\d+)\)[\s\S]{0,700}receive_damage\("qi", (\d+)\)[\s\S]{0,120}receive_wound\("qi", \2\)[\s\S]{0,40}return 0;/.test(hunger));
   check('wiki: minor characters receive food instead of hunger damage', /query\("age"\) < 16\)[\s\S]{0,300}set\("food", me->max_food_capacity\(\)\)/.test(hunger));
+  check('wiki: chat rooms and doing pause decay, regen and hunger damage', /! is_user \|\| environment\(\) && ! environment\(\)->is_chat_room\(\) && \(! stringp\(my\["doing"\]\) && interactive\(me\) \)/.test(damage) && /is_chat_room\(\)\)\s*\n\s*return CND_CONTINUE/.test(hunger));
   const healCmd = read('kungfu/skill/force/heal.c');
   const recCmd = read('kungfu/skill/force/recover.c');
   const regenCmd = read('kungfu/skill/force/regenerate.c');
@@ -32,6 +33,7 @@ export async function wikiHealTimingChecks(browser, base, check) {
       check('wiki: heal page uses recovery rounds rather than seconds at ' + width, /每轮回多少/.test(text) && /每轮回复/.test(text) && /9～11 秒/.test(text) && /每轮只 \+1/.test(text) && /每轮掉/.test(text) && /不是每秒结算/.test(text) && !/每秒回|每秒掉|每秒只|每秒扣|每秒一次/.test(text));
       check('wiki: heal page explains hunger counts and one-off damage at ' + width, /条件更新次数/.test(text) && /第 4 次开始提示/.test(text) && /第 7 次提示/.test(text) && /第 13 次/.test(text) && /大约两分钟/.test(text) && /重新计数/.test(text) && /隔一阵掉一次/.test(text) && !/13 秒/.test(text));
       check('wiki: heal page retains water and food gates with capacities at ' + width, /水见底/.test(text) && /食物见底/.test(text) && /臂力×10 \+ 100/.test(text) && /根骨×2/.test(text));
+      check('wiki: heal page says chat rooms pause recovery at ' + width, /聊天室（含拱猪房）会暂停整段恢复/.test(text) && /食物和水也不掉/.test(text) && /饥饿也不会继续扣血/.test(text) && /doing/.test(text) && /饥饿判定不受这个影响/.test(text));
       check('wiki: heal page keeps the minor and auto-eat rules at ' + width, /没满 16 岁/.test(text) && /第 2 次起/.test(text) && /天降烤鸭/.test(text));
       check('wiki: heal page names combined force and gives root equivalence at ' + width, /内功等级（基本＋激发）÷6/.test(text) && /内功等级（基本＋激发）÷3/.test(text) && /回气相当于 \+40 点内力上限/.test(text) && /回精相当于 \+10 点精力上限/.test(text));
       check('wiki: heal page sends neili-limit questions to the train page at ' + width, /打坐涨内力上限是另一套规则/.test(text) && /见 修炼/.test(text) && await page.evaluate(() => !!document.querySelector('main a[href="#/train"]')));
