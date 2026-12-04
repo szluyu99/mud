@@ -252,7 +252,7 @@ export async function wikiFubenChecks(browser, base, check) {
       await page.waitForFunction(() => /百胜刀法：谁教这门/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
       const baishengTeach = await page.locator('main').innerText();
       check('wiki: the learn page separates recruiters from recognize-only teachers at ' + width,
-        /0 位愿意收徒的师父/.test(baishengTeach) && /没有愿意收徒的师父/.test(baishengTeach) &&
+        /资料里没有会这门功夫的师父/.test(baishengTeach) && /另有 1 位不收徒/.test(baishengTeach) &&
         /不拜师也能请教/.test(baishengTeach) && /胡逸之/.test(baishengTeach), baishengTeach.slice(0, 260));
       await page.goto(base + 'wiki/?g=zjmud#/skills');
       await page.waitForSelector('main a.row');

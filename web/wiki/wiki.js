@@ -1916,8 +1916,12 @@
           '<td>' + (n && n.at[0] ? roomLink(n.at[0]) : '') + (e ? ' <span class="muted">' + esc(nearText(e)) + '</span>' : '') +
             (n && n.learnGate ? '<br><span class="muted">只传' + esc(n.learnGate) + '</span>' : '') + '</td>' +
           '<td>' + (n && n.at[0] ? goBtn(n.at[0], '去') : '') + '</td></tr>').join('') + '</tbody></table>' : '';
+      const recruitN = list.filter(({ n }) => n && !n.appNo).length;
       const learnHint = learnList.length ? '；另有 ' + learnList.length + ' 位不收徒，只肯用 <code>learn</code> 请教' : '';
-      return '<h2>' + esc(skName(sk)) + '：谁教这门</h2><div class="muted">' + list.length + ' 位愿意收徒的师父，按远近排' + learnHint + '。条件是「收徒」的门槛，跟这门功夫本身的等级要求是两回事；标「不收徒」的人只肯教同门或特定传人，不能拜他为师。</div>' +
+      const who = list.length
+        ? list.length + ' 位会这门功夫的师父，按远近排；其中 ' + recruitN + ' 位源码里会收徒' + (recruitN < list.length ? '，其余不收徒、不能拜师' : '')
+        : '资料里没有会这门功夫的师父';
+      return '<h2>' + esc(skName(sk)) + '：谁教这门</h2><div class="muted">' + who + learnHint + '。收徒条件是「拜师」的门槛，跟这门功夫本身的等级要求是两回事。</div>' +
         '<p><a class="btn" href="#/school">拜师、判师和被逐出门的规则 →</a> <a class="btn" href="#/shimen">学会之后跟师父做任务拿经验 →</a></p>' +
         (list.length ? '<table><thead><tr><th>师父</th><th>门派</th><th class="n">教到</th><th>在哪</th><th>收徒条件</th><th></th></tr></thead><tbody>' +
           list.map(({ f, lv, n, e }) => {
