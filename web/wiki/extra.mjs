@@ -1858,13 +1858,36 @@ export function schoolTable(mudlibDir) {
 export function attrTable(mudlibDir) {
   const a = rd(path.join(mudlibDir, 'feature/attribute.c'));
   const lv = rd(path.join(mudlibDir, 'feature/level.c'));
+  const reg = rd(path.join(mudlibDir, 'd/register/yanluodian.c'));
+  const zhi = rd(path.join(mudlibDir, 'clone/vip/yanzhi.c'));
+  const hui = rd(path.join(mudlibDir, 'clone/vip/yanzhi2.c'));
+  const longnv = rd(path.join(mudlibDir, 'kungfu/class/gumu/longnv.c'));
   const n = (src, re, dft) => { const m = re.exec(src); return m ? Number(m[1]) : dft; };
   const unarmed = ['unarmed', 'cuff', 'finger', 'strike', 'hand', 'claw'];
+  const perRoll = /my\["per"\] = (\d+) \+ random\((\d+)\)/.exec(reg) || [];
+  const perDecay = [];
+  {
+    const re = /if \(age > (\d+)\) per -= (\d+);/g;
+    let m;
+    while ((m = re.exec(a))) perDecay.push({over: Number(m[1]), cut: Number(m[2])});
+    perDecay.sort((x, y) => x.over - y.over);
+  }
+  const yb = (src) => Number((src.match(/set\("yuanbao"\s*,\s*(\d+)/) || [])[1] || 100);
   return {
     str: { div: n(a, /sk\["unarmed"\] \/ ?(\d+)/, 30), skills: unarmed, longxiangDiv: n(a, /sk\["longxiang"\] \/ (\d+)/, 30), longxiangCap: n(a, /if \(lx >= (\d+)\) lx = 15/, 13), longxiangMax: n(a, /if \(lx >= 13\) lx = (\d+)/, 15) },
     int: { div: n(a, /\(int\)sk\["literate"\]\s*\+\s*\(int\)query_temp\("suit_skill\/literate"\)[\s\S]{0,80}?\/ (\d+)\)/, 10) || 10, skill: 'literate' },
     con: { div: 10, skill: 'force' },
     dex: { div: 10, skill: 'dodge' },
+    per: {
+      min: Number(perRoll[1] || 10),
+      max: Number(perRoll[1] || 10) + Number(perRoll[2] || 21) - 1,
+      decay: perDecay,
+      youth: /special_skill\/youth"\)\)\s*\n\s*return per;/.test(a),
+      zhi: { gain: n(zhi, /add\("per",1\+random\((\d+)\)\)/, 3), cap: n(zhi, /me->set\("per",(\d+)\)/, 30), gate: n(zhi, /query\("per"\)>(\d+)\) return/, 29), price: yb(zhi) },
+      hui: { loss: n(hui, /add\("per",-1-random\((\d+)\)\)/, 3), floor: n(hui, /me->set\("per",(\d+)\)/, 10), gate: n(hui, /query\("per"\)<(\d+)\) return/, 11), price: yb(hui) },
+      longnvPer: n(longnv, /query\("per"\) < (\d+)\)/, 20),
+      art: { gate: n(a, /art-cognize", 1\);\s*\n\s*if \(ac < (\d+)\)/, 100), div: n(a, /per \+= ac \/ (\d+)/, 20) },
+    },
     level: {
       neili: n(lv, /add\("max_neili",(\d+)\)/, 5),
       jingli: n(lv, /add\("max_jingli",(\d+)\)/, 3),
@@ -1873,7 +1896,7 @@ export function attrTable(mudlibDir) {
       tianfuRoll: n(lv, /i=random\((\d+)\)/, 400),
       statCuts: [100, 200, 300],
     },
-    files: { attribute: '/feature/attribute.c', level: '/feature/level.c' },
+    files: { attribute: '/feature/attribute.c', level: '/feature/level.c', register: '/d/register/yanluodian.c', yanzhi: '/clone/vip/yanzhi.c', huirong: '/clone/vip/yanzhi2.c', longnv: '/kungfu/class/gumu/longnv.c' },
   };
 }
 

@@ -699,7 +699,8 @@
     if (g === 'a') {
       const diff = op === '<' ? w - cur : op === '<=' ? w + 1 - cur : 0;
       if (diff <= 0) return no('这项太高了，补不了。');
-      if (x === 'per' || x === 'kar') return no((x === 'per' ? '容貌' : '福缘') + '是先天属性，补不了。');
+      if (x === 'per') return box('容貌还差 ' + diff + ' 点。练武功补不了，只能用元宝商城的胭脂（<code>yan zhi</code>），每次 +1–3，最多到 30。');
+      if (x === 'kar') return no('福缘是出生时定下的，没有道具能改。');
       if (x === 'str') return box('膂力还差 ' + diff + ' 点。拳脚类基本功（基本拳法、掌法、指法、手法、爪法、扑击格斗）每 30 级膂力 +1，几门加在一起算。');
       const [sk, per, how] = BASIC_ATTR[x];
       const lv = ((st.b || {})[sk] || 0) + diff * per;
@@ -717,7 +718,9 @@
         case 'max_neili': return box('内力上限还差 ' + need + '。靠打坐（dazuo，可以用自动修炼）涨，基本内功越高，上限能练得越高。');
         case 'max_jingli': return box('精力上限还差 ' + need + '。靠吐纳（tuna）涨。');
         case 'age': return op === '<' ? box('年龄还差 ' + need + ' 岁，在线时间长了自然会长。') : no('年纪太大了，补不了。');
-        case 'per': case 'kar': case 'int': case 'str': case 'con': case 'dex': return no('这是出生时定下的先天属性，补不了。');
+        case 'per': return box('容貌还差 ' + need + ' 点。练武功补不了，只能用元宝商城的胭脂（每次 +1–3，最多到 30）。');
+        case 'kar': return no('福缘是出生时定下的，没有道具能改。');
+        case 'int': case 'str': case 'con': case 'dex': return box((ATTR.find((a) => a[0] === x) || [x, x])[1] + '还差 ' + need + ' 点。先天值只能靠升级攒的天赋点随机加，或吃对应仙丹（神力丸、醍醐仙丹、洗髓丹、火红仙丹，每种最多成功 5 颗）。');
       }
       return box('「' + x + '」还差 ' + need + '。');
     }
@@ -4067,6 +4070,12 @@ function changesPage() {
     if (! A) return notFound();
     const SK = { unarmed: '基本拳脚', cuff: '基本手法', finger: '基本指法', strike: '基本掌法', hand: '基本爪法', claw: '基本爪法（claw）' };
     const skillList = A.str.skills.map((k) => SK[k] || k).join('、');
+    const P = A.per;
+    const perBands = P.decay.map((d, i) => {
+      const next = P.decay[i + 1];
+      const label = next ? (d.over + 1) + '–' + next.over + ' 岁' : (d.over + 1) + ' 岁以上';
+      return '<tr><td>' + label + '</td><td>−' + d.cut + '</td></tr>';
+    }).join('');
     return '<h2>属性与天赋</h2><div class="muted">面板上的臂力、悟性、根骨、身法，<b>不是出生时定死的那几个数</b>。练对应的基本功会往上加，装备和套装也会加，所以「先天 20 臂力」的人练满拳脚之后面板可能到 40。</div>' +
       section('面板值 = 先天值 + 加成', '<div class="tw"><table class="verify"><thead><tr><th>属性</th><th>除了先天值，还会加什么</th><th>上限</th></tr></thead><tbody>' +
         '<tr><td>臂力（str）</td><td>' + skillList + ' 各按「等级÷' + A.str.div + '」累加；龙象般若功再加「等级÷' + A.str.longxiangDiv + '」，最多 +' + A.str.longxiangMax + '</td><td>没有硬上限</td></tr>' +
@@ -4086,8 +4095,15 @@ function changesPage() {
         '<li>用天赋点时掷 <code>random(' + A.level.tianfuRoll + ')</code>，<b>完全随机</b>落到一项：≤' + A.level.statCuts[0] + ' 臂力、' + (A.level.statCuts[0] + 1) + '–' + A.level.statCuts[1] + ' 悟性、' + (A.level.statCuts[1] + 1) + '–' + A.level.statCuts[2] + ' 根骨、&gt;' + A.level.statCuts[2] + ' 身法，各占四分之一。<b>不能自己选</b>，想堆某一项只能多攒点数。</li>' +
         '<li>升级另外固定给 <b>内力上限 +' + A.level.neili + '</b>、<b>精力上限 +' + A.level.jingli + '</b>。</li>' +
         '</ul>') +
-      section('容貌与年龄', '<p><code>per</code>（容貌）会随年龄变化：年轻时有加成，年纪大了会掉；有些特殊技能（如驻颜）能免掉这部分衰减。所以「看起来变丑了」不是错觉。</p>') +
-      section('出处', '<p class="muted"><code>' + esc(A.files.attribute) + '</code>（<code>query_str/int/con/dex</code> 与武功加成、容貌随年龄）、<code>' + esc(A.files.level) + '</code>（升级给的属性、天赋点判定 <code>up_tianfu</code>）。</p>');
+      section('容貌与年龄', '<p><code>per</code>（容貌）也是隐藏属性：<b>出生时 ' + P.min + '–' + P.max + ' 随机</b>。它不直接显示给玩家，<code>look</code> 看到的长相形容会随显示值变化；管理员用 <code>score</code> 能看到隐藏属性行「容貌(显示值/存档值)」。</p>' +
+        '<p>衰减只作用在显示值上，每跨一个十岁档多减 1 点：</p>' +
+        '<div class="tw"><table class="verify"><thead><tr><th>年龄</th><th>显示值</th></tr></thead><tbody>' + perBands + '</tbody></table></div>' +
+        '<p><b>源码里没有年轻加成</b>：30 岁以前显示值就等于存档值，过了 30 才开始掉。所以「年纪大了变丑」是真的，「年轻时更漂亮」只是错觉。装备的 <code>apply/per</code> 会加到显示值上。</p>' +
+        '<p>学了 <code>special_skill/youth</code>（驻颜）就整段跳过年龄衰减，显示值永远等于存档值；<code>look</code> 看到的形容按显示值分档，所以驻颜的人年纪再大，形容也不会往下掉。</p>' +
+        '<p>存档值本身只有两件元宝道具能动，都是 ' + P.zhi.price + ' 元宝：<b>胭脂</b>（<code>yan zhi</code>）每次 +1–' + P.zhi.gain + '，最多到 ' + P.zhi.cap + '（到了 ' + P.zhi.cap + ' 就不能再用）；<b>毁容丹</b>（<code>huirong dan</code>，<code>use huirong dan</code>）每次 −1–' + P.hui.loss + '，最低 ' + P.hui.floor + '。</p>' +
+        '<p>判定看哪个值要分场合：<b>小龙女收徒要求存档容貌 ≥ ' + P.longnvPer + '</b>，年龄衰减和驻颜都影响不到它——想凑这条门槛，只有胭脂能帮上忙。反过来，<code>look</code> 的形容看的是打折后的显示值。</p>' +
+        '<p class="muted">源码里还留了个 <code>art-cognize</code>（艺术修养）分支：≥' + P.art.gate + ' 级就不吃年龄衰减，还额外 +等级÷' + P.art.div + '。但这门技能的 <code>valid_learn</code> 直接拒绝，玩家正常学不到，等于只对 NPC 生效。</p>') +
+      section('出处', '<p class="muted"><code>' + esc(A.files.attribute) + '</code>（<code>query_str/int/con/dex</code> 与武功加成、<code>query_per</code> 的年龄衰减）、<code>' + esc(A.files.level) + '</code>（升级给的属性、天赋点判定 <code>up_tianfu</code>）、<code>' + esc(A.files.register) + '</code>（出生随机容貌）、<code>' + esc(A.files.yanzhi) + '</code> / <code>' + esc(A.files.huirong) + '</code>（胭脂、毁容丹）、<code>' + esc(A.files.longnv) + '</code>（小龙女收徒门槛）。</p>');
   }
 
   function schoolPage() {
@@ -5924,7 +5940,7 @@ function changesPage() {
     ['fight', '打斗规则', '打斗 命中 躲闪 招架 忙乱 伤害 加力 怒气 死亡 死一次 死亡惩罚 替身傀儡 逃跑 脱身 烟雾弹 麝香粉 鬼门关 武庙 死亡保护 pvp 新手保护', '一招先判躲闪、再判招架，伤害、逃跑和死亡代价都在这'],
     ['train', '修炼', '修炼 请教 学习 读书 打坐 练习 武功上限 潜能 内力上限 瓶颈 内力不涨 打坐不动 精不够', '请教、读书、打坐三条路，条款、前提与内力上限逐条写'],
     ['heal', '恢复与吃喝', '恢复 回血 回气 每轮 喝水 吃饭 饿 断水 断粮 疗伤 recover regenerate 回精 回气 运功', '每轮回多少、断水断粮几次开始掉血、运功疗伤回多少'],
-    ['attr', '属性与天赋', '属性 臂力 悟性 根骨 身法 天赋 天赋点 容貌', '面板数值怎么被武功垫高、天赋点怎么来'],
+    ['attr', '属性与天赋', '属性 臂力 悟性 根骨 身法 天赋 天赋点 容貌 胭脂 毁容丹 驻颜', '面板数值怎么被武功垫高、天赋点和容貌怎么变'],
     ['school', '师徒', '拜师 师父 收徒 判师 逐出师门 辈分', '拜师门槛、判师代价、被逐出门掉几级'],
     ['level', '等级与经验', '等级 升等级 经验 技能点 天赋点 等级上限', '十三段经验门槛、升级不扣经验、技能点怎么花'],
     ['meridian', '奇经八脉', '经脉 穴位 冲脉 带脉 阴跷 阳跷 阴维 阳维 手三阳 手三阴 打通', '八条经脉 174 穴，每穴加多少、要什么丹'],
@@ -6813,7 +6829,7 @@ function changesPage() {
       ['fight', '打斗', '躲闪、招架、忙乱、伤害怎么算'],
       ['train', '修炼', '请教、读书、打坐各花什么、能涨到几级'],
       ['heal', '恢复', '每轮回多少、断水断粮怎么掉血、exert 疗伤怎么回'],
-      ['attr', '属性', '面板值怎么被武功垫高、天赋点怎么来'],
+      ['attr', '属性', '面板值怎么被武功垫高、天赋点和容貌怎么变'],
       ['level', '等级', '十三段经验门槛、升级不扣经验、技能点'],
       ['meridian', '经脉', '八条脉一百七十四穴，每穴加多少'],
       ['gem', '宝石', '五档宝石链、浸入概率、镶嵌门槛'],
