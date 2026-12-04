@@ -19,6 +19,44 @@ function funcBody(src, name) {
   return { ob: m[1], body: src.slice(m.index + m[0].length, i - 1) };
 }
 
+function stripComments(src) {
+  return src.replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+}
+
+// 每个 if ( ... ) 的条件和它紧跟的语句／块（用于看 return 1 / 0 / -1）
+function ifBlocks(body) {
+  const out = [];
+  const re = /\bif\s*\(/g;
+  let m;
+  while ((m = re.exec(body))) {
+    let i = re.lastIndex, depth = 1;
+    for (; i < body.length && depth; i++) {
+      if (body[i] === '"') { for (i++; i < body.length && body[i] !== '"'; i++) if (body[i] === '\\') i++; }
+      else if (body[i] === '(') depth++;
+      else if (body[i] === ')') depth--;
+    }
+    const cond = body.slice(re.lastIndex, i - 1);
+    let j = i;
+    while (j < body.length && /\s/.test(body[j])) j++;
+    let block = '';
+    if (body[j] === '{') {
+      let d = 1, k = j + 1;
+      for (; k < body.length && d; k++) {
+        const c = body[k];
+        if (c === '"') { for (k++; k < body.length && body[k] !== '"'; k++) if (body[k] === '\\') k++; }
+        else if (c === '{') d++;
+        else if (c === '}') d--;
+      }
+      block = body.slice(j + 1, k - 1);
+    } else {
+      const semi = body.indexOf(';', j);
+      block = semi < 0 ? body.slice(j) : body.slice(j, semi + 1);
+    }
+    out.push({ cond, block });
+  }
+  return out;
+}
+
 // 取 if ( ... ) 的条件和它后面紧跟的那句话
 function ifs(body) {
   const out = [];
@@ -147,6 +185,32 @@ export function apprenticeAccepts(mudlibDir, npcFile) {
   if (fns.some((f) => /\brecruit\b/.test(clean(f.body)))) return 1;
   // 少数掌门要玩家先拍马（flatter），收徒写在另一个回调里：整份源码里能找到 recruit 就算收。
   return /\brecruit\b/.test(clean(src)) ? 1 : 0;
+}
+
+// recognize_apprentice 只肯教某几门功夫时，抽出那几个功夫 id。
+// 只认两种常见写法：`if (skill != "x") return 0/-1`（只留 x）和 `if (skill == "x") ... return 1`。
+// 判断不出就返回空数组，不猜。
+export function learnSkills(mudlibDir, npcFile) {
+  const src = readSource(mudlibDir, npcFile);
+  if (!src) return [];
+  const f = funcBody(src, 'recognize_apprentice');
+  if (!f) return [];
+  const body = stripComments(f.body);
+  if (!/\bskill\b/.test(body)) return [];
+  const allow = new Set(), deny = new Set();
+  for (const { cond, block } of ifBlocks(body)) {
+    const ops = [...cond.matchAll(/\bskill\s*(==|!=)\s*"([\w-]+)"/g)];
+    if (!ops.length) continue;
+    const ret = /return\s+(-?1|0)\s*;/.exec(block);
+    const retv = ret ? ret[1] : '';
+    for (const op of ops) {
+      const id = op[2];
+      if (op[1] === '!=' && (retv === '0' || retv === '-1')) allow.add(id);
+      else if (op[1] === '==' && retv === '1') allow.add(id);
+      else if (op[1] === '==' && (retv === '0' || retv === '-1')) deny.add(id);
+    }
+  }
+  return [...allow].filter((x) => !deny.has(x));
 }
 
 export function recruitInfo(mudlibDir, npcFile, skName) {

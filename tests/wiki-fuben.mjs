@@ -85,6 +85,9 @@ export async function wikiFubenChecks(browser, base, check) {
   check('wiki: item ids are dumped from the game object and kept for search',
     /void do_item\(string f\)[\s\S]{0,300}?m\["ids"\] = ob->parse_command_id_list\(\)/.test(fs.readFileSync(new URL('../web/wiki/wikid.c', import.meta.url), 'utf8')) &&
     /ids: Array\.isArray\(it\.ids\)/.test(fs.readFileSync(new URL('../web/wiki/gen.mjs', import.meta.url), 'utf8')));
+  check('wiki: recognize_apprentice skill whitelist comes from the npc source',
+    /export function learnSkills/.test(fs.readFileSync(new URL('../web/wiki/recruit.mjs', import.meta.url), 'utf8')) &&
+    /learnSk: n\.lt \? learnSkills/.test(fs.readFileSync(new URL('../web/wiki/gen.mjs', import.meta.url), 'utf8')));
 
   for (const width of [390, 1280]) {
     const ctx = await browser.newContext({viewport: {width, height: 844}, serviceWorkers: 'block'});
@@ -134,7 +137,7 @@ export async function wikiFubenChecks(browser, base, check) {
       check('wiki: fuben page has no page errors at ' + width, !errors.length, errors);
 
       await page.goto(base + 'wiki/?g=zjmud#/item//d/fuben/obj/heifeng1');
-      await page.waitForSelector('main h2');
+      await page.waitForFunction(() => document.querySelector('main h2')?.textContent === '藏宝图', null, {timeout: 12000});
       const mapText = await page.locator('main').innerText();
       check('wiki: the treasure map item says how to use it at ' + width,
         /怎么用：开副本/.test(mapText) && /use cangbao tu/.test(mapText) && /地点是随机的/.test(mapText) &&
@@ -221,6 +224,17 @@ export async function wikiFubenChecks(browser, base, check) {
       const chengText = await page.locator('main').innerText();
       check('wiki: a shaolin master gets his recruit conditions from the included header at ' + width,
         /须先拜入少林派/.test(chengText) && /身份必须是和尚/.test(chengText), chengText.slice(0, 300));
+      await page.goto(base + 'wiki/?g=zjmud#/skill/yuenv-jian');
+      await page.waitForSelector('main h2');
+      const yuenvSkill = await page.locator('main').innerText();
+      check('wiki: a skill only taught through recognize_apprentice lists that path at ' + width,
+        /不拜师也能学/.test(yuenvSkill) && /越女/.test(yuenvSkill) && /270 级/.test(yuenvSkill) &&
+        await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth <= 1), yuenvSkill.slice(0, 200));
+      await page.goto(base + 'wiki/?g=zjmud#/npc//kungfu/class/shaolin/kong-jian');
+      await page.waitForSelector('main h2');
+      const kongjianText = await page.locator('main').innerText();
+      check('wiki: an npc who refuses apprentices still shows which skill he will pass on at ' + width,
+        /不收徒（源码里只写了拒绝）/.test(kongjianText) && /不拜师能学[\s\S]{0,20}金刚不坏体/.test(kongjianText), kongjianText.slice(0, 260));
 
       await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('邪派'));
       await page.waitForSelector('main a.row');

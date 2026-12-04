@@ -6,7 +6,7 @@
 //   import { genWiki } from './wiki/gen.mjs';
 //   const data = await genWiki({ driverDir, mudlibDir, config: 'config.zj' });
 import fs from 'node:fs';
-import { recruitInfo, apprenticeAccepts } from './recruit.mjs';
+import { recruitInfo, apprenticeAccepts, learnSkills } from './recruit.mjs';
 import { refIndex, itemOrigin, literalCreationTargets, npcOrigin, skillStats, pfmStats, skillOrigin, toughTable, helpIndex, itemStems, rankTable, arenaTable, meridianTable, orgTable, tradeTable, gemTable, cmdTable, forgeTable, mountTable, penaltyTable, autoTable, topsTable, saleTable, swearTable, marryTable, titleTable, levelTable, dailyTable, suitTable, fightTable, trainTable, healTable, schoolTable, attrTable, mallTable, fubenTable, pkTable, shimenTable, casinoTable, escortTable, rebornTable, vipTable, inventTable, leagueTable, deepTable, fameTable, newsTable, chatTable, settingsTable, expTable, natureTable, giftTable, stealTable, breakupTable, deriveTable, begTable, poisonTable, combineTable } from './extra.mjs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -641,6 +641,7 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
       fam: n.fam && typeof n.fam.n === 'string' ? { n: plain(n.fam.n), g: num(n.fam.g), t: plain(n.fam.t) } : null,
       sk, skRange, map: n.map && typeof n.map === 'object' ? n.map : {},
       teachFn: n.teach ? 1 : 0, teach: n.teach && appt !== 0 ? 1 : 0, appNo: n.teach && appt === 0 ? 1 : 0,
+      learnSk: n.lt ? learnSkills(mudlibDir, f) : [],
       lt: n.lt ? learnOpen(mudlibDir, f) : 0,
       sell: (n.sell || []).filter((x) => typeof x === 'string').map(norm),
       inv: (n.inv || []).map(norm),
@@ -702,15 +703,17 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     skills[s.id] = {
       name: plain(s.name) || s.id, type: s.type, enable: s.enable || [],
       pfm: (s.pfm || []).map((p) => { const w = p.split(/[\t ]/); return { id: w[0], name: plain(w.slice(1, -1).join('')), k: w[w.length - 1] }; }),
-      teach: [], know: 0, books: [],
+      teach: [], learn: [], know: 0, books: [],
     };
   }
   for (const [nf, n] of Object.entries(npcs)) for (const k of Object.keys(n.sk)) {
     if (!skills[k]) continue;
     skills[k].know++;
     if (n.teachFn && n.fam) skills[k].teach.push([nf, n.sk[k]]);
+    // 不收徒、也不在门派里的师父（越女、姚春、厨娘…）：靠 recognize_apprentice 指定放行某几门。
+    if (n.learnSk.includes(k) && !(n.teachFn && n.fam)) skills[k].learn.push([nf, n.sk[k]]);
   }
-  for (const s of Object.values(skills)) s.teach.sort((a, b) => b[1] - a[1]);
+  for (const s of Object.values(skills)) { s.teach.sort((a, b) => b[1] - a[1]); s.learn.sort((a, b) => b[1] - a[1]); }
   for (const [f, it] of Object.entries(items)) if (it.book && skills[it.book.s]) skills[it.book.s].books.push(f);
 
   // 拜师条件（静态解析源码）

@@ -588,11 +588,20 @@
             const at = n && n.at[0];
             const reqs = ((n && n.rc && n.rc.req) || []).map((r) => r.t).filter(Boolean);
             const gate = reqs.length ? '<br><span class="muted">门槛：' + esc(reqs.slice(0, 3).join('、')) + (reqs.length > 3 ? ' 等' : '') + '</span>'
-              : n && n.appNo ? '<br><span class="muted">不收徒</span>' : '';
+              : n && n.appNo ? '<br><span class="muted">' + (n.learnSk && n.learnSk.includes(id) ? '不收徒，这门能请教' : '不收徒') + '</span>' : '';
             return '<tr><td>' + npcLink(f) + (n && n.fam ? ' <span class="muted">' + esc(n.fam.n) + '</span>' : '') + (at ? '<br><span class="muted">' + roomLink(at) + '</span>' : '') + gate + '</td>' +
               '<td class="n">' + lv + ' 级<br><span class="muted">' + esc(nearText(e)) + '</span></td><td>' + (at ? goBtn(at, '去') : '') + '</td></tr>';
           }).join('') + '</table>' + (rows.length > 40 ? '<p class="muted">另有 ' + (rows.length - 40) + ' 位师父，用搜索找名字。</p>' : '');
       })() : '') +
+      ((s.learn || []).length ? section('不拜师也能学（源码 recognize_apprentice 放行）', (() => {
+        const rows = s.learn.map(([f, lv]) => ({ f, lv, n: D.npcs[f], e: D.npcs[f] && D.npcs[f].at[0] ? near(D.npcs[f].at[0]) : null }))
+          .sort((a, b) => (a.e ? a.e.n : 9999) - (b.e ? b.e.n : 9999) || b.lv - a.lv);
+        return '<div class="muted">这些人不收徒，但用 <code>learn</code> 请教时源码会对这门放行（有没有门派、性别、等级等条件因人而异，百科没有逐条解析）。</div>' +
+          '<table>' + rows.slice(0, 30).map(({ f, lv, n, e }) => '<tr><td>' + npcLink(f) + (n && n.fam ? ' <span class="muted">' + esc(n.fam.n) + '</span>' : '') +
+            (n && n.at[0] ? '<br><span class="muted">' + roomLink(n.at[0]) + '</span>' : '') + '</td>' +
+            '<td class="n">' + lv + ' 级<br><span class="muted">' + esc(nearText(e)) + '</span></td><td>' + (n && n.at[0] ? goBtn(n.at[0], '去') : '') + '</td></tr>').join('') +
+          '</table>' + (rows.length > 30 ? '<p class="muted">另有 ' + (rows.length - 30) + ' 位，用搜索找名字。</p>' : '');
+      })()) : '') +
       section('学习顺序（秘籍一本一本往上读）', s.books.length > 1 ? (() => {
         const bs = s.books.map((b) => [b, D.items[b].book]).sort((a, b) => a[1].min - b[1].min);
         return '<table>' + bs.map(([b, bk], i) => '<tr><td class="n">' + (i + 1) + '</td><td>' + itemLink(b) + '</td><td class="n">' + bk.min + ' → ' + bk.max + ' 级' +
@@ -600,7 +609,7 @@
           '</table><p class="muted">前一本读到头，才能读下一本；读完还有师父能练，见上面「哪里学」。</p>';
       })() : '') +
       section('秘籍', s.books.length ? '<table>' + s.books.map((b) => { const it = D.items[b]; return '<tr><td>' + itemLink(b) + '</td><td class="n">' + (it && it.book ? it.book.min + '→' + it.book.max + ' 级' : '') + '</td></tr>'; }).join('') + '</table>' : '') +
-      (s.teach.length ? '<p class="muted"><a href="#/learnskill/' + enc(id) + '">我想学这门：谁收徒、差什么条件 →</a></p>' : '') +
+      (s.teach.length || (s.learn || []).length ? '<p class="muted"><a href="#/learnskill/' + enc(id) + '">我想学这门：谁教、差什么条件 →</a></p>' : '') +
       (s.teach.length || s.books.length ? '' : section('怎么学到', skillOrigHtml(id, s))) +
       '<p class="muted">会这门功夫的人物共 ' + s.know + ' 个。</p>';
   }
@@ -1076,7 +1085,8 @@
       '<div class="muted">' + esc(n.title) + (n.id ? ' · ' + esc(n.id) : '') +
         (n.rand ? ' · 名字每次进游戏随机（这类 NPC 的 name 由 NPC_D->generate_cn_name 生成）' : '') + '</div>' +
       kv([['门派', n.fam ? link('fam', n.fam.n, n.fam.n) + ' 第 ' + n.fam.g + ' 代' + (n.fam.t ? ' ' + esc(n.fam.t) : '') : ''],
-        ['收徒', n.teach && n.fam ? '可以拜师（apprentice ' + esc(n.id) + '）' : n.appNo ? '不收徒（源码里只写了拒绝）' : ''], ['性别', esc(n.gender)], ['年龄', statNote(n.age, n.ageRange)],
+        ['收徒', n.teach && n.fam ? '可以拜师（apprentice ' + esc(n.id) + '）' : n.appNo ? '不收徒（源码里只写了拒绝）' : ''],
+        ['不拜师能学', !n.teach && n.learnSk && n.learnSk.length ? n.learnSk.map((s) => skLink(s)).join('、') + ' <span class="muted">（recognize_apprentice 放行）</span>' : ''], ['性别', esc(n.gender)], ['年龄', statNote(n.age, n.ageRange)],
         ['经验', expText(n) + (n.expRange ? ' <span class="muted">（每次生成随机）</span>' : '')], ['气血', statNote(n.qi, n.qiRange)], ['精', statNote(n.jing, n.jingRange)], ['内力', statNote(n.neili, n.neiliRange)], ['立场', stance]]) +
       (n.teach && n.fam ? section('拜师条件', '<div id="rcbox">' + recruitBox(n, STATS, f) + '</div>') : '') +
       (n.long ? '<h3>描述</h3><div class="long">' + esc(n.long) + '</div>' : '') +
@@ -1888,6 +1898,12 @@
     if (sk) {
       const t = (D.skills[sk] && D.skills[sk].teach) || [];
       const list = t.map(([f, lv]) => ({ f, lv, n: D.npcs[f], e: D.npcs[f] && D.npcs[f].at[0] ? near(D.npcs[f].at[0]) : null })).sort(nearSort);
+      const learnList = ((D.skills[sk] && D.skills[sk].learn) || []).map(([f, lv]) => ({ f, lv, n: D.npcs[f], e: D.npcs[f] && D.npcs[f].at[0] ? near(D.npcs[f].at[0]) : null })).sort(nearSort);
+      const learnBox = learnList.length ? '<h3>不拜师也能请教</h3><div class="muted">这些人不收徒，但用 <code>learn</code> 请教时源码会对这门放行；门派、性别、等级等条件因人而异，百科没有逐条解析。</div>' +
+        '<table><thead><tr><th>人物</th><th>门派</th><th class="n">教到</th><th>在哪</th><th></th></tr></thead><tbody>' +
+        learnList.map(({ f, lv, n, e }) => '<tr><td>' + npcLink(f) + '</td><td>' + (n && n.fam ? esc(n.fam.n) : '') + '</td><td class="n">' + lv + ' 级</td>' +
+          '<td>' + (n && n.at[0] ? roomLink(n.at[0]) : '') + (e ? ' <span class="muted">' + esc(nearText(e)) + '</span>' : '') + '</td>' +
+          '<td>' + (n && n.at[0] ? goBtn(n.at[0], '去') : '') + '</td></tr>').join('') + '</tbody></table>' : '';
       return '<h2>' + esc(skName(sk)) + '：谁教这门</h2><div class="muted">' + list.length + ' 位会这门功夫的师父，按远近排。条件是「收徒」的门槛，跟这门功夫本身的等级要求是两回事；标「不收徒」的人只肯教同门或特定传人，不能拜他为师。</div>' +
         '<p><a class="btn" href="#/school">拜师、判师和被逐出门的规则 →</a> <a class="btn" href="#/shimen">学会之后跟师父做任务拿经验 →</a></p>' +
         (list.length ? '<table><thead><tr><th>师父</th><th>门派</th><th class="n">教到</th><th>在哪</th><th>收徒条件</th><th></th></tr></thead><tbody>' +
@@ -1896,9 +1912,9 @@
             const req = ((n && n.rc && n.rc.req) || []).map((r) => r.t).filter(Boolean);
             return '<tr><td>' + npcLink(f) + '</td><td>' + (n && n.fam ? esc(n.fam.n) : '') + '</td><td class="n">' + lv + ' 级</td>' +
               '<td>' + (at ? roomLink(at) : '') + (e ? ' <span class="muted">' + esc(nearText(e)) + '</span>' : '') + '</td>' +
-              '<td>' + (req.length ? esc(req.join('；')) : n && n.appNo ? '<span class="muted">不收徒</span>' : '<span class="muted">资料里没解析到条件</span>') + '</td>' +
+              '<td>' + (req.length ? esc(req.join('；')) : n && n.appNo ? '<span class="muted">' + (n.learnSk && n.learnSk.includes(sk) ? '不收徒，这门能请教' : '不收徒') + '</span>' : '<span class="muted">资料里没解析到条件</span>') + '</td>' +
               '<td>' + (at ? goBtn(at, '去') : '') + '</td></tr>';
-          }).join('') + '</tbody></table>' : '<p class="muted">资料里没有收这门功夫的师父。</p>');
+          }).join('') + '</tbody></table>' : '<p class="muted">资料里没有收这门功夫的师父。</p>') + learnBox;
     }
     const fams = {};
     for (const [k, n] of teachNpcs) { const f = n.fam ? n.fam.n : '无门派'; (fams[f] = fams[f] || []).push([k, n]); }
