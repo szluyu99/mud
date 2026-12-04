@@ -1766,6 +1766,10 @@ export function healTable(mudlibDir) {
   const dmg = rd(path.join(mudlibDir, 'feature/damage.c'));
   const hun = rd(path.join(mudlibDir, 'kungfu/condition/hunger.c'));
   const chr = rd(path.join(mudlibDir, 'inherit/char/char.c'));
+  const healC = rd(path.join(mudlibDir, 'kungfu/skill/force/heal.c'));
+  const recC = rd(path.join(mudlibDir, 'kungfu/skill/force/recover.c'));
+  const regenC = rd(path.join(mudlibDir, 'kungfu/skill/force/regenerate.c'));
+  const cfg = rd(path.join(mudlibDir, 'config.zj'));
   const n = (src, re, dft) => { const m = re.exec(src); return m ? Number(m[1]) : dft; };
   return {
     capStr: n(dmg, /max_food_capacity\(\)\s*\{\s*return query\("str"\) \* (\d+) \+ (\d+)/, 10),
@@ -1782,7 +1786,29 @@ export function healTable(mudlibDir) {
     hungerHurt: n(hun, /duration >= (\d+)\)/, 13),
     hurtPer: n(hun, /receive_damage\("qi", (\d+)\)/, 5),
     kidAge: n(hun, /query\("age"\) < (\d+)\)/, 16),
-    files: { damage: '/feature/damage.c', hunger: '/kungfu/condition/hunger.c', char: '/inherit/char/char.c', eat: '/cmds/std/eat.c', drink: '/cmds/std/drink.c' },
+    exert: {
+      beatMs: n(cfg, /heartbeat interval msec : (\d+)/, 2000),
+      forceMin: n(healC, /query_skill\(force, 1\) < (\d+)\)/, 20),
+      healNeiliMin: n(healC, /query\("neili"\) < (\d+)\)/, 50),
+      dangerDiv: n(healC, /query\("eff_qi"\) < \(int\)me->query\("max_qi"\) \/ (\d+)\)/, 5),
+      cureBase: n(healC, /recover_points = (\d+) \+ \(int\)me->query_skill\("force"\)/, 10),
+      cureDiv: n(healC, /recover_points = \d+ \+ \(int\)me->query_skill\("force"\) \/ (\d+)/, 3),
+      cureMul: n(healC, /recover_points \*= (\d+)/, 3),
+      healCost: n(healC, /me->add\("neili", -(\d+)\)/, 50),
+      haltCost: n(healC, /me->query\("neili"\) > (\d+)\)/, 100),
+      recNeiliMin: n(recC, /query\("neili"\) < (\d+)\)/, 20),
+      recGateSkill: n(recC, /query_skill\("force"\)<(\d+)/, 500),
+      recDiv: n(recC, /q \* (\d+) \/ me->query_skill\("force"\)/, 100),
+      recHighDiv: n(recC, /q \/ (\d+) - q \* me->query_skill/, 5),
+      recHighForceDiv: n(recC, /q \/ \d+ - q \* me->query_skill\("force"\)\/(\d+)/, 20000),
+      recMinCost: n(recC, /if \(n < (\d+)\)\s*\n\s*n = \d+/, 20),
+      recBreakupPct: n(recC, /n = n \* (\d+) \/ 10/, 8) * 10,
+      regenCostMul: n(regenC, /neili_cost = heal \* (\d+) \/ lvl/, 60),
+      regenMin: n(regenC, /if \(neili_cost < (\d+)\) neili_cost = \d+/, 20),
+      regenBreakupPct: n(regenC, /neili_cost = neili_cost \* (\d+) \/ 10/, 7) * 10,
+      fightBusy: n(recC, /start_busy\((\d+)\)/, 2),
+    },
+    files: { damage: '/feature/damage.c', hunger: '/kungfu/condition/hunger.c', char: '/inherit/char/char.c', eat: '/cmds/std/eat.c', drink: '/cmds/std/drink.c', heal: '/kungfu/skill/force/heal.c', recover: '/kungfu/skill/force/recover.c', regenerate: '/kungfu/skill/force/regenerate.c' },
   };
 }
 

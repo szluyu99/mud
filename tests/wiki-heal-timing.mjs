@@ -11,6 +11,14 @@ export async function wikiHealTimingChecks(browser, base, check) {
   check('wiki: hunger counts condition updates and is reapplied at one', /apply_condition\("hunger", duration \+ 1\)/.test(hunger) && /apply_condition\("hunger", 1\)/.test(character));
   check('wiki: hunger damage fires once at the threshold then clears the condition', /duration >= (\d+)\)[\s\S]{0,700}receive_damage\("qi", (\d+)\)[\s\S]{0,120}receive_wound\("qi", \2\)[\s\S]{0,40}return 0;/.test(hunger));
   check('wiki: minor characters receive food instead of hunger damage', /query\("age"\) < 16\)[\s\S]{0,300}set\("food", me->max_food_capacity\(\)\)/.test(hunger));
+  const healCmd = read('kungfu/skill/force/heal.c');
+  const recCmd = read('kungfu/skill/force/recover.c');
+  const regenCmd = read('kungfu/skill/force/regenerate.c');
+  check('wiki: exert heal cures eff_qi in rounds for 50 neili each and needs 20 skill, 50 neili', /receive_curing\("qi", recover_points\)/.test(healCmd) && /recover_points = 10 \+ \(int\)me->query_skill\("force"\) \/ 3/.test(healCmd) && /recover_points \*= 3/.test(healCmd) && /me->add\("neili", -50\)/.test(healCmd) && /query_skill\(force, 1\) < 20/.test(healCmd) && /query\("neili"\) < 50/.test(healCmd) && /query\("eff_qi"\) < \(int\)me->query\("max_qi"\) \/ 5/.test(healCmd));
+  check('wiki: halting heal costs another 100 neili', /int halt_healing[\s\S]{0,400}query\("neili"\) > 100[\s\S]{0,80}add\("neili", -100\)/.test(healCmd));
+  check('wiki: exert recover costs gap*100/force with a 20 minimum and 0.8 breakup factor', /q \* 100 \/ me->query_skill\("force"\)/.test(recCmd) && /q \/ 5 - q \* me->query_skill\("force"\)\/20000/.test(recCmd) && /if \(n < 20\)\s*\n\s*n = 20/.test(recCmd) && /n = n \* 8 \/ 10/.test(recCmd) && /receive_heal\("qi", q\)/.test(recCmd));
+  check('wiki: exert regenerate costs gap*60/force with a 20 minimum and 0.7 breakup factor', /neili_cost = heal \* 60 \/ lvl/.test(regenCmd) && /if \(neili_cost < 20\) neili_cost = 20/.test(regenCmd) && /neili_cost = neili_cost \* 7 \/ 10/.test(regenCmd) && /receive_heal\("jing", heal\)/.test(regenCmd));
+  check('wiki: curing raises eff_qi while healing raises current qi', /int receive_curing[\s\S]{0,500}set\(\s*"eff_" \+ type, val \+ heal\)/.test(damage) && /int receive_heal[\s\S]{0,400}set\(type, val\)/.test(damage));
   for (const width of [390, 1280]) {
     const ctx = await browser.newContext({viewport:{width,height:844},serviceWorkers:'block'});
     const page = await ctx.newPage(), errors = [];
@@ -23,6 +31,9 @@ export async function wikiHealTimingChecks(browser, base, check) {
       check('wiki: heal page explains hunger counts and one-off damage at ' + width, /条件更新次数/.test(text) && /第 4 次开始提示/.test(text) && /第 7 次提示/.test(text) && /第 13 次/.test(text) && /大约两分钟/.test(text) && /重新计数/.test(text) && /隔一阵掉一次/.test(text) && !/13 秒/.test(text));
       check('wiki: heal page retains water and food gates with capacities at ' + width, /水见底/.test(text) && /食物见底/.test(text) && /臂力×10 \+ 100/.test(text) && /根骨×2/.test(text));
       check('wiki: heal page keeps the minor and auto-eat rules at ' + width, /没满 16 岁/.test(text) && /第 2 次起/.test(text) && /天降烤鸭/.test(text));
+      check('wiki: heal page explains exert heal rounds and requirements at ' + width, /运功疗伤/.test(text) && /修的是气血上限/.test(text) && /10 \+ 基本内功÷3/.test(text) && /扣 50 点内力/.test(text) && /不低于上限的 1\/5/.test(text) && /再扣 100 点内力/.test(text));
+      check('wiki: heal page states recover and regenerate formulas at ' + width, /缺口×100÷基本内功/.test(text) && /缺口÷5 − 缺口×基本内功÷20000/.test(text) && /最低 20/.test(text) && /×0\.8/.test(text) && /缺口×60÷基本内功/.test(text) && /×0\.7/.test(text));
+      check('wiki: heal page says recover works in combat but heal does not at ' + width, /战斗中不能疗伤/.test(text) && /忙 2 秒/.test(text) && /基本内功/.test(text) && /不是激发的那门内功/.test(text));
       check('wiki: heal page stays within viewport at ' + width, await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
       check('wiki: heal page has no page errors at ' + width, !errors.length, errors);
     } finally {await ctx.close();}

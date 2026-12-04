@@ -4121,6 +4121,13 @@ function changesPage() {
         '<p class="muted">源码不是每秒结算：每次恢复后把下一轮安排在当前时间 + 9～11 秒（<code>9 + random(3)</code>），心跳到期才执行。表里的数值都是「每轮」，不能当成每秒。</p>' +
         '<p>所以<b>根骨</b>是回复的核心属性，其次才是内功等级与内力上限。根骨高的人，同样打坐，涨得更快。</p>') +
       section('上限也在慢慢补', '<p>受伤之后「气血」会先恢复，但<b>气血上限（eff_qi）</b>每轮只 +1 地往回爬，精神上限同理。所以重伤之后就算血看起来回满了，上限没回来之前还是很虚。</p>') +
+      section('运功疗伤：heal / recover / regenerate', '<p class="muted">三条 <code>exert</code> 命令都要求先 <code>enable force</code> 激发一门内功，忙的时候也用不了。最容易被搞混的一点：<b>疗伤（heal）修的是气血上限，当前气血要等每轮自然恢复慢慢补上去。</b></p>' +
+        '<ul class="plainlist">' +
+        '<li><b><code>exert heal</code>（疗伤）</b>：每轮（约 ' + (H.exert.beatMs || 2000) / 1000 + ' 秒心跳）把气血上限补 <code>' + H.exert.cureBase + ' + 基本内功÷' + H.exert.cureDiv + '</code>（打通任督 ×' + H.exert.cureMul + '），同时扣 ' + H.exert.healCost + ' 点内力，补满或内力不足 ' + H.exert.healNeiliMin + ' 就停。开练要求：激发的内功 ≥ ' + H.exert.forceMin + ' 级、内力 ≥ ' + H.exert.healNeiliMin + '、气血上限不低于上限的 1/' + H.exert.dangerDiv + '（伤太重会被拒绝）。中途 <code>halt</code> 会再扣 ' + H.exert.haltCost + ' 点内力。</li>' +
+        '<li><b><code>exert recover</code></b>：把当前气血补到气血上限，耗内力大约 <code>缺口×' + H.exert.recDiv + '÷基本内功</code>（基本内功到 ' + H.exert.recGateSkill + ' 级以后换成 <code>缺口÷' + H.exert.recHighDiv + ' − 缺口×基本内功÷' + H.exert.recHighForceDiv + '</code>），最低 ' + H.exert.recMinCost + ' 点；内力不够就按手头内力少回一点。打通任督后消耗 ×' + (H.exert.recBreakupPct / 100) + '。</li>' +
+        '<li><b><code>exert regenerate</code></b>：把当前精神补到精神上限，耗内力 <code>缺口×' + H.exert.regenCostMul + '÷基本内功</code>，最低 ' + H.exert.regenMin + ' 点；内力不够同样按手头内力少回。打通任督后消耗 ×' + (H.exert.regenBreakupPct / 100) + '。</li>' +
+        '<li>战斗中不能疗伤；<code>recover</code> 和 <code>regenerate</code> 可以在战斗中救急，但会忙 ' + H.exert.fightBusy + ' 秒（学了 <code>special_skill/self</code> 不忙）。三条命令的公式都按<b>基本内功</b>等级算，不是激发的那门内功。</li>' +
+        '</ul>') +
       section('吃喝：每轮 -' + H.decay + '，空了就出事', '<ul class="plainlist">' +
         '<li>在正常房间里，每轮掉 <b>' + H.decay + ' 点食物</b>和 <b>' + H.decay + ' 点水</b>（在聊天室或正在做别的事时不掉）。</li>' +
         '<li>食物与水的上限都是 <code>臂力×' + H.capStr + ' + ' + H.capBase + '</code>，臂力越高越能装。</li>' +
@@ -4136,7 +4143,7 @@ function changesPage() {
         '<li>出门打大架之前在背包里放几份干粮，饥饿状态是真实的掉血 debuff。</li>' +
         '<li>想回血快，堆根骨比堆内力上限更划算（内力上限只按 ÷' + H.qiNeili + ' 折算）。</li>' +
         '</ol>') +
-      section('出处', '<p class="muted"><code>' + esc(H.files.damage) + '</code>（每轮恢复与食物/水消耗、上限 <code>max_food_capacity</code>）、<code>' + esc(H.files.hunger) + '</code>（饥饿状态、天降烤鸭、扣血）、<code>' + esc(H.files.char) + '</code>（食物或水归零时上饥饿状态；<code>next_beat</code> 安排下一轮恢复）、<code>' + esc(H.files.eat) + '</code> 与 <code>' + esc(H.files.drink) + '</code>（吃喝命令）。</p>') +
+      section('出处', '<p class="muted"><code>' + esc(H.files.damage) + '</code>（每轮恢复与食物/水消耗、上限 <code>max_food_capacity</code>）、<code>' + esc(H.files.hunger) + '</code>（饥饿状态、天降烤鸭、扣血）、<code>' + esc(H.files.char) + '</code>（食物或水归零时上饥饿状态；<code>next_beat</code> 安排下一轮恢复）、<code>' + esc(H.files.eat) + '</code> 与 <code>' + esc(H.files.drink) + '</code>（吃喝命令）、<code>' + esc(H.files.heal) + '</code>、<code>' + esc(H.files.recover) + '</code>、<code>' + esc(H.files.regenerate) + '</code>（运功疗伤、回气、回精）。</p>') +
       section('打通任督二脉以后', '<p>如果你已经打通了任督二脉（见 <a href="#/breakup">任督二脉</a>），这一页的几个动作都会变便宜：<code>exert heal</code> 每次回的气 <b>×3</b>，<code>exert recover</code> 和 <code>exert regenerate</code> 所需内力分别只要 <b>80%</b> 和 <b>70%</b>；<code>exert inspire</code>（疗神）更是只有打通之后才能用。</p>');
   }
 
@@ -5899,7 +5906,7 @@ function changesPage() {
     ['all', '全部页面', '全部页面 目录 索引 导航 所有页面 找页面 sitemap', '七十多条路由按用途分组列全，找不到东西时从这里翻'],
     ['fight', '打斗规则', '打斗 命中 躲闪 招架 忙乱 伤害 加力 怒气 死亡 鬼门关 pvp 新手保护', '一招先判躲闪、再判招架，伤害和死亡代价都在这'],
     ['train', '修炼', '修炼 请教 学习 读书 打坐 练习 武功上限 潜能 内力上限 瓶颈 内力不涨 打坐不动 精不够', '请教、读书、打坐三条路，条款、前提与内力上限逐条写'],
-    ['heal', '恢复与吃喝', '恢复 回血 回气 每轮 喝水 吃饭 饿 断水 断粮', '每轮回多少、断水断粮几次开始掉血'],
+    ['heal', '恢复与吃喝', '恢复 回血 回气 每轮 喝水 吃饭 饿 断水 断粮 疗伤 recover regenerate 回精 回气 运功', '每轮回多少、断水断粮几次开始掉血、运功疗伤回多少'],
     ['attr', '属性与天赋', '属性 臂力 悟性 根骨 身法 天赋 天赋点 容貌', '面板数值怎么被武功垫高、天赋点怎么来'],
     ['school', '师徒', '拜师 师父 收徒 判师 逐出师门 辈分', '拜师门槛、判师代价、被逐出门掉几级'],
     ['level', '等级与经验', '等级 升等级 经验 技能点 天赋点 等级上限', '十三段经验门槛、升级不扣经验、技能点怎么花'],
@@ -6785,7 +6792,7 @@ function changesPage() {
       ['rules', '规则', '游戏里那些不成文的规矩'],
       ['fight', '打斗', '躲闪、招架、忙乱、伤害怎么算'],
       ['train', '修炼', '请教、读书、打坐各花什么、能涨到几级'],
-      ['heal', '恢复', '每轮回多少、断水断粮怎么掉血'],
+      ['heal', '恢复', '每轮回多少、断水断粮怎么掉血、exert 疗伤怎么回'],
       ['attr', '属性', '面板值怎么被武功垫高、天赋点怎么来'],
       ['level', '等级', '十三段经验门槛、升级不扣经验、技能点'],
       ['meridian', '经脉', '八条脉一百七十四穴，每穴加多少'],
