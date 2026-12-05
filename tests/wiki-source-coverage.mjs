@@ -279,6 +279,11 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       /师门任务奖励池/.test(cagateText), cagateText.slice(-220));
     check('wiki: the item page links to the step-by-step plan',
       await page.locator('main a[href^="#/plan/"]').count() > 0);
+    await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/vip/dan_jiuzhuan'));
+    await page.waitForFunction(() => /九转金丹/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const rareItemText = await page.locator('main').innerText();
+    check('wiki: a rare 师门 reward says which tier it comes from on its item page',
+      /稀有档/.test(rareItemText) && /3%/.test(rareItemText), rareItemText.slice(-220));
     await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('建设令牌'));
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /建设令牌/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const questPlan = await page.locator('main').innerText();

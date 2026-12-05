@@ -1358,7 +1358,7 @@
         return row('#/item/' + enc(mf), m ? m.name : mf, r ? r.herbs.length + ' 味药材' : '', r ? reqText(r) : '');
       })) : '') +
       showWhere(i.found, '地上能捡到') +
-      ((i.orig && (i.orig.length || !mallItem)) ? section('从哪来（源码反查）', origHtml(i.orig)) : '') +
+      ((i.orig && (i.orig.length || !mallItem)) ? section('从哪来（源码反查）', origHtml(i.orig) + (i.quest ? '<p class="muted">' + (i.questRare ? '这件在师门任务奖池的稀有档：第 50 轮约 3% 会发到这一档。' : '这件在师门任务奖池的常见档：第 50 轮约 97% 会从这一档里抽。') + '</p>' : '')) : '') +
       itemProbe(f) +
       (merOfItem(f) ? section('用处：冲奇经八脉', merOfItem(f)) : '') +
       (!hasSource(i, f) && !i.orig ? '<p class="muted">' + (i.use && i.use.length
