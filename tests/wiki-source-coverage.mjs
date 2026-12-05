@@ -147,6 +147,15 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /老材/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const planDup = await page.evaluate(() => (document.querySelector('main').innerText.match(/问老材「柴刀」/g) || []).length);
     check('wiki: the same ask step is not repeated in the plan', planDup === 1, planDup);
+    const giveStories = Object.values(npcs).flatMap((n) => n.story || []).filter((st) => st.kind === 'give' && st.ob);
+    check('wiki: a hand-over step names the item the NPC actually asks for',
+      giveStories.length >= 6 && giveStories.every((st) => items[st.ob]) &&
+      giveStories.some((st) => st.ob === '/d/baituo/obj/shoe'), giveStories.map((st) => st.ob));
+    await page.goto(base + 'wiki/?g=zjmud#/line/' + encodeURIComponent('/d/baituo/npc/jinhua'));
+    await page.waitForFunction(() => /一条线走下来/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const lineText = await page.locator('main').innerText();
+    check('wiki: the storyline separates what to hand over from what is given back',
+      /给他 绣花鞋/.test(lineText) && /给你：黄金/.test(lineText) && !/给他 花瓣/.test(lineText), lineText.slice(0, 220));
     const qi = npcs['/d/city/npc/qi'];
     check('wiki: shops whose price table is a mapping are extracted with asking prices',
       qi && qi.sell.length === 4 && qi.sellPrice['/clone/medicine/baoming'] === 3000000 && (items['/clone/medicine/baoming']?.sold || []).includes('/d/city/npc/qi'),

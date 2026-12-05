@@ -1147,8 +1147,9 @@ function stripC(src) {
         const learn = [...body.matchAll(/set\("can_learn\/([\w-]+)\/([\w-]+)"/g)].map((x) => '学会「' + skillCn(x[2]) + '」');
         const marks = sets.filter((k) => /can_perform|marks|title|quest/.test(k)).slice(0, 3)
           .map((k) => (/can_perform/.test(k) ? '得到一门绝招' : /marks/.test(k) ? '留下一个「' + k.split('/').pop() + '」的印记' : /title/.test(k) ? '换个称号' : '推进「' + k + '」'));
-        const obid = (/ob->query\("id"\)\s*==\s*"([^"]+)"/.exec(body) || [])[1] || '';
-        const obItem = obid ? Object.keys(itemSet).find((k) => k.replace(/^.*\//, '').indexOf(obid.split(' ')[0]) === 0 || (itemSet[k].id || []).indexOf(obid) >= 0) : '';
+        const obid = (/ob->query\("id"\)\s*(?:==|!=)\s*"([^"]+)"/.exec(body) || [])[1] || '';
+        const obItem = obid ? (Object.keys(itemSet).find((k) => (itemSet[k].ids || []).indexOf(obid) >= 0)
+          || Object.keys(itemSet).find((k) => k.replace(/^.*\//, '').indexOf(obid.split(' ')[0]) === 0)) : '';
         const cond = condOf(body);
         if (!cond.length && !say.length && !gifts.length && !marks.length && !learn.length) continue;
         // 对白拆成条目：第一句多是招呼，后面几句才说清「要什么、去哪儿」
