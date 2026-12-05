@@ -5,7 +5,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
   const json = async (file) => { const r = await fetch(base + 'wiki/' + file); if (!r.ok) throw new Error(file + ' HTTP ' + r.status); return r.json(); };
   const [{items}, {skills}, {npcs}, meta] = await Promise.all([json('zjmud.items.json'), json('zjmud.skills.json'), json('zjmud.npcs.json'), json('zjmud.meta.json')]);
   const mallBuy = new Set(((meta.mall && meta.mall.items) || []).filter((x) => !x.noShop).map((x) => x.id.replace(/\.c$/, '')));
-  const related = (i, id) => ['sold', 'carried', 'found', 'drop', 'inner'].some((k) => (i[k] || []).length) || !!i.recipe || mallBuy.has(id);
+  const related = (i, id) => ['sold', 'carried', 'found', 'drop', 'inner'].some((k) => (i[k] || []).length) || !!i.recipe || !!i.quest || mallBuy.has(id);
   const knownItems = Object.entries(items).filter(([id, i]) => related(i, id) || (i.orig || []).length).length;
   const unknownItems = Object.entries(items).filter(([id, i]) => !related(i, id) && !(i.orig || []).length);
   const noDirect = Object.entries(items).filter(([id, i]) => !related(i, id)).length;
@@ -253,6 +253,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction(() => /筛出 \d+ 件/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     check('wiki: a skill book with real damage is counted among weapons',
       new RegExp('筛出 ' + weaponN + ' 件').test(await page.locator('main').innerText()), {expected: weaponN});
+    await page.goto(base + 'wiki/?g=zjmud#/skill/huashan-sword');
+    await page.waitForFunction(() => /华山剑法/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    check('wiki: the skill page links to the step-by-step learning plan',
+      await page.locator('main a[href^="#/plan/"]').count() > 0);
     await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/vip/baoshi/cagate'));
     await page.waitForFunction(() => /玛瑙残片/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
     const cagateText = await page.locator('main').innerText();
