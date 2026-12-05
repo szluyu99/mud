@@ -2238,6 +2238,10 @@
       '<a class="c2" href="#qq-run"><b>跑腿任务 ' + Q.supplies.rcv.length + ' 个收货人</b><span>照着货单买齐 ' + Q.supplies.objs.length + ' 种货，送到指定的人手上</span></a>' +
       '<a class="c2" href="#/pk"><b>屠人赛</b><span>每天两场自由混战，剩一个人就拿积分换丹药</span></a></div>';
     h += section('师门任务可能考你什么', '<table>' + QKIND.map((k) => '<tr><td><b>' + esc(k[0]) + '</b></td><td>' + esc(k[1]) + '</td></tr>').join('') + '</table>');
+    const qRewards = Object.entries(D.items).filter(([, it]) => (it.orig || []).some(([k, r]) => k === 'quest' && r === '/adm/daemons/questd'));
+    if (qRewards.length) h += section('师门任务第 50 轮可能给什么', '<div class="tags">' +
+      qRewards.map(([f2]) => itemLink(f2).replace('<a ', '<a class="tag" ')).join('') + '</div>' +
+      '<p class="muted">源码里 questd 的奖池：每连续完成 50 轮随机发一件；另有 3% 从更稀有的一档出，连续 1000 轮必得九转金丹。具体哪件看运气。</p>');
     if (Q.families.length) {
       h += '<h3 id="qq-fam">在哪儿接师门任务</h3><table>' + Q.families.map((f2) => {
         const n = D.npcs[f2.file];
