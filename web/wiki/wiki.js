@@ -2450,6 +2450,7 @@
     };
     const pointOf = (mat, t) => Math.floor(mat.pp * t.pct / 100);
     const dmgOf = (p) => p / 2;
+    const searchFiles = new Set((F.search || []).flatMap((b) => (b.items || []).map((i) => String(i.file || '').replace(/\.c$/, ''))));
 
     let h = '<h2>铸造</h2><div class="muted">在苏州城外的铸剑室，把一块原料交给莫邪，付钱、选个类型、起个名字，干将就给你打一件只写着你名字的兵器或防具。' +
       '新打出来的是「胚子」：初始一级、点数就是它的底子，之后要么自己打怪往上喂（<a href="#/gem">宝石与神器</a>里写了强化、圣化、浸入、镶嵌四步），要么就这样用。</div>';
@@ -2465,10 +2466,21 @@
     h += section('第一步 弄一块原料：能挖到，也能买',
       '<p class="muted">只有带 <code>power_point</code>（点数）和 <code>material_attrib</code>（材质）的东西能打。同一个名字在不同文件里点数还不一样，下面按点数从高到低排。</p>' +
       '<table class="verify"><thead><tr><th>原料</th><th>点数</th><th>材质</th><th>莫邪报价</th><th>从哪来</th></tr></thead><tbody>' +
-      F.mats.map((m) => '<tr><td><b>' + esc(m.name) + '</b>' + (m.alias ? ' <span class="muted">' + esc(m.alias.split('/')[0]) + '</span>' : '') + '</td>' +
-        '<td class="n">' + m.pp + '</td><td>' + esc(ATTR[m.attrib] || m.attrib) + '</td>' +
-        '<td class="n">' + m.quote + ' 两黄金</td>' +
-        '<td>' + (m.yuanbao ? '商城 ' + n2(m.yuanbao) + ' 元宝' : '挖（<code>search</code>）或掉') + '<div class="muted">' + esc(m.file) + '</div></td></tr>').join('') +
+      F.mats.map((m) => {
+        const key = m.file.replace(/\.c$/, ''), it = D.items[key];
+        const noSrc = it && !hasSource(it, key) && !(it.orig || []).length;
+        let from;
+        if (mallBuyable(key)) from = '商城 ' + n2(m.yuanbao) + ' 元宝';
+        else if (it && (it.sold || []).length) from = '商店有卖' + (searchFiles.has(key) ? '，也能挖（<code>search</code>）' : '');
+        else if (searchFiles.has(key)) from = '挖（<code>search</code>）';
+        else if (noSrc) from = '资料里没查到来源，见<a href="#/gap">缺口说明</a>';
+        else if (it && (it.orig || []).length) from = '任务/活动里给（源码引用，点物品页看）';
+        else from = '资料里没查到来源，见<a href="#/gap">缺口说明</a>';
+        return '<tr><td><b>' + (it ? itemLink(key, m.name) : esc(m.name)) + '</b>' + (m.alias ? ' <span class="muted">' + esc(m.alias.split('/')[0]) + '</span>' : '') + '</td>' +
+          '<td class="n">' + m.pp + '</td><td>' + esc(ATTR[m.attrib] || m.attrib) + '</td>' +
+          '<td class="n">' + m.quote + ' 两黄金</td>' +
+          '<td>' + from + '<div class="muted">' + esc(m.file) + '</div></td></tr>';
+      }).join('') +
       '</tbody></table>' +
       '<h3>挖：<code>search</code></h3>' +
       '<p class="muted">只在户外能挖。每轮消耗气血和精神各 25 点，最多挖 6 轮就放弃；找到东西的机率按阅历算：<code>sum = 阅历 >> 7</code>（最大 30），判定 <code>if (random(sum + 100) &lt; 93) return 0;</code>，' +
@@ -2548,7 +2560,7 @@
     h += section('源码里对不上的地方',
       '<table class="verify"><thead><tr><th>现象</th><th>说明</th></tr></thead><tbody>' +
       '<tr><td>同名原料点数差一倍</td><td><code>d/beijing/npc/obj/stone.c</code> 的补天石是 200 点，<code>d/item/obj/butian.c</code> 只有 100 点；<code>stone2.c</code> 的冰蚕丝 250 点，<code>tiancs.c</code> 只有 100 点。挖到哪种看你运气</td></tr>' +
-      '<tr><td>缠魂丝只能挖</td><td>35 点、丝质，商城没有卖，五个档次里都只有 1000 权重</td></tr>' +
+      '<tr><td>缠魂丝也能买</td><td>35 点、丝质，元宝商城没有卖，但 NPC 商店里能买到（见上表）；挖的话五个档次里都只有 1000 权重</td></tr>' +
       '<tr><td>帮工只有一次</td><td><code>can_help</code> 用完就删，靠重进房间也刷不回来</td></tr>' +
       '<tr><td>张天师没人摆</td><td>开光代码完整，但没有任何房间放这个 NPC，等于开光入口丢了</td></tr>' +
       '</tbody></table>');
