@@ -289,6 +289,11 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const giftPlan = await page.locator('main').innerText();
     check('wiki: a holiday gift item gets its festival date in the plan',
       /中秋节/.test(giftPlan) && /10 月 4–8 日/.test(giftPlan) && /活动发放/.test(giftPlan), giftPlan.slice(0, 260));
+    await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('金蛇秘芨'));
+    await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /金蛇秘芨/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const boxPlan = await page.locator('main').innerText();
+    check('wiki: a box-only item names and links the box instead of showing a raw path',
+      /小铁盒/.test(boxPlan) && /宝箱里开/.test(boxPlan) && !/smallbox/.test(boxPlan), boxPlan.slice(0, 260));
     await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('建设令牌'));
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /建设令牌/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const questPlan = await page.locator('main').innerText();

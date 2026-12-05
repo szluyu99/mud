@@ -1091,6 +1091,11 @@
           const when = g ? '每年 ' + g.month + ' 月 ' + g.dayMin + (g.dayMax && g.dayMax !== g.dayMin ? '–' + g.dayMax : '') + ' 日 · <a href="#/events">活动页</a>' : '<a href="#/events">活动页</a>';
           steps.push({ title: g ? '等' + g.name + '登录领取' : '等活动／系统发放', kindLabel: PLAN_KIND.event, where: when,
             note: g ? '节日期间按日期发给在线玩家；以活动页和服务器公告为准。' : '源码在 ' + s2.ref + ' 里发放；具体条件看对应文件。', hard: 1 });
+        } else if (s2.k === 'box') {
+          const box = D.items[s2.ref];
+          steps.push({ title: box ? '开「' + box.name + '」' : '从宝箱里开', kindLabel: PLAN_KIND.box,
+            where: box ? itemLink(s2.ref) : esc(s2.ref),
+            note: '源码里这件东西写在它的产出里；具体概率和条件看物品页。', hard: 1 });
         } else if (s2.k === 'carry' || s2.k === 'drop' || s2.k === 'kill' || s2.k === 'buy') {
           const verb = s2.k === 'buy' ? '买' : s2.k === 'carry' ? '身上带着，打倒他拿' : '倒下会掉';
           const sp = s2.k === 'buy' && n && n.sellPrice && n.sellPrice[f] != null ? n.sellPrice[f] : null;
