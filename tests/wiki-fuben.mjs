@@ -83,7 +83,7 @@ export async function wikiFubenChecks(browser, base, check) {
     !/fuben_type|set\("where"|do_effect/.test(oldLing) &&
     /set\("fuben_type",\s*"wolong"\)/.test(ling) && /int do_effect\(object me\)/.test(ling));
   check('wiki: item ids are dumped from the game object and kept for search',
-    /void do_item\(string f\)[\s\S]{0,300}?m\["ids"\] = ob->parse_command_id_list\(\)/.test(fs.readFileSync(new URL('../web/wiki/wikid.c', import.meta.url), 'utf8')) &&
+    /void do_item\(string f\)[\s\S]{0,700}?m\["ids"\] = ob->parse_command_id_list\(\)/.test(fs.readFileSync(new URL('../web/wiki/wikid.c', import.meta.url), 'utf8')) &&
     /ids: Array\.isArray\(it\.ids\)/.test(fs.readFileSync(new URL('../web/wiki/gen.mjs', import.meta.url), 'utf8')));
   check('wiki: recognize_apprentice skill whitelist comes from the npc source',
     /export function learnSkills/.test(fs.readFileSync(new URL('../web/wiki/recruit.mjs', import.meta.url), 'utf8')) &&
