@@ -1124,6 +1124,7 @@
       section('出售', (n.sell.length || n.sellMissing) ? ((n.sell.length ? '<table>' + n.sell.map((i) => '<tr><td>' + itemLink(i) + '</td><td class="n">' + money(n.sellPrice && n.sellPrice[i] != null ? n.sellPrice[i] : (D.items[i] ? D.items[i].value : 0)) + '</td></tr>').join('') + '</table>' : '') + (n.sellMissing ? '<p class="muted">源码里还登记了 ' + n.sellMissing + ' 样货，但物品文件已经找不到；游戏里的伙计也会跳过这些，实际买不到。</p>' : '')) : '') +
       section('身上带着', (n.inv.length || n.invMissing) ? ((n.inv.length ? '<div class="tags">' + [...new Set(n.inv)].map((i) => itemLink(i).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') + (n.invMissing ? '<p class="muted">另有 ' + n.invMissing + ' 件随身物品对不上物品资料。</p>' : '')) : '') +
       section('倒下会掉', n.drop.length ? '<div class="tags">' + n.drop.map((i) => itemLink(i).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
+      section('他会随机给的东西', (n.rand || []).length ? '<div class="tags">' + n.rand.map((o) => itemLink(o).replace('<a ', '<a class="tag" ')).join('') + '</div><p class="muted">源码里这个人会从这批物品中随机取一件；触发条件、次数和概率看问话／剧情或对应文件。</p>' : '') +
       ((n.story || []).length ? section('他的剧情线', '<p><a class="btn" href="#/line/' + enc(f) + '">把问话、交物、给的东西串成一条线 →</a></p>') : '') +
       (mentionsOf(f).length ? section('谁的话里提到他（' + mentionsOf(f).length + '）', '<div class="tags">' + mentionsOf(f).slice(0, 20).map((x) =>
         '<a class="tag" href="#/npc/' + enc(x.from) + '">' + esc((D.npcs[x.from] || {}).name || x.from) + '</a>').join('') + '</div>') : '');

@@ -730,30 +730,43 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
       sold: [], carried: [], found: itemAt[f] || [], drop: [],
     };
   }
-  // 房间里的随机产出池：new(DAN_DIR + NORMAL_LIST[random(...)]) / new(SM_LIST[random(...)])
+  // 房间／人物里的随机产出池：new(DAN_DIR + NORMAL_LIST[random(...)]) / new(SM_LIST[random(...)])
   // 只收物品文件，NPC 刷新池不算；概率和前提仍要看源码。
-  for (const f of Object.keys(rooms)) {
-    let src;
-    try { src = fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8'); } catch (e) { continue; }
-    if (src.indexOf('random') < 0 || src.indexOf('new(') < 0) continue;
+  const randomItemPool = (src, file) => {
+    if (src.indexOf('random') < 0 || src.indexOf('new(') < 0) return [];
+    const dir = path.posix.dirname(file);
     const defs = {};
     for (const m of src.matchAll(/#define\s+(\w+)\s+"([^"]*\/)"/g)) defs[m[1]] = m[2];
     const hit = new Set();
+    const capOf = (name) => [...src.matchAll(new RegExp('\\b' + name + '\\s*=\\s*\\(\\{([\\s\\S]*?)\\}\\)', 'g'))]
+      .sort((a, b) => b[1].length - a[1].length)[0];
     const pool = (prefix, arrName) => {
       // 注释掉的旧名单也符合写法，取最长的那一份（真的名单总比注释长）
-      const cap = [...src.matchAll(new RegExp('\\b' + arrName + '\\s*=\\s*\\(\\{([\\s\\S]*?)\\}\\)', 'g'))]
-        .sort((a, b) => b[1].length - a[1].length)[0];
+      const cap = capOf(arrName);
       if (!prefix || !cap) return;
       for (const lit of cap[1].matchAll(/"([\w\/.-]+)"/g)) hit.add(path.posix.normalize(prefix + lit[1]).replace(/\.c$/, ''));
     };
     for (const m of src.matchAll(/\bnew\s*\(\s*(?:(\w+)|"([^"]*\/)")\s*\+\s*(\w+)\s*\[\s*random/g)) pool(m[1] ? defs[m[1]] : m[2], m[3]);
     for (const m of src.matchAll(/\bnew\s*\(\s*(\w+)\s*\[\s*random/g)) {
-      const cap = [...src.matchAll(new RegExp('\\b' + m[1] + '\\s*=\\s*\\(\\{([\\s\\S]*?)\\}\\)', 'g'))]
-        .sort((a, b) => b[1].length - a[1].length)[0];
-      if (cap) for (const lit of cap[1].matchAll(/"(\/[^"]+)"/g)) hit.add(path.posix.normalize(lit[1]).replace(/\.c$/, ''));
+      const cap = capOf(m[1]);
+      if (!cap) continue;
+      for (const lit of cap[1].matchAll(/(?:__DIR__\s*"([^"]+)"|"(\/[^"]+)")/g)) {
+        hit.add(path.posix.normalize(lit[1] ? path.posix.join(dir, lit[1]) : lit[2]).replace(/\.c$/, ''));
+      }
     }
-    const list = [...hit].filter((x) => items[x]);
+    return [...hit].filter((x) => items[x]);
+  };
+  for (const f of Object.keys(rooms)) {
+    let src;
+    try { src = fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8'); } catch (e) { continue; }
+    const list = randomItemPool(src, f);
     if (list.length) rooms[f].rand = list;
+  }
+  for (const f of Object.keys(npcs)) {
+    let src;
+    try { src = fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8'); } catch (e) { continue; }
+    const list = randomItemPool(src, f);
+    if (list.length) npcs[f].rand = list;
   }
   // 商人源码里的货名有些已经过时（多写了一层 obj/，或物品文件被挪走）。
   // 游戏自己碰到找不到的货会跳过，百科也只把能对上物品文件的算作「出售」。

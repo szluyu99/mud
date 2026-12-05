@@ -120,6 +120,13 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const alchemyText = await page.locator('main').innerText();
     check('wiki: the alchemy room page lists what it can randomly produce',
       /这里会随机得到/.test(alchemyText) && /碧泉丹/.test(alchemyText) && /冲脉丹\[极品\]/.test(alchemyText) && /触发条件和概率/.test(alchemyText), alchemyText.slice(-200));
+    check('wiki: NPC random gift pools are extracted with __DIR__ entries too',
+      (npcs['/d/city/wuguan/npc/dizi3']?.rand || []).length === 3 && (npcs['/d/shaolin/npc/datie-seng']?.rand || []).length === 2,
+      {wan: npcs['/d/city/wuguan/npc/dizi3']?.rand, seng: npcs['/d/shaolin/npc/datie-seng']?.rand});
+    await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/city/wuguan/npc/dizi3'));
+    await page.waitForFunction(() => /万圭/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const wanText = await page.locator('main').innerText();
+    check('wiki: an NPC page lists what he can hand out randomly', /他会随机给的东西/.test(wanText) && /军服/.test(wanText) && /随机取一件/.test(wanText), wanText.slice(-180));
     const qi = npcs['/d/city/npc/qi'];
     check('wiki: shops whose price table is a mapping are extracted with asking prices',
       qi && qi.sell.length === 4 && qi.sellPrice['/clone/medicine/baoming'] === 3000000 && (items['/clone/medicine/baoming']?.sold || []).includes('/d/city/npc/qi'),
