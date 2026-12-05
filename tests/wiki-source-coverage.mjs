@@ -9,6 +9,8 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
   const knownItems = Object.entries(items).filter(([id, i]) => related(i, id) || (i.orig || []).length).length;
   const unknownItems = Object.entries(items).filter(([id, i]) => !related(i, id) && !(i.orig || []).length);
   const noDirect = Object.entries(items).filter(([id, i]) => !related(i, id)).length;
+  const bookN = Object.values(items).filter((i) => i.book).length;
+  const weaponN = Object.values(items).filter((i) => i.dmg && (i.dmg[0] || i.dmg[1])).length;
   const knownSkills = Object.values(skills).filter((s) => (s.teach || []).length || (s.learn || []).length || (s.books || []).length || ['story', 'item', 'gift'].includes(s.orig?.why)).length;
   const noTeaching = Object.values(skills).filter((s) => !(s.teach || []).length && !(s.learn || []).length && !(s.books || []).length).length;
   const moves = Object.values(skills).filter((s) => s.type === 'martial' && (s.st?.act || []).length).length;
@@ -238,6 +240,19 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/d/changan/npc/obj/sengpao'));
     await page.waitForFunction(() => /僧袍/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
     check('wiki: different values in the two prop fields are labelled by source', /兵器项 -1 \/ 防具项 \+3/.test(await page.locator('main').innerText()));
+    await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/book/ling1'));
+    await page.waitForFunction(() => /圣火令/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const lingText = await page.locator('main').innerText();
+    check('wiki: a weapon that also teaches a skill is typed as a weapon and keeps its book section',
+      /^武器 · 秘籍/.test(lingText.split('\n')[1] || '') && /^秘籍$/m.test(lingText), lingText.slice(0, 160));
+    await page.goto(base + 'wiki/?g=zjmud#/items?f=' + encodeURIComponent('秘籍'));
+    await page.waitForFunction(() => /筛出 \d+ 件/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    check('wiki: the book filter still counts a skill book that is also a weapon',
+      new RegExp('筛出 ' + bookN + ' 件').test(await page.locator('main').innerText()), {expected: bookN});
+    await page.goto(base + 'wiki/?g=zjmud#/items?f=' + encodeURIComponent('武器'));
+    await page.waitForFunction(() => /筛出 \d+ 件/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    check('wiki: a skill book with real damage is counted among weapons',
+      new RegExp('筛出 ' + weaponN + ' 件').test(await page.locator('main').innerText()), {expected: weaponN});
     await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/city/npc/huoji2'));
     await page.waitForFunction(() => /药铺伙计/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
     const huojiText = await page.locator('main').innerText();

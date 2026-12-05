@@ -1085,7 +1085,7 @@
       const from = [...new Set(srcs.map((x) => PLAN_KIND[x.k] || x.k))];
       if (givers.length) from.push('问话／剧情给');
       if (mall && !mall.noShop) from.push('元宝商城');
-      return head + form + '<h3>' + esc(i.name) + '</h3>' + kv([['类型', itemKind(i) || '物品'], ['价格', i.value ? money(i.value) : ''], ['从哪来', from.length ? from.join('、') : '资料里没写']]) +
+      return head + form + '<h3>' + esc(i.name) + '</h3>' + kv([['类型', itemKindText(i)], ['价格', i.value ? money(i.value) : ''], ['从哪来', from.length ? from.join('、') : '资料里没写']]) +
         '<ol class="plan">' + uniq.map((x, n2) => planStepHtml(x, n2 + 1)).join('') + '</ol>' +
         (seq.length > 1 ? '<p class="muted">能直接走的命令（复制到游戏里逐条发）：</p><div class="routecmd"><code>' + esc(seq.join('\n')) + '</code><button class="btn" data-copy>复制</button></div>' : '') +
         '<p class="muted"><a class="btn" href="#/item/' + enc(f) + '">看这件东西的完整页 →</a> <a class="btn" href="#/ask/' + enc(key) + '">看相关问话 →</a></p>';
@@ -1147,15 +1147,17 @@
   }
 
   function itemKind(i) {
+    // 圣火令这类既记着武功、本身又能砍人的，先按实际伤害归武器；秘籍内容在物品页照常显示
+    if (i.dmg && (i.dmg[0] || i.dmg[1])) return '武器';
     if (i.book) return '秘籍';
     // 防具也常带 weapon_prop（多写一项闪避惩罚），不能只看 wp 就判成武器
-    if (i.dmg && (i.dmg[0] || i.dmg[1])) return '武器';
     if (i.ap && i.arm != null) return '防具';
     if (i.wp) return '武器';
     if (i.ap) return '防具';
     if (i.food || i.water) return '食物';
     return '';
   }
+  const itemKindText = (i) => { const k = itemKind(i) || '物品'; return k + (i.book && k !== '秘籍' ? ' · 秘籍' : ''); };
   const mallOf = (f) => ((D.mall && (D.mall.items || []).find((x) => x.id === f + '.c')) || null);
   const mallBuyable = (f) => { const m = mallOf(f); return !!(m && !m.noShop); };
   const hasSource = (i, f) => !!(mallBuyable(f) || (i.sold || []).length || (i.carried || []).length || (i.found || []).length ||
@@ -1168,6 +1170,7 @@
     else if (f === 'nosrc') es = es.filter(([k, i]) => !hasSource(i, k));
     else if (f === 'traced') es = es.filter(([k, i]) => !hasSource(i, k) && (i.orig || []).length);
     else if (f === 'orphan') es = es.filter(([k, i]) => !hasSource(i, k) && !(i.orig || []).length);
+    else if (f === '秘籍') es = es.filter(([, i]) => !!i.book);
     else if (f) es = es.filter(([, i]) => itemKind(i) === f);
     if (sort === 'value') es.sort((a, b) => b[1].value - a[1].value || byName(a, b));
     else if (sort === 'weight') es.sort((a, b) => a[1].w - b[1].w || byName(a, b));
@@ -1185,7 +1188,7 @@
     const solN = es.filter(([, i]) => (i.sold || []).length).length;
     return '<div class="phead"><h2>物品</h2><div class="muted">从武器、秘籍到一块干粮都在这里；点进去能看到谁卖、谁身上带着、谁倒下会掉。</div></div>' +
       chips(opts, f, '#/items') + '<div class="sorts">排序：<a href="#/items?f=' + enc(f) + '&s=value">价值</a> · <a href="#/items?f=' + enc(f) + '&s=weight">重量</a> · <a href="#/items?f=' + enc(f) + '&s=damage">伤害</a> · <a href="#/items?f=' + enc(f) + '&s=armor">防御</a></div>' + pline('筛出 <b>' + es.length + '</b> 件（有人卖 <b>' + solN + '</b> 件），按名字排。') + note + listPage(es, '#/items' + (f ? '?f=' + enc(f) : ''), page, ([k, i]) =>
-      row('#/item/' + enc(k), i.name + (dup[i.name] > 1 ? ' ×' + dup[i.name] : ''), itemKind(i) + (i.use && i.use.length ? ' · 药材' : ''),
+      row('#/item/' + enc(k), i.name + (dup[i.name] > 1 ? ' ×' + dup[i.name] : ''), itemKindText(i) + (i.use && i.use.length ? ' · 药材' : ''),
         (i.value ? money(i.value) : '') + (WHERE_OF(i, k) ? ' · ' + WHERE_OF(i, k) : (i.orig ? ' · ' + origWord(i.orig) : !hasSource(i, k) ? ' · 来源不明' : ''))));
   }
   // 防具常在 weapon_prop 和 armor_prop 里写同一条闪避惩罚，合并成一行；数值不同则分开标来源
@@ -1226,7 +1229,7 @@
     if (!i) return notFound();
     const mallItem = D.mall && (D.mall.items || []).find((x) => x.id === f + '.c');
     const inner = i.inner || [];
-    return '<h2>' + esc(i.name) + '</h2><div class="muted">' + esc(itemKind(i) || '物品') + (i.skt ? ' · ' + esc(skName(i.skt)) : '') + (i.at ? ' · ' + esc(i.at) : '') +
+    return '<h2>' + esc(i.name) + '</h2><div class="muted">' + esc(itemKindText(i)) + (i.skt ? ' · ' + esc(skName(i.skt)) : '') + (i.at ? ' · ' + esc(i.at) : '') +
       (i.ids && i.ids.length ? ' · 游戏里叫 ' + i.ids.slice(0, 3).map((x) => '<code>' + esc(x) + '</code>').join('、') : '') + (i.rand ? ' · 名字每次生成随机，这里是抓到的一次' : '') + '</div>' +
       kv([['价格', i.value ? money(i.value) : ''], ['重量', i.w ? i.w + '' : ''],
         ['元宝商城', mallItem ? '<a href="#/mall">' + mallItem.yuanbao + ' 元宝</a>' + (mallItem.noShop ? '<span class="muted">（不摆出来）</span>' : '') : ''],
