@@ -860,7 +860,7 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   }
 
   // 任务：师门任务由谁发（questd 的 mlist）、跑腿任务的收货人和货物（quest/supply.c）
-  const quests = { families: [], supplies: { objs: [], rcv: [] }, rewards: [], rare: [] };
+  const quests = { families: [], supplies: { objs: [], rcv: [] }, rewards: [], rare: [], skillRewards: [] };
   try {
     const qd = fs.readFileSync(path.join(mudlibDir, 'adm/daemons/questd.c'), 'utf8');
     const m = qd.match(/mapping\s+mlist\s*=\s*\(\[([\s\S]*?)\]\)/);
@@ -883,6 +883,19 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
         seen.add(f);
         quests[dst].push(f);
         if (items[f]) { items[f].quest = 1; if (rare) items[f].questRare = 1; }
+      }
+    }
+    // 师门任务还有约万分之一的机会直接传一门武功到 50 级（skill_bonus）。
+    const sm = qd.match(/string\s+\*sk_list\s*=\s*\(\{([\s\S]*?)\}\)/);
+    if (sm) {
+      const seen = new Set();
+      for (const line of sm[1].split('\n')) {
+        const q = line.match(/^\s*"([a-z0-9_-]+)"/);
+        if (!q || seen.has(q[1])) continue;
+        seen.add(q[1]);
+        if (!skills[q[1]]) continue;
+        skills[q[1]].questBonus = 1;
+        quests.skillRewards.push(q[1]);
       }
     }
   } catch (e) { /* 没有就算了 */ }

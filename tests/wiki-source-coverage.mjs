@@ -257,6 +257,16 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction(() => /华山剑法/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
     check('wiki: the skill page links to the step-by-step learning plan',
       await page.locator('main a[href^="#/plan/"]').count() > 0);
+    await page.goto(base + 'wiki/?g=zjmud#/skill/baihua-quan');
+    await page.waitForFunction(() => /百花错拳/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const questSkillText = await page.locator('main').innerText();
+    check('wiki: a skill only obtainable through the rare 师门 transfer says so',
+      /0.01%/.test(questSkillText) && /50 级/.test(questSkillText) && /师门任务/.test(questSkillText), questSkillText.slice(0, 220));
+    await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('百花错拳'));
+    await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /百花错拳/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const questSkillPlan = await page.locator('main').innerText();
+    check('wiki: the plan for a rare 师门-transferred skill does not dead-end at 没秘籍',
+      /万分之一传功/.test(questSkillPlan) && !/没人教、也没秘籍/.test(questSkillPlan), questSkillPlan.slice(0, 220));
     await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/vip/baoshi/cagate'));
     await page.waitForFunction(() => /玛瑙残片/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
     const cagateText = await page.locator('main').innerText();

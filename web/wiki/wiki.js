@@ -629,7 +629,8 @@
       })() : '') +
       section('秘籍', s.books.length ? '<table>' + s.books.map((b) => { const it = D.items[b]; const noSrc = it && !hasSource(it, b) && !(it.orig || []).length; const many = (it && it.book && it.book.many || []).length; const mi = many > 1 ? (it.book.many || []).indexOf(id) : -1; const title = mi >= 0 && it.book.titles && it.book.titles[mi] ? it.book.titles[mi] : ''; return '<tr><td>' + itemLink(b, title || undefined) + '</td><td class="n">' + (it && it.book ? it.book.min + '→' + it.book.max + ' 级' : '') + (many > 1 ? '<br><span class="muted">可能是 ' + many + ' 门之一</span>' : '') + (noSrc ? '<br><span class="muted">资料里没查到这本书的出处，见<a href="#/gap">缺口说明</a></span>' : '') + '</td></tr>'; }).join('') + '</table>' : '') +
       (s.teach.length || (s.learn || []).length ? '<p class="muted"><a href="#/learnskill/' + enc(id) + '">我想学这门：谁教、差什么条件 →</a></p>' : '') +
-      (s.teach.length || s.books.length ? '' : section('怎么学到', ((s.learn || []).length ? '<div class="note">这门没有常规拜师或秘籍记录，但有 ' + s.learn.length + ' 位不收徒的师父肯用 <code>learn</code> 请教（见上表）。</div>' : '') + skillOrigHtml(id, s))) +
+      (s.teach.length || s.books.length ? '' : section('怎么学到', ((s.learn || []).length ? '<div class="note">这门没有常规拜师或秘籍记录，但有 ' + s.learn.length + ' 位不收徒的师父肯用 <code>learn</code> 请教（见上表）。</div>' : '') +
+        (s.questBonus ? '<div class="note">师门任务极小概率传功：按时完成师门任务时约有 0.01% 会把一门尚未学会的武功直接赋到 50 级，池子里共 ' + ((D.quests && D.quests.skillRewards || []).length) + ' 门；这不是稳定学习途径。</div>' : '') + skillOrigHtml(id, s))) +
       '<p class="muted">会这门功夫的人物共 ' + s.know + ' 个。</p>';
   }
 
@@ -1140,6 +1141,8 @@
       steps.push({ title: '找' + ln.name + '请教（不拜师，教到 ' + lv + ' 级）', kindLabel: '请教', where: lat ? roomLink(lat) : '位置不固定',
         cmd: lat ? 'goto ' + lat : '', cmdBtn: lat ? goBtn(lat, '去') : '', note: ln.learnGate ? '只传' + ln.learnGate : '源码 recognize_apprentice 放行' });
     }
+    if (!steps.length && sk.questBonus) steps.push({ title: '做师门任务碰万分之一传功', kindLabel: '师门任务', where: '<a href="#/quest">任务页</a>',
+      note: '按时完成师门任务时约有 0.01% 会把一门尚未学会的武功直接赋到 50 级；奖池共 ' + ((D.quests && D.quests.skillRewards || []).length) + ' 门，不是稳定学习途径。', hard: 1 });
     if (!steps.length) steps.push({ title: '没人教、也没秘籍', kindLabel: '缺口', note: (sk.orig && SK_WHY[sk.orig.why] ? SK_WHY[sk.orig.why][0] + '：' + SK_WHY[sk.orig.why][1] : '资料里没写怎么学。') });
     return head + form + '<h3>' + esc(sk.name) + '</h3>' + kv([['类型', TYPE[sk.type] || sk.type], ['能当', (sk.enable || []).map(skName).join('、')]]) +
       '<ol class="plan">' + steps.map((x, n2) => planStepHtml(x, n2 + 1)).join('') + '</ol>' +
@@ -4752,12 +4755,14 @@ function changesPage() {
     };
     const labels = { source: '赋值／提升代码', reference: '仅有代码引用', npc: '仅有 NPC 使用记录', unknown: '未识别明确线索' };
     const counts = Object.fromEntries(Object.keys(labels).map((k) => [k, (S.list || []).filter((x) => skillGroup(x) === k).length]));
+    const questSkillN = (S.list || []).filter((x) => (D.skills[x.id] || {}).questBonus).length;
     const current = Object.hasOwn(labels, filter) ? filter : '';
     const visibleSkills = (S.list || []).filter((x) => !current || skillGroup(x) === current);
     const filters = '<div class="chips">' + [['', '全部 ' + (S.list || []).length], ...Object.entries(labels).map(([k, v]) => [k, v + ' ' + counts[k]])].map(([k, label]) =>
       '<a class="' + (current === k ? 'on' : '') + '"' + (current === k ? ' aria-current="true"' : '') + ' href="#/gap' + (k ? '?f=' + enc(k) : '') + '">' + esc(label) + '</a>').join('') + '</div>';
     const skillEvidence = (x) => {
       const o = (D.skills[x.id] || {}).orig || {}, group = skillGroup(x);
+      if ((D.skills[x.id] || {}).questBonus) return '师门任务极小概率直接传功（约 0.01%，赋到 50 级）';
       if (group === 'source') {
         const title = { story: '剧情中的赋值代码', item: 'clone／obj 文件中的赋值／提升代码', gift: '其他文件中的赋值代码' }[o.why];
         return esc(title) + (o.from || []).map((r) => '<br><code>' + esc(r.r || '') + '</code>').join('');
@@ -4787,6 +4792,7 @@ function changesPage() {
       '<p><b>怎么判定的</b>：提取结果中 <code>teach</code>、<code>learn</code>（recognize_apprentice 放行）和 <code>books</code> 都为空。这只说明没有常规教学、请教或秘籍记录，不说明玩家一定学不到。</p>' +
       (S.learnOnly ? '<p>另有 ' + S.learnOnly + ' 门<b>不拜师也能请教</b>（源码 recognize_apprentice 放行），已有师父记录，不计入这里；在武功页和「收徒」里能查到。</p>' : '') +
       '<p>其中 ' + counts.source + ' 门已找到赋值／提升代码，' + counts.reference + ' 门仅有其他代码引用，' + counts.npc + ' 门仅有 NPC 使用记录，' + counts.unknown + ' 门暂未识别明确线索。下表可按证据类型筛选；数量始终来自当前构建数据。</p>' +
+      (questSkillN ? '<p>其中 ' + questSkillN + ' 门有师门任务约 0.01% 的随机传功记录（直接赋到 50 级），这不是常规学习途径。</p>' : '') +
       '<p><b>如何读线索</b>：赋值代码仍需核对调用对象、触发条件和可达入口，不能直接当成玩家获取途径；其他武功文件提到它，也不等于它就是可学习的子招。NPC 会这门功夫，不等于玩家能向该 NPC 学，也不能反过来断言它必定是 NPC 专用。</p>' + filters +
       '<table id="gap-skills" class="verify"><thead><tr><th scope="col">武功</th><th scope="col">id</th><th scope="col">类型</th><th scope="col">当前线索</th></tr></thead><tbody>' + skillRows + '</tbody></table>' + more(visibleSkills.length, '#/skills?f=noteach', '在武功列表里看全部'));
 
