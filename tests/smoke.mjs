@@ -1976,7 +1976,7 @@ async function zjmudExtras(page, ctx) {
   await p2.evaluate(() => { location.hash = '#/room/' + encodeURIComponent('/d/baituo/shulin'); });
   const raOk = await until(p2, () => /在这儿能做什么/.test(document.querySelector('main')?.innerText || ''), 9000);
   const raTxt = await p2.evaluate(() => document.querySelector('main').innerText);
-  check('zjmud: wiki 房间 lists the local rooms actions', raOk && /cut/.test(raTxt) && /给柴/.test(raTxt), '');
+  check('zjmud: wiki 房间 lists the local rooms actions', raOk && /cut/.test(raTxt) && /给(木)?柴/.test(raTxt), '');
 
   await p2.evaluate(() => { location.hash = '#/line'; });
   const liOk = await until(p2, () => /人物剧情线/.test(document.querySelector('main')?.innerText || ''), 9000);
