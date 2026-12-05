@@ -267,6 +267,11 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const questSkillPlan = await page.locator('main').innerText();
     check('wiki: the plan for a rare 师门-transferred skill does not dead-end at 没秘籍',
       /万分之一传功/.test(questSkillPlan) && !/没人教、也没秘籍/.test(questSkillPlan), questSkillPlan.slice(0, 220));
+    await page.goto(base + 'wiki/?g=zjmud#/skills?f=noteach');
+    await page.waitForFunction(() => /筛出 \d+ 门/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const noteachList = await page.locator('main').innerText();
+    check('wiki: the no-teaching skill list marks the rare 师门 transfer source',
+      /百花错拳/.test(noteachList) && /师门极小概率传功/.test(noteachList), noteachList.slice(0, 220));
     await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/vip/baoshi/cagate'));
     await page.waitForFunction(() => /玛瑙残片/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
     const cagateText = await page.locator('main').innerText();
