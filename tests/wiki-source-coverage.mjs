@@ -263,6 +263,11 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const questPlan = await page.locator('main').innerText();
     check('wiki: the plan for a 师门 reward tells you to run the task instead of taking it from questd',
       /师门任务/.test(questPlan) && /50 轮/.test(questPlan) && !/从questd里拿/.test(questPlan), questPlan.slice(0, 260));
+    await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('玛瑙残片'));
+    await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /玛瑙残片/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const dupPlan = await page.locator('main').innerText();
+    check('wiki: duplicate item files contribute their sources to one plan',
+      /3 个同名文件/.test(dupPlan) && /师门任务/.test(dupPlan) && /倒下会掉/.test(dupPlan) && !/获取方式待查|从undefined里拿/.test(dupPlan), dupPlan.slice(0, 300));
     await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('宝石刀'));
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /宝石刀/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const targetPlan = await page.locator('main').innerText();

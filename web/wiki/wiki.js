@@ -1021,7 +1021,20 @@
     const target = items[0];
     if (target) {
       const f = target[0], i = target[1];
-      const srcs = planSourcesOfItem(f), givers = planGivers(f);
+      // 同名物品写在几个文件里时，玩家按名字查到的可能是任意一件；把它们的来源合起来看，别让其中一份的空来源盖住另一份的线索。
+      const sameFiles = Object.keys(D.items).filter((k) => D.items[k].name === i.name);
+      const srcs = [], seenSrc = new Set();
+      for (const k of sameFiles) for (const s of planSourcesOfItem(k)) {
+        const key = JSON.stringify(s);
+        if (seenSrc.has(key)) continue;
+        seenSrc.add(key); srcs.push(s);
+      }
+      const givers = [], seenGiver = new Set();
+      for (const k of sameFiles) for (const g of planGivers(k)) {
+        const key = g.npc + '|' + (g.topic || '') + '|' + ((g.st.say || [])[0] || '');
+        if (seenGiver.has(key)) continue;
+        seenGiver.add(key); givers.push(g);
+      }
       const steps = [];
       // 前置：剧情要你带别的东西来，那件东西先单独成一步
       const pre = [];
@@ -1070,7 +1083,7 @@
           const qr = QUEST_REF[s2.ref] || ['任务相关'];
           steps.push({ title: '任务里会出现：' + qr[0], kindLabel: '任务相关', where: '<a href="#/quest">任务页</a>',
             note: qr[1] || '源码把它放在任务里出现，不一定是发给你的奖励。', hard: 1 });
-        } else if (s2.k === 'carry' || s2.k === 'drop' || s2.k === 'buy') {
+        } else if (s2.k === 'carry' || s2.k === 'drop' || s2.k === 'kill' || s2.k === 'buy') {
           const verb = s2.k === 'buy' ? '买' : s2.k === 'carry' ? '身上带着，打倒他拿' : '倒下会掉';
           const sp = s2.k === 'buy' && n && n.sellPrice && n.sellPrice[f] != null ? n.sellPrice[f] : null;
           steps.push({ title: (n ? n.name : s2.npc) + '：' + verb, kindLabel: PLAN_KIND[s2.k], where: at ? roomLink(at) : '位置不固定',
@@ -1091,7 +1104,7 @@
           cmd: at ? 'goto ' + at + '\nask ' + (a2.n.id || '') + ' about ' + a2.e.k : '', cmdBtn: at ? goBtn(at, '去') : '',
           need: (a2.e.cond || []).slice(0, 4), note: (a2.e.a || (a2.e.ans || [])[0] || '').replace(/\$[Nn]/g, '你').slice(0, 60), hard: 1 });
       }
-      const mall = mallOf(f);
+      const mall = sameFiles.map(mallOf).find((m) => m && !m.noShop) || mallOf(f);
       if (mall && !mall.noShop) steps.push({ title: '元宝商城买「' + i.name + '」', kindLabel: '商城', where: '随时输入 myshop 就能打开，不用走到店铺',
         cmd: 'myshop', note: mall.yuanbao + ' 元宝' + (D.mall && D.mall.discount ? '；每月 ' + D.mall.discount.days[0] + '–' + D.mall.discount.days[1] + ' 号 ' + D.mall.discount.fix + '% 价' : '') });
       if (!steps.length) steps.push({ title: '获取方式待查', kindLabel: '缺口', note: '当前提取结果没有给出生成／获取线索，不等于游戏里没有。请继续核对动态路径、生成逻辑或其他入口（见缺口说明）。' });
@@ -1103,7 +1116,8 @@
       const from = [...new Set(srcs.map((x) => PLAN_KIND[x.k] || x.k))];
       if (givers.length) from.push('问话／剧情给');
       if (mall && !mall.noShop) from.push('元宝商城');
-      return head + form + '<h3>' + esc(i.name) + '</h3>' + kv([['类型', itemKindText(i)], ['价格', i.value ? money(i.value) : ''], ['从哪来', from.length ? from.join('、') : '资料里没写']]) +
+      const sameNote = sameFiles.length > 1 ? '<p class="muted">资料里有 ' + sameFiles.length + ' 个同名文件，下面的来源合并展示；具体是哪一件、数值有没有差别，看物品页。</p>' : '';
+      return head + form + '<h3>' + esc(i.name) + '</h3>' + kv([['类型', itemKindText(i)], ['价格', i.value ? money(i.value) : ''], ['从哪来', from.length ? from.join('、') : '资料里没写']]) + sameNote +
         '<ol class="plan">' + uniq.map((x, n2) => planStepHtml(x, n2 + 1)).join('') + '</ol>' +
         (seq.length > 1 ? '<p class="muted">能直接走的命令（复制到游戏里逐条发）：</p><div class="routecmd"><code>' + esc(seq.join('\n')) + '</code><button class="btn" data-copy>复制</button></div>' : '') +
         '<p class="muted"><a class="btn" href="#/item/' + enc(f) + '">看这件东西的完整页 →</a> <a class="btn" href="#/ask/' + enc(key) + '">看相关问话 →</a></p>';
