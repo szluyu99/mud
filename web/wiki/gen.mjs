@@ -698,6 +698,8 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
       learnSk: n.lt ? learnSkills(mudlibDir, f) : [], learnGate: n.lt ? learnFamily(mudlibDir, f) : '',
       lt: n.lt ? learnOpen(mudlibDir, f) : 0,
       sell: (n.sell || []).filter((x) => typeof x === 'string').map(norm),
+      sellPrice: Object.fromEntries(Object.entries(n.sell_price && typeof n.sell_price === 'object' ? n.sell_price : {})
+        .filter(([, v]) => typeof v === 'number' && v > 0).map(([k, v]) => [norm(k), v])),
       inv: (n.inv || []).map(norm),
       chat: (n.chat || []).filter((x) => typeof x === 'string').map((x) => plain(x).replace(/\$[Nn]/g, '')).filter(Boolean).slice(0, 8),
       ask: Object.entries(n.ask || {}).filter(([k]) => typeof k === 'string' && k.length < 20)
@@ -736,9 +738,14 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     return items[fixed] ? fixed : '';
   };
   for (const n of Object.values(npcs)) {
-    const sell = [], sellMissing = [];
-    for (const s of n.sell) { const r = resolveRef(s); if (r) { if (!sell.includes(r)) sell.push(r); } else sellMissing.push(s); }
+    const sell = [], sellMissing = [], price = {};
+    for (const s of n.sell) {
+      const r = resolveRef(s);
+      if (!r) { sellMissing.push(s); continue; }
+      if (!sell.includes(r)) { sell.push(r); if (n.sellPrice[s] != null) price[r] = n.sellPrice[s]; }
+    }
     n.sell = sell;
+    n.sellPrice = price;
     n.sellMissing = sellMissing.length;
     const inv = n.inv.map(resolveRef);
     n.inv = [...new Set(inv.filter(Boolean))];

@@ -123,6 +123,7 @@ void do_npc(string f)
 {
 	object ob;
 	mapping m = ([]), sk, fam;
+	mixed vg;
 	object *inv;
 	int i;
 	if (catch(ob = load_object(f)) || ! ob || ! ob->is_character()) return;
@@ -143,7 +144,9 @@ void do_npc(string f)
 		m["fam"] = ([ "n" : fam["family_name"], "g" : fam["generation"], "t" : fam["title"] ]);
 	if (mapp(sk = ob->query_skills())) m["sk"] = sk;
 	if (mapp(sk = ob->query_skill_map())) m["map"] = sk;
-	if (arrayp(ob->query("vendor_goods"))) m["sell"] = ob->query("vendor_goods");
+	vg = ob->query("vendor_goods");
+	if (mapp(vg)) { m["sell"] = keys(vg); m["sell_price"] = vg; }
+	else if (arrayp(vg)) m["sell"] = vg;
 	m["teach"] = function_exists("attempt_apprentice", ob) ? 1 : 0;
 	m["lt"] = function_exists("recognize_apprentice", ob) ? 1 : 0;
 	inv = all_inventory(ob);

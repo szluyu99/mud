@@ -97,6 +97,16 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       dress && dress.name === '琼花皎月裳' && (dress.sold || []).includes('/d/city/npc/lanlan'), dress);
     check('wiki: stale vendor entries are counted separately from sellable goods',
       Object.values(npcs).some((n) => n.sellMissing > 0) && npcs['/d/city/npc/huoji2']?.sellMissing === 2 && npcs['/d/city/npc/huoji2'].sell.length === 0);
+    const qi = npcs['/d/city/npc/qi'];
+    check('wiki: shops whose price table is a mapping are extracted with asking prices',
+      qi && qi.sell.length === 4 && qi.sellPrice['/clone/medicine/baoming'] === 3000000 && (items['/clone/medicine/baoming']?.sold || []).includes('/d/city/npc/qi'),
+      {sell: qi?.sell, price: qi?.sellPrice});
+    check('wiki: a one-item mapping shop is not lost', (npcs['/d/city/npc/huanong']?.sell || []).includes('/d/city/npc/obj/zhongzhi'));
+    await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/city/npc/qi'));
+    await page.waitForFunction(() => /戚长发/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const qiText = await page.locator('main').innerText();
+    check('wiki: the shop page shows the vendor asking price, not the item base value',
+      /天王保命丹/.test(qiText) && /300两黄金/.test(qiText) && !/10两黄金/.test(qiText), qiText.slice(-160));
     await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/city/npc/lanlan'));
     await page.waitForFunction(() => /兰兰/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
     const lanText = await page.locator('main').innerText();
