@@ -284,6 +284,11 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const rareItemText = await page.locator('main').innerText();
     check('wiki: a rare 师门 reward says which tier it comes from on its item page',
       /稀有档/.test(rareItemText) && /3%/.test(rareItemText), rareItemText.slice(-220));
+    await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('蛋黄月饼'));
+    await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /蛋黄月饼/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const giftPlan = await page.locator('main').innerText();
+    check('wiki: a holiday gift item gets its festival date in the plan',
+      /中秋节/.test(giftPlan) && /10 月 4–8 日/.test(giftPlan) && /活动发放/.test(giftPlan), giftPlan.slice(0, 260));
     await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('建设令牌'));
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /建设令牌/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const questPlan = await page.locator('main').innerText();

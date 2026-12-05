@@ -980,7 +980,7 @@
     for (const r of randRoomsOf(f)) push({ k: 'rand', room: r });
     for (const [f2, j] of Object.entries(D.items)) if (f2 !== f && (j.inner || []).includes(f)) push({ k: 'inner', container: f2 });
     for (const [k, r, t] of i.orig || []) {
-      if (k === 'story' || k === 'box' || k === 'fuben' || k === 'npc') push({ k, ref: r, t });
+      if (k === 'story' || k === 'box' || k === 'fuben' || k === 'npc' || k === 'event') push({ k, ref: r, t });
       // 师门奖池是真能拿到；其余 quest/ 文件里的多半是任务目标或货物，不能当成获取来源。
       else if (k === 'quest' && QUEST_REF[r]) push({ k: r === '/adm/daemons/questd' ? 'quest' : 'questobj', ref: r, t });
     }
@@ -995,7 +995,7 @@
     }
     return out;
   }
-  const PLAN_KIND = { buy: '买', carry: '身上有', kill: '打倒他掉', room: '地上捡', inner: '装在别的东西里', rand: '随机产出', story: '剧情给', quest: '任务奖励', questobj: '任务相关', box: '宝箱里开', fuben: '副本掉落', npc: 'NPC 给' };
+  const PLAN_KIND = { buy: '买', carry: '身上有', kill: '打倒他掉', room: '地上捡', inner: '装在别的东西里', rand: '随机产出', story: '剧情给', quest: '任务奖励', questobj: '任务相关', box: '宝箱里开', fuben: '副本掉落', npc: 'NPC 给', event: '活动发放' };
   function planStepHtml(step, idx) {
     return '<li class="pstep"><div class="ph"><b>' + idx + '. ' + esc(step.title) + '</b><span class="conf ' + (step.hard ? 'mid' : 'ok') + '">' + esc(step.kindLabel || '') + '</span></div>' +
       (step.where ? '<div class="pw">在哪：' + step.where + '</div>' : '') +
@@ -1086,6 +1086,11 @@
           const qr = QUEST_REF[s2.ref] || ['任务相关'];
           steps.push({ title: '任务里会出现：' + qr[0], kindLabel: '任务相关', where: '<a href="#/quest">任务页</a>',
             note: qr[1] || '源码把它放在任务里出现，不一定是发给你的奖励。', hard: 1 });
+        } else if (s2.k === 'event') {
+          const g = ((D.gift && D.gift.gifts) || []).find((x) => (x.items || []).includes(f));
+          const when = g ? '每年 ' + g.month + ' 月 ' + g.dayMin + (g.dayMax && g.dayMax !== g.dayMin ? '–' + g.dayMax : '') + ' 日 · <a href="#/events">活动页</a>' : '<a href="#/events">活动页</a>';
+          steps.push({ title: g ? '等' + g.name + '登录领取' : '等活动／系统发放', kindLabel: PLAN_KIND.event, where: when,
+            note: g ? '节日期间按日期发给在线玩家；以活动页和服务器公告为准。' : '源码在 ' + s2.ref + ' 里发放；具体条件看对应文件。', hard: 1 });
         } else if (s2.k === 'carry' || s2.k === 'drop' || s2.k === 'kill' || s2.k === 'buy') {
           const verb = s2.k === 'buy' ? '买' : s2.k === 'carry' ? '身上带着，打倒他拿' : '倒下会掉';
           const sp = s2.k === 'buy' && n && n.sellPrice && n.sellPrice[f] != null ? n.sellPrice[f] : null;
