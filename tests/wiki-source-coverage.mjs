@@ -164,6 +164,16 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /金花/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const goldText = await page.locator('main').innerText();
     check('wiki: the plan source list repeats each kind only once', /身上有、装在别的东西里/.test(goldText) && !/身上有、身上有/.test(goldText), goldText.slice(0, 200));
+    await page.goto(base + 'wiki/?g=zjmud#/line/' + encodeURIComponent('/d/baituo/npc/laocai'));
+    await page.waitForFunction(() => /一条线走下来/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    check('wiki: the storyline shows an item the ask topic hands over', /给：柴刀/.test(await page.locator('main').innerText()));
+    await page.goto(base + 'wiki/?g=zjmud#/ask/' + encodeURIComponent('锄头'));
+    await page.waitForFunction(() => /任务向导/.test(document.querySelector('main')?.innerText || '') && /吴坎/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const askText = await page.locator('main').innerText();
+    check('wiki: search by an item name finds the ask topic that gives it', /工具/.test(askText) && /得到：锄头/.test(askText), askText.slice(0, 220));
+    await page.goto(base + 'wiki/?g=zjmud#/ask/' + encodeURIComponent('绣花鞋'));
+    await page.waitForFunction(() => /任务向导/.test(document.querySelector('main')?.innerText || '') && /金花/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    check('wiki: a hand-over story is labelled with the item name, not its file name', /交 绣花鞋/.test(await page.locator('main').innerText()));
     const qi = npcs['/d/city/npc/qi'];
     check('wiki: shops whose price table is a mapping are extracted with asking prices',
       qi && qi.sell.length === 4 && qi.sellPrice['/clone/medicine/baoming'] === 3000000 && (items['/clone/medicine/baoming']?.sold || []).includes('/d/city/npc/qi'),

@@ -919,22 +919,23 @@
   // ---------- 问话/任务决策：把所有 NPC 的话头、前提和奖励聚合成下一步 ----------
   function askDecisionPage(query) {
     const q = String(query || '').trim().toLowerCase();
+    const iname = (x) => ((D.items[x] || {}).name || '');
     const hits = [];
     for (const [f, n] of Object.entries(D.npcs || {})) {
       for (const e of (n.qa || []).filter((x) => x && x.k)) {
-        const hay = [n.name, e.k, e.a, ...(e.ans || []), ...(e.cond || []), ...(e.give || [])].join(' ').toLowerCase();
+        const hay = [n.name, e.k, e.a, ...(e.ans || []), ...(e.cond || []), ...(e.give || []), ...(e.items || []), ...(e.items || []).map(iname)].join(' ').toLowerCase();
         if (!q || hay.includes(q)) hits.push({ f, n, e, kind: 'ask' });
       }
       for (const st of (n.story || [])) {
-        const hay = [n.name, st.say, st.fn, st.ob, ...(st.cond || []), ...(st.gifts || []), ...(st.learn || [])].join(' ').toLowerCase();
+        const hay = [n.name, st.say, st.fn, st.ob, iname(st.ob), ...(st.cond || []), ...(st.gifts || []), ...(st.gifts || []).map(iname), ...(st.learn || [])].join(' ').toLowerCase();
         if (q && hay.includes(q)) hits.push({ f, n, e: st, kind: 'story' });
       }
     }
     const rows = hits.slice(0, 160).map(({ f, n, e, kind }) => {
-      const topic = kind === 'ask' ? e.k : (e.ob ? '交 ' + String(e.ob).split('/').pop() : '剧情动作');
+      const topic = kind === 'ask' ? e.k : (e.ob ? '交 ' + (iname(e.ob) || String(e.ob).split('/').pop()) : '剧情动作');
       const ans = (e.ans && e.ans.length ? e.ans[0] : e.a || (e.say && e.say[0]) || '').replace(/\$[Nn]/g, '你');
       const cond = (e.cond || []).slice(0, 4).map((x) => condHtml(x)).join('、');
-      const give = (e.give || e.gifts || []).slice(0, 4).map((x) => D.items[x] ? itemLink(x) : '<span class="tag">' + esc(String(x).split('/').pop()) + '</span>').join('、');
+      const give = [...(e.give || e.gifts || []), ...(e.items || [])].slice(0, 4).map((x) => D.items[x] ? itemLink(x) : '<span class="tag">' + esc(String(x).split('/').pop()) + '</span>').join('、');
       const learn = (e.learn || []).slice(0, 3).map((x) => D.skills[x] ? skLink(x) : esc(x)).join('、');
       return '<tr><td>' + npcLink(f) + '<br><span class="muted">' + (n.at[0] ? roomLink(n.at[0]) : '不固定位置') + '</span></td><td><code>' + esc(topic) + '</code><br>' + (ans ? '「' + esc(ans) + '」' : '<span class="muted">源码函数回答，取决于当前进度</span>') + '</td><td>' +
         (cond ? '<div class="need">前提：' + cond + '</div>' : '<span class="muted">无静态前提</span>') + (give ? '<div>得到：' + give + '</div>' : '') + (learn ? '<div>学到：' + learn + '</div>' : '') +
@@ -6362,7 +6363,7 @@ function changesPage() {
     const steps = [];
     for (const q of n.qa || []) {
       const ans = (q.ans && q.ans.length ? q.ans : [q.a]).filter(Boolean);
-      steps.push({ t: 'ask', k: q.k, cond: q.cond || [], ans, give: q.give || [], ord: 0 });
+      steps.push({ t: 'ask', k: q.k, cond: q.cond || [], ans, give: q.give || [], items: q.items || [], ord: 0 });
     }
     for (const st of n.story || []) {
       const marks = st.marks || [];
@@ -6384,7 +6385,8 @@ function changesPage() {
     if (st.t === 'ask') {
       return head + '问他「<code>' + esc(st.k) + '</code>」' + (where.length ? '<div class="lreq">' + where.join('；') + '</div>' : '') +
         (st.ans.length ? '<div class="long">「' + esc(oneLine(st.ans[0])) + '」' + (st.ans.length > 1 ? '<span class="muted">（也可能说：' + st.ans.slice(1, 3).map((x) => '「' + esc(oneLine(x)) + '」').join('、') + '）</span>' : '') + '</div>' : '') +
-        (st.give.length ? '<div>教给你：' + st.give.map((x) => '<span class="tag">' + esc(x) + '</span>').join(' ') + '</div>' : '');
+        (st.give.length ? '<div>教给你：' + st.give.map((x) => '<span class="tag">' + esc(x) + '</span>').join(' ') + '</div>' : '') +
+        ((st.items || []).length ? '<div>给：' + st.items.map((x) => itemLink(x)).join('、') + '</div>' : '');
     }
     let objHtml = '';
     if (st.ob) objHtml = D.items[st.ob] ? itemLink(st.ob) : '<code>' + esc(st.ob.split('/').pop()) + '</code>';
