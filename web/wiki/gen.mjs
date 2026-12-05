@@ -785,9 +785,22 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     n.sell = sell;
     n.sellPrice = price;
     n.sellMissing = sellMissing.length;
-    const inv = n.inv.map(resolveRef);
-    n.inv = [...new Set(inv.filter(Boolean))];
-    n.invMissing = inv.filter((x) => !x).length;
+    // 随身带着的也可能是人物（马、宠物）：能找到人物页就别算成「对不上物品」
+    const inv = [], invNpc = [];
+    let invMissing = 0;
+    for (const s of n.inv) {
+      const r = resolveRef(s);
+      if (r) inv.push(r);
+      else {
+        const fixed = s.replace(/\/obj\/obj\//g, '/obj/');
+        if (npcs[s]) invNpc.push(s);
+        else if (npcs[fixed]) invNpc.push(fixed);
+        else invMissing++;
+      }
+    }
+    n.inv = [...new Set(inv)];
+    if (invNpc.length) n.invNpc = [...new Set(invNpc)];
+    n.invMissing = invMissing;
   }
   for (const [nf, n] of Object.entries(npcs)) {
     for (const s of n.sell) if (items[s]) items[s].sold.push(nf);

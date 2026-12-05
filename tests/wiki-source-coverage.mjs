@@ -182,6 +182,11 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.goto(base + 'wiki/?g=zjmud#/room/' + encodeURIComponent('/d/hangzhou/liuhe1'));
     await page.waitForFunction(() => /六和塔/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
     check('wiki: a room can link the gang members standing in it', /安健刚/.test(await page.locator('main').innerText()) && errors.length === 0);
+    check('wiki: a carried mount is linked as a character, not called a missing item',
+      (npcs['/d/hangzhou/honghua/huo']?.invNpc || []).includes('/d/hangzhou/honghua/obj/horse') && npcs['/d/hangzhou/honghua/huo'].invMissing === 0);
+    await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/hangzhou/honghua/huo'));
+    await page.waitForFunction(() => /霍青桐/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    check('wiki: the NPC page shows the mount he brings along', /随身还带着/.test(await page.locator('main').innerText()) && /青骢马/.test(await page.locator('main').innerText()));
     await page.goto(base + 'wiki/?g=zjmud#/make');
     await page.waitForFunction(() => /不按药方/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const makeText = await page.locator('main').innerText();
