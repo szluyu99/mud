@@ -191,6 +191,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       items['/kungfu/class/gaibang/yuzhu_zhang']?.name === '玉竹杖' &&
       (npcs['/kungfu/class/gaibang/hong']?.inv || []).includes('/kungfu/class/gaibang/yuzhu_zhang') &&
       Object.values(npcs).every((n) => !n.invMissing));
+    await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('碧泉丹'));
+    await page.waitForFunction(() => /炼丹房/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const danPlan = await page.locator('main').innerText();
+    check('wiki: the plan treats a random room pool as a source, not as unknown', /随机产出/.test(danPlan) && /碰运气/.test(danPlan) && !/获取方式待查/.test(danPlan), danPlan.slice(0, 240));
     await page.goto(base + 'wiki/?g=zjmud#/make');
     await page.waitForFunction(() => /不按药方/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const makeText = await page.locator('main').innerText();

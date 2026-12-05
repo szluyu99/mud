@@ -955,6 +955,8 @@
   // ---------- 任务规划：一个目标，拆成能照着做的几步 ----------
   // 输入物品名或武功名，回答三件事：它从哪来、去那儿之前还差什么、每一步敲什么命令。
   // 依赖分层：先列「要先去拿的前置」，再列目标本身；每步都给出房间和一条能复制的命令。
+  // 哪些房间会随机给出这件东西（房间 rand 名单）
+  const randRoomsOf = (f) => Object.entries(D.rooms || {}).filter(([, r]) => (r.rand || []).includes(f)).map(([k]) => k);
   function planSourcesOfItem(f) {
     const i = D.items[f];
     if (!i) return [];
@@ -964,6 +966,7 @@
     for (const n of i.carried || []) push({ k: 'carry', npc: n });
     for (const n of i.drop || []) push({ k: 'kill', npc: n });
     for (const r of i.found || []) push({ k: 'room', room: r });
+    for (const r of randRoomsOf(f)) push({ k: 'rand', room: r });
     for (const [f2, j] of Object.entries(D.items)) if (f2 !== f && (j.inner || []).includes(f)) push({ k: 'inner', container: f2 });
     for (const [k, r, t] of i.orig || []) {
       if (k === 'story' || k === 'quest' || k === 'box' || k === 'fuben' || k === 'npc') push({ k, ref: r, t });
@@ -979,7 +982,7 @@
     }
     return out;
   }
-  const PLAN_KIND = { buy: '买', carry: '身上有', kill: '打倒他掉', room: '地上捡', inner: '装在别的东西里', story: '剧情给', quest: '任务奖励', box: '宝箱里开', fuben: '副本掉落', npc: 'NPC 给' };
+  const PLAN_KIND = { buy: '买', carry: '身上有', kill: '打倒他掉', room: '地上捡', inner: '装在别的东西里', rand: '随机产出', story: '剧情给', quest: '任务奖励', box: '宝箱里开', fuben: '副本掉落', npc: 'NPC 给' };
   function planStepHtml(step, idx) {
     return '<li class="pstep"><div class="ph"><b>' + idx + '. ' + esc(step.title) + '</b><span class="conf ' + (step.hard ? 'mid' : 'ok') + '">' + esc(step.kindLabel || '') + '</span></div>' +
       (step.where ? '<div class="pw">在哪：' + step.where + '</div>' : '') +
@@ -1045,6 +1048,8 @@
         const at = n && n.at && n.at[0];
         if (s2.k === 'room') {
           steps.push({ title: '去' + roomName(s2.room) + '捡', kindLabel: PLAN_KIND.room, where: roomLink(s2.room), cmd: 'goto ' + s2.room, cmdBtn: goBtn(s2.room, '去'), note: '地上就摆着（get ' + (i.id || i.name) + '）' });
+        } else if (s2.k === 'rand') {
+          steps.push({ title: '去' + roomName(s2.room) + '碰运气', kindLabel: PLAN_KIND.rand, where: roomLink(s2.room), cmd: 'goto ' + s2.room, cmdBtn: goBtn(s2.room, '去'), note: '源码里这个房间按随机数给；前提、次数和概率看房间页', hard: 1 });
         } else if (s2.k === 'inner') {
           steps.push({ title: '先弄到' + D.items[s2.container].name + '，打开它', kindLabel: PLAN_KIND.inner, where: D.items[s2.container].found && D.items[s2.container].found[0] ? roomLink(D.items[s2.container].found[0]) : '', note: '容器里能开出这件东西', need: [] });
         } else if (s2.k === 'carry' || s2.k === 'drop' || s2.k === 'buy') {
