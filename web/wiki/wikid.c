@@ -274,12 +274,24 @@ int is_item_src(string f)
 	return 0;
 }
 
+// 人物不都在 npc/ 目录：杭州红花会、镖局、马厩等都是人物文件。看源码里的角色基类。
+int is_char_src(string f)
+{
+	string src;
+	if (strsrch(f, "/npc/") >= 0 || strsrch(f, "/kungfu/class/") == 0 || strsrch(f, "/clone/beast/") == 0) return 1;
+	src = read_file(f + ".c", 1, 120);
+	if (!src) return 0;
+	foreach (string base in ({ "NPC", "F_MASTER", "F_DEALER", "F_VENDOR", "F_GUARDER", "F_BANKER", "F_UNIQUE", "KNOWER", "SNAKE", "POISON_INSECT", "CLASS_D" }))
+		if (strsrch(src, "inherit " + base) >= 0) return 1;
+	return strsrch(src, "inherit \"/inherit/char/") >= 0;
+}
+
 void run(string k, string *dirs)
 {
 	kind = k;
 	queue = ({});
 	foreach (string d in dirs) queue += walk(d, k != "skill");
-	if (k == "npc") queue = filter(queue, (: strsrch($1, "/npc/") >= 0 || strsrch($1, "/kungfu/class/") == 0 || strsrch($1, "/clone/beast/") == 0 :));
+	if (k == "npc") queue = filter(queue, (: is_char_src($1) :));
 	if (k == "item") queue = filter(queue, (: is_item_src($1) :));
 	if (k == "room") queue = filter(queue, (: strsrch($1, "/npc/") < 0 && strsrch($1, "/obj/") < 0 :));
 	total = sizeof(queue);
@@ -294,7 +306,7 @@ void start(mixed k)
 	if (! stringp(k)) return;
 	seteuid(ROOT_UID);
 	if (k == "skill") run(k, ({ "/kungfu/skill/" }));
-	else if (k == "npc") run(k, ({ "/d/", "/kungfu/class/", "/adm/npc/", "/clone/beast/", "/clone/npc/", "/clone/fuben/" }));
+	else if (k == "npc") run(k, ({ "/d/", "/kungfu/", "/adm/npc/", "/clone/", "/clone/fuben/" }));
 	else if (k == "room") run(k, ({ "/d/" }));
 	else if (k == "item") run(k, ({ "/clone/", "/d/", "/kungfu/" }));
 }

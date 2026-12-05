@@ -2,6 +2,9 @@ import fs from 'node:fs';
 
 export async function wikiFubenChecks(browser, base, check) {
   const read = file => fs.readFileSync(new URL('../games/zjmud/mudlib/' + file, import.meta.url), 'utf8');
+  const {npcs: ALL_NPC} = await (await fetch(base + 'wiki/zjmud.npcs.json')).json();
+  const evilN = Object.values(ALL_NPC).filter((n) => n.shen < 0).length;
+  const goodN = Object.values(ALL_NPC).filter((n) => n.shen > 0).length;
   const fdb = read('adm/daemons/fubend.c');
   const cmd = read('cmds/usr/fuben.c');
   const shizhe = read('adm/npc/shizhe.c');
@@ -279,13 +282,13 @@ export async function wikiFubenChecks(browser, base, check) {
       await page.waitForSelector('main a.row');
       const evilSearch = await page.locator('main').innerText();
       check('wiki: searching a stance lists the npcs of that stance at ' + width,
-        /261 条/.test(evilSearch) && /肥肥/.test(evilSearch) && !/村姑/.test(evilSearch) &&
+        evilSearch.includes(evilN + ' 条') && /肥肥/.test(evilSearch) && !/村姑/.test(evilSearch) &&
         await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth <= 1), evilSearch.slice(0, 200));
       await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('正派'));
       await page.waitForSelector('main a.row');
       const goodSearch = await page.locator('main').innerText();
       check('wiki: searching the good stance lists the good npcs too at ' + width,
-        /691 条/.test(goodSearch) && /村姑/.test(goodSearch) && !/肥肥/.test(goodSearch), goodSearch.slice(0, 200));
+        goodSearch.includes(goodN + ' 条') && /村姑/.test(goodSearch) && !/肥肥/.test(goodSearch), goodSearch.slice(0, 200));
 
       await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('不收徒'));
       await page.waitForSelector('main a.row');

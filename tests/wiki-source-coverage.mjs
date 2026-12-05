@@ -174,6 +174,14 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.goto(base + 'wiki/?g=zjmud#/ask/' + encodeURIComponent('绣花鞋'));
     await page.waitForFunction(() => /任务向导/.test(document.querySelector('main')?.innerText || '') && /金花/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     check('wiki: a hand-over story is labelled with the item name, not its file name', /交 绣花鞋/.test(await page.locator('main').innerText()));
+    const roomRefs = new Set(Object.values(rooms).flatMap((r) => r.n || []));
+    const unresolvedRoomRefs = [...roomRefs].filter((f) => !npcs[f] && !items[f]);
+    check('wiki: characters outside npc/ directories (gang halls, horses, escorts) are extracted',
+      npcs['/d/hangzhou/honghua/an']?.name === '安健刚' && npcs['/clone/horse/ziliuma']?.name === '青云马' &&
+      npcs['/d/fuzhou/hubiao/linzhennan'] && unresolvedRoomRefs.length <= 3, unresolvedRoomRefs);
+    await page.goto(base + 'wiki/?g=zjmud#/room/' + encodeURIComponent('/d/hangzhou/liuhe1'));
+    await page.waitForFunction(() => /六和塔/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    check('wiki: a room can link the gang members standing in it', /安健刚/.test(await page.locator('main').innerText()) && errors.length === 0);
     const qi = npcs['/d/city/npc/qi'];
     check('wiki: shops whose price table is a mapping are extracted with asking prices',
       qi && qi.sell.length === 4 && qi.sellPrice['/clone/medicine/baoming'] === 3000000 && (items['/clone/medicine/baoming']?.sold || []).includes('/d/city/npc/qi'),
