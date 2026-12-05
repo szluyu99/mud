@@ -187,6 +187,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/hangzhou/honghua/huo'));
     await page.waitForFunction(() => /霍青桐/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
     check('wiki: the NPC page shows the mount he brings along', /随身还带着/.test(await page.locator('main').innerText()) && /青骢马/.test(await page.locator('main').innerText()));
+    check('wiki: a weapon stored beside its NPC source (not under obj/) is extracted and carried',
+      items['/kungfu/class/gaibang/yuzhu_zhang']?.name === '玉竹杖' &&
+      (npcs['/kungfu/class/gaibang/hong']?.inv || []).includes('/kungfu/class/gaibang/yuzhu_zhang') &&
+      Object.values(npcs).every((n) => !n.invMissing));
     await page.goto(base + 'wiki/?g=zjmud#/make');
     await page.waitForFunction(() => /不按药方/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const makeText = await page.locator('main').innerText();

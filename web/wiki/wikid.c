@@ -269,7 +269,9 @@ int is_item_src(string f)
 	src = read_file(f + ".c", 1, 160);
 	if (!src) return 0;
 	if (strsrch(src, "set_name(") < 0 && strsrch(src, "set_name (") < 0) return 0;
-	foreach (string base in ({ "ITEM", "EQUIP", "COMBINED_ITEM", "CLOTH", "BOOTS", "F_FOOD", "F_LIQUID" }))
+	foreach (string base in ({ "ITEM", "EQUIP", "COMBINED_ITEM", "CLOTH", "BOOTS", "F_FOOD", "F_LIQUID",
+		"AXE", "BLADE", "CLUB", "DAGGER", "FORK", "HAMMER", "PIN", "SWORD", "STAFF", "THROWING", "WHIP", "XSWORD",
+		"HEAD", "NECK", "ARMOR", "SURCOAT", "WAIST", "WRISTS", "SHIELD", "HANDS", "FINGER", "PANTS", "LEG" }))
 		if (strsrch(src, "inherit " + base) >= 0) return 1;
 	return 0;
 }
