@@ -860,7 +860,7 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   }
 
   // 任务：师门任务由谁发（questd 的 mlist）、跑腿任务的收货人和货物（quest/supply.c）
-  const quests = { families: [], supplies: { objs: [], rcv: [] } };
+  const quests = { families: [], supplies: { objs: [], rcv: [] }, rewards: [], rare: [] };
   try {
     const qd = fs.readFileSync(path.join(mudlibDir, 'adm/daemons/questd.c'), 'utf8');
     const m = qd.match(/mapping\s+mlist\s*=\s*\(\[([\s\S]*?)\]\)/);
@@ -868,6 +868,21 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
       for (const line of m[1].split('\n')) {
         const q = line.match(/"([^"]+)"\s*:\s*CLASS_D\("([^"]+)"\)\s*\+\s*"([^"]+)"/);
         if (q) quests.families.push({ fam: q[1], file: '/kungfu/class/' + q[2] + q[3] });
+      }
+    }
+    // 第 50 轮师门奖励：97% 从 ob_list 出，3% 从 ob_list1 出；第 1000 轮另有固定九转金丹。
+    for (const [name, dst, rare] of [['ob_list', 'rewards', 0], ['ob_list1', 'rare', 1]]) {
+      const a = qd.match(new RegExp('string\\s+\\*' + name + '\\s*=\\s*\\(\\{([\\s\\S]*?)\\}\\)'));
+      if (!a) continue;
+      const seen = new Set();
+      for (const line of a[1].split('\n')) {
+        const q = line.match(/^\s*"([^"]+)"/);
+        if (!q) continue;
+        const f = q[1].replace(/\.c$/, '');
+        if (!f.startsWith('/') || seen.has(f)) continue;
+        seen.add(f);
+        quests[dst].push(f);
+        if (items[f]) { items[f].quest = 1; if (rare) items[f].questRare = 1; }
       }
     }
   } catch (e) { /* 没有就算了 */ }

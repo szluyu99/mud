@@ -272,7 +272,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction(() => /师门任务第 50 轮可能给什么/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const questPageText = await page.locator('main').innerText();
     check('wiki: the quest page lists the actual 师门 reward pool and its odds',
-      /建设令牌/.test(questPageText) && /每连续完成 50 轮/.test(questPageText) && /3%/.test(questPageText), questPageText.slice(0, 260));
+      /常见档（约 97%）/.test(questPageText) && /稀有档（约 3%）/.test(questPageText) && /建设令牌/.test(questPageText) && /九转金丹/.test(questPageText), questPageText.slice(0, 300));
     await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('宝石刀'));
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /宝石刀/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const targetPlan = await page.locator('main').innerText();

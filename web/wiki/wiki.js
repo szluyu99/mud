@@ -1077,8 +1077,9 @@
         } else if (s2.k === 'inner') {
           steps.push({ title: '先弄到' + D.items[s2.container].name + '，打开它', kindLabel: PLAN_KIND.inner, where: D.items[s2.container].found && D.items[s2.container].found[0] ? roomLink(D.items[s2.container].found[0]) : '', note: '容器里能开出这件东西', need: [] });
         } else if (s2.k === 'quest') {
+          const rareNote = sameFiles.some((k) => D.items[k].questRare) ? (sameFiles.length > 1 ? '其中一件在稀有档：第 50 轮约 3% 会发到这一档；' : '这件在稀有档：第 50 轮约 3% 会发到这一档；') : '';
           steps.push({ title: '把师门任务连做 50 轮', kindLabel: '师门任务', where: '<a href="#/quest">各门派掌门和任务类型</a>',
-            note: '师门任务的奖励逻辑：每连续完成 50 轮从奖池随机发一件，连续 1000 轮必得九转金丹；具体哪件看运气。', hard: 1 });
+            note: rareNote + '师门任务的奖励逻辑：每连续完成 50 轮从奖池随机发一件，连续 1000 轮必得九转金丹；具体哪件看运气。', hard: 1 });
         } else if (s2.k === 'questobj') {
           const qr = QUEST_REF[s2.ref] || ['任务相关'];
           steps.push({ title: '任务里会出现：' + qr[0], kindLabel: '任务相关', where: '<a href="#/quest">任务页</a>',
@@ -2238,10 +2239,12 @@
       '<a class="c2" href="#qq-run"><b>跑腿任务 ' + Q.supplies.rcv.length + ' 个收货人</b><span>照着货单买齐 ' + Q.supplies.objs.length + ' 种货，送到指定的人手上</span></a>' +
       '<a class="c2" href="#/pk"><b>屠人赛</b><span>每天两场自由混战，剩一个人就拿积分换丹药</span></a></div>';
     h += section('师门任务可能考你什么', '<table>' + QKIND.map((k) => '<tr><td><b>' + esc(k[0]) + '</b></td><td>' + esc(k[1]) + '</td></tr>').join('') + '</table>');
-    const qRewards = Object.entries(D.items).filter(([, it]) => (it.orig || []).some(([k, r]) => k === 'quest' && r === '/adm/daemons/questd'));
-    if (qRewards.length) h += section('师门任务第 50 轮可能给什么', '<div class="tags">' +
-      qRewards.map(([f2]) => itemLink(f2).replace('<a ', '<a class="tag" ')).join('') + '</div>' +
-      '<p class="muted">源码里 questd 的奖池：每连续完成 50 轮随机发一件；另有 3% 从更稀有的一档出，连续 1000 轮必得九转金丹。具体哪件看运气。</p>');
+    const qCommon = (Q.rewards || Object.keys(D.items).filter((f) => (D.items[f].orig || []).some(([k, r]) => k === 'quest' && r === '/adm/daemons/questd'))).filter((f) => D.items[f]);
+    const qRare = (Q.rare || []).filter((f) => D.items[f]);
+    if (qCommon.length || qRare.length) h += section('师门任务第 50 轮可能给什么',
+      (qCommon.length ? '<div class="muted">常见档（约 97%）：</div><div class="tags">' + qCommon.map((f2) => itemLink(f2).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
+      (qRare.length ? '<div class="muted">稀有档（约 3%）：</div><div class="tags">' + qRare.map((f2) => itemLink(f2).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
+      '<p class="muted">每连续完成 50 轮随机发一件；连续 1000 轮必得九转金丹。具体哪件看运气。</p>');
     if (Q.families.length) {
       h += '<h3 id="qq-fam">在哪儿接师门任务</h3><table>' + Q.families.map((f2) => {
         const n = D.npcs[f2.file];
