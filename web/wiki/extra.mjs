@@ -54,6 +54,10 @@ export function refIndex(mudlibDir) {
     // "/clone/book/" + books[random(..)]、CLASS_D("misc/") + name：同文件里的短字符串都当成这个目录下的候选文件名
     const pre = [...s.matchAll(/"(\/(?:clone|d|kungfu)\/[\w\/-]*\/)"\s*\+/g)].map((m) => m[1]);
     for (const m of s.matchAll(/__DIR__\s*"([\w\/-]*\/)"\s*\+/g)) pre.push(path.posix.normalize(dir + m[1]) + '/');
+    // #define DAN_DIR "/d/beijing/npc/dan/" 之后 new(DAN_DIR + NORMAL_LIST[...])：短名字要挂到这个目录下
+    for (const m of s.matchAll(/#define\s+(\w+)\s+"(\/(?:clone|d|kungfu|obj)\/[\w\/.-]*\/)"/g)) {
+      if (new RegExp('\\b' + m[1] + '\\s*\\+').test(s)) pre.push(m[2]);
+    }
     if (pre.length) {
       const lits = [...new Set([...s.matchAll(/"([\w-]{2,40})"/g)].map((m) => m[1]))];
       for (const pf of pre) for (const l of lits) add(pf + l, rel);

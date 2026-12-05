@@ -103,6 +103,8 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       dress && dress.name === '琼花皎月裳' && (dress.sold || []).includes('/d/city/npc/lanlan'), dress);
     check('wiki: stale vendor entries are counted separately from sellable goods',
       Object.values(npcs).some((n) => n.sellMissing > 0) && npcs['/d/city/npc/huoji2']?.sellMissing === 2 && npcs['/d/city/npc/huoji2'].sell.length === 0);
+    check('wiki: a #define directory plus a short-name list traces the alchemy outputs',
+      ['danC_4', 'danD_2', 'danD_3', 'danD_4'].every((n) => (items['/d/beijing/npc/dan/' + n]?.orig || []).some(([k, r]) => k === 'room' && r === '/d/beijing/liandan_fang')));
     const qi = npcs['/d/city/npc/qi'];
     check('wiki: shops whose price table is a mapping are extracted with asking prices',
       qi && qi.sell.length === 4 && qi.sellPrice['/clone/medicine/baoming'] === 3000000 && (items['/clone/medicine/baoming']?.sold || []).includes('/d/city/npc/qi'),
