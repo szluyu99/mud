@@ -125,13 +125,15 @@
   let IDX = null;
   function buildIndex() {
     IDX = [];
-    for (const [k, s] of Object.entries(D.skills)) IDX.push(['skill', k, s.name, k, s.name + ' ' + k]);
+    for (const [k, s] of Object.entries(D.skills)) IDX.push(['skill', k, s.name, k, s.name + ' ' + k + ((s.learn || []).length ? ' 不拜师 请教' : '')]);
     // 首屏只有名字：at/fam/value 这些要等详情包到了才有，取不到就当空
     for (const [k, n] of Object.entries(D.npcs)) {
       // 立场也进搜索：直接搜「邪派」「正派」能列出对应的人。旧缓存里没有 shen 时不猜。
       const stance = typeof n.shen === 'number' ? (n.shen > 0 ? '正派' : n.shen < 0 ? '邪派' : '中立') : '';
+      // 拜师/请教也进搜索：搜「收徒」「不收徒」「不拜师」能直接筛人。
+      const teachWords = [(n.teach && n.fam ? '收徒 拜师 师父' : ''), (n.learnSk && n.learnSk.length ? '不收徒 不拜师 请教' : '')].filter(Boolean).join(' ');
       IDX.push(['npc', k, n.name, (n.fam ? n.fam.n + ' ' : '') + (n.at && n.at[0] ? roomLabel(n.at[0]) : ''),
-        [n.name, n.id || '', n.nick || '', n.title || '', stance].filter(Boolean).join(' ')]);
+        [n.name, n.id || '', n.nick || '', n.title || '', stance, teachWords].filter(Boolean).join(' ')]);
     }
     // 同名物品（藏宝图、卧龙令、cloth…）只写价格分不清是哪一件，重名时补一句原文描述。
     const itemNames = {};
@@ -145,7 +147,7 @@
       const fstat = fm ? (fm.broken || fm.noEffect ? '开不了副本' : (fm.legacy ? '旧版，地点固定' : '能开副本')) : '';
       // 物品的英文别名（set_name 的 id）也进搜索：玩家常按游戏里敲的词查东西。
       const alias = i.ids && i.ids.length ? ' ' + i.ids.join(' ') : '';
-      IDX.push(['item', k, i.name, [i.value ? money(i.value) : '', fstat, hint].filter(Boolean).join(' · '), i.name + ' ' + k.split('/').pop() + alias]);
+      IDX.push(['item', k, i.name, [i.value ? money(i.value) : '', fstat, hint].filter(Boolean).join(' · '), i.name + ' ' + k.split('/').pop() + alias + (i.book ? ' 秘籍 武功书' : '')]);
     }
     for (const [k, r] of Object.entries(D.rooms)) IDX.push(['room', k, r.s, regionName(regionOf(k)), r.s + ' ' + regionName(regionOf(k))]);
     for (const k of Object.keys(D.fams)) IDX.push(['fam', k, k, D.fams[k].length + ' 人', k]);

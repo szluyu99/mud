@@ -287,6 +287,22 @@ export async function wikiFubenChecks(browser, base, check) {
       check('wiki: searching the good stance lists the good npcs too at ' + width,
         /691 条/.test(goodSearch) && /村姑/.test(goodSearch) && !/肥肥/.test(goodSearch), goodSearch.slice(0, 200));
 
+      await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('不收徒'));
+      await page.waitForSelector('main a.row');
+      const noApp = await page.locator('main').innerText();
+      check('wiki: searching 不收徒 lists recognize-only teachers at ' + width,
+        /姚春|越女/.test(noApp) && /\d+ 条/.test(noApp), noApp.slice(0, 200));
+      await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('不拜师'));
+      await page.waitForSelector('main a.row');
+      const noAppSkill = await page.locator('main').innerText();
+      check('wiki: searching 不拜师 includes skills that recognize_apprentice allows at ' + width,
+        /越女剑术|针灸术/.test(noAppSkill), noAppSkill.slice(0, 200));
+      await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('秘籍'));
+      await page.waitForSelector('main a.row');
+      const bookSearch = await page.locator('main').innerText();
+      check('wiki: searching 秘籍 lists book items, not just names containing 秘籍 at ' + width,
+        /帛卷|易筋经/.test(bookSearch) && /\d{3} 条/.test(bookSearch), bookSearch.slice(0, 200));
+
       await page.goto(base + 'wiki/?g=zjmud#/npc//d/city/npc/wujiang');
       await page.waitForSelector('main h2');
       const wujiangText = await page.locator('main').innerText();
