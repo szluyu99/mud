@@ -226,6 +226,18 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForSelector('main a.row', {timeout: 15000});
     const dupSearch = await page.locator('main').innerText();
     check('wiki: duplicate item names in search are told apart by their seller', /兰兰 卖/.test(dupSearch) && /同名 2 件/.test(dupSearch), dupSearch.slice(0, 200));
+    await page.goto(base + 'wiki/?g=zjmud#/items?f=' + encodeURIComponent('防具'));
+    await page.waitForFunction(() => /筛出 \d+ 件/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    check('wiki: armor that also carries weapon_prop is listed as armor, not as a weapon',
+      /真武法袍/.test(await page.locator('main').innerText()));
+    await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/suit/wudang/zhenwu_arrmor'));
+    await page.waitForFunction(() => /真武法袍/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const armorText = await page.locator('main').innerText();
+    check('wiki: the same dodge penalty in both prop fields is shown once',
+      /^防具/.test(armorText.split('\n')[1] || '') && (armorText.match(/基本轻功 -1/g) || []).length === 1, armorText.slice(0, 160));
+    await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/d/changan/npc/obj/sengpao'));
+    await page.waitForFunction(() => /僧袍/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    check('wiki: different values in the two prop fields are labelled by source', /兵器项 -1 \/ 防具项 \+3/.test(await page.locator('main').innerText()));
     await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/city/npc/huoji2'));
     await page.waitForFunction(() => /药铺伙计/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
     const huojiText = await page.locator('main').innerText();

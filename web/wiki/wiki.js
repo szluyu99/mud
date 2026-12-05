@@ -1148,6 +1148,9 @@
 
   function itemKind(i) {
     if (i.book) return '秘籍';
+    // 防具也常带 weapon_prop（多写一项闪避惩罚），不能只看 wp 就判成武器
+    if (i.dmg && (i.dmg[0] || i.dmg[1])) return '武器';
+    if (i.ap && i.arm != null) return '防具';
     if (i.wp) return '武器';
     if (i.ap) return '防具';
     if (i.food || i.water) return '食物';
@@ -1185,7 +1188,22 @@
       row('#/item/' + enc(k), i.name + (dup[i.name] > 1 ? ' ×' + dup[i.name] : ''), itemKind(i) + (i.use && i.use.length ? ' · 药材' : ''),
         (i.value ? money(i.value) : '') + (WHERE_OF(i, k) ? ' · ' + WHERE_OF(i, k) : (i.orig ? ' · ' + origWord(i.orig) : !hasSource(i, k) ? ' · 来源不明' : ''))));
   }
-  const propList = (p) => Object.entries(p || {}).filter(([, v]) => typeof v === 'number' && v).map(([k, v]) => '<span class="tag">' + esc((D.skills[k] ? skName(k) : PROP[k] || k) + ' ' + (v > 0 ? '+' : '') + v) + '</span>').join('');
+  // 防具常在 weapon_prop 和 armor_prop 里写同一条闪避惩罚，合并成一行；数值不同则分开标来源
+  const propTags = (i) => {
+    const m = new Map();
+    for (const [src, p] of [['w', i.wp], ['a', i.ap]]) for (const [k, v] of Object.entries(p || {})) {
+      if (typeof v !== 'number' || !v) continue;
+      if (!m.has(k)) m.set(k, []);
+      m.get(k).push([src, v]);
+    }
+    return [...m].map(([k, list]) => {
+      const label = D.skills[k] ? skName(k) : PROP[k] || k;
+      const vals = [...new Set(list.map(([, v]) => v))];
+      const text = vals.length === 1 ? label + ' ' + (vals[0] > 0 ? '+' : '') + vals[0]
+        : label + ' ' + list.map(([s, v]) => (s === 'w' ? '兵器项 ' : '防具项 ') + (v > 0 ? '+' : '') + v).join(' / ');
+      return '<span class="tag">' + esc(text) + '</span>';
+    }).join('');
+  };
   const PROP = { damage: '伤害', armor: '防御', dodge: '躲闪', parry: '招架', attack: '命中', per: '容貌', warm: '保暖', personality: '性格', int: '悟性', str: '膂力', con: '根骨', dex: '身法',
     kar: '福缘', max_qi: '气血上限', max_jing: '精上限', max_neili: '内力上限', unarmed_damage: '空手伤害', reduce_poison: '抗毒', pin: '针' };
   // 实测：这件东西在商人货架上真的被 list 到了（tools/wiki-verify.mjs 的「商店有货」跑出来的证据）
@@ -1217,7 +1235,7 @@
         ((i.book.many || []).length > 1 ? '<p class="muted">这本每次生成或按角色状态可能是以下 ' + i.book.many.length + ' 门之一' + ((i.book.titles || []).length ? '，书名也随之变化' : '') + '：' +
           i.book.many.map((k, idx) => i.book.titles && i.book.titles[idx] ? i.book.titles[idx] : (D.skills[k] ? skName(k) : k)).join('、') +
           '。资料里抓到的这一次是「' + esc(i.name) + '」。</p>' : '')) : '') +
-      section('属性', (i.wp || i.ap) ? '<div class="tags">' + propList(i.wp) + propList(i.ap) + '</div>' : '') +
+      section('属性', (i.wp || i.ap) ? '<div class="tags">' + propTags(i) + '</div>' : '') +
       (() => {
         const isW = !!(i.skt && i.dmg && (i.dmg[0] || i.dmg[1]));
         const slotKey = isW ? 'w:' + i.skt : (i.at && i.arm != null ? i.at : '');
