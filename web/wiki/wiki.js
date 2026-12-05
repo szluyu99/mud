@@ -1187,7 +1187,7 @@
     const mallItem = D.mall && (D.mall.items || []).find((x) => x.id === f + '.c');
     const inner = i.inner || [];
     return '<h2>' + esc(i.name) + '</h2><div class="muted">' + esc(itemKind(i) || '物品') + (i.skt ? ' · ' + esc(skName(i.skt)) : '') + (i.at ? ' · ' + esc(i.at) : '') +
-      (i.ids && i.ids.length ? ' · 游戏里叫 ' + i.ids.slice(0, 3).map((x) => '<code>' + esc(x) + '</code>').join('、') : '') + '</div>' +
+      (i.ids && i.ids.length ? ' · 游戏里叫 ' + i.ids.slice(0, 3).map((x) => '<code>' + esc(x) + '</code>').join('、') : '') + (i.rand ? ' · 名字每次生成随机，这里是抓到的一次' : '') + '</div>' +
       kv([['价格', i.value ? money(i.value) : ''], ['重量', i.w ? i.w + '' : ''],
         ['元宝商城', mallItem ? '<a href="#/mall">' + mallItem.yuanbao + ' 元宝</a>' + (mallItem.noShop ? '<span class="muted">（不摆出来）</span>' : '') : ''],
         ['食物', i.food ? '可吃 ' + i.food : ''], ['饮水', i.water ? '可以喝' : '']]) +

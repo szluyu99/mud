@@ -61,7 +61,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       {many: wuji?.book?.many});
     await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/book/wuji4'));
     await page.waitForFunction(() => /可能是以下 5 门之一/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
-    check('wiki: the random book item explains the name and skill vary', /修罗指法/.test(await page.locator('main').innerText()));
+    check('wiki: the random book item explains the name and skill vary', /修罗指法/.test(await page.locator('main').innerText()) && /名字每次生成随机/.test(await page.locator('main').innerText()));
     await page.goto(base + 'wiki/?g=zjmud#/skill/xiuluo-zhi');
     await page.waitForFunction(() => document.querySelector('main h2')?.textContent === '修罗指', null, {timeout: 12000});
     const xiuluoText = await page.locator('main').innerText();
