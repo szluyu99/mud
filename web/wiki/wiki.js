@@ -1043,8 +1043,10 @@
           steps.push({ title: '先弄到' + D.items[s2.container].name + '，打开它', kindLabel: PLAN_KIND.inner, where: D.items[s2.container].found && D.items[s2.container].found[0] ? roomLink(D.items[s2.container].found[0]) : '', note: '容器里能开出这件东西', need: [] });
         } else if (s2.k === 'carry' || s2.k === 'drop' || s2.k === 'buy') {
           const verb = s2.k === 'buy' ? '买' : s2.k === 'carry' ? '身上带着，打倒他拿' : '倒下会掉';
+          const sp = s2.k === 'buy' && n && n.sellPrice && n.sellPrice[f] != null ? n.sellPrice[f] : null;
           steps.push({ title: (n ? n.name : s2.npc) + '：' + verb, kindLabel: PLAN_KIND[s2.k], where: at ? roomLink(at) : '位置不固定',
-            cmd: at ? 'goto ' + at : '', cmdBtn: at ? goBtn(at, '去') : '', hard: s2.k !== 'buy' });
+            cmd: at ? 'goto ' + at : '', cmdBtn: at ? goBtn(at, '去') : '', hard: s2.k !== 'buy',
+            note: sp != null ? '标价 ' + money(sp) + (i.value && sp !== i.value ? '，物品底价 ' + money(i.value) : '') : '' });
         } else {
           steps.push({ title: '从' + (s2.t || String(s2.ref).split('/').pop()) + '里拿', kindLabel: PLAN_KIND[s2.k] || s2.k, where: esc(s2.ref), note: '源码里这件东西出现在这里，具体条件看对应文件或人物页', hard: 1 });
         }

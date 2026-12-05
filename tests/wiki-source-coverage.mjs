@@ -107,6 +107,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const qiText = await page.locator('main').innerText();
     check('wiki: the shop page shows the vendor asking price, not the item base value',
       /天王保命丹/.test(qiText) && /300两黄金/.test(qiText) && !/10两黄金/.test(qiText), qiText.slice(-160));
+    await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('天王保命丹'));
+    await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /戚长发/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const planPrice = await page.locator('main').innerText();
+    check('wiki: the buy step in a plan states the vendor asking price', /标价 300两黄金/.test(planPrice) && /底价 10两黄金/.test(planPrice), planPrice.slice(0, 220));
     await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/city/npc/lanlan'));
     await page.waitForFunction(() => /兰兰/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
     const lanText = await page.locator('main').innerText();
