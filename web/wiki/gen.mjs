@@ -623,6 +623,28 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   };
   const expRangeOf = (f) => rangeOf(f, 'combat_exp');
 
+  // 少数秘籍在 create() 里随机挑一门功夫（wuji1–4、石板），运行时只能看到挑中的那门。
+  // 从源码里找出候选数组，资料才能把这本秘籍算到每一门候选武功名下。
+  const bookChoiceCache = new Map();
+  const bookChoices = (f) => {
+    if (bookChoiceCache.has(f)) return bookChoiceCache.get(f);
+    let out = null;
+    try {
+      const src = fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8');
+      const blk = /set\s*\(\s*"skill"\s*,\s*\(\[([\s\S]*?)\]\)\s*\)/.exec(src);
+      const nm = blk && /"name"\s*:\s*([A-Za-z_]\w*)\s*\[/.exec(blk[1]);
+      const arr = nm && new RegExp('string\\s*\\*\\s*' + nm[1] + '\\s*=\\s*\\(\\{([\\s\\S]*?)\\}\\)').exec(src);
+      if (arr) {
+        const list = [...arr[1].matchAll(/"([\w-]+)"/g)].map((x) => x[1]);
+        const ta = /string\s*\*\s*titles\s*=\s*\(\{([\s\S]*?)\}\)/.exec(src);
+        const titles = ta ? [...ta[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]) : [];
+        if (list.length > 1) out = { skills: list, titles: titles.length === list.length ? titles : [] };
+      }
+    } catch (e) { /* 读不到就不标 */ }
+    bookChoiceCache.set(f, out);
+    return out;
+  };
+
   // npcs
   const npcs = {};
   for (const n of raw.npc) {
@@ -656,10 +678,12 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   for (const it of raw.item) {
     const f = norm(it.f);
     const book = it.skill && typeof it.skill === 'object' && typeof it.skill.name === 'string' ? it.skill : null;
+    const choice = book ? bookChoices(f) : null;
     items[f] = {
       name: plain(it.name), ids: Array.isArray(it.ids) ? it.ids.map(plain).filter(Boolean) : [],
       rand: randName(f), unit: plain(it.unit), value: num(it.value), w: num(it.w), long: plain(it.long),
-      book: book ? { s: book.name, min: num(book.min_skill), max: num(book.max_skill), exp: num(book.exp_required) } : null,
+      book: book ? { s: book.name, min: num(book.min_skill), max: num(book.max_skill), exp: num(book.exp_required),
+        ...(choice ? { many: choice.skills, titles: choice.titles } : {}) } : null,
       wp: it.wp && typeof it.wp === 'object' ? it.wp : null, ap: it.ap && typeof it.ap === 'object' ? it.ap : null,
       // dmg/arm = 武器伤害区间、防具防御区间（面板排名用）
       dmg: it.wp && typeof it.wp === 'object' ? [num(it.wp.damage), num(it.wp.damage2)] : null,
@@ -714,7 +738,10 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     if (n.learnSk.includes(k) && !(n.teachFn && n.fam)) skills[k].learn.push([nf, n.sk[k]]);
   }
   for (const s of Object.values(skills)) { s.teach.sort((a, b) => b[1] - a[1]); s.learn.sort((a, b) => b[1] - a[1]); }
-  for (const [f, it] of Object.entries(items)) if (it.book && skills[it.book.s]) skills[it.book.s].books.push(f);
+  for (const [f, it] of Object.entries(items)) {
+    if (!it.book) continue;
+    for (const k of new Set([it.book.s, ...(it.book.many || [])])) if (skills[k] && !skills[k].books.includes(f)) skills[k].books.push(f);
+  }
 
   // 拜师条件（静态解析源码）
   const skName = (k) => (skills[k] && skills[k].name) || k;

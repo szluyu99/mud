@@ -86,7 +86,7 @@
   const atOf = (f) => (D.npcs[f] && D.npcs[f].at[0]) || '';
   const skLink = (id) => (D.skills[id] ? link('skill', id, skName(id)) : esc(id));
   const npcLink = (f) => (D.npcs[f] ? link('npc', f, npcName(f)) : esc(npcName(f)));
-  const itemLink = (f) => (D.items[f] ? link('item', f, itemName(f)) : esc(itemName(f)));
+  const itemLink = (f, label) => (D.items[f] ? link('item', f, label || itemName(f)) : esc(label || itemName(f)));
   const roomLink = (f) => (D.rooms[f] ? link('room', f, roomLabel(f)) : esc(f));
   const money = (v) => {
     if (!v) return '—';
@@ -611,7 +611,7 @@
           (bk.exp ? '<br><span class="muted">要 ' + bk.exp.toLocaleString() + ' 经验</span>' : '') + '</td><td>' + (D.items[b].sold.length ? '<span class="muted">' + npcName(D.items[b].sold[0]) + ' 有卖</span>' : D.items[b].found.length ? '<span class="muted">地上有</span>' : '') + '</td></tr>').join('') +
           '</table><p class="muted">前一本读到头，才能读下一本；读完还有师父能练，见上面「哪里学」。</p>';
       })() : '') +
-      section('秘籍', s.books.length ? '<table>' + s.books.map((b) => { const it = D.items[b]; const noSrc = it && !hasSource(it, b) && !(it.orig || []).length; return '<tr><td>' + itemLink(b) + '</td><td class="n">' + (it && it.book ? it.book.min + '→' + it.book.max + ' 级' : '') + (noSrc ? '<br><span class="muted">资料里没查到这本书的出处，见<a href="#/gap">缺口说明</a></span>' : '') + '</td></tr>'; }).join('') + '</table>' : '') +
+      section('秘籍', s.books.length ? '<table>' + s.books.map((b) => { const it = D.items[b]; const noSrc = it && !hasSource(it, b) && !(it.orig || []).length; const many = (it && it.book && it.book.many || []).length; const mi = many > 1 ? (it.book.many || []).indexOf(id) : -1; const title = mi >= 0 && it.book.titles && it.book.titles[mi] ? it.book.titles[mi] : ''; return '<tr><td>' + itemLink(b, title || undefined) + '</td><td class="n">' + (it && it.book ? it.book.min + '→' + it.book.max + ' 级' : '') + (many > 1 ? '<br><span class="muted">随机是 ' + many + ' 门之一</span>' : '') + (noSrc ? '<br><span class="muted">资料里没查到这本书的出处，见<a href="#/gap">缺口说明</a></span>' : '') + '</td></tr>'; }).join('') + '</table>' : '') +
       (s.teach.length || (s.learn || []).length ? '<p class="muted"><a href="#/learnskill/' + enc(id) + '">我想学这门：谁教、差什么条件 →</a></p>' : '') +
       (s.teach.length || s.books.length ? '' : section('怎么学到', ((s.learn || []).length ? '<div class="note">这门没有常规拜师或秘籍记录，但有 ' + s.learn.length + ' 位不收徒的师父肯用 <code>learn</code> 请教（见上表）。</div>' : '') + skillOrigHtml(id, s))) +
       '<p class="muted">会这门功夫的人物共 ' + s.know + ' 个。</p>';
@@ -1191,7 +1191,10 @@
       kv([['价格', i.value ? money(i.value) : ''], ['重量', i.w ? i.w + '' : ''],
         ['元宝商城', mallItem ? '<a href="#/mall">' + mallItem.yuanbao + ' 元宝</a>' + (mallItem.noShop ? '<span class="muted">（不摆出来）</span>' : '') : ''],
         ['食物', i.food ? '可吃 ' + i.food : ''], ['饮水', i.water ? '可以喝' : '']]) +
-      (i.book ? section('秘籍', kv([['武功', skLink(i.book.s)], ['等级', i.book.min + ' → ' + i.book.max], ['需要经验', i.book.exp ? i.book.exp.toLocaleString() : '']])) : '') +
+      (i.book ? section('秘籍', kv([['武功', skLink(i.book.s)], ['等级', i.book.min + ' → ' + i.book.max], ['需要经验', i.book.exp ? i.book.exp.toLocaleString() : '']]) +
+        ((i.book.many || []).length > 1 ? '<p class="muted">这本每次生成会随机是以下 ' + i.book.many.length + ' 门之一，书名也随之变化：' +
+          i.book.many.map((k, idx) => i.book.titles && i.book.titles[idx] ? i.book.titles[idx] : (D.skills[k] ? skName(k) : k)).join('、') +
+          '。资料里抓到的这一次是「' + esc(i.name) + '」。</p>' : '')) : '') +
       section('属性', (i.wp || i.ap) ? '<div class="tags">' + propList(i.wp) + propList(i.ap) + '</div>' : '') +
       (() => {
         const isW = !!(i.skt && i.dmg && (i.dmg[0] || i.dmg[1]));
