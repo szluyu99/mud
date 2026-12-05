@@ -623,22 +623,54 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   };
   const expRangeOf = (f) => rangeOf(f, 'combat_exp');
 
-  // 少数秘籍在 create() 里随机挑一门功夫（wuji1–4、石板），运行时只能看到挑中的那门。
-  // 从源码里找出候选数组，资料才能把这本秘籍算到每一门候选武功名下。
+  // 少数秘籍在 create() 里随机挑一门功夫（wuji1–4、石板、六脉神剑谱）或按角色状态换功夫
+  // （易筋经），运行时只能看到挑中的那门。从源码里找出候选，资料才能把这本秘籍算到每一门名下。
   const bookChoiceCache = new Map();
+  const srcFuncBody = (src, name) => {
+    const m = new RegExp('\\b(?:void|int|string|mixed|object|varargs\\s+\\w+)\\s+' + name + '\\s*\\([^)]*\\)\\s*\\{').exec(src);
+    if (!m) return '';
+    let i = m.index + m[0].length, depth = 1;
+    for (; i < src.length && depth; i++) {
+      const c = src[i];
+      if (c === '"') { for (i++; i < src.length && src[i] !== '"'; i++) if (src[i] === '\\') i++; }
+      else if (c === '{') depth++;
+      else if (c === '}') depth--;
+    }
+    return src.slice(m.index + m[0].length, i - 1);
+  };
   const bookChoices = (f) => {
     if (bookChoiceCache.has(f)) return bookChoiceCache.get(f);
     let out = null;
     try {
       const src = fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8');
-      const blk = /set\s*\(\s*"skill"\s*,\s*\(\[([\s\S]*?)\]\)\s*\)/.exec(src);
-      const nm = blk && /"name"\s*:\s*([A-Za-z_]\w*)\s*\[/.exec(blk[1]);
-      const arr = nm && new RegExp('string\\s*\\*\\s*' + nm[1] + '\\s*=\\s*\\(\\{([\\s\\S]*?)\\}\\)').exec(src);
-      if (arr) {
-        const list = [...arr[1].matchAll(/"([\w-]+)"/g)].map((x) => x[1]);
-        const ta = /string\s*\*\s*titles\s*=\s*\(\{([\s\S]*?)\}\)/.exec(src);
-        const titles = ta ? [...ta[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]) : [];
-        if (list.length > 1) out = { skills: list, titles: titles.length === list.length ? titles : [] };
+      const blkM = /set\s*\(\s*"skill"\s*,\s*\(\[([\s\S]*?)\]\)\s*\)/.exec(src);
+      if (blkM) {
+        const blk = blkM[1];
+        const numIn = (k) => { const m = new RegExp('"' + k + '"\\s*:\\s*(\\d+)').exec(blk); return m ? +m[1] : null; };
+        let list = [], titles = [];
+        const nm = /"name"\s*:\s*(?:"([^"]+)"|([A-Za-z_]\w*)\s*\[|\(\s*:\s*(\w+)\s*:\s*\))/.exec(blk);
+        if (nm && nm[2]) {
+          const arr = new RegExp('string\\s*\\*\\s*' + nm[2] + '\\s*=\\s*\\(\\{([\\s\\S]*?)\\}\\)').exec(src);
+          if (arr) {
+            list = [...arr[1].matchAll(/"([\w-]+)"/g)].map((x) => x[1]);
+            const ta = /string\s*\*\s*titles\s*=\s*\(\{([\s\S]*?)\}\)/.exec(src);
+            titles = ta ? [...ta[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]) : [];
+            if (titles.length !== list.length) titles = [];
+          }
+        } else if (nm && nm[3]) {
+          const body = srcFuncBody(src, nm[3]);
+          list = [...body.matchAll(/return\s+"([\w-]+)"\s*;/g)].map((x) => x[1]);
+          const sub = /SKILL_D\(\s*"([^"]+)"\s*\)\s*->\s*query_sub_skills\(\)/.exec(body);
+          if (sub) {
+            try {
+              const skSrc = fs.readFileSync(path.join(mudlibDir, 'kungfu/skill', sub[1] + '.c'), 'utf8');
+              const sm = /mapping\s+sub_skills\s*=\s*\(\[([\s\S]*?)\]\)/.exec(skSrc);
+              if (sm) list.push(...[...sm[1].matchAll(/"([\w-]+)"\s*:/g)].map((x) => x[1]));
+            } catch (e) { /* 读不到就不补 */ }
+          }
+        }
+        list = [...new Set(list)];
+        if (list.length > 1) out = { skills: list, titles, min: numIn('min_skill'), max: numIn('max_skill'), exp: numIn('exp_required') };
       }
     } catch (e) { /* 读不到就不标 */ }
     bookChoiceCache.set(f, out);
@@ -677,12 +709,15 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   const items = {};
   for (const it of raw.item) {
     const f = norm(it.f);
-    const book = it.skill && typeof it.skill === 'object' && typeof it.skill.name === 'string' ? it.skill : null;
-    const choice = book ? bookChoices(f) : null;
+    const bookRaw = it.skill && typeof it.skill === 'object' ? it.skill : null;
+    const choice = bookRaw ? bookChoices(f) : null;
+    const bookName = bookRaw && typeof bookRaw.name === 'string' ? bookRaw.name : (choice ? choice.skills[0] : '');
     items[f] = {
       name: plain(it.name), ids: Array.isArray(it.ids) ? it.ids.map(plain).filter(Boolean) : [],
       rand: randName(f), unit: plain(it.unit), value: num(it.value), w: num(it.w), long: plain(it.long),
-      book: book ? { s: book.name, min: num(book.min_skill), max: num(book.max_skill), exp: num(book.exp_required),
+      book: bookName ? { s: bookName, min: num(bookRaw && bookRaw.min_skill != null ? bookRaw.min_skill : choice && choice.min),
+        max: num(bookRaw && bookRaw.max_skill != null ? bookRaw.max_skill : choice && choice.max),
+        exp: num(bookRaw && bookRaw.exp_required != null ? bookRaw.exp_required : choice && choice.exp),
         ...(choice ? { many: choice.skills, titles: choice.titles } : {}) } : null,
       wp: it.wp && typeof it.wp === 'object' ? it.wp : null, ap: it.ap && typeof it.ap === 'object' ? it.ap : null,
       // dmg/arm = 武器伤害区间、防具防御区间（面板排名用）

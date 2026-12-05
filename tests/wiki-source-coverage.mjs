@@ -60,13 +60,24 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       (wuji?.book?.many || []).length === 5 && wuji.book.many.every((k) => skills[k] && (skills[k].books || []).includes('/clone/book/wuji4')),
       {many: wuji?.book?.many});
     await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/book/wuji4'));
-    await page.waitForFunction(() => /随机是以下 5 门之一/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+    await page.waitForFunction(() => /可能是以下 5 门之一/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
     check('wiki: the random book item explains the name and skill vary', /修罗指法/.test(await page.locator('main').innerText()));
     await page.goto(base + 'wiki/?g=zjmud#/skill/xiuluo-zhi');
     await page.waitForFunction(() => document.querySelector('main h2')?.textContent === '修罗指', null, {timeout: 12000});
     const xiuluoText = await page.locator('main').innerText();
     check('wiki: the random book row uses this skill title and marks the random choice',
-      /修罗指法/.test(xiuluoText) && /随机是 5 门之一/.test(xiuluoText), xiuluoText.slice(-160));
+      /修罗指法/.test(xiuluoText) && /可能是 5 门之一/.test(xiuluoText), xiuluoText.slice(-160));
+    const six = items['/clone/book/six_book'];
+    check('wiki: a book that picks from query_sub_skills covers every sub-skill',
+      (six?.book?.many || []).length === 6 && six.book.many.every((k) => skills[k] && (skills[k].books || []).includes('/clone/book/six_book')),
+      {many: six?.book?.many});
+    const yijin = items['/clone/book/yijinjing'];
+    check('wiki: a book whose skill depends on character state lists both outcomes',
+      (yijin?.book?.many || []).includes('freezing-force') && (yijin?.book?.many || []).includes('yijinjing'),
+      {many: yijin?.book?.many});
+    await page.goto(base + 'wiki/?g=zjmud#/skill/freezing-force');
+    await page.waitForFunction(() => /可能是 2 门之一/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+    check('wiki: the conditional book row is visible on the alternative skill page', /易筋经/.test(await page.locator('main').innerText()));
     await page.goto(base + 'wiki/?g=zjmud#/skill/beiming-shengong');
     await page.waitForFunction(() => document.querySelector('main h2')?.textContent === '北冥神功', null, {timeout: 12000});
     const beiText = await page.locator('main').innerText();
