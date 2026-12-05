@@ -302,6 +302,11 @@ export async function wikiFubenChecks(browser, base, check) {
       const bookSearch = await page.locator('main').innerText();
       check('wiki: searching 秘籍 lists book items, not just names containing 秘籍 at ' + width,
         /帛卷|易筋经/.test(bookSearch) && /\d{3} 条/.test(bookSearch), bookSearch.slice(0, 200));
+      await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('副本'));
+      await page.waitForSelector('main a.row');
+      const fubenSearch = await page.locator('main').innerText();
+      check('wiki: searching 副本 lists the map items and whether they open a fuben at ' + width,
+        /卧龙令|藏宝图/.test(fubenSearch) && /能开副本|开不了副本/.test(fubenSearch), fubenSearch.slice(0, 200));
 
       await page.goto(base + 'wiki/?g=zjmud#/npc//d/city/npc/wujiang');
       await page.waitForSelector('main h2');
