@@ -254,13 +254,27 @@ void step()
 	finished = 1;
 }
 
+// /d/ 下有物品不在 obj/ 目录里：成衣铺的 cloth/、北京的丹药 dan/、客栈和猎人手里的食物等。
+// 队列阶段光看路径会把它们漏掉，所以再看一眼源码开头有没有物品基类。
+int is_item_src(string f)
+{
+	string src;
+	if (strsrch(f, "/clone/") == 0 || strsrch(f, "/obj/") >= 0) return 1;
+	src = read_file(f + ".c", 1, 160);
+	if (!src) return 0;
+	if (strsrch(src, "set_name(") < 0 && strsrch(src, "set_name (") < 0) return 0;
+	foreach (string base in ({ "ITEM", "EQUIP", "COMBINED_ITEM", "CLOTH", "BOOTS", "F_FOOD", "F_LIQUID" }))
+		if (strsrch(src, "inherit " + base) >= 0) return 1;
+	return 0;
+}
+
 void run(string k, string *dirs)
 {
 	kind = k;
 	queue = ({});
 	foreach (string d in dirs) queue += walk(d, k != "skill");
 	if (k == "npc") queue = filter(queue, (: strsrch($1, "/npc/") >= 0 || strsrch($1, "/kungfu/class/") == 0 || strsrch($1, "/clone/beast/") == 0 :));
-	if (k == "item") queue = filter(queue, (: strsrch($1, "/clone/") == 0 || strsrch($1, "/obj/") >= 0 :));
+	if (k == "item") queue = filter(queue, (: is_item_src($1) :));
 	if (k == "room") queue = filter(queue, (: strsrch($1, "/npc/") < 0 && strsrch($1, "/obj/") < 0 :));
 	total = sizeof(queue);
 	finished = 0;
@@ -276,7 +290,7 @@ void start(mixed k)
 	if (k == "skill") run(k, ({ "/kungfu/skill/" }));
 	else if (k == "npc") run(k, ({ "/d/", "/kungfu/class/", "/adm/npc/", "/clone/beast/", "/clone/npc/", "/clone/fuben/" }));
 	else if (k == "room") run(k, ({ "/d/" }));
-	else if (k == "item") run(k, ({ "/clone/", "/d/" }));
+	else if (k == "item") run(k, ({ "/clone/", "/d/", "/kungfu/" }));
 }
 
 void create()

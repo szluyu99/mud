@@ -728,6 +728,22 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
       sold: [], carried: [], found: itemAt[f] || [], drop: [],
     };
   }
+  // 商人源码里的货名有些已经过时（多写了一层 obj/，或物品文件被挪走）。
+  // 游戏自己碰到找不到的货会跳过，百科也只把能对上物品文件的算作「出售」。
+  const resolveRef = (p) => {
+    if (items[p]) return p;
+    const fixed = p.replace(/\/obj\/obj\//g, '/obj/');
+    return items[fixed] ? fixed : '';
+  };
+  for (const n of Object.values(npcs)) {
+    const sell = [], sellMissing = [];
+    for (const s of n.sell) { const r = resolveRef(s); if (r) { if (!sell.includes(r)) sell.push(r); } else sellMissing.push(s); }
+    n.sell = sell;
+    n.sellMissing = sellMissing.length;
+    const inv = n.inv.map(resolveRef);
+    n.inv = [...new Set(inv.filter(Boolean))];
+    n.invMissing = inv.filter((x) => !x).length;
+  }
   for (const [nf, n] of Object.entries(npcs)) {
     for (const s of n.sell) if (items[s]) items[s].sold.push(nf);
     for (const s of n.inv) if (items[s] && !items[s].carried.includes(nf)) items[s].carried.push(nf);

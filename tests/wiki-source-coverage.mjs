@@ -3,7 +3,7 @@ import {textContrast} from './text-contrast.mjs';
 
 export async function wikiSourceCoverageChecks(browser, base, check) {
   const json = async (file) => { const r = await fetch(base + 'wiki/' + file); if (!r.ok) throw new Error(file + ' HTTP ' + r.status); return r.json(); };
-  const [{items}, {skills}, meta] = await Promise.all([json('zjmud.items.json'), json('zjmud.skills.json'), json('zjmud.meta.json')]);
+  const [{items}, {skills}, {npcs}, meta] = await Promise.all([json('zjmud.items.json'), json('zjmud.skills.json'), json('zjmud.npcs.json'), json('zjmud.meta.json')]);
   const mallBuy = new Set(((meta.mall && meta.mall.items) || []).filter((x) => !x.noShop).map((x) => x.id.replace(/\.c$/, '')));
   const related = (i, id) => ['sold', 'carried', 'found', 'drop', 'inner'].some((k) => (i[k] || []).length) || !!i.recipe || mallBuy.has(id);
   const knownItems = Object.entries(items).filter(([id, i]) => related(i, id) || (i.orig || []).length).length;
@@ -88,6 +88,29 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const forgeText = await page.locator('main').innerText();
     check('wiki: forge materials show their real source, not a blanket dig-or-drop label',
       /商店有卖，也能挖/.test(forgeText) && /任务\/活动里给/.test(forgeText) && /资料里没查到来源/.test(forgeText) && /商城 [\d,]+ 元宝/.test(forgeText), forgeText.slice(0, 180));
+    const sellRefs = Object.values(npcs).flatMap((n) => n.sell || []);
+    check('wiki: every item a shop sells resolves to an extracted item page',
+      sellRefs.length > 300 && sellRefs.every((f) => items[f]),
+      {total: sellRefs.length, bad: sellRefs.filter((f) => !items[f]).slice(0, 5)});
+    const dress = items['/d/city/npc/cloth/moon-dress'];
+    check('wiki: garments kept outside an obj/ directory are extracted with their seller',
+      dress && dress.name === '琼花皎月裳' && (dress.sold || []).includes('/d/city/npc/lanlan'), dress);
+    check('wiki: stale vendor entries are counted separately from sellable goods',
+      Object.values(npcs).some((n) => n.sellMissing > 0) && npcs['/d/city/npc/huoji2']?.sellMissing === 2 && npcs['/d/city/npc/huoji2'].sell.length === 0);
+    await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/city/npc/lanlan'));
+    await page.waitForFunction(() => /兰兰/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const lanText = await page.locator('main').innerText();
+    check('wiki: a cloth shop lists garment names and links, not file names',
+      /琼花皎月裳/.test(lanText) && !/moon-dress/.test(lanText), lanText.slice(0, 120));
+    await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/d/city/npc/cloth/moon-dress'));
+    await page.waitForFunction(() => /琼花皎月裳/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const dressText = await page.locator('main').innerText();
+    check('wiki: an extracted garment page names the shop that sells it', /谁在卖/.test(dressText) && /兰兰/.test(dressText), dressText.slice(-140));
+    await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/city/npc/huoji2'));
+    await page.waitForFunction(() => /药铺伙计/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const huojiText = await page.locator('main').innerText();
+    check('wiki: a vendor whose goods files are gone explains it instead of listing dead items',
+      /物品文件已经找不到/.test(huojiText) && !/jinchuang/.test(huojiText), huojiText.slice(-160));
     await page.goto(base + 'wiki/?g=zjmud#/items?f=nosrc');
     await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '来源不明', null, {timeout: 12000});
     const nosrcShown = Number((await page.locator('main').innerText()).match(/筛出 (\d+) 件/)?.[1]);
