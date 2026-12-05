@@ -14,6 +14,8 @@ export async function wikiGapChecks(browser, base, check) {
     const loaded = await page.waitForSelector('#gap-skills', {timeout: 12000}).then(() => true, () => false);
     const text = await page.locator('main').innerText();
     check('wiki: data gaps describe parser limits, not guaranteed unavailability', loaded && /不代表游戏里一定没有/.test(text) && !/没写的就真的是学不到|全库没有一行提到它/.test(text));
+    const moreLinks = await page.evaluate(() => [...document.querySelectorAll('main a[href^="#/items?f=orphan"], main a[href^="#/skills?f=noteach"], main a[href^="#/npcs?f=noat"]')].map((a) => a.getAttribute('href')));
+    check('wiki: truncated gap tables link to the full filtered lists', moreLinks.length === 3, {moreLinks});
     check('wiki: recognize_apprentice teachers are excluded from the skill gap', loaded && learnOnly.length > 0 &&
       text.includes('另有 ' + learnOnly.length + ' 门'), {learnOnly: learnOnly.length});
     const gapRow = await page.evaluate(() => [...document.querySelectorAll('#gap-skills tbody tr td:first-child a')].map((a) => decodeURIComponent(a.getAttribute('href').slice('#/skill/'.length))));

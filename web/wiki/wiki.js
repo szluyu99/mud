@@ -4646,7 +4646,7 @@ function changesPage() {
     const N = G.npcs || { total: 0, noAt: [], noAsk: 0 };
     const pc = (a, b) => (b ? (a * 100 / b).toFixed(1) + '%' : '—');
     const CAP = 80;
-    const more = (n) => (n > CAP ? '<div class="muted">只列前 ' + CAP + ' 条，共 ' + n + ' 条。</div>' : '');
+    const more = (n, href, label) => (n > CAP ? '<div class="muted">只列前 ' + CAP + ' 条，共 ' + n + ' 条。' + (href ? ' <a href="' + href + '">' + esc(label || '看全部') + '</a>' : '') + '</div>' : '');
     const itemRows = (I.list || []).slice(0, CAP).map((x) => '<tr><td><a href="#/item/' + enc(x.f) + '">' + esc(x.name) + '</a></td><td><code>' + esc(x.f) + '</code></td><td class="muted">当前静态解析未识别来源</td></tr>').join('');
     const skillGroup = (x) => {
       const why = (D.skills[x.id] || {}).orig?.why;
@@ -4683,19 +4683,19 @@ function changesPage() {
     h += section('物品：未识别来源线索（' + (I.list || []).length + '）',
       '<p><b>怎么判定的</b>：构建时没有识别到其他文件的来源引用，也没有聚合到商店、元宝商城、NPC 携带、地面摆放、掉落、容器产出或配方记录。</p>' +
       '<p><b>这个数字不能证明什么</b>：它不能证明全库没有提到这件物品，更不能证明游戏里拿不到。动态拼接路径、继承或运行时生成可能未被提取器识别；确实废弃的文件也可能在这里，但要单独核对。详情页留空表示尚未确认来源。</p>' +
-      '<table class="verify"><thead><tr><th>物品</th><th>文件</th><th>备注</th></tr></thead><tbody>' + itemRows + '</tbody></table>' + more((I.list || []).length));
+      '<table class="verify"><thead><tr><th>物品</th><th>文件</th><th>备注</th></tr></thead><tbody>' + itemRows + '</tbody></table>' + more((I.list || []).length, '#/items?f=orphan', '在物品列表里看全部'));
 
     h += section('武功：未解析到师父、请教或秘籍（' + (S.list || []).length + '）',
       '<p><b>怎么判定的</b>：提取结果中 <code>teach</code>、<code>learn</code>（recognize_apprentice 放行）和 <code>books</code> 都为空。这只说明没有常规教学、请教或秘籍记录，不说明玩家一定学不到。</p>' +
       (S.learnOnly ? '<p>另有 ' + S.learnOnly + ' 门<b>不拜师也能请教</b>（源码 recognize_apprentice 放行），已有师父记录，不计入这里；在武功页和「收徒」里能查到。</p>' : '') +
       '<p>其中 ' + counts.source + ' 门已找到赋值／提升代码，' + counts.reference + ' 门仅有其他代码引用，' + counts.npc + ' 门仅有 NPC 使用记录，' + counts.unknown + ' 门暂未识别明确线索。下表可按证据类型筛选；数量始终来自当前构建数据。</p>' +
       '<p><b>如何读线索</b>：赋值代码仍需核对调用对象、触发条件和可达入口，不能直接当成玩家获取途径；其他武功文件提到它，也不等于它就是可学习的子招。NPC 会这门功夫，不等于玩家能向该 NPC 学，也不能反过来断言它必定是 NPC 专用。</p>' + filters +
-      '<table id="gap-skills" class="verify"><thead><tr><th scope="col">武功</th><th scope="col">id</th><th scope="col">类型</th><th scope="col">当前线索</th></tr></thead><tbody>' + skillRows + '</tbody></table>' + more(visibleSkills.length));
+      '<table id="gap-skills" class="verify"><thead><tr><th scope="col">武功</th><th scope="col">id</th><th scope="col">类型</th><th scope="col">当前线索</th></tr></thead><tbody>' + skillRows + '</tbody></table>' + more(visibleSkills.length, '#/skills?f=noteach', '在武功列表里看全部'));
 
     h += section('人物：没有固定位置（' + (N.noAt || []).length + '）',
       '<p><b>怎么判定的</b>：当前房间聚合中没有它的固定出生位置（<code>at</code> 为空）。</p>' +
       '<p><b>怎么继续查</b>：可能在运行时由 NPC、房间或 daemon 创建，例如追杀目标；也可能是静态位置尚未识别。详情页若有「谁生成他」可继续追查触发条件，没有这条记录仍只表示未知，不证明人物没有可到达的位置。</p>' +
-      '<table class="verify"><thead><tr><th>人物</th><th>文件</th></tr></thead><tbody>' + npcRows + '</tbody></table>' + more((N.noAt || []).length));
+      '<table class="verify"><thead><tr><th>人物</th><th>文件</th></tr></thead><tbody>' + npcRows + '</tbody></table>' + more((N.noAt || []).length, '#/npcs?f=noat', '在人物列表里看全部'));
 
     h += section('人物：没有问话话题（' + (N.noAsk || 0) + '）',
       '<p>当前导出的 <code>ask</code> 列表为空。已导出的 ' + (N.total || 0) + ' 个人物里，' + ((N.total || 0) - (N.noAsk || 0)) + ' 个有话题记录。这不是没有任何交互的证明：直接注册的动作、运行时增加的话题或未识别的分支，要继续看相关代码。</p>');
