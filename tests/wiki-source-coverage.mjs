@@ -156,6 +156,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const lineText = await page.locator('main').innerText();
     check('wiki: the storyline separates what to hand over from what is given back',
       /给他 绣花鞋/.test(lineText) && /给你：黄金/.test(lineText) && !/给他 花瓣/.test(lineText), lineText.slice(0, 220));
+    await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/baituo/npc/jinhua'));
+    await page.waitForFunction(() => /金花/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const jinhuaText = await page.locator('main').innerText();
+    check('wiki: the NPC story table also says what he collects', /收绣花鞋/.test(jinhuaText) && /给黄金/.test(jinhuaText), jinhuaText.slice(0, 200));
     const qi = npcs['/d/city/npc/qi'];
     check('wiki: shops whose price table is a mapping are extracted with asking prices',
       qi && qi.sell.length === 4 && qi.sellPrice['/clone/medicine/baoming'] === 3000000 && (items['/clone/medicine/baoming']?.sold || []).includes('/d/city/npc/qi'),

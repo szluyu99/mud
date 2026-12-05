@@ -1118,8 +1118,9 @@
       section('问他的话', askTable(n)) +
       section('能引出的事', (n.story || []).length ? '<table class="story">' + n.story.map((st) => '<tr><td>' +
         ((st.cond || []).length ? '要' + st.cond.map((x) => condHtml(x)).join('、') : '不限条件') + '</td><td>' +
+        ((st.kind === 'give' && st.ob) ? '收' + (D.items[st.ob] ? itemLink(st.ob) : esc(String(st.ob).split('/').pop())) + '，' : '') +
         ((st.say || []).length ? '「' + esc(st.say[0].replace(/\$N|\$n/g, '你')) + '」' : '') +
-        ((st.gifts || []).length ? '　给' + st.gifts.map((g) => (D.items[g] ? itemLink(g) : esc(g))).join('、') : '') +
+        ((st.gifts || []).length ? (st.kind === 'give' && st.ob ? '给' : '　给') + st.gifts.map((g) => (D.items[g] ? itemLink(g) : esc(g))).join('、') : '') +
         ((st.learn || []).length ? '　' + st.learn.join('、') : '') + '</td></tr>').join('') + '</table>' : '') +
       section('他会念叨的话', (n.chat || []).length ? '<div class="chats">' + n.chat.map((c) => '<div>「' + esc(c) + '」</div>').join('') + '</div>' : '') +
       section('他常待的地方', (n.at.length ? '' : n.orig && n.orig.length ? '<div class="note">未解析到固定位置，以下文件里有相关引用；生成方式和触发入口还需核对：</div>' + origHtml(n.orig, '个人')
