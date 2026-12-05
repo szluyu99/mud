@@ -1129,8 +1129,12 @@ function stripC(src) {
         const say = [...body.matchAll(/command\("say\s+([^"]+)"\)/g)].map((x) => x[1]);
         const rets = [...body.matchAll(/return\s+"((?:[^"\\]|\\.){4,})"/g)].map((x) => x[1]);
         const gifts = news.map((x) => {
-          const p = x.replace(/__DIR__\s*"/, '').replace(/"/g, '').replace(/^\//, '/');
-          return itemSet[p] ? itemSet[p].name : p.split('/').pop();
+          // __DIR__ 要相对这个 NPC 文件解析；以前存成名字，页面就再也链接不回物品页
+          const p = /^__DIR__/.test(x)
+            ? path.posix.join(path.posix.dirname(f), x.replace(/__DIR__\s*"/, '').replace(/"/g, ''))
+            : x.replace(/"/g, '');
+          const key = path.posix.normalize(p).replace(/\.c$/, '');
+          return itemSet[key] ? key : key.split('/').pop();
         });
         const mv = [...body.matchAll(/command\("say\s+([^"]+)"\)/g)].map((x) => x[1]);
         const learn = [...body.matchAll(/set\("can_learn\/([\w-]+)\/([\w-]+)"/g)].map((x) => '学会「' + skillCn(x[2]) + '」');
@@ -1201,8 +1205,11 @@ function stripC(src) {
       const body = src.slice(i2, j2 + 1);
       if (body.length > 4000) continue;
       const say = [...body.matchAll(/(?:command\("say\s+|tell_object\([^,]+,\s*)([^"]{2,})"/g)].map((x) => x[1]).filter((x) => !/[\$]/.test(x));
-      const gifts = [...body.matchAll(/new\((__DIR__\s*"[^"]+"|"\/[^"]+")\)/g)].map((x) => x[1].replace(/__DIR__\s*"?/, '/d/').replace(/"/g, ''))
-        .map((x) => (items[x] ? items[x].name : x.split('/').pop()));
+      const gifts = [...body.matchAll(/new\((__DIR__\s*"[^"]+"|"\/[^"]+")\)/g)].map((x) => x[1])
+        .map((x) => (/^__DIR__/.test(x)
+          ? path.posix.join(path.posix.dirname(rel), x.replace(/__DIR__\s*"/, '').replace(/"/g, ''))
+          : x.replace(/"/g, '')))
+        .map((x) => { const k = path.posix.normalize(x).replace(/\.c$/, ''); return items[k] ? k : k.split('/').pop(); });
       const marks = [...body.matchAll(/(?:set_temp|add_temp)\(\s*"([\w\/]+)"/g)].map((x) => x[1]);
       const to = [...body.matchAll(/(?:this_player\(\)|me|who)->move\(\s*"([^"]+)"/g)].map((x) => x[1]);
       const cond = [];

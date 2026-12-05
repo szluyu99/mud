@@ -127,6 +127,15 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction(() => /万圭/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
     const wanText = await page.locator('main').innerText();
     check('wiki: an NPC page lists what he can hand out randomly', /他会随机给的东西/.test(wanText) && /军服/.test(wanText) && /随机取一件/.test(wanText), wanText.slice(-180));
+    check('wiki: story gifts keep item paths so they can be linked',
+      (npcs['/d/baituo/npc/laocai']?.story || []).some((s) => (s.gifts || []).includes('/d/baituo/obj/chaidao')) &&
+      (npcs['/d/baituo/npc/xiaoqing']?.story || []).some((s) => (s.gifts || []).includes('/d/baituo/obj/shedangao')));
+    const roomGiftPaths = Object.values(meta.roomActs || {}).flatMap((list) => list.flatMap((a) => a.give || [])).filter((g) => items[g]);
+    check('wiki: room action gifts resolve to item paths too', roomGiftPaths.length > 40, roomGiftPaths.length);
+    await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/baituo/npc/laocai'));
+    await page.waitForFunction(() => /老[材财]/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const giftLink = await page.evaluate(() => [...document.querySelectorAll('main table.story a[href^="#/item/"]')].map((a) => decodeURIComponent(a.getAttribute('href').slice('#/item/'.length))).find((x) => x === '/d/baituo/obj/chaidao'));
+    check('wiki: a story gift renders as a working item link', giftLink === '/d/baituo/obj/chaidao', giftLink);
     const qi = npcs['/d/city/npc/qi'];
     check('wiki: shops whose price table is a mapping are extracted with asking prices',
       qi && qi.sell.length === 4 && qi.sellPrice['/clone/medicine/baoming'] === 3000000 && (items['/clone/medicine/baoming']?.sold || []).includes('/d/city/npc/qi'),
