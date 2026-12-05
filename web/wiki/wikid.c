@@ -224,15 +224,18 @@ void do_item(string f)
 {
 	object ob;
 	mapping m = ([]);
+	mixed nm, lng;
 	if (catch(ob = load_object(f)) || ! ob || ob->is_character()) return;
-	if (! stringp(ob->query("name"))) { destruct(ob); return; }
+	// 名字可能是函数；长描述也可能是函数，而且有的要玩家在场（this_player() 为空会报错）。
+	// 单个字段读失败只丢这个字段，不能让整件物品从图鉴里消失。
+	if (catch(nm = ob->query("name")) || ! stringp(nm)) { destruct(ob); return; }
 	m["f"] = f;
-	m["name"] = ob->query("name");
+	m["name"] = nm;
 	m["ids"] = ob->parse_command_id_list();
 	m["unit"] = ob->query("unit");
 	m["value"] = ob->query("value");
 	m["w"] = ob->query_weight();
-	m["long"] = ob->query("long");
+	if (! catch(lng = ob->query("long")) && stringp(lng)) m["long"] = lng;
 	m["skill"] = ob->query("skill");          // books
 	m["wp"] = ob->query("weapon_prop");
 	m["ap"] = ob->query("armor_prop");
