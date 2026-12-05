@@ -1072,7 +1072,7 @@
       const uniq = steps.filter((x) => { const k = (x.title || '') + '|' + (x.cmd || '') + '|' + (x.where || ''); if (seenStep.has(k)) return false; seenStep.add(k); return true; });
       // 一键复制：只拼能直接 goto 的那些
       const seq = uniq.map((x) => x.cmd).filter(Boolean);
-      const from = srcs.map((x) => PLAN_KIND[x.k] || x.k);
+      const from = [...new Set(srcs.map((x) => PLAN_KIND[x.k] || x.k))];
       if (givers.length) from.push('问话／剧情给');
       if (mall && !mall.noShop) from.push('元宝商城');
       return head + form + '<h3>' + esc(i.name) + '</h3>' + kv([['类型', itemKind(i) || '物品'], ['价格', i.value ? money(i.value) : ''], ['从哪来', from.length ? from.join('、') : '资料里没写']]) +
