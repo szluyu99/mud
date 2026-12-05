@@ -110,6 +110,16 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/herb/candle'));
     await page.waitForFunction(() => document.querySelector('main h2')?.textContent === '蜡烛', null, {timeout: 15000});
     check('wiki: that item page renders its price and source clue without a page error', /20两黄金/.test(await page.locator('main').innerText()) && errors.length === 0);
+    const rooms = await json('zjmud.rooms.json');
+    check('wiki: random output pools become a room-level list of real items',
+      (rooms['/d/beijing/liandan_fang']?.rand || []).length === 13 && rooms['/d/beijing/liandan_fang'].rand.every((f) => items[f]) &&
+      (rooms['/d/xiangyang/liwu']?.rand || []).length === 10,
+      {liandan: rooms['/d/beijing/liandan_fang']?.rand, liwu: rooms['/d/xiangyang/liwu']?.rand});
+    await page.goto(base + 'wiki/?g=zjmud#/room/' + encodeURIComponent('/d/beijing/liandan_fang'));
+    await page.waitForFunction(() => /炼丹房/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const alchemyText = await page.locator('main').innerText();
+    check('wiki: the alchemy room page lists what it can randomly produce',
+      /这里会随机得到/.test(alchemyText) && /碧泉丹/.test(alchemyText) && /冲脉丹\[极品\]/.test(alchemyText) && /触发条件和概率/.test(alchemyText), alchemyText.slice(-200));
     const qi = npcs['/d/city/npc/qi'];
     check('wiki: shops whose price table is a mapping are extracted with asking prices',
       qi && qi.sell.length === 4 && qi.sellPrice['/clone/medicine/baoming'] === 3000000 && (items['/clone/medicine/baoming']?.sold || []).includes('/d/city/npc/qi'),
