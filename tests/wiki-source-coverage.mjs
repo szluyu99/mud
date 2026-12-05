@@ -209,6 +209,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction(() => /琼花皎月裳/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
     const dressText = await page.locator('main').innerText();
     check('wiki: an extracted garment page names the shop that sells it', /谁在卖/.test(dressText) && /兰兰/.test(dressText), dressText.slice(-140));
+    await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('琼花皎月裳'));
+    await page.waitForSelector('main a.row', {timeout: 15000});
+    const dupSearch = await page.locator('main').innerText();
+    check('wiki: duplicate item names in search are told apart by their seller', /兰兰 卖/.test(dupSearch) && /同名 2 件/.test(dupSearch), dupSearch.slice(0, 200));
     await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/city/npc/huoji2'));
     await page.waitForFunction(() => /药铺伙计/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
     const huojiText = await page.locator('main').innerText();

@@ -141,7 +141,11 @@
     const fubenItem = {};
     for (const m of ((D.fuben && D.fuben.maps) || [])) fubenItem[m.file] = m;
     for (const [k, i] of Object.entries(D.items)) {
-      const hint = itemNames[i.name] > 1 && i.long ? String(i.long).split(/[。\n]/)[0].trim().slice(0, 20) : '';
+      // 重名物品：先给原文描述；描述也一样（或还没有）时，用谁卖过／“同名几件”区分。
+      const longHint = i.long ? String(i.long).split(/[。\n]/)[0].trim().slice(0, 20) : '';
+      const hint = itemNames[i.name] > 1
+        ? (longHint || ((i.sold || []).length ? npcName(i.sold[0]) + ' 卖' : '') || '同名 ' + itemNames[i.name] + ' 件')
+        : '';
       const fm = fubenItem[k + '.c'];
       // 旧版和新版副本道具同名，搜索结果里先说清能不能开、地点是不是固定。
       const fstat = fm ? (fm.broken || fm.noEffect ? '开不了副本' : (fm.legacy ? '旧版，地点固定' : '能开副本')) : '';
