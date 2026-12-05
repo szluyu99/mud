@@ -258,6 +258,8 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const cagateText = await page.locator('main').innerText();
     check('wiki: a 师门 reward points at the 50-round pool, not at a bare daemon file',
       /师门任务奖励池/.test(cagateText), cagateText.slice(-220));
+    check('wiki: the item page links to the step-by-step plan',
+      await page.locator('main a[href^="#/plan/"]').count() > 0);
     await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('建设令牌'));
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /建设令牌/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const questPlan = await page.locator('main').innerText();

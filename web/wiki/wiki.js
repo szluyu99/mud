@@ -1267,6 +1267,7 @@
       kv([['价格', i.value ? money(i.value) : ''], ['重量', i.w ? i.w + '' : ''],
         ['元宝商城', mallItem ? '<a href="#/mall">' + mallItem.yuanbao + ' 元宝</a>' + (mallItem.noShop ? '<span class="muted">（不摆出来）</span>' : '') : ''],
         ['食物', i.food ? '可吃 ' + i.food : ''], ['饮水', i.water ? '可以喝' : '']]) +
+      '<p class="muted"><a class="btn" href="#/plan/' + enc(i.name) + '">按步骤看怎么拿 →</a></p>' +
       (i.book ? section('秘籍', kv([['武功', (i.book.many || []).length > 1 ? '以下 ' + i.book.many.length + ' 门之一' : skLink(i.book.s)], ['等级', i.book.min + ' → ' + i.book.max], ['需要经验', i.book.exp ? i.book.exp.toLocaleString() : '']]) +
         ((i.book.many || []).length > 1 ? '<p class="muted">这本每次生成或按角色状态可能是以下 ' + i.book.many.length + ' 门之一' + ((i.book.titles || []).length ? '，书名也随之变化' : '') + '：' +
           i.book.many.map((k, idx) => i.book.titles && i.book.titles[idx] ? i.book.titles[idx] : (D.skills[k] ? skName(k) : k)).join('、') +
