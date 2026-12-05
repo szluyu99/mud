@@ -253,6 +253,21 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction(() => /筛出 \d+ 件/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     check('wiki: a skill book with real damage is counted among weapons',
       new RegExp('筛出 ' + weaponN + ' 件').test(await page.locator('main').innerText()), {expected: weaponN});
+    await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/vip/baoshi/cagate'));
+    await page.waitForFunction(() => /玛瑙残片/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const cagateText = await page.locator('main').innerText();
+    check('wiki: a 师门 reward points at the 50-round pool, not at a bare daemon file',
+      /师门任务奖励池/.test(cagateText), cagateText.slice(-220));
+    await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('建设令牌'));
+    await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /建设令牌/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const questPlan = await page.locator('main').innerText();
+    check('wiki: the plan for a 师门 reward tells you to run the task instead of taking it from questd',
+      /师门任务/.test(questPlan) && /50 轮/.test(questPlan) && !/从questd里拿/.test(questPlan), questPlan.slice(0, 260));
+    await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('宝石刀'));
+    await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /宝石刀/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const targetPlan = await page.locator('main').innerText();
+    check('wiki: a quest target is not presented as an obtainable quest reward',
+      /探索任务的目标物/.test(targetPlan) && !/从explore里拿/.test(targetPlan), targetPlan.slice(0, 260));
     await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/city/npc/huoji2'));
     await page.waitForFunction(() => /药铺伙计/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
     const huojiText = await page.locator('main').innerText();

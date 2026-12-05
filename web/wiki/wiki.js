@@ -100,9 +100,18 @@
   const statNote = (v, r) => r ? rangeText(r) + ' <span class="muted">（每次生成随机）</span>' : statText(v, r);
   const TYPE = { martial: '武功', knowledge: '知识', art: '技艺' };
   // 「出处」：源码里谁提到了这个文件（extra.mjs 的反查表）。[类别, 引用者, 标题?]
-  const ORIG_KIND = { quest: '任务奖励', story: '奇遇', event: '活动/系统发放', box: '宝箱礼包', fuben: '副本', npc: 'NPC 给/身上', sysnpc: '系统 NPC',
+  const ORIG_KIND = { quest: '任务相关', story: '奇遇', event: '活动/系统发放', box: '宝箱礼包', fuben: '副本', npc: 'NPC 给/身上', sysnpc: '系统 NPC',
     room: '房间里刷', item: '别的物品里出', spawn: '系统随机刷出', cmd: '指令里给', sys: '系统', base: '底层创建调用', other: '其它' };
+  // 任务文件里的物品不都是奖励：questd 是师门任务奖池，quest/ 下多是任务目标或货物。
+  const QUEST_REF = {
+    '/adm/daemons/questd': ['师门任务奖励池', '师门任务每连续完成 50 轮从奖池随机发一件；连续 1000 轮必得九转金丹。'],
+    '/adm/daemons/quest/explore': ['探索任务的目标物', '任务是找到它，不是把它当奖励发给你。'],
+    '/adm/daemons/quest/search': ['寻物任务的目标物', '任务是找到它，不是把它当奖励发给你。'],
+    '/adm/daemons/quest/deliver': ['送货任务的货物', '任务是把它送到指定的人手上，不是发给你。'],
+    '/adm/daemons/quest/supply': ['跑腿任务的货单', '任务是买齐它交差，不是发给你。'],
+  };
   function origRef(r) {
+    if (QUEST_REF[r]) return '<a href="#/quest" title="' + esc(r) + '">' + QUEST_REF[r][0] + '</a>';
     if (D.npcs[r]) return npcLink(r);
     if (D.items[r]) return itemLink(r);
     if (D.rooms[r]) return roomLink(r);
@@ -969,7 +978,9 @@
     for (const r of randRoomsOf(f)) push({ k: 'rand', room: r });
     for (const [f2, j] of Object.entries(D.items)) if (f2 !== f && (j.inner || []).includes(f)) push({ k: 'inner', container: f2 });
     for (const [k, r, t] of i.orig || []) {
-      if (k === 'story' || k === 'quest' || k === 'box' || k === 'fuben' || k === 'npc') push({ k, ref: r, t });
+      if (k === 'story' || k === 'box' || k === 'fuben' || k === 'npc') push({ k, ref: r, t });
+      // 师门奖池是真能拿到；其余 quest/ 文件里的多半是任务目标或货物，不能当成获取来源。
+      else if (k === 'quest' && QUEST_REF[r]) push({ k: r === '/adm/daemons/questd' ? 'quest' : 'questobj', ref: r, t });
     }
     return out;
   }
@@ -982,7 +993,7 @@
     }
     return out;
   }
-  const PLAN_KIND = { buy: '买', carry: '身上有', kill: '打倒他掉', room: '地上捡', inner: '装在别的东西里', rand: '随机产出', story: '剧情给', quest: '任务奖励', box: '宝箱里开', fuben: '副本掉落', npc: 'NPC 给' };
+  const PLAN_KIND = { buy: '买', carry: '身上有', kill: '打倒他掉', room: '地上捡', inner: '装在别的东西里', rand: '随机产出', story: '剧情给', quest: '任务奖励', questobj: '任务相关', box: '宝箱里开', fuben: '副本掉落', npc: 'NPC 给' };
   function planStepHtml(step, idx) {
     return '<li class="pstep"><div class="ph"><b>' + idx + '. ' + esc(step.title) + '</b><span class="conf ' + (step.hard ? 'mid' : 'ok') + '">' + esc(step.kindLabel || '') + '</span></div>' +
       (step.where ? '<div class="pw">在哪：' + step.where + '</div>' : '') +
@@ -1052,6 +1063,13 @@
           steps.push({ title: '去' + roomName(s2.room) + '碰运气', kindLabel: PLAN_KIND.rand, where: roomLink(s2.room), cmd: 'goto ' + s2.room, cmdBtn: goBtn(s2.room, '去'), note: '源码里这个房间按随机数给；前提、次数和概率看房间页', hard: 1 });
         } else if (s2.k === 'inner') {
           steps.push({ title: '先弄到' + D.items[s2.container].name + '，打开它', kindLabel: PLAN_KIND.inner, where: D.items[s2.container].found && D.items[s2.container].found[0] ? roomLink(D.items[s2.container].found[0]) : '', note: '容器里能开出这件东西', need: [] });
+        } else if (s2.k === 'quest') {
+          steps.push({ title: '把师门任务连做 50 轮', kindLabel: '师门任务', where: '<a href="#/quest">各门派掌门和任务类型</a>',
+            note: '师门任务的奖励逻辑：每连续完成 50 轮从奖池随机发一件，连续 1000 轮必得九转金丹；具体哪件看运气。', hard: 1 });
+        } else if (s2.k === 'questobj') {
+          const qr = QUEST_REF[s2.ref] || ['任务相关'];
+          steps.push({ title: '任务里会出现：' + qr[0], kindLabel: '任务相关', where: '<a href="#/quest">任务页</a>',
+            note: qr[1] || '源码把它放在任务里出现，不一定是发给你的奖励。', hard: 1 });
         } else if (s2.k === 'carry' || s2.k === 'drop' || s2.k === 'buy') {
           const verb = s2.k === 'buy' ? '买' : s2.k === 'carry' ? '身上带着，打倒他拿' : '倒下会掉';
           const sp = s2.k === 'buy' && n && n.sellPrice && n.sellPrice[f] != null ? n.sellPrice[f] : null;
