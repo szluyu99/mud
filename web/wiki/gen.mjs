@@ -1110,10 +1110,17 @@ function stripC(src) {
         const say = [...body.matchAll(/return\s+"((?:[^"\\]|\\.)*)"/g)].map((x) => x[1]).filter(Boolean);
         const mv = [...body.matchAll(/command\("say\s+([^"]+)"\)/g)].map((x) => x[1]);
         const gives = [...body.matchAll(/set\("can_perform\/([\w-]+)\/(\w+)"/g)].map((x) => '学会「' + skillCn(x[1]) + '」里的「' + x[2] + '」');
+        // 问话里 new 出来的物品（给了什么／生成了什么），只留能对上物品文件的
+        const itemsGiven = [...body.matchAll(/new\((__DIR__\s*"[^"]+"|"\/[^"]+")\)/g)].map((x) => {
+          const p = /^__DIR__/.test(x[1])
+            ? path.posix.join(path.posix.dirname(f), x[1].replace(/__DIR__\s*"/, '').replace(/"/g, ''))
+            : x[1].replace(/"/g, '');
+          return path.posix.normalize(p).replace(/\.c$/, '');
+        }).filter((p) => itemSet[p]);
         const cond = condOf(body);
         const ans = [...new Set(say.concat(mv.map((x) => x.replace(/\$N|\$n/g, '你'))))]
           .map((x) => x.replace(/\\n/g, ' ').trim()).filter(Boolean).slice(0, 4);
-        list.push({ k, a: ans[0] || '', fn, cond, ans, gives });
+        list.push({ k, a: ans[0] || '', fn, cond, ans, gives, items: [...new Set(itemsGiven)] });
       }
       if (list.length) out[f] = list;
       // 剧情：函数里既改玩家状态又给东西/称号的
@@ -1234,7 +1241,7 @@ function stripC(src) {
   for (const [k, v] of MARKUSE) markUse[k] = v.map((x) => x.f);
 
   const qlogic = askLogic(mudlibDir, Object.keys(npcs), items);
-  for (const [f, list] of Object.entries(qlogic.ask)) if (npcs[f]) npcs[f].qa = list.map((e) => ({ k: e.k, a: e.a || '', fn: e.fn || '', ans: e.ans || [], cond: e.cond || [], give: e.gives || [] }));
+  for (const [f, list] of Object.entries(qlogic.ask)) if (npcs[f]) npcs[f].qa = list.map((e) => ({ k: e.k, a: e.a || '', fn: e.fn || '', ans: e.ans || [], cond: e.cond || [], give: e.gives || [], items: e.items || [] }));
   for (const [f, list] of Object.entries(qlogic.stories)) if (npcs[f]) npcs[f].story = list;
   // 每条情节里提到的标记 → 谁给的
   for (const [f, list] of Object.entries(qlogic.stories)) {

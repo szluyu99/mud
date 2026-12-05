@@ -136,6 +136,17 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction(() => /老[材财]/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
     const giftLink = await page.evaluate(() => [...document.querySelectorAll('main table.story a[href^="#/item/"]')].map((a) => decodeURIComponent(a.getAttribute('href').slice('#/item/'.length))).find((x) => x === '/d/baituo/obj/chaidao'));
     check('wiki: a story gift renders as a working item link', giftLink === '/d/baituo/obj/chaidao', giftLink);
+    check('wiki: items created while answering an ask topic are recorded on that topic',
+      (npcs['/d/baituo/npc/laocai']?.qa || []).some((e) => e.k === '柴刀' && (e.items || []).includes('/d/baituo/obj/chaidao')) &&
+      (npcs['/d/city/wuguan/npc/dizi6']?.qa || []).some((e) => (e.items || []).length >= 6));
+    await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/city/wuguan/npc/dizi6'));
+    await page.waitForFunction(() => /吴坎/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const diziText = await page.locator('main').innerText();
+    check('wiki: the ask table links the items a topic hands over', /问完会给／生成/.test(diziText) && /锄头/.test(diziText) && /柴刀/.test(diziText), diziText.slice(-200));
+    await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('/d/baituo/obj/chaidao'));
+    await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /老材/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const planDup = await page.evaluate(() => (document.querySelector('main').innerText.match(/问老材「柴刀」/g) || []).length);
+    check('wiki: the same ask step is not repeated in the plan', planDup === 1, planDup);
     const qi = npcs['/d/city/npc/qi'];
     check('wiki: shops whose price table is a mapping are extracted with asking prices',
       qi && qi.sell.length === 4 && qi.sellPrice['/clone/medicine/baoming'] === 3000000 && (items['/clone/medicine/baoming']?.sold || []).includes('/d/city/npc/qi'),
