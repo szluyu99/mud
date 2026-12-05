@@ -294,6 +294,11 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const boxPlan = await page.locator('main').innerText();
     check('wiki: a box-only item names and links the box instead of showing a raw path',
       /小铁盒/.test(boxPlan) && /宝箱里开/.test(boxPlan) && !/smallbox/.test(boxPlan), boxPlan.slice(0, 260));
+    await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('密宗心经'));
+    await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /密宗心经/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const roomPlan = await page.locator('main').innerText();
+    check('wiki: a room-only item gets a goto step instead of a dead end',
+      /雪山藏经室/.test(roomPlan) && /房间线索/.test(roomPlan) && /goto \/d\/xueshan\/cangjingge/.test(roomPlan), roomPlan.slice(0, 260));
     await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('建设令牌'));
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /建设令牌/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const questPlan = await page.locator('main').innerText();

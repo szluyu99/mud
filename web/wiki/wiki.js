@@ -981,6 +981,7 @@
     for (const [f2, j] of Object.entries(D.items)) if (f2 !== f && (j.inner || []).includes(f)) push({ k: 'inner', container: f2 });
     for (const [k, r, t] of i.orig || []) {
       if (k === 'story' || k === 'box' || k === 'fuben' || k === 'npc' || k === 'event') push({ k, ref: r, t });
+      else if (k === 'room' && D.rooms[r] && !(i.found || []).includes(r)) push({ k: 'roomref', ref: r, t });
       // 师门奖池是真能拿到；其余 quest/ 文件里的多半是任务目标或货物，不能当成获取来源。
       else if (k === 'quest' && QUEST_REF[r]) push({ k: r === '/adm/daemons/questd' ? 'quest' : 'questobj', ref: r, t });
     }
@@ -995,7 +996,7 @@
     }
     return out;
   }
-  const PLAN_KIND = { buy: '买', carry: '身上有', kill: '打倒他掉', room: '地上捡', inner: '装在别的东西里', rand: '随机产出', story: '剧情给', quest: '任务奖励', questobj: '任务相关', box: '宝箱里开', fuben: '副本掉落', npc: 'NPC 给', event: '活动发放' };
+  const PLAN_KIND = { buy: '买', carry: '身上有', kill: '打倒他掉', room: '地上捡', roomref: '房间线索', inner: '装在别的东西里', rand: '随机产出', story: '剧情给', quest: '任务奖励', questobj: '任务相关', box: '宝箱里开', fuben: '副本掉落', npc: 'NPC 给', event: '活动发放' };
   function planStepHtml(step, idx) {
     return '<li class="pstep"><div class="ph"><b>' + idx + '. ' + esc(step.title) + '</b><span class="conf ' + (step.hard ? 'mid' : 'ok') + '">' + esc(step.kindLabel || '') + '</span></div>' +
       (step.where ? '<div class="pw">在哪：' + step.where + '</div>' : '') +
@@ -1069,7 +1070,7 @@
           steps.push({ title: (n2.name || s2.ref) + '：' + (PLAN_KIND[s2.k] || s2.k), kindLabel: PLAN_KIND[s2.k] || s2.k, where: a2 ? roomLink(a2) : '位置不固定',
             cmd: a2 ? 'goto ' + a2 : '', cmdBtn: a2 ? goBtn(a2, '去') : '', hard: 1 }); idx++; continue; }
         if (s2.ref && D.rooms[s2.ref]) { steps.push({ title: '去' + roomName(s2.ref) + '看看', kindLabel: PLAN_KIND[s2.k] || s2.k, where: roomLink(s2.ref),
-            cmd: 'goto ' + s2.ref, cmdBtn: goBtn(s2.ref, '去'), hard: 1 }); idx++; continue; }
+            cmd: 'goto ' + s2.ref, cmdBtn: goBtn(s2.ref, '去'), note: s2.k === 'roomref' ? '源码里这间房提到这件东西；具体触发（搜索、开容器等）看房间页。' : '', hard: 1 }); idx++; continue; }
         const n = s2.npc ? D.npcs[s2.npc] : null;
         const at = n && n.at && n.at[0];
         if (s2.k === 'room') {
@@ -1096,6 +1097,11 @@
           steps.push({ title: box ? '开「' + box.name + '」' : '从宝箱里开', kindLabel: PLAN_KIND.box,
             where: box ? itemLink(s2.ref) : esc(s2.ref),
             note: '源码里这件东西写在它的产出里；具体概率和条件看物品页。', hard: 1 });
+        } else if (s2.k === 'roomref') {
+          const rm = D.rooms[s2.ref];
+          steps.push({ title: rm ? '去' + rm.s + '看看' : '去这间房看看', kindLabel: PLAN_KIND.roomref, where: roomLink(s2.ref),
+            cmd: rm ? 'goto ' + s2.ref : '', cmdBtn: rm ? goBtn(s2.ref, '去') : '',
+            note: '源码里这间房提到这件东西；具体触发（搜索、开容器等）看房间页。', hard: 1 });
         } else if (s2.k === 'carry' || s2.k === 'drop' || s2.k === 'kill' || s2.k === 'buy') {
           const verb = s2.k === 'buy' ? '买' : s2.k === 'carry' ? '身上带着，打倒他拿' : '倒下会掉';
           const sp = s2.k === 'buy' && n && n.sellPrice && n.sellPrice[f] != null ? n.sellPrice[f] : null;
