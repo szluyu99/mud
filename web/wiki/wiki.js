@@ -1321,9 +1321,12 @@
     for (const r of rs) for (const [h] of r.herbs) herbCount.set(h, (herbCount.get(h) || 0) + 1);
     const hot = [...herbCount].sort((a, b) => b[1] - a[1]).slice(0, 12);
     const P = 12, end = Math.min(rs.length, (page + 1) * P);
+    const poolRooms = Object.entries(D.rooms).filter(([, r]) => (r.rand || []).some((f) => D.items[f]));
     return '<h2>配药</h2><div class="muted">' + rs.length + ' 张药方，靠「炼丹术」按方下药（游戏里 make 药名）。药材多在野外采、药铺买；点药材看它谁卖、哪里能采。</div>' +
       sysNote +
       section('最常用的药材', '<div class="tags">' + hot.map(([h, n]) => (D.items[h] ? itemLink(h) : esc(h)).replace('<a ', '<a class="tag" ') + ' <span class="muted">' + n + ' 张方子</span>').join('') + '</div>') +
+      section('不按药方、按随机数给药的房间', poolRooms.length ? '<table>' + poolRooms.map(([f, r]) =>
+        '<tr><td>' + roomLink(f) + '</td><td>' + r.rand.filter((x) => D.items[x]).map((x) => itemLink(x)).join('、') + '</td></tr>').join('') + '</table><p class="muted">前提条件和次数看房间页；名单来自源码里的 random 取物。</p>' : '') +
       rs.slice(0, end).map(recipeCard).join('') +
       (rs.length > end ? '<a class="more" href="#/make?p=' + (page + 1) + '">再看 ' + (rs.length - end) + ' 张药方</a>' : '');
   }
@@ -7361,7 +7364,7 @@ function changesPage() {
       try { await ensureRooms(); } catch (e) { loadFailed('地点数据', e); return; }
       if (revision !== routeRevision) return;
     }
-    if (['rooms', 'room', 'region', 'atlas', 'place', 'check', 'gates', 'stats', 'find', 'walk', 'net', 'search', 'route', 'combo', 'labels', 'power', 'stats', 'jj', 'marry', 'level', 'daily', 'fuben'].includes(kind)) {
+    if (['rooms', 'room', 'region', 'atlas', 'place', 'check', 'gates', 'stats', 'find', 'walk', 'net', 'search', 'route', 'combo', 'labels', 'power', 'stats', 'jj', 'marry', 'level', 'daily', 'fuben', 'make'].includes(kind)) {
       try { await ensureRooms(); } catch (e) { loadFailed('地点数据', e); return; }
       if (revision !== routeRevision) return;
     }

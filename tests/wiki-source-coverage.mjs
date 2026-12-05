@@ -182,6 +182,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.goto(base + 'wiki/?g=zjmud#/room/' + encodeURIComponent('/d/hangzhou/liuhe1'));
     await page.waitForFunction(() => /六和塔/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
     check('wiki: a room can link the gang members standing in it', /安健刚/.test(await page.locator('main').innerText()) && errors.length === 0);
+    await page.goto(base + 'wiki/?g=zjmud#/make');
+    await page.waitForFunction(() => /不按药方/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const makeText = await page.locator('main').innerText();
+    check('wiki: the recipe page points to rooms that hand out medicine at random', /炼丹房/.test(makeText) && /里屋/.test(makeText) && /冲脉丹\[极品\]/.test(makeText), makeText.slice(0, 200));
     const qi = npcs['/d/city/npc/qi'];
     check('wiki: shops whose price table is a mapping are extracted with asking prices',
       qi && qi.sell.length === 4 && qi.sellPrice['/clone/medicine/baoming'] === 3000000 && (items['/clone/medicine/baoming']?.sold || []).includes('/d/city/npc/qi'),
