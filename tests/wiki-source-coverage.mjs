@@ -463,6 +463,8 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     check('wiki: help bodies drop client menu/line-break markers', chaski && !/\$sp#|\$zj#|\$ZJOBACTS2\$|^\$\d[\d,]*#/m.test(chaski.x || ''), (chaski?.x || '').slice(0, 120));
     const mapallHelp = helpText.help.find((h) => h.k === 'mapall');
     check('wiki: the map help drops client fly command markers but keeps the place names', mapallHelp && !/\x1b/.test(mapallHelp.x || '') && /北京城/.test(mapallHelp.x || '') && /关外长白山/.test(mapallHelp.x || ''), (mapallHelp?.x || '').slice(0, 160));
+    const dupHelp = helpText.help.filter((h) => ((h.x || '').split('\n').map((x) => x.trim()).filter(Boolean)[0] || '') === h.t);
+    check('wiki: a help body does not repeat the page title', dupHelp.length === 0, dupHelp.slice(0, 3).map((h) => h.k));
     const welcome = helpText.help.find((h) => h.k === 'welcome');
     check('wiki: help bodies drop client URL macros so legacy addresses stay readable', welcome && !/\$U\$/.test(welcome.x || '') && /ultrahell\.yeah\.net/.test(welcome.x || ''), (welcome?.x || '').slice(0, 160));
     await page.goto(base + 'wiki/?g=zjmud#/help/faq');

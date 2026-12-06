@@ -1479,7 +1479,17 @@ function stripC(src) {
     // 标题只取第一行正文；跳过 ─── 这类装饰分隔线，客户端的 $sp# / $zj# 也不是标题
     const firstText = body.split('\n').map((x) => x.trim()).find((x) => x && !/^[─━—\-=_·.*\s]+$/.test(x));
     const title = (firstText || rel).replace(/\$[a-zA-Z0-9]+#?/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
-    help.push({ k: rel, t: title, x: body.slice(0, 6000) });
+    // 标题已经显示在页头，正文里重复的第一行去掉，免得每篇开头都写两遍
+    const lines = body.split('\n');
+    const dup = firstText ? lines.findIndex((x) => x.trim() === firstText) : -1;
+    if (dup >= 0) {
+      const sep = /^[─━—\-=_·.*\s]+$/;
+      // 标题上下各有一行分隔线时，留一行就够了
+      if (dup > 0 && dup + 1 < lines.length && sep.test(lines[dup - 1].trim()) && sep.test(lines[dup + 1].trim())) lines.splice(dup - 1, 2);
+      else lines.splice(dup, 1);
+    }
+    const stem = lines.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd();
+    help.push({ k: rel, t: title, x: stem.slice(0, 6000) });
   }
   help.sort((a, b) => a.k.localeCompare(b.k));
   // 给门派页/武功页/物品页用的归属表（哪篇讲哪个门派、哪门武功）
