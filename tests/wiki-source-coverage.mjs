@@ -145,12 +145,19 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       danint && (danint.orig || []).every((o) => !/^#include/.test(o[2] || '')), danint?.orig);
     const ren1 = npcs['/d/heimuya/npc/ren1'];
     check('wiki: an NPC title arrow is shown as → instead of the source -->', ren1 && /→圣姑/.test(ren1.title || '') && !/-->/.test(ren1.title || '') && !/-->/.test(ren1.fam?.t || ''), { title: ren1?.title, fam: ren1?.fam?.t });
-    await page.goto(base + 'wiki/?g=zjmud#/power?b=13');
-    await page.waitForFunction(() => /已有小成/.test(document.querySelector('main h3')?.textContent || ''), null, {timeout: 15000});
-    const bucketRows = await page.evaluate(() => document.querySelectorAll('main table tbody tr').length);
-    const bucketText = await page.locator('main h3, main p.muted').allInnerTexts();
-    check('wiki: a power bucket with more than 200 people says how many rows were left out',
-      bucketRows === 200 && bucketText.some((t) => /另有 \d+ 位没列出/.test(t)), {rows: bucketRows});
+    await page.goto(base + 'wiki/?g=zjmud#/power');
+    await page.waitForFunction(() => /NPC 强弱/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const bigBucket = await page.evaluate(() => [...document.querySelectorAll('main tbody tr')]
+      .map((r, i) => ({i, n: Number(r.cells[3]?.textContent || 0)})).find((x) => x.n > 200));
+    check('wiki: at least one power bucket has more people than the detail table can show', !!bigBucket, bigBucket);
+    if (bigBucket) {
+      await page.goto(base + 'wiki/?g=zjmud#/power?b=' + bigBucket.i);
+      await page.waitForFunction((n) => (document.querySelector('main h3')?.textContent || '').includes('（' + n + ' 人）'), bigBucket.n, {timeout: 15000});
+      const bucketRows = await page.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+      const bucketText = await page.locator('main h3, main p.muted').allInnerTexts();
+      check('wiki: a power bucket with more than 200 people says how many rows were left out',
+        bucketRows === 200 && bucketText.some((t) => /另有 \d+ 位没列出/.test(t) && t.includes(String(bigBucket.n - 200))), {rows: bucketRows, people: bigBucket.n});
+    }
     await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/misc/cloth'));
     await page.waitForFunction(() => /谁身上有/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const clothText = await page.locator('main').innerText();
