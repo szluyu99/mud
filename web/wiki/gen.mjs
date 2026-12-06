@@ -760,13 +760,13 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     let src;
     try { src = fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8'); } catch (e) { continue; }
     const list = randomItemPool(src, f);
-    if (list.length) rooms[f].rand = list;
+    if (list.length) { rooms[f].rand = list; for (const p of list) if (items[p]) items[p].randRoom = 1; }
   }
   for (const f of Object.keys(npcs)) {
     let src;
     try { src = fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8'); } catch (e) { continue; }
     const list = randomItemPool(src, f);
-    if (list.length) npcs[f].rand = list;
+    if (list.length) { npcs[f].rand = list; for (const p of list) if (items[p]) items[p].randNpc = 1; }
   }
   // 商人源码里的货名有些已经过时（多写了一层 obj/，或物品文件被挪走）。
   // 游戏自己碰到找不到的货会跳过，百科也只把能对上物品文件的算作「出售」。

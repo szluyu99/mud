@@ -5,7 +5,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
   const json = async (file) => { const r = await fetch(base + 'wiki/' + file); if (!r.ok) throw new Error(file + ' HTTP ' + r.status); return r.json(); };
   const [{items}, {skills}, {npcs}, meta] = await Promise.all([json('zjmud.items.json'), json('zjmud.skills.json'), json('zjmud.npcs.json'), json('zjmud.meta.json')]);
   const mallBuy = new Set(((meta.mall && meta.mall.items) || []).filter((x) => !x.noShop).map((x) => x.id.replace(/\.c$/, '')));
-  const related = (i, id) => ['sold', 'carried', 'found', 'drop', 'inner'].some((k) => (i[k] || []).length) || !!i.recipe || !!i.quest || !!i.askGive || !!i.storyGive || mallBuy.has(id);
+  const related = (i, id) => ['sold', 'carried', 'found', 'drop', 'inner'].some((k) => (i[k] || []).length) || !!i.recipe || !!i.quest || !!i.askGive || !!i.storyGive || !!i.randRoom || !!i.randNpc || mallBuy.has(id);
   const knownItems = Object.entries(items).filter(([id, i]) => related(i, id) || (i.orig || []).length).length;
   const unknownItems = Object.entries(items).filter(([id, i]) => !related(i, id) && !(i.orig || []).length);
   const noDirect = Object.entries(items).filter(([id, i]) => !related(i, id)).length;
@@ -388,6 +388,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const nosrcShown = Number((await page.locator('main').innerText()).match(/筛出 (\d+) 件/)?.[1]);
     check('wiki: items sold in the yuanbao shop are not counted as unknown source', nosrcShown === noDirect, {shown: nosrcShown, expected: noDirect});
     check('wiki: an item an ask actually creates counts as a known source', items['/d/city/wuguan/npc/obj/chutou']?.askGive === 1 && related(items['/d/city/wuguan/npc/obj/chutou'], '/d/city/wuguan/npc/obj/chutou'));
+    check('wiki: random room and NPC pools count as known sources', items['/d/beijing/npc/dan/danC_4']?.randRoom === 1 && items['/d/city/wuguan/npc/obj/beixin']?.randNpc === 1);
     const tracedExpected = Object.entries(items).filter(([id, i]) => !related(i, id) && (i.orig || []).length).length;
     await page.goto(base + 'wiki/?g=zjmud#/items?f=traced');
     await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '反查到出处', null, {timeout: 12000});
