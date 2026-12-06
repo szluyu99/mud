@@ -149,7 +149,8 @@ span.tag { background: #202020; color: var(--fg-soft); }
 
 /* ---------- 正文 / 带路 ---------- */
 .long { white-space: pre-wrap; color: var(--fg-soft); font-size: 14px; background: var(--bg-card);
-  padding: 9px 11px; border-radius: var(--r-sm); border-left: 2px solid #2f3d4d; }
+  padding: 9px 11px; border-radius: var(--r-sm); border-left: 2px solid #2f3d4d;
+  max-width: 100%; overflow-x: auto; }
 .go { background: var(--bg-card); border-radius: var(--r-sm); padding: 8px 10px; font-size: 14px; border: 1px solid #232323; }
 .go code { color: var(--gold); word-break: break-all; }
 button { font-family: inherit; }

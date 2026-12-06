@@ -465,6 +465,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction((name) => document.querySelector('main h2')?.textContent === name, sample[1].name, {timeout: 15000});
     const itemText = await page.locator('main').innerText();
     check('wiki: item details distinguish no extracted source from impossible acquisition', /未识别到生成／获取出处/.test(itemText) && /不能据此断定/.test(itemText) && !/正常游戏里拿不到|没有任何地方会产生/.test(itemText));
+    await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/d/shaolin/obj/map'));
+    await page.waitForFunction(() => /少林旅游图/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+    const mapFit = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth - document.documentElement.clientWidth, scroller: (() => { const d = document.querySelector('main .long'); return d ? d.scrollWidth > d.clientWidth : false; })() }));
+    check('wiki: a wide ASCII-art item description scrolls inside its box instead of widening the page', mapFit.doc <= 1 && mapFit.scroller, mapFit);
     const tie = items['/d/city/wuguan/npc/obj/armor'];
     const tieList = Object.values(items).filter((x) => x.at === tie.at && x.arm != null);
     const tieBetter = tieList.filter((x) => (x.arm || 0) > (tie.arm || 0)).length;
