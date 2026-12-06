@@ -1250,7 +1250,7 @@ function stripC(src) {
         if (/^\s*(?:==|!=|<|>|\+|-|\*|\/)/.test(body.slice(m.index + m[0].length, m.index + m[0].length + 10))) continue;
         push('身上留有「' + m[1] + '」的标记');
       }
-      return c.slice(0, 4);
+      return c;
     };
     for (const f of npcFiles) {
       let src = '';
@@ -1283,7 +1283,7 @@ function stripC(src) {
         }).filter((p) => itemSet[p]);
         const cond = condOf(body);
         const ans = [...new Set(say.concat(mv.map((x) => x.replace(/\$N|\$n/g, '你'))))]
-          .map((x) => x.replace(/\\n/g, ' ').trim()).filter(Boolean).slice(0, 4);
+          .map((x) => x.replace(/\\n/g, ' ').trim()).filter(Boolean);
         list.push({ k, a: ans[0] || '', fn, cond, ans, gives, items: [...new Set(itemsGiven)] });
       }
       if (list.length) out[f] = list;

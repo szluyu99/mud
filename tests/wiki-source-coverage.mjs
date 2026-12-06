@@ -162,6 +162,21 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction(() => /吴坎/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
     const diziText = await page.locator('main').innerText();
     check('wiki: the ask table links the items a topic hands over', /问完会给／生成/.test(diziText) && /锄头/.test(diziText) && /柴刀/.test(diziText), diziText.slice(-200));
+    await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/beijing/npc/haigonggong'));
+    await page.waitForFunction(() => /问话模拟/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const zigongText = await page.locator('main').innerText();
+    const zigong = (npcs['/d/beijing/npc/haigonggong']?.qa || []).find((e) => e.k === '自宫');
+    check('wiki: every possible answer is kept, including the one that actually succeeds',
+      (zigong?.ans || []).length === 5 && (zigongText.match(/或「/g) || []).length === 4 && /自宫？这位公子相貌堂堂/.test(zigongText),
+      {answers: (zigong?.ans || []).length, alternatives: (zigongText.match(/或「/g) || []).length});
+    check('wiki: a long list of ask answers does not widen the phone page',
+      await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth <= 1));
+    await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/kungfu/class/hu/hufei'));
+    await page.waitForFunction(() => /问话模拟/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const daopuText = await page.locator('main').innerText();
+    const daopu = (npcs['/kungfu/class/hu/hufei']?.qa || []).find((e) => e.k === '刀谱总诀');
+    check('wiki: ask conditions beyond the first four are not dropped',
+      (daopu?.cond || []).length === 5 && /胡家刀法 40 级以上/.test(daopuText), {conditions: (daopu?.cond || []).length});
     await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('/d/baituo/obj/chaidao'));
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /老材/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const planDup = await page.evaluate(() => (document.querySelector('main').innerText.match(/问老材「柴刀」/g) || []).length);

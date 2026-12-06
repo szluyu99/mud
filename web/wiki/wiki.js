@@ -971,7 +971,7 @@
       let body = '';
       if (ans.length) {
         body += '<div class="sayline">「' + esc(ans[0]) + '」</div>';
-        if (ans.length > 1) body += '<div class="alt">' + ans.slice(1, 4).map((x) => '或「' + esc(x) + '」').join('<br>') + '</div>';
+        if (ans.length > 1) body += '<div class="alt">' + ans.slice(1).map((x) => '或「' + esc(x) + '」').join('<br>') + '</div>';
       }
       if ((e.cond || []).length) body += '<div class="need">前提：' + e.cond.map((x) => condHtml(x)).join('、') + '</div>';
       if ((e.give || []).length) body += '<div class="tags">' + e.give.map((x) => '<span class="tag">' + esc(x) + '</span>').join('') + '</div>';
