@@ -465,8 +465,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     check('wiki: the map help drops client fly command markers but keeps the place names', mapallHelp && !/\x1b/.test(mapallHelp.x || '') && /北京城/.test(mapallHelp.x || '') && /关外长白山/.test(mapallHelp.x || ''), (mapallHelp?.x || '').slice(0, 160));
     const dupHelp = helpText.help.filter((h) => ((h.x || '').split('\n').map((x) => x.trim()).filter(Boolean)[0] || '') === h.t);
     check('wiki: a help body does not repeat the page title', dupHelp.length === 0, dupHelp.slice(0, 3).map((h) => h.k));
-    const vipEat = helpText.help.find((h) => h.k === 'vip/eat');
-    check('wiki: a help topic with only a title says so instead of rendering an empty body', /只有标题/.test(vipEat?.x || ''), vipEat?.x);
+    const emptyHelp = helpText.help.filter((h) => !(h.x || '').trim());
+    check('wiki: every help page has a body or an explicit only-title note', emptyHelp.length === 0, emptyHelp.map((h) => h.k));
+    const longHelp = helpText.help.find((h) => h.k === 'newbie/gonglue1');
+    check('wiki: a long help title is shortened in the heading but kept whole in the body', /…$/.test(longHelp?.t || '') && /第一步：选择性格和天赋/.test(longHelp?.x || ''), { title: longHelp?.t, body: (longHelp?.x || '').slice(0, 80) });
     const welcome = helpText.help.find((h) => h.k === 'welcome');
     check('wiki: help bodies drop client URL macros so legacy addresses stay readable', welcome && !/\$U\$/.test(welcome.x || '') && /ultrahell\.yeah\.net/.test(welcome.x || ''), (welcome?.x || '').slice(0, 160));
     await page.goto(base + 'wiki/?g=zjmud#/help/faq');

@@ -1478,10 +1478,12 @@ function stripC(src) {
     if (!body.trim()) continue;
     // 标题只取第一行正文；跳过 ─── 这类装饰分隔线，客户端的 $sp# / $zj# 也不是标题
     const firstText = body.split('\n').map((x) => x.trim()).find((x) => x && !/^[─━—\-=_·.*\s]+$/.test(x));
-    const title = (firstText || rel).replace(/\$[a-zA-Z0-9]+#?/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+    const fullTitle = (firstText || rel).replace(/\$[a-zA-Z0-9]+#?/g, ' ').replace(/\s+/g, ' ').trim();
+    // 太长的标题在页头用省略号收住，正文里保留整句，别把后半段一起删掉
+    const title = fullTitle.length > 40 ? fullTitle.slice(0, 40) + '…' : fullTitle;
     // 标题已经显示在页头，正文里重复的第一行去掉，免得每篇开头都写两遍
     const lines = body.split('\n');
-    const dup = firstText ? lines.findIndex((x) => x.trim() === firstText) : -1;
+    const dup = firstText && firstText === fullTitle && fullTitle.length <= 40 ? lines.findIndex((x) => x.trim() === firstText) : -1;
     if (dup >= 0) {
       const sep = /^[─━—\-=_·.*\s]+$/;
       // 标题上下各有一行分隔线时，留一行就够了
