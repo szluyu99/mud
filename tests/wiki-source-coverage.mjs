@@ -481,7 +481,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.goto(base + 'wiki/?g=zjmud#/verify');
     await page.waitForSelector('#verify-records tbody tr', {timeout: 15000});
     const verifyPageTxt = await page.evaluate(() => document.querySelector('#verify-records')?.innerText || '');
-    check('wiki: captured verification evidence hides the client HUD status bar', verifyPageTxt && !/\$\d[\d,]*#/.test(verifyPageTxt) && !/李青云:100/.test(verifyPageTxt), verifyPageTxt.slice(0, 200));
+    check('wiki: captured verification evidence hides the client HUD and click ids', verifyPageTxt && !/\$\d[\d,]*#/.test(verifyPageTxt) && !/李青云:100/.test(verifyPageTxt) && !/#\d+\b/.test(verifyPageTxt), verifyPageTxt.slice(0, 200));
     const roomSays = Object.values(meta.roomActs || {}).flatMap((list) => list.flatMap((a) => a.say || []));
     check('wiki: room action lines do not show client command macros', roomSays.length > 0 && roomSays.every((t) => !/ZJ[A-Z]|\$/.test(t)), roomSays.filter((t) => /ZJ[A-Z]|\$/.test(t)).slice(0, 3));
     check('wiki: room action lines drop newline escapes and do not end mid-sentence', roomSays.every((t) => !/\\n/.test(t) && !/[，、；：]$/.test(t.trim())), roomSays.filter((t) => /\\n/.test(t) || /[，、；：]$/.test(t.trim())).slice(0, 3));

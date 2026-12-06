@@ -13,7 +13,7 @@
   // 实测证据是终端抓屏：去掉颜色标记和「$5,5,28,45#」这类客户端菜单码，只留玩家能读的文字
   const evText = (s) => String(s == null ? '' : s)
     .replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').replace(/\$[A-Z]{2,}\$/g, '').replace(/\$U\$/g, '')
-    .replace(/\$sp#/g, ' ').replace(/\$zj#/g, '\n').replace(/\$\d[\d,]*#[\s\S]*$/, '')
+    .replace(/\$sp#/g, ' ').replace(/\$zj#/g, '\n').replace(/\$\d[\d,]*#[\s\S]*$/, '').replace(/#\d+\b/g, '')
     .replace(/\\n/g, ' ').replace(/[ \t]{2,}/g, ' ').trim();
   const enc = encodeURIComponent;
   const link = (kind, key, text) => '<a href="#/' + kind + '/' + enc(key) + '">' + esc(text) + '</a>';
