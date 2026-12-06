@@ -190,7 +190,7 @@
     }
     for (const k of Object.keys(D.fams)) IDX.push(['fam', k, k, D.fams[k].length + ' 人', k]);
     // 游戏里的 help 原文也进搜索：标题可能重名，副标题写 help/键名区分
-    for (const h of (D.help || [])) if (h && h.k && h.t) IDX.push(['help', h.k, h.t, 'help/' + h.k, h.t + ' ' + h.k + ' help 帮助']);
+    for (const h of (D.help || [])) if (h && h.k && h.t) IDX.push(['help', h.k, h.t, 'help/' + h.k, h.t + ' ' + h.k]);
   }
   // ---------- 条件式搜索：门派 X / 师父 X / 卖 X / 身上有 X / 掉 X / 教 X / 等级>=N ----------
   // 例：门派 少林；教 剑法；卖 药；身上有 银两；掉 刀谱；经验>=50000
@@ -6460,6 +6460,7 @@ function changesPage() {
     ['escort', '护镖', '护镖 镖局 镖车 押送 组队 劫匪 林震南', '2–4 人押镖车：门槛、押金、劫匪与真实奖励'],
     ['auto', '挂机与自动师门', '挂机 自动修炼 自动师门 autotrain autoquest', '自动修炼与自动师门怎么开、什么会停下'],
     ['cmd', '指令手册', '指令 命令 用法 简写', '188 条玩家命令的用法'],
+    ['help', '游戏帮助原文', '帮助 help 游戏说明 原文 help主题', '游戏里 help 这套说明的原文，按主题重排'],
     ['quest', '任务', '任务 跑腿 师门 货单', '游戏里的任务分几种、各自怎么接'],
     ['fuben', '副本', '副本 闯关 关卡', '副本关卡与掉落'],
     ['rank', '名号阶梯', '名号 称号 正气 武林泰斗 侠客', '头顶那个称号按什么算'],

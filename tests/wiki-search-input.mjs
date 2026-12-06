@@ -31,6 +31,10 @@ export async function wikiSearchInputChecks(browser, base, check) {
       await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('打坐'));
       await page.waitForFunction(() => document.querySelector('main h2')?.textContent === '搜索「打坐」', null, {timeout: 12000});
       check('wiki: a search result page has a heading naming the query', true);
+      await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('帮助'));
+      await page.waitForFunction(() => document.querySelector('main a.c2[href="#/help"]'), null, {timeout: 12000});
+      const helpIndex = await page.evaluate(() => ({ rows: document.querySelectorAll('main a.row').length, card: !!document.querySelector('main a.c2[href="#/help"]') }));
+      check('wiki: searching for help leads with the help index instead of all 175 topics', helpIndex.card && helpIndex.rows < 10, helpIndex);
     } finally { await ctx.close(); }
   }
   {
@@ -110,7 +114,7 @@ export async function wikiSearchInputChecks(browser, base, check) {
       await page.fill('#q', '独孤');
       await page.waitForFunction(() => decodeURIComponent(location.hash) === '#/search/独孤' && document.querySelectorAll('main a.row').length > 0, null, {timeout: 12000});
       const focused = await page.evaluate(() => { const s = getComputedStyle(document.querySelector('#q')); return {fg: s.color, bg: s.backgroundColor, font: s.fontSize, label: document.querySelector('#q').getAttribute('aria-label')}; });
-      check('wiki: light search has readable focused text and a persistent name at ' + width, textContrast(focused.fg, focused.bg) >= 4.5 && focused.font === '16px' && !!focused.label, focused);
+      check('wiki: light search has readable focused text and a persistent name at ' + width, textContrast(focused.fg, focused.bg) >= 4.5 && focused.font === '16px' && !!focused.label && /帮助/.test(focused.label), focused);
       await page.keyboard.press('Tab');
       check('wiki: search keyboard order follows visible controls at ' + width, await page.evaluate((width) => document.activeElement.id === (width < 860 ? 'navtoggle' : 'play'), width));
       await page.waitForTimeout(180); // Let the focus background transition finish.
