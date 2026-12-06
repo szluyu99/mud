@@ -35,6 +35,9 @@ export async function wikiSearchInputChecks(browser, base, check) {
       await page.waitForFunction(() => document.querySelector('main a.c2[href="#/help"]'), null, {timeout: 12000});
       const helpIndex = await page.evaluate(() => ({ rows: document.querySelectorAll('main a.row').length, card: !!document.querySelector('main a.c2[href="#/help"]') }));
       check('wiki: searching for help leads with the help index instead of all 175 topics', helpIndex.card && helpIndex.rows < 10, helpIndex);
+      await page.goto(base + 'wiki/?g=zjmud#/search/help');
+      await page.waitForSelector('main a.c2[href="#/help"]', {timeout: 12000});
+      check('wiki: searching the word help also leads to the help index', true);
     } finally { await ctx.close(); }
   }
   {
