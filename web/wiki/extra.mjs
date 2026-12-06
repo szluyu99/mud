@@ -153,15 +153,20 @@ function actionsOf(src) {
   const m = /mapping\s*\*\s*action\s*=\s*\(\{([\s\S]*?)\n\}\);/.exec(src);
   if (!m) return [];
   const out = [];
+  // C 里长描写常拆成几个相邻字符串字面量，拼起来才是完整的一句
+  const litAfter = (b, key) => {
+    const mm = new RegExp('"' + key + '"\\s*:\\s*((?:"(?:[^"\\\\]|\\\\.)*"\\s*)+)').exec(b);
+    return mm ? [...mm[1].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((x) => x[1]).join('') : '';
+  };
   for (const b of m[1].split(/\(\[/).slice(1)) {
-    const nm = /"skill_name"\s*:\s*"([^"]+)"/.exec(b) || /「([^」]{1,12})」/.exec(b);
-    const a = { n: nm ? nm[1] : '' };
+    const rawAct = litAfter(b, 'action');
+    let nm = litAfter(b, 'skill_name');
+    if (!nm) nm = (/「([^」]{1,12})」/.exec(rawAct) || [])[1] || '';
+    const a = { n: nm };
     for (const k of ['force', 'attack', 'dodge', 'parry', 'damage', 'lvl']) { const v = numField(b, k); if (v !== null) a[k] = v; }
-    const dt = /"damage_type"\s*:\s*"([^"]+)"/.exec(b);
-    if (dt) a.t = dt[1];
-    // C 里长描写常拆成几个相邻字符串字面量，拼起来才是完整的一句
-    const ac = /"action"\s*:\s*((?:"(?:[^"\\]|\\.)*"\s*)+)/.exec(b);
-    if (ac) a.a = [...ac[1].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((x) => x[1]).join('');
+    const dt = litAfter(b, 'damage_type');
+    if (dt) a.t = dt;
+    if (rawAct) a.a = rawAct;
     out.push(a);
   }
   return out;
