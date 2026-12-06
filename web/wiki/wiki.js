@@ -2272,6 +2272,10 @@
       (qCommon.length ? '<div class="muted">常见档（约 97%）：</div><div class="tags">' + qCommon.map((f2) => itemLink(f2).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
       (qRare.length ? '<div class="muted">稀有档（约 3%）：</div><div class="tags">' + qRare.map((f2) => itemLink(f2).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
       '<p class="muted">每连续完成 50 轮随机发一件；连续 1000 轮必得九转金丹。具体哪件看运气。</p>');
+    const qSkills = (Q.skillRewards || []).filter((id) => D.skills[id]);
+    if (qSkills.length) h += section('师门任务极小概率传功', '<div class="tags">' +
+      qSkills.map((id) => skLink(id).replace('<a ', '<a class="tag" ')).join('') + '</div>' +
+      '<p class="muted">按时完成师门任务时约有 0.01% 直接传一门尚未学会的武功到 50 级，池子共 ' + qSkills.length + ' 门；不是稳定学习途径。</p>');
     if (Q.families.length) {
       h += '<h3 id="qq-fam">在哪儿接师门任务</h3><table>' + Q.families.map((f2) => {
         const n = D.npcs[f2.file];

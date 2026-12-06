@@ -324,6 +324,8 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const questPageText = await page.locator('main').innerText();
     check('wiki: the quest page lists the actual 师门 reward pool and its odds',
       /常见档（约 97%）/.test(questPageText) && /稀有档（约 3%）/.test(questPageText) && /建设令牌/.test(questPageText) && /九转金丹/.test(questPageText), questPageText.slice(0, 300));
+    check('wiki: the quest page lists the rare 师门 skill-transfer pool',
+      /师门任务极小概率传功/.test(questPageText) && /百花错拳/.test(questPageText) && /0.01%/.test(questPageText), questPageText.slice(0, 300));
     await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('宝石刀'));
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /宝石刀/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const targetPlan = await page.locator('main').innerText();
