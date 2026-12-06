@@ -27,7 +27,7 @@ export async function wikiSearchInputChecks(browser, base, check) {
       await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('葡萄牙'));
       await page.waitForFunction(() => /帮助原文里提到/.test(document.querySelector('main').innerText), null, {timeout: 12000});
       const helpOnly = await page.locator('main').innerText();
-      check('wiki: a query that only matches help text is not reported as no results', !/没有找到/.test(helpOnly) && /帮助原文里提到/.test(helpOnly), helpOnly.slice(0, 120));
+      check('wiki: a query that only matches help text is not reported as no results', !/没有找到/.test(helpOnly) && /帮助原文里提到/.test(helpOnly) && !/你是不是想找/.test(helpOnly), helpOnly.slice(0, 120));
       await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('打坐'));
       await page.waitForFunction(() => document.querySelector('main h2')?.textContent === '搜索「打坐」', null, {timeout: 12000});
       check('wiki: a search result page has a heading naming the query', true);
