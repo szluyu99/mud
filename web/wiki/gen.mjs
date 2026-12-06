@@ -1182,19 +1182,12 @@ function stripC(src) {
         else if (hit[2] === '==') push(phrase(k, '==', hit[3], reject, false));
         else push(cmpPhrase(k, hit[2], hit[3], reject));
       }
-      const inHandled = (idx) => handled.some(([a, b]) => idx >= a && idx <= b);
-      for (const m of body.matchAll(/query\("([\w\/]+)"\)\s*(?:(<=|>=|==|!=|<|>)\s*(-?\d+)|(!=)\s*"([^"]+)")/g)) {
-        if (inHandled(m.index)) continue;
-        const k = m[1].replace(/^family\/family_name$/, 'family_name');
-        if (/^(id|name|object|ob|nick|title|long|short)$/.test(k)) continue;
-        if (m[5] !== undefined) { if (!HUMAN.test(m[5]) && !CLASSMAP[m[5]]) continue; push(phrase(k, '!=', m[5], true, true)); }
-        else if (m[2] === '!=') continue;
-        else push(phrase(k, m[2] === '==' ? '==' : m[2], m[3], true, false));
-      }
+      // 非 if 里的比较多半是状态展示／三目表达式（比如 VIP 成就的「已达成」），方向无法判断，
+      // 不能当成前提写出来；只认 if 门槛。
       for (const m of body.matchAll(/query_skill\("([\w-]+)",\s*1?\)\s*(<=|>=|<|>)\s*(\d+)/g)) {
         const ctx = [...handled].reverse().find(([a, b]) => m.index >= a && m.index <= b);
-        if (ctx && ctx[2] === null) continue;
-        const neg = ctx ? !!ctx[2] : false;
+        if (!ctx || ctx[2] === null) continue;
+        const neg = !!ctx[2];
         let rq;
         if (m[2] === '<') rq = neg ? 'gte' : 'lt';
         else if (m[2] === '<=') rq = neg ? 'gt' : 'lte';
