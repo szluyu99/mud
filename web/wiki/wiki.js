@@ -1425,7 +1425,7 @@
         });
         if (!uniqWho.length) return '';
         return '<table>' + uniqWho.slice(0, 12).map((x) => '<tr><td>' + npcLink(x.nf) + '</td><td>' +
-          (x.topic ? '问「' + esc(x.topic) + '」' : '剧情给') + '</td><td class="n">' + esc(x.n.at && x.n.at[0] ? roomName(x.n.at[0]) : '') +
+          (x.topic ? '问「' + esc(x.topic) + '」' : '剧情给') + '</td><td class="n">' + esc(x.n.at && x.n.at[0] ? roomName(x.n.at[0]) : '位置不固定') +
           '</td></tr>').join('') + '</table><p class="muted">源码里这个问话或剧情会创建这件东西；触发条件、次数看人物页。</p>';
       })()) +
       section('药方', i.recipe ? recipeCard(recipeOf(f)) : '') +
