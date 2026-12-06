@@ -80,6 +80,8 @@ const plain = (s) => (typeof s === 'string'
   ? stripMark(s.replace(/\x1b\[[0-9;\r\n]*[A-Za-z]/g, '').replace(/\x1b\d{3}/g, '').replace(/\$(br|zj|z2)#/g, ''))
       .replace(/ {2,}/g, ' ').replace(/^[\s,，]+/, '').trim()
   : '');
+// 人物头衔里源码把箭头写成 -->，显示成 → 更像原意，也不影响头衔本身
+const titleText = (s) => plain(s).replace(/-->/g, '→');
 // 去掉 .c，补上开头的 /（有的房间写成 "d/gaibang/..."，游戏里一样能走）
 const norm = (f) => (typeof f === 'string' ? f.replace(/\.c$/, '').replace(/^(?=[^/])/, '/') : '');
 const num = (v) => (typeof v === 'number' ? v : 0);
@@ -726,10 +728,10 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     // teach = 真的会收（源码里有 recruit）；appNo = 有这个函数但只拒绝。
     const appt = n.teach ? apprenticeAccepts(mudlibDir, f) : 0;
     npcs[f] = {
-      name: plain(n.name), id: (n.ids || [])[0] || '', nick: plain(n.nick), title: plain(n.title), rand: randName(f),
+      name: plain(n.name), id: (n.ids || [])[0] || '', nick: plain(n.nick), title: titleText(n.title), rand: randName(f),
       gender: typeof n.gender === 'string' ? n.gender : '', age: num(n.age), ageRange: rangeOf(f, 'age'), exp: num(n.exp), expRange: expRangeOf(f), qi: num(n.qi), qiRange: rangeOf(f, 'max_qi'), jing: num(n.jing), jingRange: rangeOf(f, 'max_jing'), neili: num(n.neili), neiliRange: rangeOf(f, 'max_neili'),
       shen: num(n.shen), long: plain(n.long),
-      fam: n.fam && typeof n.fam.n === 'string' ? { n: plain(n.fam.n), g: num(n.fam.g), t: plain(n.fam.t) } : null,
+      fam: n.fam && typeof n.fam.n === 'string' ? { n: plain(n.fam.n), g: num(n.fam.g), t: titleText(n.fam.t) } : null,
       sk, skRange, map: n.map && typeof n.map === 'object' ? n.map : {},
       teachFn: n.teach ? 1 : 0, teach: n.teach && appt !== 0 ? 1 : 0, appNo: n.teach && appt === 0 ? 1 : 0,
       learnSk: n.lt ? learnSkills(mudlibDir, f) : [], learnGate: n.lt ? learnFamily(mudlibDir, f) : '',

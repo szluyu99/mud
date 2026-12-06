@@ -86,9 +86,10 @@ export function refKind(r) {
 }
 export const KIND_ORDER = ['quest', 'story', 'event', 'box', 'fuben', 'npc', 'sysnpc', 'room', 'item', 'spawn', 'cmd', 'sys', 'base', 'other'];
 
+// 标题取注释里 story: 后面的描述；开发者顺手写的「->改为…」不算篇名
 function storyTitle(mudlibDir, r) {
   const m = /^\/\/\s*story:\w+[ \t]+(.+)$/m.exec(rd(path.join(mudlibDir, r.slice(1) + '.c')));
-  return m ? m[1].trim().slice(0, 30) : '';
+  return m ? m[1].replace(/\s*->\s*改为.*$/, '').trim().slice(0, 30) : '';
 }
 
 // Base files often contain only path declarations. Keep their evidence only when

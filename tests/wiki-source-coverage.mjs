@@ -139,6 +139,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const danint = items['/clone/vip/dan_int'];
     check('wiki: a story header without a title does not swallow the next #include line',
       danint && (danint.orig || []).every((o) => !/^#include/.test(o[2] || '')), danint?.orig);
+    const ren1 = npcs['/d/heimuya/npc/ren1'];
+    check('wiki: an NPC title arrow is shown as → instead of the source -->', ren1 && /→圣姑/.test(ren1.title || '') && !/-->/.test(ren1.title || '') && !/-->/.test(ren1.fam?.t || ''), { title: ren1?.title, fam: ren1?.fam?.t });
+    const jiuzhuan = items['/clone/vip/dan_jiuzhuan'];
+    check('wiki: a developer note after the story title is not used as the title', (jiuzhuan?.orig || []).every((o) => !/改为/.test(o[2] || '')), jiuzhuan?.orig);
     const taohuaBook = items['/clone/book/taohua'];
     check('wiki: a book description with an ANSI code broken across a newline is cleaned', taohuaBook && !/[\x1b]/.test(taohuaBook.long || '') && /活筋舒血丸、跌打伤愈膏/.test(taohuaBook.long || ''), taohuaBook?.long);
     const roomGiftPaths = Object.values(meta.roomActs || {}).flatMap((list) => list.flatMap((a) => a.give || [])).filter((g) => items[g]);
