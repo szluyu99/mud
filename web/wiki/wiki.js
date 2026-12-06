@@ -5920,6 +5920,7 @@ function changesPage() {
         '<td class="n">' + (f.byExp[0] ? esc(f.byExp[0].name) + ' ' + f.byExp[0].exp.toLocaleString() + (f.byExp[0].rand ? '（名字随机）' : '') : '—') + '</td></tr>';
     }).join('');
     return '<p class="muted">战力 = 门下经验最高的三位加起来；正邪按门人的立场（<code>shen_type</code>）投票，看不出倾向的算中立。</p>' +
+      '<p class="muted">头号人物按经验取。名字后标「（名字随机）」的是每次进游戏由生成器现起名的路人，不是源码里写死的角色。</p>' +
       '<table><tr><td>门派</td><td class="n">立场</td><td class="n">规模</td><td></td><td class="n">头号人物</td></tr>' + rows + '</table>';
   }
   // 两个门派的武功重叠：能一起练的有多少
