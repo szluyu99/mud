@@ -410,6 +410,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const searchLoose = await page.locator('main').innerText();
     check('wiki: a two-word search falls back to any-word results with a clear note',
       /按其中任一词列出/.test(searchLoose) && /剑法/.test(searchLoose), searchLoose.slice(0, 220));
+    await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('叫船'));
+    await page.waitForSelector('main a.row', {timeout: 15000});
+    const searchBoard = await page.locator('main').innerText();
+    check('wiki: searching a board command finds the room and labels it as a board', /码头/.test(searchBoard) && /牌子/.test(searchBoard) && /房间/.test(searchBoard), searchBoard.slice(0, 240));
     await page.goto(base + 'wiki/?g=zjmud#/ask/' + encodeURIComponent('胡斐 刀谱'));
     await page.waitForFunction(() => /找到 \d+ 条相关线索/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const askMulti = await page.locator('main').innerText();

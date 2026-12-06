@@ -181,7 +181,11 @@
       const alias = i.ids && i.ids.length ? ' ' + i.ids.join(' ') : '';
       IDX.push(['item', k, i.name, [i.value ? money(i.value) : '', fstat, i.quest ? (i.questRare ? '师门稀有' : '师门奖励') : '', hint].filter(Boolean).join(' · '), i.name + ' ' + k.split('/').pop() + alias + (i.book ? ' 秘籍 武功书' : '') + (i.quest ? ' 师门任务 任务奖励' + (i.questRare ? ' 稀有' : '') : '') + (fstat ? ' ' + fstat : '')]);
     }
-    for (const [k, r] of Object.entries(D.rooms)) IDX.push(['room', k, r.s, regionName(regionOf(k)), r.s + ' ' + regionName(regionOf(k))]);
+    for (const [k, r] of Object.entries(D.rooms)) {
+      // 牌子上的「叫船 / 暗号 / 洗点」也进搜索：搜得到房间，再说清是牌子上的内容
+      const board = (r.d || []).length ? ' 牌子' : '';
+      IDX.push(['room', k, r.s, regionName(regionOf(k)) + board, r.s + ' ' + regionName(regionOf(k)) + board]);
+    }
     for (const k of Object.keys(D.fams)) IDX.push(['fam', k, k, D.fams[k].length + ' 人', k]);
   }
   // ---------- 条件式搜索：门派 X / 师父 X / 卖 X / 身上有 X / 掉 X / 教 X / 等级>=N ----------
@@ -329,6 +333,9 @@
     } else if (kind === 'item') {
       const i = D.items[k];
       extra = (i.drop || []).map((f) => D.npcs[f] ? D.npcs[f].name : '').join(' ');
+    } else if (kind === 'room') {
+      const r = D.rooms[k];
+      extra = (r.d || []).map(([t, v]) => t + ' ' + v).join(' ') + ' ' + (r.al || []).join(' ');
     }
     return e + ' ' + extra;
   }
