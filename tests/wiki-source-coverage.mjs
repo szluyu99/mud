@@ -489,6 +489,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction(() => /宝石与神器/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
     const gemHrefs = await page.evaluate(() => [...document.querySelectorAll('main a')].map((a) => a.getAttribute('href') || ''));
     check('wiki: gem guide links gem names back to their item pages', gemHrefs.some((h) => h.includes('item/%2Fclone%2Fgift%2Fcagate')) && gemHrefs.some((h) => h.includes('item/%2Fclone%2Fgift%2Fudiamond')), gemHrefs.filter((h) => h.includes('/clone/gift/')).slice(0, 4));
+    check('wiki: gem guide links current givers to NPC or item pages', gemHrefs.some((h) => h.includes('npc/%2Fkungfu%2Fclass%2Fmisc%2Fsun')) && gemHrefs.some((h) => h.includes('item/%2Fclone%2Fshizhe%2Fbox_vip')), gemHrefs.filter((h) => /npc|box_vip/.test(h)).slice(0, 4));
     await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/gift/mdiamond'));
     await page.waitForFunction(() => /宝石获取与合成/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
     const godGemText = await page.locator('main').innerText();

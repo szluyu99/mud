@@ -5110,6 +5110,11 @@ function changesPage() {
     const byColor = (t) => G.gems.filter((g) => g.type === t && g.power > 0).sort((a, b) => a.power - b.power);
     // clone/gift 下同名宝石有物品页；从规则页点进去能看价格、重量和源码反查
     const gemLink = (g) => { const k = '/clone/gift/' + g.id; return D.items[k] ? itemLink(k, g.name) : esc(g.name); };
+    // 「现在谁给」直接链到 NPC／礼盒，不用再自己搜
+    const srcLink = (s) => {
+      const k = String(s.file || '').replace(/\.c$/, '');
+      return D.npcs[k] ? npcLink(k) : D.items[k] ? itemLink(k, s.who) : esc(s.who);
+    };
     const TIER = { 30: '残片', 60: '普通', 100: '精美', 150: '神之', 200: '神品', 220: '永恒' };
     let h = '<h2>宝石与神器</h2><div class="muted">宝石没法镶在普通装备上：只有自己造的兵器（<code>is_item_make()</code>）能镶，' +
       '而且要先<b>圣化</b>、再<b>浸入</b>，最后一步才是镶。镶上去再从兵器上摘下来，宝石就碎了。' +
@@ -5123,13 +5128,13 @@ function changesPage() {
         '<td>' + (i === 0 ? TYPE_CN[t] : '') + '</td>' +
         '<td class="n">' + g.power + '</td>' +
         '<td>' + (g.need && g.needList.length === 0 ? '×' + g.need + ' → ' + esc(g.nextName) : g.needList.length ? g.needList.map((x) => esc(x.name)).join('+') + ' 各一 → ' + esc(g.nextName) : '—') + '</td>' +
-        '<td>' + (g.sources.length ? g.sources.map((s) => esc(s.who)).join('、') : (g.wizOnly ? '<span class="muted">只有巫师命令能造</span>' : '<span class="muted">没找到出处</span>')) + '</td>' +
+        '<td>' + (g.sources.length ? g.sources.map(srcLink).join('、') : (g.wizOnly ? '<span class="muted">只有巫师命令能造</span>' : '<span class="muted">没找到出处</span>')) + '</td>' +
         '<td class="n">' + (g.yuanbao ? String(g.yuanbao) : '—') + '</td></tr>').join('')).join('') +
       (() => {
         const ge = G.gems.find((g) => g.id === 'god_eyes');
         const ud = G.gems.find((g) => g.id === 'udiamond');
         let r = '';
-        if (ge) r += '<tr><td><b>神品</b></td><td><b>' + gemLink(ge) + '</b></td><td>全属性</td><td class="n">' + ge.power + '</td><td>它自己 + 神之玛瑙/水晶/翡翠 各一 → 没有更上面了</td><td>' + (ge.sources.map((s) => esc(s.who)).join('、') || '—') + '</td><td class="n">—</td></tr>';
+        if (ge) r += '<tr><td><b>神品</b></td><td><b>' + gemLink(ge) + '</b></td><td>全属性</td><td class="n">' + ge.power + '</td><td>它自己 + 神之玛瑙/水晶/翡翠 各一 → 没有更上面了</td><td>' + (ge.sources.map(srcLink).join('、') || '—') + '</td><td class="n">—</td></tr>';
         if (ud) r += '<tr><td>永恒</td><td>' + gemLink(ud) + '</td><td>光</td><td class="n">' + ud.power + '</td><td>—（本身就是一件头饰，戴上 <code>armor_prop/per +12</code>）</td><td>—</td><td class="n">—</td></tr>';
         return r;
       })() + '</tbody></table>' +
