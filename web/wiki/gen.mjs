@@ -1493,7 +1493,12 @@ function stripC(src) {
     // 正文开头的空行和分隔线只是原始排版留下的，页头已经隔开了
     while (lines.length && (!lines[0].trim() || sepLine(lines[0].trim()))) lines.shift();
     const stem = lines.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd();
-    help.push({ k: rel, t: title, x: (stem.trim() ? stem : '（上游原文只有标题，没有正文。）').slice(0, 6000) });
+    const fullText = stem.trim() ? stem : '（上游原文只有标题，没有正文。）';
+    // 两篇长帮助有 9k/11k 字；截断时明说，别让读者以为原文到这里就结束了
+    const x = fullText.length > 20000
+      ? fullText.slice(0, 20000).replace(/\s+$/, '') + '\n\n（原文共 ' + fullText.length + ' 字，这里只显示前 20000 字；完整原文见游戏里的 help 文件。）'
+      : fullText;
+    help.push({ k: rel, t: title, x });
   }
   // 几篇 help 共用同一句开场白（「泥潭常用指令详细解说如下：」），
   // 用正文里的小标题区分，免得帮助列表和搜索里五张卡一模一样。

@@ -477,6 +477,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     check('wiki: a family help page is titled by its intro heading and starts with the description', /华山派简介/.test(menpaiHelp?.t || '') && /^五岳剑派/.test(menpaiHelp?.x || ''), { title: menpaiHelp?.t, body: (menpaiHelp?.x || '').slice(0, 40) });
     const cmdTitles = ['cmdaction', 'cmdskill', 'cmdspecial', 'cmdsystem', 'cmdtalk'].map((k) => helpText.help.find((h) => h.k === k)?.t || '');
     check('wiki: command help sections that share one intro get distinct titles', new Set(cmdTitles).size === 5 && cmdTitles.every((t) => /泥潭常用指令详细解说：/.test(t)), cmdTitles);
+    const faqHelp = helpText.help.find((h) => h.k === 'faq'), longHelpDoc = helpText.help.find((h) => h.k === 'help');
+    check('wiki: long help documents are kept whole instead of being cut at 6000 characters',
+      (faqHelp?.x || '').length > 8000 && /感谢 doing 提供此文档/.test(faqHelp?.x || '') && (longHelpDoc?.x || '').length > 11000 && /节约网络资源/.test(longHelpDoc?.x || ''),
+      { faq: (faqHelp?.x || '').length, help: (longHelpDoc?.x || '').length });
     const welcome = helpText.help.find((h) => h.k === 'welcome');
     check('wiki: help bodies drop client URL macros so legacy addresses stay readable', welcome && !/\$U\$/.test(welcome.x || '') && /ultrahell\.yeah\.net/.test(welcome.x || ''), (welcome?.x || '').slice(0, 160));
     await page.goto(base + 'wiki/?g=zjmud#/help/faq');
