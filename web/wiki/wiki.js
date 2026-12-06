@@ -1235,7 +1235,7 @@
   const mallOf = (f) => ((D.mall && (D.mall.items || []).find((x) => x.id === f + '.c')) || null);
   const mallBuyable = (f) => { const m = mallOf(f); return !!(m && !m.noShop); };
   const hasSource = (i, f) => !!(mallBuyable(f) || (i.sold || []).length || (i.carried || []).length || (i.found || []).length ||
-    (i.drop || []).length || (i.inner || []).length || i.recipe || i.quest);
+    (i.drop || []).length || (i.inner || []).length || i.recipe || i.quest || i.askGive || i.storyGive);
   function items(f, page, sort) {
     const opts = [['', '全部'], ['秘籍', '秘籍'], ['武器', '武器'], ['防具', '防具'], ['食物', '食物'], ['材料', '药材'], ['quest', '师门奖励'], ['sold', '有卖'], ['nosrc', '来源不明'], ['traced', '反查到出处'], ['orphan', '未反查到出处']];
     let es = Object.entries(D.items);

@@ -1356,6 +1356,9 @@ function stripC(src) {
   const qlogic = askLogic(mudlibDir, Object.keys(npcs), items);
   for (const [f, list] of Object.entries(qlogic.ask)) if (npcs[f]) npcs[f].qa = list.map((e) => ({ k: e.k, a: e.a || '', fn: e.fn || '', ans: e.ans || [], cond: e.cond || [], give: e.gives || [], items: e.items || [] }));
   for (const [f, list] of Object.entries(qlogic.stories)) if (npcs[f]) npcs[f].story = list;
+  // 问话/剧情里确实 new 出来的东西，也算已识别的来源；否则会出现「页面上写着谁给，列表里却说是来源不明」。
+  for (const list of Object.values(qlogic.ask)) for (const e of list) for (const f of e.items || []) if (items[f]) items[f].askGive = 1;
+  for (const list of Object.values(qlogic.stories)) for (const st of list) for (const f of st.gifts || []) if (items[f]) items[f].storyGive = 1;
   // 每条情节里提到的标记 → 谁给的
   for (const [f, list] of Object.entries(qlogic.stories)) {
     for (const st of list) {
