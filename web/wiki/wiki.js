@@ -2056,6 +2056,7 @@
       '<div class="chips">' + Object.entries(wts).sort((a, b) => b[1] - a[1]).map(([k, n]) => '<a class="' + (isW && k === key ? 'on' : '') + '" href="#/slot/w:' + k + '"' + (isW && k === key ? ' aria-current="true"' : '') + '>' + esc(D.skills[k] ? skName(k) : PROP[k] || k) + ' ' + n + '</a>').join('') + '</div>';
     const head = '<h2>装备对比</h2><div class="muted">同部位防具按 armor_prop、同类兵器按 weapon_prop 比较。点击表头排序；首行只是当前排序第一，不是实战推荐。value 是源码价值字段，不一定是成交价。</div>' + nav;
     if (!slot) return head + '<p class="muted">先选一个部位或兵器类别。</p>';
+    if (!all.length) return head + '<p class="muted">这个部位没有解析到装备。源码里可能没有这个字段，或这一类的物品还没进物品库。</p>';
     const properties = (i) => (isW ? i.wp : i.ap) || {};
     const props = new Set();
     for (const [, i] of all) for (const [k, v] of Object.entries(properties(i))) if (typeof v === 'number' && v && k !== 'armor' && k !== 'damage') props.add(k);

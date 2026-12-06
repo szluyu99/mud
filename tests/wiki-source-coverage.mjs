@@ -125,6 +125,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       ['danC_4', 'danD_2', 'danD_3', 'danD_4'].every((n) => (items['/d/beijing/npc/dan/' + n]?.orig || []).some(([k, r]) => k === 'room' && r === '/d/beijing/liandan_fang')));
     const candle = items['/clone/herb/candle'];
     check('wiki: an item whose description function needs a player is still catalogued', candle?.name === '蜡烛' && candle.value === 200000 && (candle.orig || []).length > 0, candle);
+    await page.goto(base + 'wiki/?g=zjmud#/slot/leg');
+    await page.waitForFunction(() => /这个部位没有解析到装备/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    check('wiki: an empty equipment slot explains itself instead of showing a bare table',
+      !(await page.evaluate(() => !!document.getElementById('equipment-compare'))));
     await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/weapon/yinsuo'));
     await page.waitForFunction(() => document.querySelector('main h2')?.textContent === '银索金铃', null, {timeout: 15000});
     const aliasCodes = await page.evaluate(() => [...document.querySelectorAll('main code')].map((x) => x.textContent)
