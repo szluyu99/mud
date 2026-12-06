@@ -6529,7 +6529,7 @@ function changesPage() {
       '<div class="cards2">' + nearHits.map((e) => '<a class="c2" href="#/' + e[0] + '/' + enc(e[1]) + '"><b>' + esc(e[2]) + '</b><span>' + esc(KIND[e[0]] || '') + ' · ' + esc(e[3] || '') + '</span></a>').join('') + '</div>' +
       '<p class="muted">差一个字或两个字打颠倒时，这里会猜你想找什么。</p>') : '';
     if (!res.length) {
-      const none = (hits.length || helpHits.length || ph.length || nearHits.length) ? '' : '<p class="muted">没有找到「' + esc(q) + '」。换个说法试试：门派名、武功名、人物名、或者「在哪 某地」。</p>';
+      const none = (hits.length || helpHits.length || ph.length || nearHits.length) ? '' : '<p class="muted">没有找到「' + esc(q) + '」。换个说法试试：门派名、武功名、人物名、或者「在哪 某地」；也可以搜 help 里的原文。</p>';
       return '<h2 class="visually-hidden">搜索「' + esc(q) + '」</h2>' + pageBox + hitBox + helpBox + nearBox + none + comp + eg;
     }
     return '<h2 class="visually-hidden">搜索「' + esc(q) + '」</h2>' + pageBox + looseNote + listPage(res, '#/search/' + enc(q), page, (e) => row('#/' + e[0] + '/' + enc(e[1]), e[2], KIND[e[0]], e[3])) + hitBox + helpBox + comp + eg;
