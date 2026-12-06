@@ -171,6 +171,11 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     check('wiki: a book description with an ANSI code broken across a newline is cleaned', taohuaBook && !/[\x1b]/.test(taohuaBook.long || '') && /活筋舒血丸、跌打伤愈膏/.test(taohuaBook.long || ''), taohuaBook?.long);
     const roomGiftPaths = Object.values(meta.roomActs || {}).flatMap((list) => list.flatMap((a) => a.give || [])).filter((g) => items[g]);
     check('wiki: room action gifts resolve to item paths too', roomGiftPaths.length > 40, roomGiftPaths.length);
+    await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/shenlong/npc/dizi'));
+    await page.waitForFunction(() => /谁的话里提到他/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const diziMention = await page.locator('main').innerText();
+    check('wiki: a much-mentioned character page says how many mentions are not shown',
+      /谁的话里提到他（34）/.test(diziMention) && /另有 14 位没列出/.test(diziMention), diziMention.match(/谁的话里提到他[^\n]*/)?.[0]);
     const flowerAct = (meta.roomActs['/d/city/xiaohuayuan'] || []).find((a) => a.v === 'jiaoshui');
     check('wiki: a room action that can give seven different flowers keeps all seven',
       (flowerAct?.give || []).length === 7 && flowerAct.give.every((g) => items[g]), flowerAct?.give);

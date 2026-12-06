@@ -1330,7 +1330,8 @@
       section('他会随机给的东西', (n.rand || []).length ? '<div class="tags">' + n.rand.map((o) => itemLink(o).replace('<a ', '<a class="tag" ')).join('') + '</div><p class="muted">源码里这个人会从这批物品中随机取一件；触发条件、次数和概率看问话／剧情或对应文件。</p>' : '') +
       ((n.story || []).length ? section('他的剧情线', '<p><a class="btn" href="#/line/' + enc(f) + '">把问话、交物、给的东西串成一条线 →</a></p>') : '') +
       (mentionsOf(f).length ? section('谁的话里提到他（' + mentionsOf(f).length + '）', '<div class="tags">' + mentionsOf(f).slice(0, 20).map((x) =>
-        '<a class="tag" href="#/npc/' + enc(x.from) + '">' + esc((D.npcs[x.from] || {}).name || x.from) + '</a>').join('') + '</div>') : '');
+        '<a class="tag" href="#/npc/' + enc(x.from) + '">' + esc((D.npcs[x.from] || {}).name || x.from) + '</a>').join('') + '</div>' +
+        (mentionsOf(f).length > 20 ? '<p class="muted">这里只列前 20 位，另有 ' + (mentionsOf(f).length - 20) + ' 位没列出。</p>' : '')) : '');
   }
 
   function itemKind(i) {
