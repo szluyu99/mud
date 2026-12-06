@@ -403,6 +403,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const searchLoose = await page.locator('main').innerText();
     check('wiki: a two-word search falls back to any-word results with a clear note',
       /按其中任一词列出/.test(searchLoose) && /剑法/.test(searchLoose), searchLoose.slice(0, 220));
+    await page.goto(base + 'wiki/?g=zjmud#/ask/' + encodeURIComponent('胡斐 刀谱'));
+    await page.waitForFunction(() => /找到 \d+ 条相关线索/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const askMulti = await page.locator('main').innerText();
+    check('wiki: the ask guide matches two words at once', /胡家刀谱/.test(askMulti) && !/没有同时包含/.test(askMulti), askMulti.slice(0, 240));
     await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('宝石刀'));
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /宝石刀/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const targetPlan = await page.locator('main').innerText();

@@ -958,16 +958,24 @@
   function askDecisionPage(query) {
     const q = String(query || '').trim().toLowerCase();
     const iname = (x) => ((D.items[x] || {}).name || '');
-    const hits = [];
+    const terms = q ? q.split(/\s+/).filter(Boolean) : [];
+    const cand = [];
     for (const [f, n] of Object.entries(D.npcs || {})) {
       for (const e of (n.qa || []).filter((x) => x && x.k)) {
         const hay = [n.name, e.k, e.a, ...(e.ans || []), ...(e.cond || []), ...(e.give || []), ...(e.items || []), ...(e.items || []).map(iname)].join(' ').toLowerCase();
-        if (!q || hay.includes(q)) hits.push({ f, n, e, kind: 'ask' });
+        cand.push({ f, n, e, kind: 'ask', hay });
       }
       for (const st of (n.story || [])) {
         const hay = [n.name, st.say, st.fn, st.ob, iname(st.ob), ...(st.cond || []), ...(st.gifts || []), ...(st.gifts || []).map(iname), ...(st.learn || [])].join(' ').toLowerCase();
-        if (q && hay.includes(q)) hits.push({ f, n, e: st, kind: 'story' });
+        cand.push({ f, n, e: st, kind: 'story', hay });
       }
+    }
+    const base = q ? cand : cand.filter((x) => x.kind === 'ask');
+    let hits = base.filter((x) => !q || terms.every((t) => x.hay.includes(t)));
+    let loose = false;
+    if (!hits.length && terms.length > 1) {
+      hits = base.filter((x) => terms.some((t) => x.hay.includes(t)));
+      loose = hits.length > 0;
     }
     const rows = hits.slice(0, 160).map(({ f, n, e, kind }) => {
       const topic = kind === 'ask' ? e.k : (e.ob ? '交 ' + (iname(e.ob) || String(e.ob).split('/').pop()) : '剧情动作');
@@ -981,7 +989,7 @@
     }).join('');
     return '<h2>任务向导：问谁、说什么、下一步</h2><div class="muted">把 NPC 的问话和剧情动作集中查。输入物品、武功、任务关键词，会同时搜话题、回答、前提和奖励；点人物页看完整剧情线。</div>' +
       '<form id="ask-go-form" class="routeform"><label>目标关键词 <input id="ask-go-q" type="search" value="' + esc(query || '') + '" placeholder="例如：易经、拜师、九阴" autofocus></label><button class="btn">查下一步</button></form>' +
-      (q ? '<p class="pline">找到 <b>' + hits.length + '</b> 条相关线索' + (hits.length > 160 ? '（只显示前 160 条）' : '') + '</p>' : '<div class="note">先输入你想完成的目标或物品名。也可以直接从 NPC 页的「问话模拟」进入。</div>') +
+      (q ? '<p class="pline">找到 <b>' + hits.length + '</b> 条相关线索' + (hits.length > 160 ? '（只显示前 160 条）' : '') + '</p>' + (loose ? '<p class="muted">没有同时包含这些词的结果，下面按其中任一词列出。</p>' : '') : '<div class="note">先输入你想完成的目标或物品名。也可以直接从 NPC 页的「问话模拟」进入。</div>') +
       (rows ? '<div class="tw"><table class="decision"><thead><tr><th>谁</th><th>问什么/做什么</th><th>前提与结果</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '');
   }
 
