@@ -461,6 +461,24 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction((name) => document.querySelector('main h2')?.textContent === name, sample[1].name, {timeout: 15000});
     const itemText = await page.locator('main').innerText();
     check('wiki: item details distinguish no extracted source from impossible acquisition', /未识别到生成／获取出处/.test(itemText) && /不能据此断定/.test(itemText) && !/正常游戏里拿不到|没有任何地方会产生/.test(itemText));
+    const armPos = Object.values(items).filter((i) => i.arm).length;
+    const zeroArm = Object.values(items).filter((i) => i.arm != null && !i.arm && i.at).length;
+    await page.goto(base + 'wiki/?g=zjmud#/gear');
+    await page.waitForFunction(() => /件有防御值的防具/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+    const gearText = await page.locator('main').innerText();
+    check('wiki: gear summary separates zero-defence clothing from items with an armour value', gearText.includes(armPos + ' 件有防御值的防具') && (!zeroArm || gearText.includes('另有 ' + zeroArm + ' 件防御为 0 的衣物')), {armPos, zeroArm});
+    await page.goto(base + 'wiki/?g=zjmud#/gear?f=light');
+    await page.waitForFunction(() => /重 0\b/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+    const lightRows = await page.evaluate(() => [...document.querySelectorAll('main a.row')].slice(0, 3).map((a) => a.innerText));
+    check('wiki: lightest-equipment list puts zero-weight items first', /重 0\b/.test(lightRows[0] || ''), lightRows);
+    const randEquip = Object.values(items).find((i) => i.randNpc && i.at && !(i.sold || []).length && !(i.drop || []).length && !(i.carried || []).length && !(i.found || []).length);
+    if (randEquip) {
+      const eqSlot = randEquip.at === 'feet' ? 'boots' : randEquip.at;
+      await page.goto(base + 'wiki/?g=zjmud#/slot/' + eqSlot);
+      await page.waitForFunction((n) => (document.querySelector('main')?.innerText || '').includes(n), randEquip.name, {timeout: 12000});
+      const eqRow = await page.evaluate((n) => [...document.querySelectorAll('main tbody tr')].some((r) => r.innerText.includes(n) && r.innerText.includes('NPC 随机给')), randEquip.name);
+      check('wiki: equipment rows name a random NPC giver instead of a generic code-reference category', eqRow, randEquip.name);
+    }
     for (const [kind, label] of [['npc', '仅有 NPC 使用记录'], ['none', '获取方式待查'], ['part', '被其他武功引用'], ['gift', '其他文件中的赋值线索'], ['item', 'clone／obj 文件中的赋值线索']]) {
       const fixture = Object.entries(skills).find(([,s]) => s.orig?.why === kind);
       if (!fixture) continue;

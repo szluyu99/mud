@@ -126,6 +126,20 @@
       '</table><p class="muted">这些是源码里提到它的地方（全库反查），不代表一定掉/一定给，具体看对应文件的条件。</p>';
   }
   const origWord = (orig) => (!orig ? '' : !orig.length ? '未反查到出处' : (ORIG_KIND[orig[0][0]] || '其它'));
+  // 列表里的一行来源：优先写具体获取方式（比 orig 的类别更准），没有直接来源再退回代码反查
+  const sourceBrief = (i) => {
+    if ((i.sold || []).length) return npcName(i.sold[0]) + ' 卖';
+    if ((i.drop || []).length) return npcName(i.drop[0]) + ' 掉';
+    if ((i.carried || []).length) return npcName(i.carried[0]) + ' 身上';
+    if ((i.found || []).length) return '地上能捡';
+    if (i.askGive) return '问话给';
+    if (i.storyGive) return '剧情给';
+    if (i.roomAct) return '房间机关';
+    if (i.randNpc) return 'NPC 随机给';
+    if (i.randRoom) return '随机产出';
+    if (i.eventGift) return '活动发放';
+    return origWord(i.orig);
+  };
   const DIRS = { north: '北', south: '南', east: '东', west: '西', northeast: '东北', northwest: '西北', southeast: '东南', southwest: '西南',
     up: '上', down: '下', enter: '进', out: '出', northup: '北上', southup: '南上', eastup: '东上', westup: '西上',
     northdown: '北下', southdown: '南下', eastdown: '东下', westdown: '西下' };
@@ -1979,7 +1993,7 @@
     };
     all.sort((a, b) => value(b[1], 'main') - value(a[1], 'main') || (a[1].w || 0) - (b[1].w || 0));
     all.sort((a, b) => compareRecordedNumbers(value(a[1], sort), value(b[1], sort), direction));
-    const from = (i) => ((i.sold || []).length ? npcName(i.sold[0]) + ' 卖' : (i.drop || []).length ? npcName(i.drop[0]) + ' 掉' : (i.carried || []).length ? npcName(i.carried[0]) + ' 身上' : (i.found || []).length ? '地上能捡' : i.orig ? origWord(i.orig) : '来源待查');
+    const from = (i) => sourceBrief(i) || '来源待查';
     const header = (label, field) => '<th scope="col" class="n" data-type="number"' + (sort === field ? ' aria-sort="' + (direction === 'asc' ? 'ascending' : 'descending') + '"' : '') + '><button type="button" class="equipment-sort" data-equipment-sort="' + esc(field) + '" aria-description="可排序" commandfor="equipment-compare" command="--sort">' + esc(label) + '<span class="sort-arrow" aria-hidden="true"></span></button></th>';
     const cell = (v, signed = false) => '<td class="n"' + (v == null ? '' : ' data-value="' + v + '"') + '>' + (v == null ? '—' : (signed && v > 0 ? '+' : '') + v) + '</td>';
     const caption = '装备对比：' + (isW ? skName(key) : SLOT[key] || key);
@@ -2093,16 +2107,17 @@
     else if (f === 'light') es = W.concat(A).map((e) => Object.assign({ t: e.i.skt ? '兵器' : '防具' }, e));
     else if (f === 'cheap') es = W.concat(A).map((e) => Object.assign({ t: e.i.skt ? '兵器' : '防具' }, e));
     else es = W.map((e) => Object.assign({ t: '兵器' }, e)).concat(A.map((e) => Object.assign({ t: '防具' }, e)));
-    if (f === 'light') es.sort((a, b) => (a.i.w || 99999) - (b.i.w || 99999) || b.v - a.v);
+    if (f === 'light') es.sort((a, b) => (a.i.w ?? 99999) - (b.i.w ?? 99999) || b.v - a.v);
     else if (f === 'cheap') es.sort((a, b) => (a.i.value || 0) - (b.i.value || 0) || b.v - a.v);
     else es.sort((a, b) => b.v - a.v || (a.i.w || 0) - (b.i.w || 0));
     const bestW = W.slice().sort((a, b) => b.v - a.v)[0], bestA = A.slice().sort((a, b) => b.v - a.v)[0];
+    const zeroArm = Object.values(D.items).filter((i) => i.arm != null && !i.arm && i.at).length;
     return chips(kinds, f, '#/gear') +
-      '<div class="muted">' + W.length + ' 件兵器、' + A.length + ' 件防具。伤害最高的兵器：' + (bestW ? itemLink(bestW.k) + '（' + bestW.v + '）' : '—') +
+      '<div class="muted">' + W.length + ' 件兵器、' + A.length + ' 件有防御值的防具' + (zeroArm ? '（另有 ' + zeroArm + ' 件防御为 0 的衣物，只在<a href="#/slot/cloth">按部位对比</a>里列出）' : '') + '。伤害最高的兵器：' + (bestW ? itemLink(bestW.k) + '（' + bestW.v + '）' : '—') +
       '；防御最高的防具：' + (bestA ? itemLink(bestA.k) + '（' + bestA.v + '）' : '—') + '。<a href="#/slot/cloth">按部位对比 →</a></div>' +
       listPage(es, '#/gear' + (f ? '?f=' + f : ''), page, (e) => {
         const i = e.i;
-        const from = (i.sold && i.sold.length) ? npcName(i.sold[0]) + ' 卖' : (i.drop && i.drop.length) ? npcName(i.drop[0]) + ' 掉' : (i.found && i.found.length) ? '地上能捡' : i.orig ? origWord(i.orig) : '没写来源';
+        const from = sourceBrief(i) || '没写来源';
         return row('#/item/' + enc(e.k), i.name, e.t + ' ' + e.v + (i.skt ? ' · ' + skName(i.skt) : ''),
           '重 ' + (i.w || 0) + ' · 值 ' + (i.value || 0) + ' · ' + from);
       });
