@@ -553,7 +553,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/book/yijinjing'));
     await page.waitForFunction(() => /易筋经/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
     const itemHelpLinks = await page.evaluate(() => [...document.querySelectorAll('main a[href^="#/help/"]')].map((a) => decodeURIComponent(a.getAttribute('href'))));
-    check('wiki: an item page links the help topics that mention it', itemHelpLinks.some((h) => h.includes('/help/menpai/huashan')), itemHelpLinks.slice(0, 4));
+    check('wiki: an item page links the help topics that mention it', itemHelpLinks.some((h) => h.includes('/help/menpai/huashan')) && !/帮助正文按需载入/.test(await page.locator('main').innerText()), itemHelpLinks.slice(0, 4));
     await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/baoshi/agate'));
     await page.waitForFunction(() => /宝石获取与合成/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
     const gemText = await page.locator('main').innerText();
