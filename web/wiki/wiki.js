@@ -375,6 +375,22 @@
     res.sort((a, b) => a[0] - b[0] || a[1][2].length - b[1][2].length);
     return res.map((r) => r[1]);
   }
+  // 多词全都出现的结果为空时，退一步按「含任意一个词」列，并在页面上写明这是放宽后的结果。
+  function searchLoose(q) {
+    q = t2s(q).trim().toLowerCase();
+    const words = q.split(/\s+/).filter(Boolean).map(searchKey);
+    if (words.length < 2) return [];
+    const res = [];
+    for (const e of IDX) {
+      const name = searchKey(e[2]);
+      const hay = name + ' ' + e[1] + ' ' + (e[4] || '') + ' ' + searchKey(hayOf(e[0], e[1], e[4]));
+      const hit = words.filter((w) => hay.indexOf(w) >= 0).length;
+      if (!hit) continue;
+      res.push([-hit, name.startsWith(words[0]) ? 0 : 1, e[2].length, e]);
+    }
+    res.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+    return res.map((r) => r[3]);
+  }
 
   // 名字只差一个字／顺序颠倒时给建议：搜索没结果多半是打错字
   const nearSwap = (a, b) => {
@@ -6387,7 +6403,12 @@ function changesPage() {
 
   function searchPage(q, page) {
     const cond = condSearch(q);
-    const res = cond || search(q);
+    let res = cond || search(q);
+    let looseNote = '';
+    if (!res.length && !cond && t2s(q).trim().split(/\s+/).filter(Boolean).length > 1) {
+      const loose = searchLoose(q);
+      if (loose.length) { res = loose; looseNote = '<p class="muted">没有同时包含这些词的结果，下面按其中任一词列出。</p>'; }
+    }
     const eg = '<div class="muted">还能按条件找：' + SEARCH_EG.map((e) => '<a class="tag" href="#/search/' + enc(e) + '">' + esc(e) + '</a>').join(' ') + ' <span class="muted">（繁体字会当成简体搜，例如「劍法」＝「剑法」）</span></div>';
     const KN = { room: '房间', npc: '人物', item: '物品' };
     const hits = textHits(q, 60);
@@ -6406,7 +6427,7 @@ function changesPage() {
       const none = (hits.length || ph.length || nearHits.length) ? '' : '<p class="muted">没有找到「' + esc(q) + '」。换个说法试试：门派名、武功名、人物名、或者「在哪 某地」。</p>';
       return pageBox + hitBox + nearBox + none + comp + eg;
     }
-    return pageBox + listPage(res, '#/search/' + enc(q), page, (e) => row('#/' + e[0] + '/' + enc(e[1]), e[2], KIND[e[0]], e[3])) + hitBox + comp + eg;
+    return pageBox + looseNote + listPage(res, '#/search/' + enc(q), page, (e) => row('#/' + e[0] + '/' + enc(e[1]), e[2], KIND[e[0]], e[3])) + hitBox + comp + eg;
   }
 
 

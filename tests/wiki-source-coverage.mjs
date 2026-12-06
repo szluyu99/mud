@@ -398,6 +398,11 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const searchMulti = await page.locator('main').innerText();
     check('wiki: a two-word search requires both words instead of the exact phrase',
       !/没有找到/.test(searchMulti) && /师门稀有/.test(searchMulti), searchMulti.slice(0, 220));
+    await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('少林 剑法'));
+    await page.waitForSelector('main a.row', {timeout: 15000});
+    const searchLoose = await page.locator('main').innerText();
+    check('wiki: a two-word search falls back to any-word results with a clear note',
+      /按其中任一词列出/.test(searchLoose) && /剑法/.test(searchLoose), searchLoose.slice(0, 220));
     await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('宝石刀'));
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /宝石刀/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const targetPlan = await page.locator('main').innerText();
