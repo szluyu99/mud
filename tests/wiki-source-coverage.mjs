@@ -5,7 +5,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
   const json = async (file) => { const r = await fetch(base + 'wiki/' + file); if (!r.ok) throw new Error(file + ' HTTP ' + r.status); return r.json(); };
   const [{items}, {skills}, {npcs}, meta] = await Promise.all([json('zjmud.items.json'), json('zjmud.skills.json'), json('zjmud.npcs.json'), json('zjmud.meta.json')]);
   const mallBuy = new Set(((meta.mall && meta.mall.items) || []).filter((x) => !x.noShop).map((x) => x.id.replace(/\.c$/, '')));
-  const related = (i, id) => ['sold', 'carried', 'found', 'drop', 'inner'].some((k) => (i[k] || []).length) || !!i.recipe || !!i.quest || !!i.askGive || !!i.storyGive || !!i.randRoom || !!i.randNpc || mallBuy.has(id);
+  const related = (i, id) => ['sold', 'carried', 'found', 'drop', 'inner'].some((k) => (i[k] || []).length) || !!i.recipe || !!i.quest || !!i.askGive || !!i.storyGive || !!i.randRoom || !!i.randNpc || !!i.roomAct || mallBuy.has(id);
   const knownItems = Object.entries(items).filter(([id, i]) => related(i, id) || (i.orig || []).length).length;
   const unknownItems = Object.entries(items).filter(([id, i]) => !related(i, id) && !(i.orig || []).length);
   const noDirect = Object.entries(items).filter(([id, i]) => !related(i, id)).length;
@@ -278,6 +278,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /军服/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const junfuPlan = await page.locator('main').innerText();
     check('wiki: a plan keeps a slot for a random NPC source among many carriers', /随机给/.test(junfuPlan) && /万圭：随机给/.test(junfuPlan) && !/万圭：NPC 给/.test(junfuPlan), junfuPlan.slice(0, 300));
+    await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('信纸'));
+    await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /信纸/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const paperPlan = await page.locator('main').innerText();
+    check('wiki: a room action is shown on the plan with its command', /房间机关/.test(paperPlan) && /goto \/d\/huashan\/buwei2/.test(paperPlan) && !/房间线索/.test(paperPlan), paperPlan.slice(0, 300));
     await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/d/heimuya/npc/obj/letter'));
     await page.waitForFunction(() => /^信$/.test(document.querySelector('main h2')?.textContent?.trim() || ''), null, {timeout: 15000});
     const letterText = await page.locator('main').innerText();
@@ -400,6 +404,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     check('wiki: random room and NPC pools count as known sources', items['/d/beijing/npc/dan/danC_4']?.randRoom === 1 && items['/d/city/wuguan/npc/obj/beixin']?.randNpc === 1);
     check('wiki: a status display is not turned into an ask prerequisite', (npcs['/adm/npc/wizard']?.qa || []).find((q) => q.k === 'VIP成就')?.cond.length === 0);
     check('wiki: NPC-side temp state is not listed as a player prerequisite', !((npcs['/kungfu/class/ultra/dugu']?.qa || []).find((q) => q.k === '评价')?.cond || []).some((c) => /opinion/.test(c)));
+    check('wiki: a room action that creates an item counts as a known source', items['/d/huashan/obj/paper']?.roomAct === 1 && related(items['/d/huashan/obj/paper'], '/d/huashan/obj/paper'));
     const tracedExpected = Object.entries(items).filter(([id, i]) => !related(i, id) && (i.orig || []).length).length;
     await page.goto(base + 'wiki/?g=zjmud#/items?f=traced');
     await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '反查到出处', null, {timeout: 12000});

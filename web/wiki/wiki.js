@@ -985,6 +985,7 @@
     for (const n of i.drop || []) push({ k: 'kill', npc: n });
     for (const r of i.found || []) push({ k: 'room', room: r });
     for (const r of randRoomsOf(f)) push({ k: 'rand', room: r });
+    for (const [r, acts] of Object.entries(D.roomActs || {})) for (const a of acts || []) if ((a.give || []).includes(f)) push({ k: 'roomact', room: r, act: a.v });
     for (const [nf, n] of Object.entries(D.npcs || {})) if (Array.isArray(n.rand) && n.rand.includes(f)) push({ k: 'npcrand', npc: nf });
     for (const [f2, j] of Object.entries(D.items)) if (f2 !== f && (j.inner || []).includes(f)) push({ k: 'inner', container: f2 });
     for (const [k, r, t] of i.orig || []) {
@@ -1008,7 +1009,7 @@
     }
     return out;
   }
-  const PLAN_KIND = { buy: '买', carry: '身上有', kill: '打倒他掉', room: '地上捡', roomref: '房间线索', inner: '装在别的东西里', item: '别的物品里出', rand: '随机产出', npcrand: '随机给', story: '剧情给', quest: '任务奖励', questobj: '任务相关', box: '宝箱里开', fuben: '副本掉落', npc: 'NPC 给', event: '活动发放', sysref: '系统线索' };
+  const PLAN_KIND = { buy: '买', carry: '身上有', kill: '打倒他掉', room: '地上捡', roomref: '房间线索', inner: '装在别的东西里', item: '别的物品里出', rand: '随机产出', npcrand: '随机给', roomact: '房间机关', story: '剧情给', quest: '任务奖励', questobj: '任务相关', box: '宝箱里开', fuben: '副本掉落', npc: 'NPC 给', event: '活动发放', sysref: '系统线索' };
   function planStepHtml(step, idx) {
     return '<li class="pstep"><div class="ph"><b>' + idx + '. ' + esc(step.title) + '</b><span class="conf ' + (step.hard ? 'mid' : 'ok') + '">' + esc(step.kindLabel || '') + '</span></div>' +
       (step.where ? '<div class="pw">在哪：' + step.where + '</div>' : '') +
@@ -1054,6 +1055,7 @@
       // 问话里已经能给的东西，不再单列一条泛泛的「NPC 给」；否则同一趟会写两遍。
       const askNpcs = new Set(givers.filter((g) => g.via === 'ask').map((g) => g.npc));
       const randNpcs = new Set(srcs.filter((s) => s.k === 'npcrand').map((s) => s.npc));
+      const actRooms = new Set(srcs.filter((s) => s.k === 'roomact').map((s) => s.room));
       // 前置：剧情要你带别的东西来，那件东西先单独成一步
       const pre = [];
       for (const g of givers) for (const c of g.st.cond || []) {
@@ -1087,6 +1089,7 @@
       for (const s of srcs) if (orderedSrcs.indexOf(s) < 0) orderedSrcs.push(s);
       for (const s2 of orderedSrcs.slice(0, 6)) {
         if (s2.k === 'npc' && (askNpcs.has(s2.ref) || randNpcs.has(s2.ref))) continue;
+        if (s2.k === 'roomref' && actRooms.has(s2.ref)) continue;
         if (s2.ref && D.npcs[s2.ref]) { const n2 = D.npcs[s2.ref], a2 = n2.at && n2.at[0];
           steps.push({ title: (n2.name || s2.ref) + '：' + (PLAN_KIND[s2.k] || s2.k), kindLabel: PLAN_KIND[s2.k] || s2.k, where: a2 ? roomLink(a2) : '位置不固定',
             cmd: a2 ? 'goto ' + a2 : '', cmdBtn: a2 ? goBtn(a2, '去') : '', hard: 1 }); idx++; continue; }
@@ -1137,6 +1140,11 @@
         } else if (s2.k === 'sysref') {
           steps.push({ title: (s2.label || '系统') + '：源码里发放／创建', kindLabel: s2.label || PLAN_KIND.sysref,
             where: origRef(s2.ref), note: '静态反查只能看到这里提到它；具体发放条件、对象和入口仍需核对。', hard: 1 });
+        } else if (s2.k === 'roomact') {
+          const rm = D.rooms[s2.room];
+          steps.push({ title: rm ? '在' + rm.s + '敲「' + s2.act + '」' : '在房间敲「' + s2.act + '」', kindLabel: PLAN_KIND.roomact,
+            where: roomLink(s2.room), cmd: rm ? 'goto ' + s2.room + '\n' + s2.act : '', cmdBtn: rm ? goBtn(s2.room, '去') : '',
+            note: '源码里这间房执行这个动作会给出这件东西；前提和次数看房间页或对应文件', hard: 1 });
         } else if (s2.k === 'npcrand') {
           steps.push({ title: (n ? n.name : s2.npc) + '：随机给', kindLabel: PLAN_KIND.npcrand, where: at ? roomLink(at) : '位置不固定',
             cmd: at ? 'goto ' + at : '', cmdBtn: at ? goBtn(at, '去') : '',
@@ -1171,7 +1179,7 @@
       const uniq = steps.filter((x) => { const k = (x.title || '') + '|' + (x.cmd || '') + '|' + (x.where || ''); if (seenStep.has(k)) return false; seenStep.add(k); return true; });
       // 一键复制：只拼能直接 goto 的那些
       const seq = uniq.map((x) => x.cmd).filter(Boolean);
-      const from = [...new Set(srcs.filter((x) => !(x.k === 'npc' && (askNpcs.has(x.ref) || randNpcs.has(x.ref)))).map((x) => PLAN_KIND[x.k] || x.k))];
+      const from = [...new Set(srcs.filter((x) => !(x.k === 'npc' && (askNpcs.has(x.ref) || randNpcs.has(x.ref))) && !(x.k === 'roomref' && actRooms.has(x.ref))).map((x) => PLAN_KIND[x.k] || x.k))];
       if (givers.length) from.push('问话／剧情给');
       if (mall && !mall.noShop) from.push('元宝商城');
       const sameNote = sameFiles.length > 1 ? '<p class="muted">资料里有 ' + sameFiles.length + ' 个同名文件，下面的来源合并展示；具体是哪一件、数值有没有差别，看物品页。</p>' : '';
@@ -1253,7 +1261,7 @@
   const mallOf = (f) => ((D.mall && (D.mall.items || []).find((x) => x.id === f + '.c')) || null);
   const mallBuyable = (f) => { const m = mallOf(f); return !!(m && !m.noShop); };
   const hasSource = (i, f) => !!(mallBuyable(f) || (i.sold || []).length || (i.carried || []).length || (i.found || []).length ||
-    (i.drop || []).length || (i.inner || []).length || i.recipe || i.quest || i.askGive || i.storyGive || i.randRoom || i.randNpc);
+    (i.drop || []).length || (i.inner || []).length || i.recipe || i.quest || i.askGive || i.storyGive || i.randRoom || i.randNpc || i.roomAct);
   function items(f, page, sort) {
     const opts = [['', '全部'], ['秘籍', '秘籍'], ['武器', '武器'], ['防具', '防具'], ['食物', '食物'], ['材料', '药材'], ['quest', '师门奖励'], ['sold', '有卖'], ['nosrc', '来源不明'], ['traced', '反查到出处'], ['orphan', '未反查到出处']];
     let es = Object.entries(D.items);

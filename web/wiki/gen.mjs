@@ -1334,6 +1334,7 @@ function stripC(src) {
           ? path.posix.join(path.posix.dirname(rel), x.replace(/__DIR__\s*"/, '').replace(/"/g, ''))
           : x.replace(/"/g, '')))
         .map((x) => { const k = path.posix.normalize(x).replace(/\.c$/, ''); return items[k] ? k : k.split('/').pop(); });
+      for (const g of gifts) if (items[g]) items[g].roomAct = 1;
       const marks = [...body.matchAll(/(?:set_temp|add_temp)\(\s*"([\w\/]+)"/g)].map((x) => x[1]);
       const to = [...body.matchAll(/(?:this_player\(\)|me|who)->move\(\s*"([^"]+)"/g)].map((x) => x[1]);
       const cond = [];
