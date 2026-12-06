@@ -314,6 +314,11 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const itemPlan = await page.locator('main').innerText();
     check('wiki: an item made from another item links the container instead of a dead end',
       /玛瑙残片/.test(itemPlan) && /别的物品里出/.test(itemPlan) && !/获取方式待查/.test(itemPlan), itemPlan.slice(0, 260));
+    await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('幻兽之哨'));
+    await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /商人/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const sysPlan = await page.locator('main').innerText();
+    check('wiki: a system-NPC-only item names the NPC and location instead of a dead end',
+      /商人/.test(sysPlan) && /NPC 给/.test(sysPlan) && !/获取方式待查/.test(sysPlan), sysPlan.slice(0, 260));
     await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('建设令牌'));
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /建设令牌/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const questPlan = await page.locator('main').innerText();
