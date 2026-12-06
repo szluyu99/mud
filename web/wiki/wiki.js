@@ -1443,6 +1443,13 @@
           (x.topic ? '问「' + esc(x.topic) + '」' : '剧情给') + '</td><td class="n">' + esc(x.n.at && x.n.at[0] ? roomName(x.n.at[0]) : '位置不固定') +
           '</td></tr>').join('') + '</table><p class="muted">源码里这个问话或剧情会创建这件东西；触发条件、次数看人物页。</p>';
       })()) +
+      section('活动发放', (() => {
+        const gs = ((D.gift && D.gift.gifts) || []).filter((g) => (g.items || []).indexOf(f) >= 0);
+        if (!gs.length) return '';
+        return '<table>' + gs.map((g) => '<tr><td>' + esc(g.name) + '</td><td class="n">每年 ' + g.month + ' 月 ' + g.dayMin +
+          (g.dayMax && g.dayMax !== g.dayMin ? '–' + g.dayMax : '') + ' 日</td><td><a href="#/events">活动页</a></td></tr>').join('') +
+          '</table><p class="muted">节日期间按日期发给在线玩家；以活动页和服务器公告为准。</p>';
+      })()) +
       section('药方', i.recipe ? recipeCard(recipeOf(f)) : '') +
       section('说明里提到它', itemInHelp(i, f)) +
       section('相关的说明', helpSysLinks(itemKind(i) === '秘籍' ? 'item' : 'item', itemKind(i) === '秘籍' ? '秘籍、丹药、兵器各有整篇说明' : '这类东西的整篇说明')) +

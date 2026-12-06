@@ -323,6 +323,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const giftPlan = await page.locator('main').innerText();
     check('wiki: a holiday gift item gets its festival date in the plan',
       /中秋节/.test(giftPlan) && /10 月 4–8 日/.test(giftPlan) && /活动发放/.test(giftPlan), giftPlan.slice(0, 260));
+    await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/shizhe/yuebing1'));
+    await page.waitForFunction(() => /蛋黄月饼/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const moonText = await page.locator('main').innerText();
+    check('wiki: a festival gift item page states the festival and dates', /活动发放/.test(moonText) && /中秋节/.test(moonText) && /10 月 4–8 日/.test(moonText), moonText.slice(0, 260));
     await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('论语'));
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /高级宝箱/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const boxPlan = await page.locator('main').innerText();
