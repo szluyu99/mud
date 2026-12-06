@@ -31,6 +31,10 @@ export async function wikiSearchInputChecks(browser, base, check) {
       await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('打坐'));
       await page.waitForFunction(() => document.querySelector('main h2')?.textContent === '搜索「打坐」', null, {timeout: 12000});
       check('wiki: a search result page has a heading naming the query', true);
+      await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('全部页面'));
+      await page.waitForSelector('main a.c2[href="#/all"]', {timeout: 12000});
+      const allCard = await page.evaluate(() => document.querySelector('main a.c2[href="#/all"]')?.innerText || '');
+      check('wiki: the all-pages card does not carry a stale route count', /按用途分组列全/.test(allCard) && !/七十多/.test(allCard), allCard);
       await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('帮助'));
       await page.waitForFunction(() => document.querySelector('main a.c2[href="#/help"]'), null, {timeout: 12000});
       const helpIndex = await page.evaluate(() => ({ rows: document.querySelectorAll('main a.row').length, card: !!document.querySelector('main a.c2[href="#/help"]') }));
