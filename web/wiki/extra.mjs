@@ -87,7 +87,7 @@ export function refKind(r) {
 export const KIND_ORDER = ['quest', 'story', 'event', 'box', 'fuben', 'npc', 'sysnpc', 'room', 'item', 'spawn', 'cmd', 'sys', 'base', 'other'];
 
 function storyTitle(mudlibDir, r) {
-  const m = /^\/\/\s*story:\w+\s+(.+)$/m.exec(rd(path.join(mudlibDir, r.slice(1) + '.c')));
+  const m = /^\/\/\s*story:\w+[ \t]+(.+)$/m.exec(rd(path.join(mudlibDir, r.slice(1) + '.c')));
   return m ? m[1].trim().slice(0, 30) : '';
 }
 
@@ -298,7 +298,7 @@ export function skillOrigin(mudlibDir, skills, skillsSrc, npcs, sstats) {
   try { sfiles = fs.readdirSync(sdir).filter((x) => x.endsWith('.c')); } catch (e) { /* none */ }
   for (const sf of sfiles) {
     const src = rd(path.join(sdir, sf));
-    const t = (/^\/\/\s*story:\w+\s+(.+)$/m.exec(src) || [])[1] || sf.replace(/\.c$/, '');
+    const t = (/^\/\/\s*story:\w+[ \t]+(.+)$/m.exec(src) || [])[1] || sf.replace(/\.c$/, '');
     for (const m of src.matchAll(/set_skill\(\s*"([\w-]+)"/g)) (storyGives[m[1]] ||= []).push({ r: '/adm/daemons/story/' + sf.replace(/\.c$/, ''), t: t.trim() });
   }
   // 「另一门武功里提到它」：skill 文件里出现 "<id>"（排除自己）

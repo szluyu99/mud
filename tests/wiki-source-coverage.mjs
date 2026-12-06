@@ -136,6 +136,9 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     check('wiki: story gifts keep item paths so they can be linked',
       (npcs['/d/baituo/npc/laocai']?.story || []).some((s) => (s.gifts || []).includes('/d/baituo/obj/chaidao')) &&
       (npcs['/d/baituo/npc/xiaoqing']?.story || []).some((s) => (s.gifts || []).includes('/d/baituo/obj/shedangao')));
+    const danint = items['/clone/vip/dan_int'];
+    check('wiki: a story header without a title does not swallow the next #include line',
+      danint && (danint.orig || []).every((o) => !/^#include/.test(o[2] || '')), danint?.orig);
     const roomGiftPaths = Object.values(meta.roomActs || {}).flatMap((list) => list.flatMap((a) => a.give || [])).filter((g) => items[g]);
     check('wiki: room action gifts resolve to item paths too', roomGiftPaths.length > 40, roomGiftPaths.length);
     await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/baituo/npc/laocai'));
