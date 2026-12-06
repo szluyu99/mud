@@ -1955,7 +1955,8 @@
     const list = (buckets[bi] || []).sort((x, y) => y[1].exp - x[1].exp);
     return head + '<h3>' + esc(T.desc[bi] || '') + '（' + list.length + ' 人）</h3><table><thead><tr><th>人物</th><th>门派</th><th class="n">经验</th><th class="n">气血</th><th class="n">内力</th><th>在哪</th></tr></thead><tbody>' +
       list.slice(0, 200).map(([f, n]) => '<tr><td>' + npcLink(f) + '</td><td>' + (n.fam ? esc(n.fam.n) : '') + '</td><td class="n">' + expText(n) + '</td><td class="n">' + statText(n.qi, n.qiRange) + '</td><td class="n">' + statText(n.neili, n.neiliRange) + '</td><td>' + (n.at[0] ? roomLink(n.at[0]) : '<span class="muted">不固定</span>') + '</td></tr>').join('') +
-      '</tbody></table><p><a class="btn" href="#/power">← 全部分档</a></p>';
+      '</tbody></table>' + (list.length > 200 ? '<p class="muted">这张表只列经验最高的 200 位，另有 ' + (list.length - 200) + ' 位没列出。</p>' : '') +
+      '<p><a class="btn" href="#/power">← 全部分档</a></p>';
   }
 
   // ---------- 装备：同部位对比 ----------

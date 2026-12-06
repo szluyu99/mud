@@ -145,6 +145,12 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       danint && (danint.orig || []).every((o) => !/^#include/.test(o[2] || '')), danint?.orig);
     const ren1 = npcs['/d/heimuya/npc/ren1'];
     check('wiki: an NPC title arrow is shown as → instead of the source -->', ren1 && /→圣姑/.test(ren1.title || '') && !/-->/.test(ren1.title || '') && !/-->/.test(ren1.fam?.t || ''), { title: ren1?.title, fam: ren1?.fam?.t });
+    await page.goto(base + 'wiki/?g=zjmud#/power?b=13');
+    await page.waitForFunction(() => /已有小成/.test(document.querySelector('main h3')?.textContent || ''), null, {timeout: 15000});
+    const bucketRows = await page.evaluate(() => document.querySelectorAll('main table tbody tr').length);
+    const bucketText = await page.locator('main h3, main p.muted').allInnerTexts();
+    check('wiki: a power bucket with more than 200 people says how many rows were left out',
+      bucketRows === 200 && bucketText.some((t) => /另有 \d+ 位没列出/.test(t)), {rows: bucketRows});
     await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/misc/cloth'));
     await page.waitForFunction(() => /谁身上有/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const clothText = await page.locator('main').innerText();
