@@ -1450,6 +1450,13 @@
           (g.dayMax && g.dayMax !== g.dayMin ? '–' + g.dayMax : '') + ' 日</td><td><a href="#/events">活动页</a></td></tr>').join('') +
           '</table><p class="muted">节日期间按日期发给在线玩家；以活动页和服务器公告为准。</p>';
       })()) +
+      section('谁会随机给', (() => {
+        const who = Object.entries(D.npcs || {}).filter(([, n]) => Array.isArray(n.rand) && n.rand.indexOf(f) >= 0);
+        if (!who.length) return '';
+        return '<table>' + who.slice(0, 12).map(([nf, n]) => '<tr><td>' + npcLink(nf) + '</td><td class="n">' +
+          esc(n.at && n.at[0] ? roomName(n.at[0]) : '位置不固定') + '</td></tr>').join('') +
+          '</table><p class="muted">源码里这个人会从一批东西里随机给一件；条件、次数和概率看人物页。</p>';
+      })()) +
       section('药方', i.recipe ? recipeCard(recipeOf(f)) : '') +
       section('说明里提到它', itemInHelp(i, f)) +
       section('相关的说明', helpSysLinks(itemKind(i) === '秘籍' ? 'item' : 'item', itemKind(i) === '秘籍' ? '秘籍、丹药、兵器各有整篇说明' : '这类东西的整篇说明')) +

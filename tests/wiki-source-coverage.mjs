@@ -278,6 +278,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /军服/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const junfuPlan = await page.locator('main').innerText();
     check('wiki: a plan keeps a slot for a random NPC source among many carriers', /随机给/.test(junfuPlan) && /万圭：随机给/.test(junfuPlan) && !/万圭：NPC 给/.test(junfuPlan), junfuPlan.slice(0, 300));
+    await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/d/city/wuguan/npc/obj/junfu'));
+    await page.waitForFunction(() => /军服/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const junfuItem = await page.locator('main').innerText();
+    check('wiki: an item page names the NPC who can give it randomly', /谁会随机给/.test(junfuItem) && /万圭/.test(junfuItem), junfuItem.slice(-260));
     await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('信纸'));
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /信纸/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const paperPlan = await page.locator('main').innerText();
