@@ -961,12 +961,14 @@
     const terms = q ? q.split(/\s+/).filter(Boolean) : [];
     const cand = [];
     for (const [f, n] of Object.entries(D.npcs || {})) {
+      const sect = (n.fam && n.fam.n) || '';
+      const place = n.at && n.at[0] ? roomName(n.at[0]) : '';
       for (const e of (n.qa || []).filter((x) => x && x.k)) {
-        const hay = [n.name, e.k, e.a, ...(e.ans || []), ...(e.cond || []), ...(e.give || []), ...(e.items || []), ...(e.items || []).map(iname)].join(' ').toLowerCase();
+        const hay = [n.name, sect, place, e.k, e.a, ...(e.ans || []), ...(e.cond || []), ...(e.give || []), ...(e.items || []), ...(e.items || []).map(iname)].join(' ').toLowerCase();
         cand.push({ f, n, e, kind: 'ask', hay });
       }
       for (const st of (n.story || [])) {
-        const hay = [n.name, st.say, st.fn, st.ob, iname(st.ob), ...(st.cond || []), ...(st.gifts || []), ...(st.gifts || []).map(iname), ...(st.learn || [])].join(' ').toLowerCase();
+        const hay = [n.name, sect, place, st.say, st.fn, st.ob, iname(st.ob), ...(st.cond || []), ...(st.gifts || []), ...(st.gifts || []).map(iname), ...(st.learn || [])].join(' ').toLowerCase();
         cand.push({ f, n, e: st, kind: 'story', hay });
       }
     }

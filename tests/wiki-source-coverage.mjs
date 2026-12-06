@@ -407,6 +407,11 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction(() => /找到 \d+ 条相关线索/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const askMulti = await page.locator('main').innerText();
     check('wiki: the ask guide matches two words at once', /胡家刀谱/.test(askMulti) && !/没有同时包含/.test(askMulti), askMulti.slice(0, 240));
+    await page.goto(base + 'wiki/?g=zjmud#/ask/' + encodeURIComponent('少林 剑法'));
+    await page.waitForSelector('main tbody tr', {timeout: 15000});
+    const askRank = await page.locator('main tbody tr').first().innerText();
+    const askAll = await page.locator('main').innerText();
+    check('wiki: the ask guide matches a sect name together with the topic word', /少林/.test(askRank) && /找到 \d+ 条相关线索/.test(askAll), askRank.slice(0, 140));
     await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('宝石刀'));
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /宝石刀/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const targetPlan = await page.locator('main').innerText();
