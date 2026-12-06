@@ -1263,7 +1263,7 @@
   const hasSource = (i, f) => !!(mallBuyable(f) || (i.sold || []).length || (i.carried || []).length || (i.found || []).length ||
     (i.drop || []).length || (i.inner || []).length || i.recipe || i.quest || i.askGive || i.storyGive || i.randRoom || i.randNpc || i.roomAct || i.eventGift);
   function items(f, page, sort) {
-    const opts = [['', '全部'], ['秘籍', '秘籍'], ['武器', '武器'], ['防具', '防具'], ['食物', '食物'], ['材料', '药材'], ['quest', '师门奖励'], ['sold', '有卖'], ['nosrc', '来源不明'], ['traced', '反查到出处'], ['orphan', '未反查到出处']];
+    const opts = [['', '全部'], ['秘籍', '秘籍'], ['武器', '武器'], ['防具', '防具'], ['食物', '食物'], ['材料', '药材'], ['quest', '师门奖励'], ['sold', '有卖'], ['nosrc', '无直接来源'], ['traced', '反查到出处'], ['orphan', '未反查到出处']];
     let es = Object.entries(D.items);
     if (f === 'sold') es = es.filter(([, i]) => (i.sold || []).length);
     else if (f === '材料') es = es.filter(([, i]) => i.use && i.use.length);
@@ -1644,7 +1644,7 @@
       '<div><h3>气最厚的十个</h3>' + tbl(qiTop.map(npcRow), ['人物', '在哪', '气', '经验']) + '</div>' +
       '<div><h3>经验最高的十个</h3>' + tbl(expTop.map(npcRow), ['人物', '在哪', '气', '经验']) + '</div>' +
       '</div>' +
-      section('最值钱的十件东西', tbl(valTop.map((f) => '<tr><td>' + itemLink(f) + '</td><td class="n">' + esc((I[f].sold || []).length ? '有卖' : (I[f].drop || []).length ? '有人掉' : (I[f].found || []).length ? '地上有' : '来源不明') + '</td><td class="r">' + num(I[f].value) + '</td></tr>'), ['物品', '怎么来', '价值']));
+      section('最值钱的十件东西', tbl(valTop.map((f) => '<tr><td>' + itemLink(f) + '</td><td class="n">' + esc((I[f].sold || []).length ? '有卖' : (I[f].drop || []).length ? '有人掉' : (I[f].found || []).length ? '地上有' : hasSource(I[f], f) ? '其他线索' : '来源不明') + '</td><td class="r">' + num(I[f].value) + '</td></tr>'), ['物品', '怎么来', '价值']));
   }
 
   // 进不去的地方：按 valid_leave 的拦人点汇总，一眼看全江湖上的门槛

@@ -397,7 +397,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     check('wiki: a vendor whose goods files are gone explains it instead of listing dead items',
       /物品文件已经找不到/.test(huojiText) && !/jinchuang/.test(huojiText), huojiText.slice(-160));
     await page.goto(base + 'wiki/?g=zjmud#/items?f=nosrc');
-    await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '来源不明', null, {timeout: 12000});
+    await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '无直接来源', null, {timeout: 12000});
     const nosrcShown = Number((await page.locator('main').innerText()).match(/筛出 (\d+) 件/)?.[1]);
     check('wiki: items sold in the yuanbao shop are not counted as unknown source', nosrcShown === noDirect, {shown: nosrcShown, expected: noDirect});
     check('wiki: an item an ask actually creates counts as a known source', items['/d/city/wuguan/npc/obj/chutou']?.askGive === 1 && related(items['/d/city/wuguan/npc/obj/chutou'], '/d/city/wuguan/npc/obj/chutou'));
