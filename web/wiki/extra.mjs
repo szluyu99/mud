@@ -403,7 +403,7 @@ export function helpIndex(help) {
     if (!h) continue;
     // 「人物简介」的篇章按人物挂到门派，「门派简介」的按门派挂
     const isNpc = /人物/.test(helpTitle(h));
-    out.push({ k, fam: fams, isNpc, para: helpPara(h.x).slice(1), n: String(h.x || '').length });
+    out.push({ k, fam: fams, isNpc, para: helpPara(h.x), n: String(h.x || '').length });
   }
   // 专题按武功 id 挂（页面拿 id 找，不靠名字对不对得上）
   const sk = {};

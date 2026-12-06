@@ -471,6 +471,12 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     check('wiki: a help body starts with its text instead of leftover blank lines', leadBlankHelp.length === 0, leadBlankHelp.slice(0, 3).map((h) => h.k));
     const longHelp = helpText.help.find((h) => h.k === 'newbie/gonglue1');
     check('wiki: a long help title is shortened in the heading but kept whole in the body', /…$/.test(longHelp?.t || '') && /第一步：选择性格和天赋/.test(longHelp?.x || ''), { title: longHelp?.t, body: (longHelp?.x || '').slice(0, 80) });
+    const sepTitleHelp = helpText.help.filter((h) => /^(\S)\1{5,}$/.test((h.t || '').trim()) || /^[─━—\-=_·.*\s]+$/.test(h.t || ''));
+    check('wiki: a decorative line is never used as a help title', sepTitleHelp.length === 0, sepTitleHelp.slice(0, 3).map((h) => h.t));
+    const menpaiHelp = helpText.help.find((h) => h.k === 'menpai/huashan');
+    check('wiki: a family help page is titled by its intro heading and starts with the description', /华山派简介/.test(menpaiHelp?.t || '') && /^五岳剑派/.test(menpaiHelp?.x || ''), { title: menpaiHelp?.t, body: (menpaiHelp?.x || '').slice(0, 40) });
+    const cmdTitles = ['cmdaction', 'cmdskill', 'cmdspecial', 'cmdsystem', 'cmdtalk'].map((k) => helpText.help.find((h) => h.k === k)?.t || '');
+    check('wiki: command help sections that share one intro get distinct titles', new Set(cmdTitles).size === 5 && cmdTitles.every((t) => /泥潭常用指令详细解说：/.test(t)), cmdTitles);
     const welcome = helpText.help.find((h) => h.k === 'welcome');
     check('wiki: help bodies drop client URL macros so legacy addresses stay readable', welcome && !/\$U\$/.test(welcome.x || '') && /ultrahell\.yeah\.net/.test(welcome.x || ''), (welcome?.x || '').slice(0, 160));
     await page.goto(base + 'wiki/?g=zjmud#/help/faq');

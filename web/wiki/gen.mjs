@@ -1476,8 +1476,9 @@ function stripC(src) {
       .replace(/\[[a-zA-Z]:[a-zA-Z]+:([^\]]*)\]/g, '$1')
       .replace(/\x1b(?:fly|goto)\s+[a-z0-9]+/gi, '').trimEnd();
     if (!body.trim()) continue;
-    // 标题只取第一行正文；跳过 ─── 这类装饰分隔线，客户端的 $sp# / $zj# 也不是标题
-    const firstText = body.split('\n').map((x) => x.trim()).find((x) => x && !/^[─━—\-=_·.*\s]+$/.test(x));
+    // 标题只取第一行正文；跳过 ───、一一一 这类装饰分隔线，客户端的 $sp# / $zj# 也不是标题
+    const sepLine = (x) => /^[─━—\-=_·.*\s]+$/.test(x) || /^(\S)\1{5,}$/.test(x);
+    const firstText = body.split('\n').map((x) => x.trim()).find((x) => x && !sepLine(x));
     const fullTitle = (firstText || rel).replace(/\$[a-zA-Z0-9]+#?/g, ' ').replace(/\s+/g, ' ').trim();
     // 太长的标题在页头用省略号收住，正文里保留整句，别把后半段一起删掉
     const title = fullTitle.length > 40 ? fullTitle.slice(0, 40) + '…' : fullTitle;
@@ -1485,14 +1486,28 @@ function stripC(src) {
     const lines = body.split('\n');
     const dup = firstText && firstText === fullTitle && fullTitle.length <= 40 ? lines.findIndex((x) => x.trim() === firstText) : -1;
     if (dup >= 0) {
-      const sep = /^[─━—\-=_·.*\s]+$/;
       // 标题上下各有一行分隔线时，留一行就够了
-      if (dup > 0 && dup + 1 < lines.length && sep.test(lines[dup - 1].trim()) && sep.test(lines[dup + 1].trim())) lines.splice(dup - 1, 2);
+      if (dup > 0 && dup + 1 < lines.length && sepLine(lines[dup - 1].trim()) && sepLine(lines[dup + 1].trim())) lines.splice(dup - 1, 2);
       else lines.splice(dup, 1);
     }
-    // 正文开头的空行只是原始排版留下的，页头已经隔开了
-    const stem = lines.join('\n').replace(/^(?:[ \t]*\n)+/, '').replace(/\n{3,}/g, '\n\n').trimEnd();
+    // 正文开头的空行和分隔线只是原始排版留下的，页头已经隔开了
+    while (lines.length && (!lines[0].trim() || sepLine(lines[0].trim()))) lines.shift();
+    const stem = lines.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd();
     help.push({ k: rel, t: title, x: (stem.trim() ? stem : '（上游原文只有标题，没有正文。）').slice(0, 6000) });
+  }
+  // 几篇 help 共用同一句开场白（「泥潭常用指令详细解说如下：」），
+  // 用正文里的小标题区分，免得帮助列表和搜索里五张卡一模一样。
+  const titleGroups = {};
+  for (const h of help) (titleGroups[h.t] = titleGroups[h.t] || []).push(h);
+  for (const [t, list] of Object.entries(titleGroups)) {
+    if (list.length < 2) continue;
+    const taken = [];
+    for (const h of list) {
+      const heads = [...String(h.x || '').matchAll(/^【([^】]{1,20})】$/gm)].map((m) => m[1]).slice(0, 2);
+      if (!heads.length) { taken.push(null); continue; }
+      taken.push(t.replace(/如下：$/, '：').replace(/：$/, '') + '：' + heads.join('、'));
+    }
+    if (taken.every(Boolean) && new Set(taken).size === taken.length) list.forEach((h, i) => { h.t = taken[i]; });
   }
   help.sort((a, b) => a.k.localeCompare(b.k));
   // 给门派页/武功页/物品页用的归属表（哪篇讲哪个门派、哪门武功）
