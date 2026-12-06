@@ -1399,7 +1399,11 @@
         const rows = list.filter((_, n) => pick.has(n) && n >= 0).map(([k, x]) => '<tr' + (k === f ? ' class="top"' : '') + '><td>' + (k === f ? '<b>' + esc(x.name) + '</b>' : itemLink(k)) +
           '</td><td class="n">' + sc(x) + '</td><td class="n">' + (x.w || 0) + '</td></tr>').join('');
         const what = isW ? '同类兵器（' + esc(skName(i.skt)) + '）' : '同部位（' + esc(SLOT[i.at] || i.at) + '）';
-        return section(what + '里的位置', '<div class="muted">按' + (isW ? '伤害' : '防御') + '从高到低：这一件在 ' + list.length + ' 件里排第 <b>' + (rank + 1) + '</b>。</div>' +
+        const score = sc(i);
+        const better = list.filter(([, x]) => sc(x) > score).length;
+        const same = list.filter(([, x]) => sc(x) === score).length;
+        return section(what + '里的位置', '<div class="muted">按' + (isW ? '伤害' : '防御') + '从高到低：这一件在 ' + list.length + ' 件里排第 <b>' + (better + 1) + '</b>' +
+          (same > 1 ? '（有 ' + same + ' 件同值，表里按重量排先后）' : '') + '。</div>' +
           '<table class="slot"><thead><tr><th>名字</th><th class="n">' + (isW ? '伤害' : '防御') + '</th><th class="n">重</th></tr></thead><tbody>' + rows + '</tbody></table>' +
           '<p class="muted"><a href="#/slot/' + enc(slotKey) + '">看全部 ' + list.length + ' 件</a></p>');
       })() +
@@ -2113,7 +2117,7 @@
     const bestW = W.slice().sort((a, b) => b.v - a.v)[0], bestA = A.slice().sort((a, b) => b.v - a.v)[0];
     const zeroArm = Object.values(D.items).filter((i) => i.arm != null && !i.arm && i.at).length;
     return chips(kinds, f, '#/gear') +
-      '<div class="muted">' + W.length + ' 件兵器、' + A.length + ' 件有防御值的防具' + (zeroArm ? '（另有 ' + zeroArm + ' 件防御为 0 的衣物，只在<a href="#/slot/cloth">按部位对比</a>里列出）' : '') + '。伤害最高的兵器：' + (bestW ? itemLink(bestW.k) + '（' + bestW.v + '）' : '—') +
+      '<div class="muted">' + W.length + ' 件兵器、' + A.length + ' 件有防御值的防具' + (zeroArm ? '（另有 ' + zeroArm + ' 件防御为 0 的装备，只在<a href="#/slot">按部位对比</a>里列出）' : '') + '。伤害最高的兵器：' + (bestW ? itemLink(bestW.k) + '（' + bestW.v + '）' : '—') +
       '；防御最高的防具：' + (bestA ? itemLink(bestA.k) + '（' + bestA.v + '）' : '—') + '。<a href="#/slot/cloth">按部位对比 →</a></div>' +
       listPage(es, '#/gear' + (f ? '?f=' + f : ''), page, (e) => {
         const i = e.i;
