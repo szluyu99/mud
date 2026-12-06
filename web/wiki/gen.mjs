@@ -118,7 +118,7 @@ function boardText(s) {
       const segs = line.split(/\$\d[\d,]*#/);
       if (segs.length > 1) return segs.map((x, i) => (i ? (menuLine(x) || x) : x)).join('').trim();
       return menuLine(line) || line;
-    }).join('\n').replace(/[ \t]{2,}/g, ' ').replace(/\\n"?\s*$/, '').trim();
+    }).join('\n').replace(/[ \t]{2,}/g, ' ').replace(/\\(?=\n[一-鿿])/g, '').replace(/\\n"?\s*$/, '').trim();
 }
 
 // 不是师父也肯教的人（recognize_apprentice）：1 = 谁都教；2 = 有条件（交学费、做过任务等）
@@ -1295,7 +1295,7 @@ function stripC(src) {
         if (!sets.length && !news.length) continue;
         if (sets.every((k) => /^(temp|pending)\//.test(k)) && !news.length) continue;
         const say = [...body.matchAll(/command\("say\s+([^"]+)"\)/g)].map((x) => x[1]);
-        const rets = retLines(body).filter((x) => x.length >= 4);
+        const rets = retLines(body).map((x) => x.replace(/\\n/g, ' ').trim()).filter((x) => x.length >= 4);
         const gifts = news.map((x) => {
           // __DIR__ 要相对这个 NPC 文件解析；以前存成名字，页面就再也链接不回物品页
           const p = /^__DIR__/.test(x)

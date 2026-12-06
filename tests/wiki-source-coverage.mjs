@@ -489,6 +489,8 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const boardPage = await page.evaluate(() => ({ txt: document.querySelector('main')?.innerText || '', over: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
     check('wiki: a room page renders its menu as readable text without widening the page', /存钱（cun）、取钱（qu）、查账（check）/.test(boardPage.txt) && !/\$\d[\d,]*#/.test(boardPage.txt) && boardPage.over <= 1, boardPage);
     check('wiki: a stray newline escape at the end of a room description is dropped', !/\\n/.test(rooms['/d/heimuya/dating1']?.lg || '') && /联子\(vote\)/.test(rooms['/d/heimuya/dating1']?.lg || ''), rooms['/d/heimuya/dating1']?.lg);
+    check('wiki: a source line-continuation backslash before Chinese is dropped from room text', !/\\\n[一-鿿]/.test(rooms['/d/mingjiao/miaorenbuluo']?.lg || '') && /中念念有词/.test(rooms['/d/mingjiao/miaorenbuluo']?.lg || ''), rooms['/d/mingjiao/miaorenbuluo']?.lg);
+    check('wiki: story return messages do not keep a trailing newline escape', (npcs['/d/baituo/npc/laocai']?.story || []).every((st) => (st.rets || []).every((r) => !/\\n/.test(r))), npcs['/d/baituo/npc/laocai']?.story);
     await page.goto(base + 'wiki/?g=zjmud#/verify');
     await page.waitForSelector('#verify-records tbody tr', {timeout: 15000});
     const verifyPageTxt = await page.evaluate(() => document.querySelector('#verify-records')?.innerText || '');
