@@ -421,8 +421,8 @@ table.ask td { line-height: 1.7 }
 div.chats div { padding: 6px 10px; margin-bottom: 6px; background: var(--bg-card); border-radius: var(--r-sm); color: var(--fg-soft); line-height: 1.7 }
 /* 全文搜索结果 */
 div.hit { padding: 10px 12px; margin-bottom: 8px; background: var(--bg-card); border-radius: var(--r-sm) }
-div.hit h4 { margin: 0 0 4px; font-size: 15px; font-weight: 600 }
-div.hit p { margin: 0; color: var(--fg-soft); line-height: 1.7 }
+div.hit h4 { margin: 0 0 4px; font-size: 15px; font-weight: 600; overflow-wrap: anywhere }
+div.hit p { margin: 0; color: var(--fg-soft); line-height: 1.7; overflow-wrap: anywhere }
 div.hit mark { background: #3a3320; color: var(--gold); padding: 0 2px; border-radius: 2px }
 
 /* 浅色主题：只是把调色板换掉，其余规则不动 */

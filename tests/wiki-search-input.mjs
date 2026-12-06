@@ -31,6 +31,15 @@ export async function wikiSearchInputChecks(browser, base, check) {
     } finally { await ctx.close(); }
   }
   {
+    const ctx = await context(320), page = await ctx.newPage();
+    try {
+      await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('ultrahell'));
+      await page.waitForFunction(() => /帮助原文里提到/.test(document.querySelector('main').innerText), null, {timeout: 12000});
+      const fit = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - document.documentElement.clientWidth, text: document.querySelector('main').innerText }));
+      check('wiki: a help snippet with a long URL fits a 320px screen', fit.over <= 1 && /ultrahell\.yeah\.net/.test(fit.text), fit);
+    } finally { await ctx.close(); }
+  }
+  {
     const ctx = await context(), page = await ctx.newPage();
     try {
       await page.goto(base + 'wiki/?g=zjmud#/'); await page.waitForSelector('main .homebar');
