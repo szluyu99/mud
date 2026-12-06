@@ -5874,7 +5874,9 @@ function changesPage() {
     });
     return titled ||
       ns.filter((n) => n.exp && n.fam && n.fam.g > 0).sort((a, b) => a.fam.g - b.fam.g || b.exp - a.exp)[0] ||
-      ns.slice().sort((a, b) => b.exp - a.exp)[0];
+      // 只有生成路人的门派不硬指一个「掌门/核心」：名字每次进游戏都换，点不出人物。
+      ns.filter((n) => !n.rand).sort((a, b) => (b.exp || 0) - (a.exp || 0))[0] ||
+      null;
   };
   function famStats(k) {
     const l = D.fams[k] || [];

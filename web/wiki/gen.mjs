@@ -953,9 +953,10 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     }
   } catch (e) { /* 没有就算了 */ }
 
-  // families
+  // families：生成出来的路人（rand 名字）不算门派成员，否则每次构建的分组和人数都会跟着变，
+  // 还会凭空冒出一个单人「少林寺」式的假门派。
   const fams = {};
-  for (const [nf, n] of Object.entries(npcs)) if (n.fam) (fams[n.fam.n] ||= []).push(nf);
+  for (const [nf, n] of Object.entries(npcs)) if (n.fam && !n.rand) (fams[n.fam.n] ||= []).push(nf);
 
   // regions
   const regions = {};

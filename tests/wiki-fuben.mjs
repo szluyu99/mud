@@ -3,6 +3,7 @@ import fs from 'node:fs';
 export async function wikiFubenChecks(browser, base, check) {
   const read = file => fs.readFileSync(new URL('../games/zjmud/mudlib/' + file, import.meta.url), 'utf8');
   const {npcs: ALL_NPC} = await (await fetch(base + 'wiki/zjmud.npcs.json')).json();
+  const {fams: ALL_FAM} = await (await fetch(base + 'wiki/zjmud.json')).json();
   const evilN = Object.values(ALL_NPC).filter((n) => n.shen < 0).length;
   const goodN = Object.values(ALL_NPC).filter((n) => n.shen > 0).length;
   const fdb = read('adm/daemons/fubend.c');
@@ -273,8 +274,8 @@ export async function wikiFubenChecks(browser, base, check) {
         await page.goto(base + 'wiki/?g=zjmud#/fam/' + encodeURIComponent(randNpc.fam.n));
         await page.waitForFunction((nm) => new RegExp(nm).test(document.querySelector('main h2')?.textContent || ''), randNpc.fam.n, {timeout: 12000});
         const randFamText = await page.locator('main').innerText();
-        check('wiki: a generated npc in the family list is not labeled as generation zero at ' + width,
-          randFamText.includes(randNpc.name) && /没标代数 · 名字随机/.test(randFamText) && !/第 0 代/.test(randFamText), randFamText.slice(0, 300));
+        check('wiki: a generated npc stays out of the family roster instead of showing up as generation zero at ' + width,
+          !randFamText.includes(randNpc.name) && !/第 0 代/.test(randFamText), randFamText.slice(0, 300));
       }
       await page.goto(base + 'wiki/?g=zjmud#/fam/' + encodeURIComponent('华山前辈'));
       await page.waitForFunction(() => /华山前辈/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
@@ -292,6 +293,12 @@ export async function wikiFubenChecks(browser, base, check) {
         /掌门\/核心 王重阳 ·/.test(quanzhenCard) && /掌门\/核心 张无忌 ·/.test(mingCard) &&
         /掌门\/核心 东方不败 ·/.test(riyueCard) && /掌门\/核心 洪七公 ·/.test(gaiCard),
         [quanzhenCard, mingCard, riyueCard, gaiCard]);
+      const randomLeaderCards = await page.$$eval('main .famcard', (els) => els.map((e) => e.innerText).filter((t) => /掌门\/核心 .+名字随机/.test(t)));
+      check('wiki: no family card names a randomly generated person as its leader at ' + width,
+        randomLeaderCards.length === 0, randomLeaderCards);
+      const allFamMembers = Object.values(ALL_FAM).flat();
+      check('wiki: generated npcs stay out of the family rosters so the counts do not drift per build',
+        allFamMembers.length > 0 && allFamMembers.every((f) => ALL_NPC[f] && !ALL_NPC[f].rand), allFamMembers.filter((f) => !ALL_NPC[f] || ALL_NPC[f].rand).slice(0, 5));
       const famsAll = await page.locator('main').innerText();
       const powerTable = famsAll.slice(famsAll.indexOf('门派势力'));
       check('wiki: the power table marks a randomly generated top member instead of passing him off as a named figure at ' + width,
