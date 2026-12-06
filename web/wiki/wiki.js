@@ -10,6 +10,11 @@
   const $ = (s) => document.querySelector(s);
   const main = $('main');
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // 实测证据是终端抓屏：去掉颜色标记和「$5,5,28,45#」这类客户端菜单码，只留玩家能读的文字
+  const evText = (s) => String(s == null ? '' : s)
+    .replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').replace(/\$[A-Z]{2,}\$/g, '').replace(/\$U\$/g, '')
+    .replace(/\$sp#/g, ' ').replace(/\$zj#/g, '\n').replace(/\$\d[\d,]*#[\s\S]*$/, '')
+    .replace(/\\n/g, ' ').replace(/[ \t]{2,}/g, ' ').trim();
   const enc = encodeURIComponent;
   const link = (kind, key, text) => '<a href="#/' + kind + '/' + enc(key) + '">' + esc(text) + '</a>';
 
@@ -1365,7 +1370,7 @@
     if (!hits.length) return '';
     return section('实测：货架上真有', '<div class="muted">新号走到商人屋里敲 <code>list</code>，货架上确实摆着这一件：</div>' +
       '<table class="verify"><tbody>' + hits.slice(0, 3).map((x) => '<tr><td class="n">' + esc(String(x.target).split(' @ ')[1] || '') +
-        '</td><td>' + esc(String(x.evidence).replace(/^货架上有：/, '').slice(0, 120)) + '</td></tr>').join('') +
+        '</td><td>' + esc(evText(String(x.evidence).replace(/^货架上有：/, '')).slice(0, 120)) + '</td></tr>').join('') +
       '</tbody></table><p class="muted"><a href="#/verify?k=' + enc('商店有货') + '">看这类实测全部记录</a></p>');
   }
 
@@ -2060,7 +2065,7 @@
     return '<details class="verify-history"><summary>' + x.history.length + ' 次旧记录（不计入当前结果）</summary><ol>' +
       x.history.map((h) => '<li>' + esc(h.made || '日期未记录') + ' · ' + esc(VERIFY_LABEL[h.status] || h.status) +
         '<br><code>' + esc(h.command || '') + '</code> · ' + esc(h.source || '') +
-        (h.context ? '<p>' + esc(h.context) + '</p>' : '') + '<p>' + esc(h.evidence || '') + '</p></li>').join('') + '</ol></details>';
+        (h.context ? '<p>' + esc(evText(h.context)) + '</p>' : '') + '<p>' + esc(evText(h.evidence || '')) + '</p></li>').join('') + '</ol></details>';
   }
   function verifyPage(filter, kindF) {
     const V = D.verify;
@@ -2089,8 +2094,8 @@
         V.diffs.map((d) => '<tr><td>' + esc(d.kind) + '</td><td><b>' + esc(d.target) + '</b></td><td>' + esc(d.wiki) + '</td><td>' + esc(d.real) + '</td></tr>').join('') + '</tbody></table>') : '') +
       '<table class="verify" id="verify-records"><caption class="visually-hidden">当前实测记录与证据</caption><thead><tr><th>类别</th><th>目标</th><th>当前结果</th><th>命令/核对方式</th><th>证据</th></tr></thead><tbody>' +
       rows.map((x) => '<tr data-id="' + esc(x.id) + '" data-status="' + esc(x.status) + '"><td>' + esc(x.kind) + '</td><td><b>' + esc(x.target) + '</b></td><td><span class="conf ' + (x.status === 'pass' ? 'ok' : x.status === 'fail' ? 'low' : 'mid') + '">' + esc(VERIFY_LABEL[x.status] || x.status) + '</span></td><td><code>' + esc(x.command) + '</code><br><span class="muted">' + esc(x.source) + '</span>' +
-        (x.made ? '<br><time datetime="' + esc(x.made) + '">' + esc(x.made) + '</time>' : '') + '</td><td class="ev">' + esc(x.evidence) +
-        (x.context ? '<p>' + esc(x.context) + '</p>' : '') + verifyHistory(x) + '</td></tr>').join('') +
+        (x.made ? '<br><time datetime="' + esc(x.made) + '">' + esc(x.made) + '</time>' : '') + '</td><td class="ev">' + esc(evText(x.evidence)) +
+        (x.context ? '<p>' + esc(evText(x.context)) + '</p>' : '') + verifyHistory(x) + '</td></tr>').join('') +
       '</tbody></table>' +
       (!rows.length && !shownSkipped.length ? '<p class="muted">当前筛选没有记录。</p>' : '') +
       (shownSkipped.length ? section('这次没跑起来（不计入通过率）', '<table class="verify" id="verify-skipped"><thead><tr><th>类别</th><th>目标</th><th>为什么</th></tr></thead><tbody>' +
@@ -5518,7 +5523,7 @@ function changesPage() {
     return section('入门实测（新号真的走进去敲过 apprentice）',
       '<table class="verify"><thead><tr><th>师父</th><th>结果</th><th>师父回的话 / 记下的门槛</th></tr></thead><tbody>' +
       rowsV.map((x) => '<tr><td><b>' + esc(String(x.target).split('：')[1] || '') + '</b></td><td><span class="conf ' + (x.status === 'pass' ? 'ok' : 'mid') + '">' +
-        (x.status === 'pass' ? '回话了' : '部分核对') + '</span></td><td class="ev">' + esc(String(x.evidence || '').slice(0, 220)) + '</td></tr>').join('') +
+        (x.status === 'pass' ? '回话了' : '部分核对') + '</span></td><td class="ev">' + esc(evText(String(x.evidence || '')).slice(0, 220)) + '</td></tr>').join('') +
       '</tbody></table>' +
       '<p class="muted">这是 <a href="#/verify?k=' + enc('门派入门') + '">实测记录</a> 里跑出来的原话，不是源码推的。</p>');
   }

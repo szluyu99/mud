@@ -3,7 +3,7 @@ import {textContrast} from './text-contrast.mjs';
 
 export async function wikiSourceCoverageChecks(browser, base, check) {
   const json = async (file) => { const r = await fetch(base + 'wiki/' + file); if (!r.ok) throw new Error(file + ' HTTP ' + r.status); return r.json(); };
-  const [{items}, {skills}, {npcs}, meta] = await Promise.all([json('zjmud.items.json'), json('zjmud.skills.json'), json('zjmud.npcs.json'), json('zjmud.meta.json')]);
+  const [{items}, {skills}, {npcs}, meta, rooms] = await Promise.all([json('zjmud.items.json'), json('zjmud.skills.json'), json('zjmud.npcs.json'), json('zjmud.meta.json'), json('zjmud.rooms.json')]);
   const mallBuy = new Set(((meta.mall && meta.mall.items) || []).filter((x) => !x.noShop).map((x) => x.id.replace(/\.c$/, '')));
   const related = (i, id) => ['sold', 'carried', 'found', 'drop', 'inner'].some((k) => (i[k] || []).length) || !!i.recipe || !!i.quest || !!i.askGive || !!i.storyGive || !!i.randRoom || !!i.randNpc || !!i.roomAct || !!i.eventGift || mallBuy.has(id);
   const knownItems = Object.entries(items).filter(([id, i]) => related(i, id) || (i.orig || []).length).length;
@@ -117,7 +117,6 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/herb/candle'));
     await page.waitForFunction(() => document.querySelector('main h2')?.textContent === '蜡烛', null, {timeout: 15000});
     check('wiki: that item page renders its price and source clue without a page error', /20两黄金/.test(await page.locator('main').innerText()) && errors.length === 0);
-    const rooms = await json('zjmud.rooms.json');
     check('wiki: random output pools become a room-level list of real items',
       (rooms['/d/beijing/liandan_fang']?.rand || []).length === 13 && rooms['/d/beijing/liandan_fang'].rand.every((f) => items[f]) &&
       (rooms['/d/xiangyang/liwu']?.rand || []).length === 10,
@@ -464,7 +463,25 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const joinedMove = await page.locator('main').innerText();
     check('wiki: a move message split across C string literals is joined', /梅花弄影」击向对手要害/.test(joinedMove), joinedMove.slice(0, 200));
     check('wiki: a move name split across C string literals is joined', /梅花弄影/.test(joinedMove) && !/梅花"/.test(joinedMove), joinedMove.slice(0, 200));
+    const allMoves = Object.values(skills || {}).flatMap((s) => s.st?.act || []);
+    check('wiki: move messages leave no unexpanded placeholders', allMoves.every((a) => !/\$[0-9A-Za-z]/.test(a.a || '')), allMoves.filter((a) => /\$[0-9A-Za-z]/.test(a.a || '')).slice(0, 3).map((a) => a.a));
+    check('wiki: the $1 body-part typo in taohua-zhangfa reads as a body part', allMoves.some((a) => /寸草不生/.test(a.a || '') && /袭向对手的要害/.test(a.a || '')), allMoves.filter((a) => /寸草不生/.test(a.a || '')).map((a) => a.a));
     check('wiki: a room action that creates an item counts as a known source', items['/d/huashan/obj/paper']?.roomAct === 1 && related(items['/d/huashan/obj/paper'], '/d/huashan/obj/paper'));
+    const boardTxt = [
+      ...(rooms['/d/city/qianzhuang']?.d || []),
+      ...(rooms['/d/city/kedian']?.d || []),
+      ...(rooms['/d/beijing/majiu']?.d || [])
+    ].map(([, v]) => v).join('\n');
+    check('wiki: room board text drops client menu macros and keeps the commands readable', boardTxt && !/\$\d[\d,]*#/.test(boardTxt) && /存钱（cun）/.test(boardTxt) && /付钱住店（give 10 silver to xiao er）/.test(boardTxt) && /南阳\[nanyang\]一银又五十铜（goto nanyang）/.test(boardTxt), boardTxt.slice(0, 240));
+    await page.goto(base + 'wiki/?g=zjmud#/room/' + encodeURIComponent('/d/city/qianzhuang'));
+    await page.waitForFunction(() => /钱庄/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const boardPage = await page.evaluate(() => ({ txt: document.querySelector('main')?.innerText || '', over: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
+    check('wiki: a room page renders its menu as readable text without widening the page', /存钱（cun）、取钱（qu）、查账（check）/.test(boardPage.txt) && !/\$\d[\d,]*#/.test(boardPage.txt) && boardPage.over <= 1, boardPage);
+    check('wiki: a stray newline escape at the end of a room description is dropped', !/\\n/.test(rooms['/d/heimuya/dating1']?.lg || '') && /联子\(vote\)/.test(rooms['/d/heimuya/dating1']?.lg || ''), rooms['/d/heimuya/dating1']?.lg);
+    await page.goto(base + 'wiki/?g=zjmud#/verify');
+    await page.waitForSelector('#verify-records tbody tr', {timeout: 15000});
+    const verifyPageTxt = await page.evaluate(() => document.querySelector('#verify-records')?.innerText || '');
+    check('wiki: captured verification evidence hides the client HUD status bar', verifyPageTxt && !/\$\d[\d,]*#/.test(verifyPageTxt) && !/李青云:100/.test(verifyPageTxt), verifyPageTxt.slice(0, 200));
     const roomSays = Object.values(meta.roomActs || {}).flatMap((list) => list.flatMap((a) => a.say || []));
     check('wiki: room action lines do not show client command macros', roomSays.length > 0 && roomSays.every((t) => !/ZJ[A-Z]|\$/.test(t)), roomSays.filter((t) => /ZJ[A-Z]|\$/.test(t)).slice(0, 3));
     check('wiki: room action lines drop newline escapes and do not end mid-sentence', roomSays.every((t) => !/\\n/.test(t) && !/[，、；：]$/.test(t.trim())), roomSays.filter((t) => /\\n/.test(t) || /[，、；：]$/.test(t.trim())).slice(0, 3));

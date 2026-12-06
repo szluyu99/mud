@@ -175,8 +175,11 @@ function actionsOf(src) {
 function sayable(t) {
   return String(t)
     .replace(/\$N/g, '你').replace(/\$n/g, '对手').replace(/\$w/g, '兵器').replace(/\$l/g, '要害')
+    // 桃花岛掌法这一句把部位写成了 $1，战斗消息不会替换它；按语义当 $l 处理
+    .replace(/\$1(?![0-9])/g, '要害')
     .replace(/\$[A-Za-z]/g, '')
     .replace(/\$[a-z]+#/g, '')
+    .replace(/\\n/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }

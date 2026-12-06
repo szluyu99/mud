@@ -414,7 +414,7 @@ table td code { word-break: break-all; }
 div.roomlong { margin: 10px 0 4px; padding: 12px 14px; background: var(--bg-card); border-left: 2px solid #3f6c96; border-radius: var(--r-sm); line-height: 1.75; color: var(--fg-soft) }
 div.look { margin: 0 0 8px; padding: 8px 12px; background: var(--bg-card); border-radius: var(--r-sm) }
 div.look b { color: var(--accent); font-weight: 600; margin-right: 6px }
-div.look div { margin-top: 4px; color: var(--fg-soft); line-height: 1.7 }
+div.look div { margin-top: 4px; color: var(--fg-soft); line-height: 1.7; white-space: pre-line }
 /* NPC 问答与台词 */
 table.ask td.kw { color: var(--accent); white-space: nowrap; width: 1%; padding-right: 12px }
 table.ask td { line-height: 1.7 }

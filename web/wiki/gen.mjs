@@ -83,6 +83,30 @@ const plain = (s) => (typeof s === 'string'
 // 去掉 .c，补上开头的 /（有的房间写成 "d/gaibang/..."，游戏里一样能走）
 const norm = (f) => (typeof f === 'string' ? f.replace(/\.c$/, '').replace(/^(?=[^/])/, '/') : '');
 const num = (v) => (typeof v === 'number' ? v : 0);
+// 牌子上的客户端菜单写成 $3,3,8,30#存钱:cun取钱:qu，照原样显示玩家看不懂；把「标签:命令」转成「标签（命令）」
+const MENU_CMD = /^[A-Za-z][A-Za-z0-9]*(?:[ ][A-Za-z0-9]+)*/;
+function menuText(t) {
+  const out = [];
+  let i = 0;
+  while (i < t.length) {
+    const c = t.indexOf(':', i);
+    if (c < 0) { const rest = t.slice(i).trim(); if (rest) out.push(rest); break; }
+    const label = t.slice(i, c).trim(), m = MENU_CMD.exec(t.slice(c + 1));
+    if (!m) { const rest = t.slice(i).trim(); if (rest) out.push(rest); break; }
+    const cmd = m[0].trim();
+    out.push(label ? label + '（' + cmd + '）' : cmd);
+    i = c + 1 + m[0].length;
+  }
+  return out.join('、');
+}
+// 牌子等房间文字里的客户端标记：$sp# 是空格、$zj# 是换行，$数字,数字# 后面跟着可点的菜单
+function boardText(s) {
+  return String(s)
+    .replace(/\$[A-Z]{2,}\$/g, '').replace(/\$U\$/g, '').replace(/\$sp#/g, ' ').replace(/\$zj#/g, '\n')
+    .split('\n').map((line) => (/\$\d[\d,]*#/.test(line)
+      ? line.split(/\$\d[\d,]*#/).map((x, i) => (i ? menuText(x) : x)).join('').trim()
+      : line)).join('\n').replace(/[ \t]{2,}/g, ' ').replace(/\\n"?\s*$/, '').trim();
+}
 
 // 不是师父也肯教的人（recognize_apprentice）：1 = 谁都教；2 = 有条件（交学费、做过任务等）
 function learnOpen(mudlibDir, f) {
@@ -422,12 +446,12 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     for (const [d, to] of Object.entries(r.e || {})) ex[d] = norm(to);
     const desc = r.d && typeof r.d === 'object'
       ? Object.entries(r.d).map(([k, v]) => [plain(k), typeof v === 'string'
-        ? plain(v).replace(/^[^\n：:]{1,12}:[a-z][a-z0-9 _-]*$/gm, '').trim() : ''])
+        ? boardText(plain(v)).replace(/^[^\n：:]{1,12}:[a-z][a-z0-9 _-]*$/gm, '').trim() : ''])
         .filter(([k, v]) => k && v).slice(0, 12)
       : [];
     const acts = Array.isArray(r.al) ? r.al.filter((x) => typeof x === 'string').map(plain).filter(Boolean).slice(0, 12) : [];
     rooms[f] = { s: plain(r.s), e: ex, n: Object.keys(r.n || {}).map(norm), nf: r.nf ? 1 : 0, o: r.o ? 1 : 0,
-      lg: plain(r.long || ''), d: desc, al: acts };
+      lg: boardText(plain(r.long || '')), d: desc, al: acts };
   }
   // 出门被挡：valid_leave 里按方向 notify_fail 的规矩（门在、路也在，但走过去会被拦）
   function leaveGuards(mudlibDir, rooms) {
