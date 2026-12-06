@@ -1436,8 +1436,9 @@ function stripC(src) {
       .replace(/\t/g, '    ')
       .replace(/\[[a-zA-Z]:[a-zA-Z]+:([^\]]*)\]/g, '$1').trimEnd();
     if (!body.trim()) continue;
-    // 标题只取第一行；客户端的 $sp# / $zj# 是排版标记，不是正文
-    const title = (body.split('\n').find((x) => x.trim()) || rel).replace(/\$[a-zA-Z0-9]+#?/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+    // 标题只取第一行正文；跳过 ─── 这类装饰分隔线，客户端的 $sp# / $zj# 也不是标题
+    const firstText = body.split('\n').map((x) => x.trim()).find((x) => x && !/^[─━—\-=_·.*\s]+$/.test(x));
+    const title = (firstText || rel).replace(/\$[a-zA-Z0-9]+#?/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
     help.push({ k: rel, t: title, x: body.slice(0, 6000) });
   }
   help.sort((a, b) => a.k.localeCompare(b.k));

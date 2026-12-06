@@ -450,6 +450,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     check('wiki: help bodies drop client menu/line-break markers', chaski && !/\$sp#|\$zj#|\$ZJOBACTS2\$|^\$\d[\d,]*#/m.test(chaski.x || ''), (chaski?.x || '').slice(0, 120));
     const welcome = helpText.help.find((h) => h.k === 'welcome');
     check('wiki: help bodies drop client URL macros so legacy addresses stay readable', welcome && !/\$U\$/.test(welcome.x || '') && /ultrahell\.yeah\.net/.test(welcome.x || ''), (welcome?.x || '').slice(0, 160));
+    await page.goto(base + 'wiki/?g=zjmud#/help/faq');
+    await page.waitForFunction(() => /常见问题解答/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
+    const faqFit = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth - document.documentElement.clientWidth, title: document.querySelector('main h2')?.textContent || '' }));
+    check('wiki: help topics use a readable title instead of a separator line and fit phones', faqFit.doc <= 1 && !/^[─━—\-=_·.*\s]+$/.test(faqFit.title) && /常见问题解答/.test(faqFit.title), faqFit);
     await page.goto(base + 'wiki/?g=zjmud#/skill/xuanxu-dao');
     await page.waitForFunction(() => /玄虚刀法/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const moveText = await page.locator('main').innerText();
