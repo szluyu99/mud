@@ -145,6 +145,15 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       danint && (danint.orig || []).every((o) => !/^#include/.test(o[2] || '')), danint?.orig);
     const ren1 = npcs['/d/heimuya/npc/ren1'];
     check('wiki: an NPC title arrow is shown as → instead of the source -->', ren1 && /→圣姑/.test(ren1.title || '') && !/-->/.test(ren1.title || '') && !/-->/.test(ren1.fam?.t || ''), { title: ren1?.title, fam: ren1?.fam?.t });
+    const putao = items['/clone/vip/putao'];
+    check('wiki: a gift with fourteen source references keeps all of them, not the first eight',
+      (putao?.orig || []).length === 14 && (putao.orig || []).some(([, r]) => r === '/kungfu/class/generate/killed'),
+      (putao?.orig || []).length);
+    await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/vip/putao'));
+    await page.waitForFunction(() => /从哪来/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const putaoText = await page.locator('main').innerText();
+    check('wiki: the references beyond the old eight are visible on the item page',
+      /日本鬼子/.test(putaoText) && /王总管/.test(putaoText) && /侯訚烟译翼/.test(putaoText), putaoText.slice(-260));
     const jiuzhuan = items['/clone/vip/dan_jiuzhuan'];
     check('wiki: a developer note after the story title is not used as the title', (jiuzhuan?.orig || []).every((o) => !/改为/.test(o[2] || '')), jiuzhuan?.orig);
     const taohuaBook = items['/clone/book/taohua'];

@@ -121,7 +121,7 @@ function originOf(refs, mudlibDir, f, skip, acceptBase) {
     out.push(e);
   }
   out.sort((a, b) => KIND_ORDER.indexOf(a.k) - KIND_ORDER.indexOf(b.k) || a.r.localeCompare(b.r));
-  return out.slice(0, 8);
+  return out.slice(0, 999);
 }
 
 export function itemOrigin(mudlibDir, refs, items, hasPlainSource) {
