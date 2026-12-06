@@ -460,6 +460,9 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     check('wiki: a room action that creates an item counts as a known source', items['/d/huashan/obj/paper']?.roomAct === 1 && related(items['/d/huashan/obj/paper'], '/d/huashan/obj/paper'));
     const roomSays = Object.values(meta.roomActs || {}).flatMap((list) => list.flatMap((a) => a.say || []));
     check('wiki: room action lines do not show client command macros', roomSays.length > 0 && roomSays.every((t) => !/ZJ[A-Z]|\$/.test(t)), roomSays.filter((t) => /ZJ[A-Z]|\$/.test(t)).slice(0, 3));
+    check('wiki: room action lines drop newline escapes and do not end mid-sentence', roomSays.every((t) => !/\\n/.test(t) && !/[，、；：]$/.test(t.trim())), roomSays.filter((t) => /\\n/.test(t) || /[，、；：]$/.test(t.trim())).slice(0, 3));
+    const paperSays = (meta.roomActs?.['/d/room/obj/paper'] || []).flatMap((a) => a.say || []);
+    check('wiki: a room action message split across adjacent literals is joined', paperSays.some((t) => /无从落笔/.test(t)), paperSays.slice(0, 2));
     check('wiki: a festival gift item counts as a known source', items['/clone/shizhe/yuebing1']?.eventGift === 1 && related(items['/clone/shizhe/yuebing1'], '/clone/shizhe/yuebing1'));
     const tracedExpected = Object.entries(items).filter(([id, i]) => !related(i, id) && (i.orig || []).length).length;
     await page.goto(base + 'wiki/?g=zjmud#/items?f=traced');

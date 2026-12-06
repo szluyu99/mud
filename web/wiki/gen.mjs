@@ -1336,10 +1336,15 @@ function stripC(src) {
       for (; j2 < src.length; j2++) { if (src[j2] === '{') depth2++; else if (src[j2] === '}') { depth2--; if (!depth2) break; } }
       const body = src.slice(i2, j2 + 1);
       if (body.length > 4000) continue;
+      const joinLits = (seq) => [...seq.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((x) => x[1]).join('');
       const say = [
         ...[...body.matchAll(/command\("say\s+([^"]{2,})"/g)].map((x) => x[1]),
         // tell_object 直接跟字符串才算台词；ZJFORCECMD(...) 这类客户端命令宏不是给人看的文字
-        ...[...body.matchAll(/tell_object\([^,]+,\s*"([^"]{2,})"/g)].map((x) => x[1])
+        ...[...body.matchAll(/tell_object\([^,]+,\s*((?:"(?:[^"\\]|\\.)*"\s*)+)/g)].map((x) => {
+          const txt = joinLits(x[1]);
+          // 后面还接着 + 变量／函数时，本页只截到前半句；用省略号标明，别让半句话冒充完整台词
+          return /^\s*\+/.test(body.slice(x.index + x[0].length)) && !/[。！？…”」]$/.test(txt.trim()) ? txt + '……' : txt;
+        })
       ].filter((x) => !/[\$]/.test(x) && !/^ZJ[A-Z]/.test(x.trim()));
       const gifts = [...body.matchAll(/\bnew\s*\((__DIR__\s*"[^"]+"|"\/[^"]+")\)/g)].map((x) => x[1])
         .map((x) => (/^__DIR__/.test(x)
@@ -1356,7 +1361,7 @@ function stripC(src) {
       }
       for (const m2 of body.matchAll(/query_skill\("([\w-]+)",\s*1?\)\s*(?:<|<=)\s*(\d+)/g)) cond.push(m2[1] + ' ' + m2[2] + ' 级以上');
       if (!say.length && !gifts.length && !marks.length && !to.length) continue;
-      list.push({ v: verb, fn, cond: cond.slice(0, 3), say: say.slice(0, 2).map((x) => x.trim()), give: gifts.slice(0, 4), mark: marks.slice(0, 3), to: to.slice(0, 2) });
+      list.push({ v: verb, fn, cond: cond.slice(0, 3), say: say.slice(0, 2).map((x) => x.replace(/\\n/g, ' ').trim()), give: gifts.slice(0, 4), mark: marks.slice(0, 3), to: to.slice(0, 2) });
     }
     if (list.length) roomActs[rel] = list.slice(0, 6);
   }
