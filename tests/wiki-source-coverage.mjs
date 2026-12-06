@@ -176,6 +176,13 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       danint && (danint.orig || []).every((o) => !/^#include/.test(o[2] || '')), danint?.orig);
     const ren1 = npcs['/d/heimuya/npc/ren1'];
     check('wiki: an NPC title arrow is shown as → instead of the source -->', ren1 && /→圣姑/.test(ren1.title || '') && !/-->/.test(ren1.title || '') && !/-->/.test(ren1.fam?.t || ''), { title: ren1?.title, fam: ren1?.fam?.t });
+    await page.goto(base + 'wiki/?g=zjmud#/power?b=999');
+    await page.waitForFunction(() => /一共 \d+ 档/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const badBucketText = await page.locator('main').innerText();
+    const bandCount = Number((badBucketText.match(/一共 (\d+) 档/) || [])[1]);
+    const bandRows = await page.evaluate(() => document.querySelectorAll('main tbody tr').length);
+    check('wiki: an out-of-range power bucket falls back to the full table instead of an empty one',
+      bandRows === bandCount && !/（0 人）/.test(badBucketText), {bands: bandCount, rows: bandRows});
     await page.goto(base + 'wiki/?g=zjmud#/power');
     await page.waitForFunction(() => /NPC 强弱/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
     const bigBucket = await page.evaluate(() => [...document.querySelectorAll('main tbody tr')]

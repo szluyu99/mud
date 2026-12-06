@@ -1951,7 +1951,9 @@
     const all = Object.entries(D.npcs).filter(([, n]) => n.exp > 0);
     const buckets = T.desc.map(() => []);
     for (const e of all) buckets[toughIdx(e[1].exp)].push(e);
-    const bi = b === '' || b == null ? -1 : +b;
+    let bi = b === '' || b == null ? -1 : +b;
+    // 手写或旧链接里的档号可能越界；越界就退回完整分档表，别显示一张「（0 人）」的空表
+    if (!(bi >= 0 && bi < T.desc.length)) bi = -1;
     const head = '<h2>NPC 强弱</h2><div class="muted">按游戏里 look 一个人时给的评价分档（cmds/std/look.c 的表，只看经验），一共 ' + T.desc.length + ' 档。经验区间是游戏代码里写死的，看人前心里有个数。带「–」的经验是源码里用 random() 生成的，每次刷新不同；分档和排序按本次抓到的数值。</div>';
     if (bi < 0) {
       return head + '<table><thead><tr><th class="n">档</th><th>评价</th><th class="n">经验从</th><th class="n">人数</th><th>代表人物</th></tr></thead><tbody>' +
