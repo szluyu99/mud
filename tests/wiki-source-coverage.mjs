@@ -273,7 +273,12 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /胡家刀谱/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const hufeiPlan = await page.locator('main').innerText();
     check('wiki: an ask that hands over the item replaces the generic NPC source step',
-      /问胡斐「胡家刀谱」/.test(hufeiPlan) && !/胡斐：NPC 给/.test(hufeiPlan), hufeiPlan.slice(0, 260));
+      (hufeiPlan.match(/问胡斐「胡家刀谱」/g) || []).length === 1 && !/NPC 给/.test(hufeiPlan), hufeiPlan.slice(0, 260));
+    await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/d/heimuya/npc/obj/letter'));
+    await page.waitForFunction(() => /^信$/.test(document.querySelector('main h2')?.textContent?.trim() || ''), null, {timeout: 15000});
+    const letterText = await page.locator('main').innerText();
+    check('wiki: an item page names the ask topic that creates it even when the wording differs',
+      /问话／剧情会给/.test(letterText) && /问「令狐冲」/.test(letterText) && /任盈盈/.test(letterText), letterText.slice(0, 260));
     await page.goto(base + 'wiki/?g=zjmud#/skill/huashan-sword');
     await page.waitForFunction(() => /华山剑法/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
     check('wiki: the skill page links to the step-by-step learning plan',

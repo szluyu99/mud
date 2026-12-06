@@ -1153,7 +1153,7 @@
       const uniq = steps.filter((x) => { const k = (x.title || '') + '|' + (x.cmd || '') + '|' + (x.where || ''); if (seenStep.has(k)) return false; seenStep.add(k); return true; });
       // 一键复制：只拼能直接 goto 的那些
       const seq = uniq.map((x) => x.cmd).filter(Boolean);
-      const from = [...new Set(srcs.map((x) => PLAN_KIND[x.k] || x.k))];
+      const from = [...new Set(srcs.filter((x) => !(x.k === 'npc' && askNpcs.has(x.ref))).map((x) => PLAN_KIND[x.k] || x.k))];
       if (givers.length) from.push('问话／剧情给');
       if (mall && !mall.noShop) from.push('元宝商城');
       const sameNote = sameFiles.length > 1 ? '<p class="muted">资料里有 ' + sameFiles.length + ' 个同名文件，下面的来源合并展示；具体是哪一件、数值有没有差别，看物品页。</p>' : '';
@@ -1387,6 +1387,18 @@
         const who = Object.entries(D.npcs).filter(([, n]) => (n.ask || []).some(([k]) => ids.indexOf(k) >= 0));
         return who.length ? '<table>' + who.slice(0, 12).map(([f2, n]) => '<tr><td>' + npcLink(f2) + '</td><td class="n">' + esc(n.at[0] ? roomName(n.at[0]) : '') +
           '</td></tr>').join('') + '</table><p class="muted">他们会问起这件东西，通常意味着任务或奇遇的线索。</p>' : '';
+      })()) +
+      section('问话／剧情会给', (() => {
+        // 话题名和物品名不一定相同（比如问「令狐冲」给一封信），按问话/剧情实际创建的文件反查。
+        const out = [];
+        for (const [nf, n] of Object.entries(D.npcs)) {
+          for (const e of n.qa || []) if ((e.items || []).indexOf(f) >= 0) out.push({ nf, n, topic: e.k });
+          for (const st of n.story || []) if ((st.gifts || []).indexOf(f) >= 0) out.push({ nf, n, story: st });
+        }
+        if (!out.length) return '';
+        return '<table>' + out.slice(0, 12).map((x) => '<tr><td>' + npcLink(x.nf) + '</td><td>' +
+          (x.topic ? '问「' + esc(x.topic) + '」' : '剧情给') + '</td><td class="n">' + esc(x.n.at && x.n.at[0] ? roomName(x.n.at[0]) : '') +
+          '</td></tr>').join('') + '</table><p class="muted">源码里这个问话或剧情会创建这件东西；触发条件、次数看人物页。</p>';
       })()) +
       section('药方', i.recipe ? recipeCard(recipeOf(f)) : '') +
       section('说明里提到它', itemInHelp(i, f)) +
