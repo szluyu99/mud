@@ -294,11 +294,12 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const boxPlan = await page.locator('main').innerText();
     check('wiki: a box-only item names and links the box instead of showing a raw path',
       /高级宝箱/.test(boxPlan) && /宝箱里开/.test(boxPlan) && !/box_gaoji/.test(boxPlan), boxPlan.slice(0, 260));
-    await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('密宗心经'));
-    await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /雪山藏经室/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('羊皮'));
+    await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /石室/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    await page.waitForSelector('main .pstep', {timeout: 15000});
     const roomPlan = await page.locator('main').innerText();
     check('wiki: a room-only item gets a goto step instead of a dead end',
-      /雪山藏经室/.test(roomPlan) && /房间线索/.test(roomPlan) && /goto \/d\/xueshan\/cangjingge/.test(roomPlan), roomPlan.slice(0, 260));
+      /石室/.test(roomPlan) && /房间线索/.test(roomPlan) && /goto \/d\/mingjiao\/mishi/.test(roomPlan), roomPlan.slice(0, 260));
     await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('「九阳真经」'));
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /情节页/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const storyPlan = await page.locator('main').innerText();
@@ -345,7 +346,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForSelector('main a.row', {timeout: 15000});
     const searchRare = await page.locator('main').innerText();
     check('wiki: searching 稀有 finds the rare 师门 reward items',
-      /九转金丹/.test(searchRare) && /变性丹/.test(searchRare), searchRare.slice(0, 220));
+      /九转金丹/.test(searchRare) && /变性丹/.test(searchRare) && /师门稀有/.test(searchRare), searchRare.slice(0, 220));
     await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('宝石刀'));
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /宝石刀/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const targetPlan = await page.locator('main').innerText();

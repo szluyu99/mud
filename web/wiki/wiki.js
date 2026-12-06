@@ -160,7 +160,7 @@
       const fstat = fm ? (fm.broken || fm.noEffect ? '开不了副本' : (fm.legacy ? '旧版，地点固定' : '能开副本')) : '';
       // 物品的英文别名（set_name 的 id）也进搜索：玩家常按游戏里敲的词查东西。
       const alias = i.ids && i.ids.length ? ' ' + i.ids.join(' ') : '';
-      IDX.push(['item', k, i.name, [i.value ? money(i.value) : '', fstat, hint].filter(Boolean).join(' · '), i.name + ' ' + k.split('/').pop() + alias + (i.book ? ' 秘籍 武功书' : '') + (i.quest ? ' 师门任务 任务奖励' + (i.questRare ? ' 稀有' : '') : '') + (fstat ? ' ' + fstat : '')]);
+      IDX.push(['item', k, i.name, [i.value ? money(i.value) : '', fstat, i.quest ? (i.questRare ? '师门稀有' : '师门奖励') : '', hint].filter(Boolean).join(' · '), i.name + ' ' + k.split('/').pop() + alias + (i.book ? ' 秘籍 武功书' : '') + (i.quest ? ' 师门任务 任务奖励' + (i.questRare ? ' 稀有' : '') : '') + (fstat ? ' ' + fstat : '')]);
     }
     for (const [k, r] of Object.entries(D.rooms)) IDX.push(['room', k, r.s, regionName(regionOf(k)), r.s + ' ' + regionName(regionOf(k))]);
     for (const k of Object.keys(D.fams)) IDX.push(['fam', k, k, D.fams[k].length + ' 人', k]);
