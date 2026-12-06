@@ -529,7 +529,7 @@
     const n = entries.length, end = Math.min(n, (page + 1) * PAGE);
     return '<div class="muted">' + n + ' 条</div>' + rows(entries.slice(0, end).map(mk), end < n ? base + (base.includes('?') ? '&' : '?') + 'p=' + (page + 1) : '');
   }
-  const chips = (opts, cur, base) => '<div class="chips">' + opts.map(([v, t]) => '<a class="' + (v === cur ? 'on' : '') + '" href="' + base + (v ? (base.includes('?') ? '&' : '?') + 'f=' + enc(v) : '') + '">' + esc(t) + '</a>').join('') + '</div>';
+  const chips = (opts, cur, base) => '<div class="chips">' + opts.map(([v, t]) => '<a class="' + (v === cur ? 'on' : '') + '" href="' + base + (v ? (base.includes('?') ? '&' : '?') + 'f=' + enc(v) : '') + '"' + (v === cur ? ' aria-current="true"' : '') + '>' + esc(t) + '</a>').join('') + '</div>';
   const byName = (a, b) => a[1].name.localeCompare(b[1].name, 'zh');
 
   function home() {
@@ -2005,8 +2005,8 @@
     for (const i of Object.values(D.items)) { if (i.at && i.arm != null) { const k = i.at === 'feet' ? 'boots' : i.at; slots[k] = (slots[k] || 0) + 1; } }
     const wts = {};
     for (const i of Object.values(D.items)) if (i.skt && i.dmg && (i.dmg[0] || i.dmg[1])) wts[i.skt] = (wts[i.skt] || 0) + 1;
-    const nav = '<div class="chips">' + Object.entries(slots).sort((a, b) => b[1] - a[1]).map(([k, n]) => '<a class="' + (!isW && k === key ? 'on' : '') + '" href="#/slot/' + k + '">' + esc(SLOT[k] || k) + ' ' + n + '</a>').join('') + '</div>' +
-      '<div class="chips">' + Object.entries(wts).sort((a, b) => b[1] - a[1]).map(([k, n]) => '<a class="' + (isW && k === key ? 'on' : '') + '" href="#/slot/w:' + k + '">' + esc(D.skills[k] ? skName(k) : PROP[k] || k) + ' ' + n + '</a>').join('') + '</div>';
+    const nav = '<div class="chips">' + Object.entries(slots).sort((a, b) => b[1] - a[1]).map(([k, n]) => '<a class="' + (!isW && k === key ? 'on' : '') + '" href="#/slot/' + k + '"' + (!isW && k === key ? ' aria-current="true"' : '') + '>' + esc(SLOT[k] || k) + ' ' + n + '</a>').join('') + '</div>' +
+      '<div class="chips">' + Object.entries(wts).sort((a, b) => b[1] - a[1]).map(([k, n]) => '<a class="' + (isW && k === key ? 'on' : '') + '" href="#/slot/w:' + k + '"' + (isW && k === key ? ' aria-current="true"' : '') + '>' + esc(D.skills[k] ? skName(k) : PROP[k] || k) + ' ' + n + '</a>').join('') + '</div>';
     const head = '<h2>装备对比</h2><div class="muted">同部位防具按 armor_prop、同类兵器按 weapon_prop 比较。点击表头排序；首行只是当前排序第一，不是实战推荐。value 是源码价值字段，不一定是成交价。</div>' + nav;
     if (!slot) return head + '<p class="muted">先选一个部位或兵器类别。</p>';
     const properties = (i) => (isW ? i.wp : i.ap) || {};
@@ -2095,7 +2095,7 @@
         (status === 'skip' ? skipped.length : scoped.filter((x) => x.status === status).length) + '</b><span>' + VERIFY_LABEL[status] + '</span></a>').join('') +
       '<a href="' + link('') + '"><b>' + scoped.length + '</b><span>计入结果的记录</span></a>' +
       '</div>' +
-      '<div class="chips">' + kinds.map((k) => '<a class="tag' + (k === kindF ? ' on' : '') + '" href="#/verify?k=' + enc(k) + (filter ? '&f=' + enc(filter) : '') + '">' +
+      '<div class="chips">' + kinds.map((k) => '<a class="tag' + (k === kindF ? ' on' : '') + '" href="#/verify?k=' + enc(k) + (filter ? '&f=' + enc(filter) : '') + '"' + (k === kindF ? ' aria-current="true"' : '') + '>' +
         esc(k) + ' ' + groups[k].filter((x) => x.status === 'pass').length + '/' + groups[k].length + '</a>').join(' ') +
         (kindF ? ' <a class="tag" href="#/verify' + (filter ? '?f=' + enc(filter) : '') + '">看全部</a>' : '') + '</div>' +
       section('这些类别在核什么', '<table class="verify"><thead><tr><th>类别</th><th>核的是什么</th><th>通过 / 总</th></tr></thead><tbody>' + kinds.map((k) => '<tr><td><b>' + esc(k) + '</b></td><td>' + esc(VERIFY_WHY[k] || '按页面写的去核对') + '</td><td class="n">' + groups[k].filter((x) => x.status === 'pass').length + ' / ' + groups[k].length + '</td></tr>').join('') + '</tbody></table>') +

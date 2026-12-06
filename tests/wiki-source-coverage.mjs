@@ -513,6 +513,9 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     check('wiki: captured verification evidence hides the client HUD and click ids', verifyPageTxt && !/\$\d[\d,]*#/.test(verifyPageTxt) && !/李青云:100/.test(verifyPageTxt) && !/#\d+\b/.test(verifyPageTxt), verifyPageTxt.slice(0, 200));
     const verifySkipTxt = await page.evaluate(() => document.querySelector('#verify-skipped')?.innerText || '');
     check('wiki: a skipped verification explains why without the client HUD', verifySkipTxt && !/\$\d[\d,]*#/.test(verifySkipTxt) && !/李青云:100/.test(verifySkipTxt), verifySkipTxt.slice(0, 200));
+    await page.goto(base + 'wiki/?g=zjmud#/verify?k=' + encodeURIComponent('商店有货'));
+    await page.waitForFunction(() => document.querySelector('main .chips a[aria-current="true"]')?.textContent.includes('商店有货'), null, {timeout: 12000});
+    check('wiki: the selected verification category is marked for screen readers', true);
     const roomSays = Object.values(meta.roomActs || {}).flatMap((list) => list.flatMap((a) => a.say || []));
     check('wiki: room action lines do not show client command macros', roomSays.length > 0 && roomSays.every((t) => !/ZJ[A-Z]|\$/.test(t)), roomSays.filter((t) => /ZJ[A-Z]|\$/.test(t)).slice(0, 3));
     check('wiki: room action lines drop newline escapes and do not end mid-sentence', roomSays.every((t) => !/\\n/.test(t) && !/[，、；：]$/.test(t.trim())), roomSays.filter((t) => /\\n/.test(t) || /[，、；：]$/.test(t.trim())).slice(0, 3));
@@ -524,6 +527,12 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '反查到出处', null, {timeout: 12000});
     const tracedShown = Number((await page.locator('main').innerText()).match(/筛出 (\d+) 件/)?.[1]);
     check('wiki: traced items are exactly those without a direct source but with code references', tracedShown === tracedExpected, {shown: tracedShown, expected: tracedExpected});
+    const itemChipCurrent = await page.evaluate(() => [...document.querySelectorAll('main .chips a[aria-current="true"]')].map((a) => a.textContent));
+    check('wiki: the selected item filter is marked for screen readers', itemChipCurrent.length === 1 && /反查到出处/.test(itemChipCurrent[0]), itemChipCurrent);
+    await page.goto(base + 'wiki/?g=zjmud#/slot/finger');
+    await page.waitForFunction(() => [...document.querySelectorAll('main .chips a[aria-current="true"]')].length === 1, null, {timeout: 12000});
+    const slotChipCurrent = await page.evaluate(() => [...document.querySelectorAll('main .chips a[aria-current="true"]')].map((a) => a.textContent));
+    check('wiki: the selected equipment slot is marked for screen readers', slotChipCurrent.length === 1 && /戒指|指/.test(slotChipCurrent[0]), slotChipCurrent);
     const sample = unknownItems.find(([id]) => id === '/clone/baoshi/ccrystal') || unknownItems[0];
     await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent(sample[0]));
     await page.waitForFunction((name) => document.querySelector('main h2')?.textContent === name, sample[1].name, {timeout: 15000});
