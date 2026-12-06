@@ -531,8 +531,20 @@
     const n = entries.length, end = Math.min(n, (page + 1) * PAGE);
     return '<div class="muted">' + n + ' 条</div>' + rows(entries.slice(0, end).map(mk), end < n ? base + (base.includes('?') ? '&' : '?') + 'p=' + (page + 1) : '');
   }
-  const chips = (opts, cur, base) => '<div class="chips">' + opts.map(([v, t]) => '<a class="' + (v === cur ? 'on' : '') + '" href="' + base + (v ? (base.includes('?') ? '&' : '?') + 'f=' + enc(v) : '') + '"' + (v === cur ? ' aria-current="true"' : '') + '>' + esc(t) + '</a>').join('') + '</div>';
+  const chips = (opts, cur, base, sort) => '<div class="chips">' + opts.map(([v, t]) => {
+    const q = [];
+    if (v) q.push('f=' + enc(v));
+    if (sort) q.push('s=' + enc(sort));
+    return '<a class="' + (v === cur ? 'on' : '') + '" href="' + base + (q.length ? (base.includes('?') ? '&' : '?') + q.join('&') : '') + '"' + (v === cur ? ' aria-current="true"' : '') + '>' + esc(t) + '</a>';
+  }).join('') + '</div>';
   const byName = (a, b) => a[1].name.localeCompare(b[1].name, 'zh');
+  // 翻页时保留当前的筛选和排序，不然点「更多」就回到默认顺序
+  function listBase(base, f, sort) {
+    const q = [];
+    if (f) q.push('f=' + enc(f));
+    if (sort) q.push('s=' + enc(sort));
+    return base + (q.length ? '?' + q.join('&') : '');
+  }
 
   function home() {
     const c = (h, t, n) => '<a href="' + h + '"><b>' + t + '</b><span>' + n + '</span></a>';
@@ -634,7 +646,7 @@
     const pfmN = es.filter(([, s]) => s.pfm.length).length, teachN = es.filter(([, s]) => s.teach.length).length;
     const learnN = es.filter(([, s]) => !s.teach.length && (s.learn || []).length).length;
     return '<div class="phead"><h2>武功</h2><div class="muted">武功、知识、基本功夫都在这里；能当兵器技能用的会标出来。</div></div>' +
-      chips(types, f, '#/skills') + sortLinks('#/skills', f, [['count', '师父数'], ['pfm', '绝招数']], sort) + pline('筛出 <b>' + es.length + '</b> 门（有师父教 <b>' + teachN + '</b> · 不拜师可请教 <b>' + learnN + '</b> · 有绝招 <b>' + pfmN + '</b>），' + (SORT_NAME[sort] || '按名字排') + '。') + listPage(es, '#/skills' + (f ? '?f=' + f : ''), page, ([k, s]) =>
+      chips(types, f, '#/skills', sort) + sortLinks('#/skills', f, [['count', '师父数'], ['pfm', '绝招数']], sort) + pline('筛出 <b>' + es.length + '</b> 门（有师父教 <b>' + teachN + '</b> · 不拜师可请教 <b>' + learnN + '</b> · 有绝招 <b>' + pfmN + '</b>），' + (SORT_NAME[sort] || '按名字排') + '。') + listPage(es, listBase('#/skills', f, sort), page, ([k, s]) =>
       row('#/skill/' + enc(k), s.name, s.teach.length ? s.teach.length + ' 位师父' : (s.learn || []).length ? '不拜师可请教 ' + s.learn.length + ' 位' : s.questBonus ? '师门极小概率传功' : s.orig ? (SK_WHY[s.orig.why] || [''])[0] : '', (TYPE[s.type] || s.type) + (s.enable.length ? ' · 可当 ' + s.enable.map(skName).join('、') : '')));
   }
   function skill(id) {
@@ -706,7 +718,7 @@
     else es.sort((a, b) => b[1].exp - a[1].exp);
     const teachN = es.filter(([, n]) => n.teach && n.fam).length, sellN = es.filter(([, n]) => n.sell.length).length;
     return '<div class="phead"><h2>人物</h2><div class="muted">资料里的大多数 NPC 能查到固定位置；只会随机刷新、在剧情里出现或由系统叫出来的，位置可能查不到，点「没有固定位置」看这些。「正派／邪派」按 NPC 的 <code>shen_type</code> 分，师门任务要求你和掌门立场相容。也可以直接搜「正派」「邪派」。</div></div>' +
-      chips(opts, f, '#/npcs') + sortLinks('#/npcs', f, [['exp', '经验'], ['qi', '气血'], ['neili', '内力']], sort) + pline('筛出 <b>' + es.length + '</b> 个（可拜师 <b>' + teachN + '</b> · 卖东西 <b>' + sellN + '</b>），' + (SORT_NAME[sort] || '按经验从高到低') + '。') + listPage(es, '#/npcs' + (f ? '?f=' + f : ''), page, ([k, n]) =>
+      chips(opts, f, '#/npcs', sort) + sortLinks('#/npcs', f, [['exp', '经验'], ['qi', '气血'], ['neili', '内力']], sort) + pline('筛出 <b>' + es.length + '</b> 个（可拜师 <b>' + teachN + '</b> · 卖东西 <b>' + sellN + '</b>），' + (SORT_NAME[sort] || '按经验从高到低') + '。') + listPage(es, listBase('#/npcs', f, sort), page, ([k, n]) =>
       row('#/npc/' + enc(k), n.name + (n.nick ? '「' + n.nick + '」' : ''), n.fam ? n.fam.n : '', n.at[0] ? roomLabel(n.at[0]) : n.orig ? (n.orig.length ? '由「' + (ORIG_KIND[n.orig[0][0]] || '其它') + '」叫出来' : '查不到怎么出现') : n.title));
   }
   // 拜师条件逐条比对。c = [键, 运算, 值]，含义是「玩家的这项 运算 值 时师父拒绝」。
@@ -1353,7 +1365,7 @@
     for (const [, i] of Object.entries(D.items)) dup[i.name] = (dup[i.name] || 0) + 1;
     const solN = es.filter(([, i]) => (i.sold || []).length).length;
     return '<div class="phead"><h2>物品</h2><div class="muted">从武器、秘籍到一块干粮都在这里；点进去能看到谁卖、谁身上带着、谁倒下会掉。</div></div>' +
-      chips(opts, f, '#/items') + sortLinks('#/items', f, [['value', '价值'], ['weight', '重量'], ['damage', '伤害'], ['armor', '防御']], sort) + pline('筛出 <b>' + es.length + '</b> 件（有人卖 <b>' + solN + '</b> 件），' + (SORT_NAME[sort] || '按名字排') + '。') + note + listPage(es, '#/items' + (f ? '?f=' + enc(f) : ''), page, ([k, i]) =>
+      chips(opts, f, '#/items', sort) + sortLinks('#/items', f, [['value', '价值'], ['weight', '重量'], ['damage', '伤害'], ['armor', '防御']], sort) + pline('筛出 <b>' + es.length + '</b> 件（有人卖 <b>' + solN + '</b> 件），' + (SORT_NAME[sort] || '按名字排') + '。') + note + listPage(es, listBase('#/items', f, sort), page, ([k, i]) =>
       row('#/item/' + enc(k), i.name + (dup[i.name] > 1 ? ' ×' + dup[i.name] : ''), itemKindText(i) + (i.quest ? ' · 师门' + (i.questRare ? '稀有' : '奖励') : '') + (i.use && i.use.length ? ' · 药材' : ''),
         (i.value ? money(i.value) : '') + (WHERE_OF(i, k) ? ' · ' + WHERE_OF(i, k) : (i.orig ? ' · ' + origWord(i.orig) : !hasSource(i, k) ? ' · 来源不明' : ''))));
   }

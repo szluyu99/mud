@@ -545,6 +545,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction(() => /按重量从轻到重/.test(document.querySelector('main .pline')?.innerText || ''), null, {timeout: 12000});
     const itemSort = await page.evaluate(() => ({ cur: document.querySelector('main .sorts a[aria-current="true"]')?.textContent || '', line: document.querySelector('main .pline')?.innerText || '' }));
     check('wiki: the item summary names the sort actually in use', itemSort.cur === '重量' && /按重量从轻到重/.test(itemSort.line), itemSort);
+    const moreHref = await page.evaluate(() => document.querySelector('main a.more')?.getAttribute('href') || '');
+    check('wiki: the more link keeps the current sort and filter', /[?&]s=weight\b/.test(moreHref) && /[?&]p=1\b/.test(moreHref), moreHref);
+    const chipHrefs = await page.evaluate(() => [...document.querySelectorAll('main .chips a')].map((a) => a.getAttribute('href')));
+    check('wiki: switching a filter keeps the current sort', chipHrefs.some((h) => /[?&]s=weight\b/.test(h) && /f=/.test(h)), chipHrefs.slice(0, 6));
     const sample = unknownItems.find(([id]) => id === '/clone/baoshi/ccrystal') || unknownItems[0];
     await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent(sample[0]));
     await page.waitForFunction((name) => document.querySelector('main h2')?.textContent === name, sample[1].name, {timeout: 15000});
