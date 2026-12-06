@@ -436,6 +436,11 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     check('wiki: NPC-side temp state is not listed as a player prerequisite', !((npcs['/kungfu/class/ultra/dugu']?.qa || []).find((q) => q.k === '评价')?.cond || []).some((c) => /opinion/.test(c)));
     check('wiki: ask conditions use Chinese labels for attribute keys',
       (npcs['/d/yanziwu/npc/azhu']?.qa || []).some((q) => (q.cond || []).indexOf('性别 是 女性') >= 0) && !JSON.stringify(npcs['/d/yanziwu/npc/azhu']?.qa || []).includes('gender 是'));
+    check('wiki: plain ask answers drop the source newline escape', (npcs['/d/fuzhou/npc/chen']?.qa || []).every((q) => !/\\n/.test(q.a || '')));
+    await page.goto(base + 'wiki/?g=zjmud#/skill/xuanxu-dao');
+    await page.waitForFunction(() => /玄虚刀法/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const moveText = await page.locator('main').innerText();
+    check('wiki: perform messages show spacing instead of a literal newline escape', !/\\n/.test(moveText), moveText.slice(0, 160));
     check('wiki: a room action that creates an item counts as a known source', items['/d/huashan/obj/paper']?.roomAct === 1 && related(items['/d/huashan/obj/paper'], '/d/huashan/obj/paper'));
     check('wiki: a festival gift item counts as a known source', items['/clone/shizhe/yuebing1']?.eventGift === 1 && related(items['/clone/shizhe/yuebing1'], '/clone/shizhe/yuebing1'));
     const tracedExpected = Object.entries(items).filter(([id, i]) => !related(i, id) && (i.orig || []).length).length;

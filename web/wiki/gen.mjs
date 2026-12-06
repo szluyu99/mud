@@ -1220,7 +1220,7 @@ function stripC(src) {
       const list = [], st = [];
       for (const e of m[1].matchAll(/"([^"]+)"\s*:\s*(?:"((?:[^"\\]|\\.)*)"|\(\s*:\s*(\w+)\s*:\)\s*(?:\n\s*|\s*)?\(\s*:\s*(\w+)?\s*:\)?|\(\s*:\s*(\w+)\s*:\))/g)) {
         const k = e[1];
-        if (e[2] !== undefined) { let txt = e[2]; if (txt) list.push({ k, a: txt }); continue; }
+        if (e[2] !== undefined) { const txt = e[2].replace(/\\n/g, ' ').trim(); if (txt) list.push({ k, a: txt }); continue; }
         const fn = e[3] || (e[4] ? e[4] : e[5]);
         if (!fn) continue;
         const body = fnText(src, fn);

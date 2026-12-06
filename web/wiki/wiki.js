@@ -1815,7 +1815,7 @@
     const hasSay = a.some((x) => x.a);
     return '<div class="tw"><table class="moves"><thead><tr><th class="n">lvl 字段</th><th>招式</th>' + (hasSay ? '<th>出招时打出来的话</th>' : '') + cols.map((k) => '<th class="n">' + H[k] + '</th>').join('') + '<th>伤害类型</th></tr></thead><tbody>' +
       a.map((x) => '<tr><td class="n">' + (x.lvl == null ? '—' : x.lvl) + '</td><td>' + esc(x.n || '—') + '</td>' +
-        (hasSay ? '<td class="mv">' + (x.a ? esc(x.a) : '<span class="muted">没写</span>') + '</td>' : '') +
+        (hasSay ? '<td class="mv">' + (x.a ? esc(String(x.a).replace(/\\n/g, ' ')) : '<span class="muted">没写</span>') + '</td>' : '') +
         cols.map((k) => '<td class="n' + (x[k] === best[k] && best[k] ? ' hi' : '') + '">' + (x[k] == null ? '—' : x[k] + (k === 'damage' || k === 'force' ? '%' : '')) + '</td>').join('') + '<td>' + esc(x.t || '') + '</td></tr>').join('') +
       '</tbody></table></div><p class="muted">lvl 是静态 action 表里的阈值字段；实际可选条件与择招概率由各自的 query_action() 决定，部分实现需要严格超过该值，不能统一当成实际解锁等级。普通命中中 damage／force 是比例加成，不是最终伤害点数；其他列保留各自的原始动作字段含义。战斗机制见<a href="#/fight">打斗规则</a>。' + (hasSay ? '「出招时打出来的话」是游戏里原样的文字，<code>$N</code>/<code>$n</code>/<code>$w</code>/<code>$l</code> 已经换成了「你 / 对手 / 兵器 / 要害」。' : '') + '</p>';
   }
