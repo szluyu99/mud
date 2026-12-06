@@ -1336,7 +1336,11 @@ function stripC(src) {
       for (; j2 < src.length; j2++) { if (src[j2] === '{') depth2++; else if (src[j2] === '}') { depth2--; if (!depth2) break; } }
       const body = src.slice(i2, j2 + 1);
       if (body.length > 4000) continue;
-      const say = [...body.matchAll(/(?:command\("say\s+|tell_object\([^,]+,\s*)([^"]{2,})"/g)].map((x) => x[1]).filter((x) => !/[\$]/.test(x));
+      const say = [
+        ...[...body.matchAll(/command\("say\s+([^"]{2,})"/g)].map((x) => x[1]),
+        // tell_object 直接跟字符串才算台词；ZJFORCECMD(...) 这类客户端命令宏不是给人看的文字
+        ...[...body.matchAll(/tell_object\([^,]+,\s*"([^"]{2,})"/g)].map((x) => x[1])
+      ].filter((x) => !/[\$]/.test(x) && !/^ZJ[A-Z]/.test(x.trim()));
       const gifts = [...body.matchAll(/\bnew\s*\((__DIR__\s*"[^"]+"|"\/[^"]+")\)/g)].map((x) => x[1])
         .map((x) => (/^__DIR__/.test(x)
           ? path.posix.join(path.posix.dirname(rel), x.replace(/__DIR__\s*"/, '').replace(/"/g, ''))
@@ -1422,10 +1426,13 @@ function stripC(src) {
     let raw = '';
     try { raw = fs.readFileSync(p2, 'utf8'); } catch (e) { continue; }
     // 行首对齐有意义（ASCII 地图），所以只把制表符换空格、清颜色码和命令标记，不做整体压缩
-    const body = raw.replace(/\$[A-Z]{2,}\$/g, '').replace(/\t/g, '    ')
+    const body = raw.replace(/\$[A-Z]{2,}\$/g, '').replace(/\$sp#/g, ' ').replace(/\$zj#/g, '\n')
+      .replace(/^\$ZJOBACTS2\$\s*$/gm, '').replace(/^\$\d[\d,]*#\s*$/gm, '')
+      .replace(/\t/g, '    ')
       .replace(/\[[a-zA-Z]:[a-zA-Z]+:([^\]]*)\]/g, '$1').trimEnd();
     if (!body.trim()) continue;
-    const title = (body.split('\n').find((x) => x.trim()) || rel).trim().slice(0, 40);
+    // 标题只取第一行；客户端的 $sp# / $zj# 是排版标记，不是正文
+    const title = (body.split('\n').find((x) => x.trim()) || rel).replace(/\$[a-zA-Z0-9]+#?/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
     help.push({ k: rel, t: title, x: body.slice(0, 6000) });
   }
   help.sort((a, b) => a.k.localeCompare(b.k));

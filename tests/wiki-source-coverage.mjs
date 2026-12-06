@@ -444,6 +444,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const dizi = (npcs['/d/city/wuguan/npc/dizi8']?.qa || []).find((q) => q.k === '经验');
     check('wiki: an NPC reply split across adjacent string literals is joined', /骗去了/.test(dubi?.a || '') && !/[，、]$/.test((dubi?.a || '').trim()), dubi?.a);
     check('wiki: an NPC reply split across plus-concatenated string literals is joined', /胜算也就越高/.test(dizi?.a || ''), (dizi?.a || '').slice(0, 80));
+    const helpText = await json('zjmud.help-text.json');
+    const chaski = helpText.help.find((h) => h.k === 'tit/chaski');
+    check('wiki: help titles drop client layout markers such as $sp#', meta.help.every((h) => !/\$/.test(h.t || '')), meta.help.filter((h) => /\$/.test(h.t || '')).slice(0, 3).map((h) => h.t));
+    check('wiki: help bodies drop client menu/line-break markers', chaski && !/\$sp#|\$zj#|\$ZJOBACTS2\$|^\$\d[\d,]*#/m.test(chaski.x || ''), (chaski?.x || '').slice(0, 120));
     await page.goto(base + 'wiki/?g=zjmud#/skill/xuanxu-dao');
     await page.waitForFunction(() => /玄虚刀法/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const moveText = await page.locator('main').innerText();
@@ -454,6 +458,8 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     check('wiki: a move message split across C string literals is joined', /梅花弄影」击向对手要害/.test(joinedMove), joinedMove.slice(0, 200));
     check('wiki: a move name split across C string literals is joined', /梅花弄影/.test(joinedMove) && !/梅花"/.test(joinedMove), joinedMove.slice(0, 200));
     check('wiki: a room action that creates an item counts as a known source', items['/d/huashan/obj/paper']?.roomAct === 1 && related(items['/d/huashan/obj/paper'], '/d/huashan/obj/paper'));
+    const roomSays = Object.values(meta.roomActs || {}).flatMap((list) => list.flatMap((a) => a.say || []));
+    check('wiki: room action lines do not show client command macros', roomSays.length > 0 && roomSays.every((t) => !/ZJ[A-Z]|\$/.test(t)), roomSays.filter((t) => /ZJ[A-Z]|\$/.test(t)).slice(0, 3));
     check('wiki: a festival gift item counts as a known source', items['/clone/shizhe/yuebing1']?.eventGift === 1 && related(items['/clone/shizhe/yuebing1'], '/clone/shizhe/yuebing1'));
     const tracedExpected = Object.entries(items).filter(([id, i]) => !related(i, id) && (i.orig || []).length).length;
     await page.goto(base + 'wiki/?g=zjmud#/items?f=traced');
