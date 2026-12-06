@@ -267,6 +267,15 @@ export async function wikiFubenChecks(browser, base, check) {
       const sunText = await page.locator('main').innerText();
       check('wiki: a family whose elders refuse apprentices still shows its arts at ' + width,
         /门派武功/.test(sunText) && /蟾蜍步法/.test(sunText), sunText.slice(0, 220));
+      const randFamHolder = Object.entries(ALL_NPC).find(([, n]) => n.rand && n.fam && n.fam.n && n.fam.n !== '无门派');
+      if (randFamHolder) {
+        const randNpc = randFamHolder[1];
+        await page.goto(base + 'wiki/?g=zjmud#/fam/' + encodeURIComponent(randNpc.fam.n));
+        await page.waitForFunction((nm) => new RegExp(nm).test(document.querySelector('main h2')?.textContent || ''), randNpc.fam.n, {timeout: 12000});
+        const randFamText = await page.locator('main').innerText();
+        check('wiki: a generated npc in the family list is not labeled as generation zero at ' + width,
+          randFamText.includes(randNpc.name) && /没标代数 · 名字随机/.test(randFamText) && !/第 0 代/.test(randFamText), randFamText.slice(0, 300));
+      }
       await page.goto(base + 'wiki/?g=zjmud#/fams');
       await page.waitForSelector('main .famgrid');
       const sunCard = await page.locator('main .famcard[href="#/fam/' + encodeURIComponent('日月神教') + '"]').innerText();
