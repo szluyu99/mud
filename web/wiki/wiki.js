@@ -1655,7 +1655,7 @@
     return '<h2>师承</h2><div class="muted">按门派里标的「第几代」排。游戏本身不记录谁拜了谁，所以同一代并列，不画师徒连线。</div>' +
       section('按人数看', '<div class="famgrid">' + rowsF.map((r) => '<a class="famcard" href="#/tree/' + enc(r.k) + '"><b>' + esc(r.k) + '</b>' +
         '<div class="s">' + r.n + ' 人 · ' + (r.lo ? '第 ' + r.lo + '–' + r.hi + ' 代' : '没标代数') + '</div>' +
-        '<div class="muted">' + (r.lead ? '掌门/核心：' + esc(r.lead.name) : '') + '</div></a>').join('') + '</div>');
+        '<div class="muted">' + (r.lead ? '掌门/核心：' + esc(r.lead.name) + (r.lead.rand ? '（名字随机）' : '') : '') + '</div></a>').join('') + '</div>');
   }
   function treePage(k) {
     const l = D.fams[k];
@@ -5917,7 +5917,7 @@ function changesPage() {
       return '<tr><td>' + link('fam', f.k, f.k) + '</td><td class="n">' + tone + '</td>' +
         '<td class="n">' + f.n + ' 人 · ' + f.teach + ' 收徒</td>' +
         '<td style="width:45%"><span class="bar"><i style="width:' + Math.max(3, Math.round(f.power * 100 / maxP)) + '%"></i></span></td>' +
-        '<td class="n">' + (f.byExp[0] ? esc(f.byExp[0].name) + ' ' + f.byExp[0].exp.toLocaleString() : '—') + '</td></tr>';
+        '<td class="n">' + (f.byExp[0] ? esc(f.byExp[0].name) + ' ' + f.byExp[0].exp.toLocaleString() + (f.byExp[0].rand ? '（名字随机）' : '') : '—') + '</td></tr>';
     }).join('');
     return '<p class="muted">战力 = 门下经验最高的三位加起来；正邪按门人的立场（<code>shen_type</code>）投票，看不出倾向的算中立。</p>' +
       '<table><tr><td>门派</td><td class="n">立场</td><td class="n">规模</td><td></td><td class="n">头号人物</td></tr>' + rows + '</table>';

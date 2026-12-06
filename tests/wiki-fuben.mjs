@@ -278,6 +278,10 @@ export async function wikiFubenChecks(browser, base, check) {
         /掌门\/核心 王重阳 ·/.test(quanzhenCard) && /掌门\/核心 张无忌 ·/.test(mingCard) &&
         /掌门\/核心 东方不败 ·/.test(riyueCard) && /掌门\/核心 洪七公 ·/.test(gaiCard),
         [quanzhenCard, mingCard, riyueCard, gaiCard]);
+      const famsAll = await page.locator('main').innerText();
+      const powerTable = famsAll.slice(famsAll.indexOf('门派势力'));
+      check('wiki: the power table marks a randomly generated top member instead of passing him off as a named figure at ' + width,
+        /门派势力/.test(powerTable) && /头号人物/.test(powerTable) && /（名字随机）/.test(powerTable), powerTable.slice(0, 260));
       await page.goto(base + 'wiki/?g=zjmud#/tree/' + encodeURIComponent('华山前辈'));
       await page.waitForFunction(() => /华山前辈/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
       const fengCard = await page.locator('main a.gcard[href="#/npc/' + encodeURIComponent('/kungfu/class/huashan/feng') + '"]').innerText();
