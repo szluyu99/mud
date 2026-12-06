@@ -6498,37 +6498,39 @@ function changesPage() {
       '<p class="muted">也可以直接在顶栏搜索框里找：名字、拼音首字母、繁体写法都行。</p>';
   }
 
-  function pageHits(q) {
-    const k = t2s(String(q || '')).trim().toLowerCase();
+  function pageHits(cq) {
+    const k = t2s(String(cq || '')).trim().toLowerCase();
     if (k.length < 1) return [];
     return PAGE_INDEX.filter((r) => (r[1] + ' ' + r[2]).toLowerCase().includes(k)).slice(0, 8);
   }
 
   function searchPage(q, page) {
-    const cond = condSearch(q);
-    let res = cond || search(q);
+    // 标题仍显示用户原样输入；匹配用去掉句末标点/help 前缀后的词
+    const cq = cleanQuery(q);
+    const cond = condSearch(cq);
+    let res = cond || search(cq);
     let looseNote = '';
-    if (!res.length && !cond && t2s(q).trim().split(/\s+/).filter(Boolean).length > 1) {
-      const loose = searchLoose(q);
+    if (!res.length && !cond && t2s(cq).trim().split(/\s+/).filter(Boolean).length > 1) {
+      const loose = searchLoose(cq);
       if (loose.length) { res = loose; looseNote = '<p class="muted">没有同时包含这些词的结果，下面按其中任一词列出。</p>'; }
     }
     const eg = '<div class="muted">还能按条件找：' + SEARCH_EG.map((e) => '<a class="tag" href="#/search/' + enc(e) + '">' + esc(e) + '</a>').join(' ') + ' <span class="muted">（繁体字会当成简体搜，例如「劍法」＝「剑法」）</span></div>';
     const KN = { room: '房间', npc: '人物', item: '物品', help: '帮助' };
-    const allHits = textHits(q, 100000).filter((h) => h.k !== 'help');
+    const allHits = textHits(cq, 100000).filter((h) => h.k !== 'help');
     const hits = allHits.slice(0, 60);
     const hitBox = allHits.length ? section('原文里提到「' + esc(q) + '」（' + allHits.length + ' 处' + (allHits.length > hits.length ? '，只列前 ' + hits.length + ' 处' : '') + '）',
       hits.map((h) => '<div class="hit"><h4><a href="#/' + h.k + '/' + enc(h.f) + '">' + esc(h.t) + '</a>' +
         ' <span class="muted">' + KN[h.k] + (h.k === 'room' ? ' · ' + nearText(near(h.f)) : '') + '</span></h4>' +
         '<p>' + h.sn + '</p></div>').join('')) : '';
     // 帮助原文单独列：房间、人物、物品的命中多起来时，help 里的解释容易被挤掉
-    const helpHits = textHits(q, 100000, 'help');
+    const helpHits = textHits(cq, 100000, 'help');
     const helpBox = helpHits.length ? section('帮助原文里提到「' + esc(q) + '」（' + helpHits.length + ' 篇' + (helpHits.length > 8 ? '，只列前 8 篇' : '') + '）',
       helpHits.slice(0, 8).map((h) => '<div class="hit"><h4><a href="#/help/' + enc(h.f) + '">' + esc(h.t) + '</a>' +
         ' <span class="muted">帮助 · help/' + esc(h.f) + '</span></h4><p>' + h.sn + '</p></div>').join('')) : '';
-    const ph = pageHits(q);
+    const ph = pageHits(cq);
     const pageBox = ph.length ? section('讲这个的页面', '<div class="cards2">' + ph.map((r) => '<a class="c2" href="#/' + r[0] + '"><b>' + esc(r[1]) + '</b><span>' + esc(r[3] || '') + '</span></a>').join('') + '</div>') : '';
     const comp = '<div class="combo"><b>组合筛</b>：<a class="tag" href="#/combo">用下面的下拉框拼条件</a> <span class="muted">（也可以直接在搜索框里写，例如「门派 少林 伤害>=100 剑」）</span></div>';
-    const nearHits = res.length || hits.length || helpHits.length || ph.length ? [] : nearNames(q);
+    const nearHits = res.length || hits.length || helpHits.length || ph.length ? [] : nearNames(cq);
     const nearBox = nearHits.length ? section('你是不是想找',
       '<div class="cards2">' + nearHits.map((e) => '<a class="c2" href="#/' + e[0] + '/' + enc(e[1]) + '"><b>' + esc(e[2]) + '</b><span>' + esc(KIND[e[0]] || '') + ' · ' + esc(e[3] || '') + '</span></a>').join('') + '</div>' +
       '<p class="muted">差一个字或两个字打颠倒时，这里会猜你想找什么。</p>') : '';
