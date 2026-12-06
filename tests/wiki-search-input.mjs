@@ -44,6 +44,18 @@ export async function wikiSearchInputChecks(browser, base, check) {
       await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('少林？'));
       await page.waitForFunction(() => [...document.querySelectorAll('main a.row')].some((a) => (a.getAttribute('href') || '').includes('fam/')), null, {timeout: 12000});
       check('wiki: a trailing question mark does not empty the search', true);
+      await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('打坐？'));
+      await page.waitForFunction(() => /原文里提到「打坐？」/.test(document.querySelector('main')?.innerText || '') && document.querySelectorAll('main .hit').length > 0, null, {timeout: 12000});
+      check('wiki: trailing punctuation is ignored for text hits too', true);
+      await page.goto(base + 'wiki/?g=zjmud#/search/dgjj');
+      await page.waitForSelector('main a.row[href="#/skill/lonely-sword"]', {timeout: 12000});
+      check('wiki: pinyin initials still find the skill', true);
+      await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('修炼？'));
+      await page.waitForSelector('main a.c2[href="#/train"]', {timeout: 12000});
+      check('wiki: trailing punctuation is ignored when finding topic pages', true);
+      await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('少林'));
+      await page.waitForFunction(() => [...document.querySelectorAll('main a.row')].some((a) => (a.getAttribute('href') || '').includes('fam/')), null, {timeout: 12000});
+      check('wiki: a name that has a pinyin alias is still searchable in Chinese', true);
       await page.goto(base + 'wiki/?g=zjmud#/search/zzzzzz');
       await page.waitForFunction(() => /没有找到/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
       check('wiki: a no-result page points at searchable help text', /help 里的原文/.test(await page.locator('main').innerText()));
