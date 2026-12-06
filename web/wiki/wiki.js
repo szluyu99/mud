@@ -1387,10 +1387,13 @@
       section('属性', (i.wp || i.ap) ? '<div class="tags">' + propTags(i) + '</div>' : '') +
       (() => {
         const isW = !!(i.skt && i.dmg && (i.dmg[0] || i.dmg[1]));
-        const slotKey = isW ? 'w:' + i.skt : (i.at && i.arm != null ? i.at : '');
+        const slotKey = isW ? 'w:' + i.skt : (i.at && i.arm != null ? (i.at === 'feet' ? 'boots' : i.at) : '');
         if (!slotKey) return '';
         const sc = (x) => (isW ? Math.max(x.dmg[0] || 0, x.dmg[1] || 0) : (x.arm || 0));
-        const list = Object.entries(D.items).filter(([, x]) => (isW ? (x.skt === i.skt && x.dmg && (x.dmg[0] || x.dmg[1])) : (x.at === i.at && x.arm != null)));
+        // 鞋在源码里有 feet 和 boots 两种写法，按部位对比会把它们合成一类；这里跟着合并，排名和「看全部」才对得上
+        const sameSlot = (x) => isW ? (x.skt === i.skt && x.dmg && (x.dmg[0] || x.dmg[1]))
+          : (x.arm != null && (['feet', 'boots'].includes(i.at) ? ['feet', 'boots'].includes(x.at) : x.at === i.at));
+        const list = Object.entries(D.items).filter(([, x]) => sameSlot(x));
         if (list.length < 3) return '';
         list.sort((a, b) => sc(b[1]) - sc(a[1]) || (a[1].w || 0) - (b[1].w || 0));
         const rank = list.findIndex(([k]) => k === f);

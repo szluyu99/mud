@@ -477,6 +477,11 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction(() => /同部位/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
     const tieText = await page.locator('main').innerText();
     check('wiki: same-slot rank counts only strictly better items and notes score ties', tieText.includes('排第 ' + (tieBetter + 1)) && tieSame > 1 && /件同值/.test(tieText), {tieBetter, tieSame});
+    const feetN = Object.values(items).filter((x) => x.arm != null && ['feet', 'boots'].includes(x.at)).length;
+    await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/d/city/npc/cloth/shoes'));
+    await page.waitForFunction(() => /同部位（鞋）/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+    const feetText = await page.locator('main').innerText();
+    check('wiki: feet and boots are ranked as one slot, matching the comparison page', feetText.includes('在 ' + feetN + ' 件里') && feetText.includes('看全部 ' + feetN + ' 件'), {feetN});
     const armPos = Object.values(items).filter((i) => i.arm).length;
     const zeroArm = Object.values(items).filter((i) => i.arm != null && !i.arm && i.at).length;
     await page.goto(base + 'wiki/?g=zjmud#/gear');
