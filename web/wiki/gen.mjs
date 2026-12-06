@@ -83,29 +83,42 @@ const plain = (s) => (typeof s === 'string'
 // 去掉 .c，补上开头的 /（有的房间写成 "d/gaibang/..."，游戏里一样能走）
 const norm = (f) => (typeof f === 'string' ? f.replace(/\.c$/, '').replace(/^(?=[^/])/, '/') : '');
 const num = (v) => (typeof v === 'number' ? v : 0);
-// 牌子上的客户端菜单写成 $3,3,8,30#存钱:cun取钱:qu，照原样显示玩家看不懂；把「标签:命令」转成「标签（命令）」
+// 牌子上的客户端菜单写成 $3,3,8,30#存钱:cun取钱:qu，也有不带 $ 前缀的「叫船:yell boat」；
+// 照原样显示玩家看不懂，把「标签:命令」转成「标签（命令）」，后面没有冒号时整段都算命令参数
 const MENU_CMD = /^[A-Za-z][A-Za-z0-9]*(?:[ ][A-Za-z0-9]+)*/;
-function menuText(t) {
+function menuLine(t) {
+  // 转生地点这类一行编号列表：先按「2. 3.」拆开，每项的命令参数里可以带中文
+  if (/:[a-z]/.test(t) && (t.match(/\d+\.\s/g) || []).length > 1) {
+    return t.trim().split(/\s*(?<!\d)(?=\d+\.\s)/).map(menuLine).filter(Boolean).join('、');
+  }
   const out = [];
   let i = 0;
   while (i < t.length) {
     const c = t.indexOf(':', i);
-    if (c < 0) { const rest = t.slice(i).trim(); if (rest) out.push(rest); break; }
-    const label = t.slice(i, c).trim(), m = MENU_CMD.exec(t.slice(c + 1));
-    if (!m) { const rest = t.slice(i).trim(); if (rest) out.push(rest); break; }
-    const cmd = m[0].trim();
+    if (c < 0) {
+      const rest = t.slice(i).trim();
+      if (rest) { if (out.length) out[out.length - 1] += ' ' + rest; else out.push(rest); }
+      break;
+    }
+    const label = t.slice(i, c).trim(), after = t.slice(c + 1), m = MENU_CMD.exec(after);
+    if (!m) return null;
+    let cmd = m[0].trim(), next = c + 1 + m[0].length;
+    // 命令后面如果再也没有冒号，剩下的中文就是这条命令的参数（例：暗号:say 天堂有路你不走呀）
+    if (after.indexOf(':', m[0].length) < 0) { cmd += after.slice(m[0].length); next = t.length; }
     out.push(label ? label + '（' + cmd + '）' : cmd);
-    i = c + 1 + m[0].length;
+    i = next;
   }
-  return out.join('、');
+  return out.length ? out.join('、') : null;
 }
 // 牌子等房间文字里的客户端标记：$sp# 是空格、$zj# 是换行，$数字,数字# 后面跟着可点的菜单
 function boardText(s) {
   return String(s)
     .replace(/\$[A-Z]{2,}\$/g, '').replace(/\$U\$/g, '').replace(/\$sp#/g, ' ').replace(/\$zj#/g, '\n')
-    .split('\n').map((line) => (/\$\d[\d,]*#/.test(line)
-      ? line.split(/\$\d[\d,]*#/).map((x, i) => (i ? menuText(x) : x)).join('').trim()
-      : line)).join('\n').replace(/[ \t]{2,}/g, ' ').replace(/\\n"?\s*$/, '').trim();
+    .split('\n').map((line) => {
+      const segs = line.split(/\$\d[\d,]*#/);
+      if (segs.length > 1) return segs.map((x, i) => (i ? (menuLine(x) || x) : x)).join('').trim();
+      return menuLine(line) || line;
+    }).join('\n').replace(/[ \t]{2,}/g, ' ').replace(/\\n"?\s*$/, '').trim();
 }
 
 // 不是师父也肯教的人（recognize_apprentice）：1 = 谁都教；2 = 有条件（交学费、做过任务等）

@@ -470,9 +470,13 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const boardTxt = [
       ...(rooms['/d/city/qianzhuang']?.d || []),
       ...(rooms['/d/city/kedian']?.d || []),
-      ...(rooms['/d/beijing/majiu']?.d || [])
+      ...(rooms['/d/beijing/majiu']?.d || []),
+      ...(rooms['/d/guiyun/matou']?.d || []),
+      ...(rooms['/d/gaibang/inhole']?.d || []),
+      ...(rooms['/d/register/yanluodian']?.d || [])
     ].map(([, v]) => v).join('\n');
     check('wiki: room board text drops client menu macros and keeps the commands readable', boardTxt && !/\$\d[\d,]*#/.test(boardTxt) && /存钱（cun）/.test(boardTxt) && /付钱住店（give 10 silver to xiao er）/.test(boardTxt) && /南阳\[nanyang\]一银又五十铜（goto nanyang）/.test(boardTxt), boardTxt.slice(0, 240));
+    check('wiki: plain label:command boards are readable even without a client macro prefix', /叫船（yell boat）、一苇渡江（cross）/.test(boardTxt) && /暗号（say 天堂有路你不走呀）/.test(boardTxt) && /1\. 苏州人氏（born 苏州人氏）/.test(boardTxt) && /10\. 荆州人氏（born 荆州人氏）/.test(boardTxt) && !/^[^\n]{1,30}:[a-z][a-z0-9 _-]*$/m.test(boardTxt), boardTxt.slice(0, 400));
     await page.goto(base + 'wiki/?g=zjmud#/room/' + encodeURIComponent('/d/city/qianzhuang'));
     await page.waitForFunction(() => /钱庄/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const boardPage = await page.evaluate(() => ({ txt: document.querySelector('main')?.innerText || '', over: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
