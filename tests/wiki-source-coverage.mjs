@@ -282,6 +282,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction(() => /军服/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
     const junfuItem = await page.locator('main').innerText();
     check('wiki: an item page names the NPC who can give it randomly', /谁会随机给/.test(junfuItem) && /万圭/.test(junfuItem), junfuItem.slice(-260));
+    await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/d/beijing/npc/dan/danC_4'));
+    await page.waitForFunction(() => /碧泉丹/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const randItem = await page.locator('main').innerText();
+    check('wiki: an item page names rooms that can produce it randomly', /哪里会随机产出/.test(randItem) && /炼丹房/.test(randItem), randItem.slice(-260));
     await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('信纸'));
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /信纸/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const paperPlan = await page.locator('main').innerText();

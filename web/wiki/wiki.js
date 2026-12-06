@@ -1457,6 +1457,12 @@
           esc(n.at && n.at[0] ? roomName(n.at[0]) : '位置不固定') + '</td></tr>').join('') +
           '</table><p class="muted">源码里这个人会从一批东西里随机给一件；条件、次数和概率看人物页。</p>';
       })()) +
+      section('哪里会随机产出', (() => {
+        const rs = Object.entries(D.rooms || {}).filter(([, r]) => (r.rand || []).indexOf(f) >= 0);
+        if (!rs.length) return '';
+        return '<table>' + rs.slice(0, 12).map(([rf, r]) => '<tr><td>' + roomLink(rf) + '</td><td class="n">' + esc(r.s || '') + '</td></tr>').join('') +
+          '</table><p class="muted">源码里这间房按随机数产出这件东西；前提、次数和概率看房间页。</p>';
+      })()) +
       section('药方', i.recipe ? recipeCard(recipeOf(f)) : '') +
       section('说明里提到它', itemInHelp(i, f)) +
       section('相关的说明', helpSysLinks(itemKind(i) === '秘籍' ? 'item' : 'item', itemKind(i) === '秘籍' ? '秘籍、丹药、兵器各有整篇说明' : '这类东西的整篇说明')) +
