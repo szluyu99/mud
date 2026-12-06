@@ -1489,7 +1489,7 @@ function stripC(src) {
       else lines.splice(dup, 1);
     }
     const stem = lines.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd();
-    help.push({ k: rel, t: title, x: stem.slice(0, 6000) });
+    help.push({ k: rel, t: title, x: (stem.trim() ? stem : '（上游原文只有标题，没有正文。）').slice(0, 6000) });
   }
   help.sort((a, b) => a.k.localeCompare(b.k));
   // 给门派页/武功页/物品页用的归属表（哪篇讲哪个门派、哪门武功）
