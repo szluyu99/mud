@@ -177,7 +177,8 @@ function dropItems(mudlibDir, npcFiles, itemSet) {
 const innerCache = new Map();
 function innerItems(mudlibDir, f, itemSet) {
   // Cache raw creation targets by library + file; filter for this game's catalog.
-  return [...literalCreationTargets(mudlibDir, f, innerCache)].filter((it) => it !== f && itemSet.has(it)).slice(0, 6);
+  // 源码里 new 出来的去向本身就是上限，不再另设截断，免得漏掉箱子里的东西
+  return [...literalCreationTargets(mudlibDir, f, innerCache)].filter((it) => it !== f && itemSet.has(it));
 }
 // 配药：clone/medicine/*.c 里写着 mixture（要哪些药材、几份，耗多少内力气/精力/时间、还差什么技能）
 function mixtures(mudlibDir, itemSet) {

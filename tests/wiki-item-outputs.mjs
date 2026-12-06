@@ -28,6 +28,14 @@ export async function wikiItemOutputsChecks(browser, base, check) {
     await page.waitForSelector('[data-item-outputs]', {timeout: 12000});
     const actual = await page.evaluate(() => [...document.querySelectorAll('[data-item-outputs] a')].map((a) => decodeURIComponent(a.getAttribute('href').slice('#/item/'.length))));
     check('wiki: actual item output records remain visible and link to known items', JSON.stringify(actual) === JSON.stringify(produced[1].inner) && actual.every((f) => items[f]), {item: produced[0], outputs: actual.length});
+    const master = items['/clone/shizhe/masterbox'];
+    check('wiki: an item whose source creates seven different rewards lists every one', (master?.inner || []).length === 7 && (master?.inner || []).includes('/clone/gift/jiuzhuan'), master?.inner);
+    if (master) {
+      await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/shizhe/masterbox'));
+      await page.waitForSelector('[data-item-outputs]', {timeout: 12000});
+      const shown = await page.evaluate(() => [...document.querySelectorAll('[data-item-outputs] a')].length);
+      check('wiki: the master box page shows all seven outputs, not the first six', shown === 7, shown);
+    }
     check('wiki: output records are not presented as guaranteed opening loot', /不代表打开就能获取/.test(await page.locator('main').innerText()) && await page.evaluate(() => ![...document.querySelectorAll('main h3')].some((h) => h.textContent === '打开有')));
     check('wiki: output evidence does not widen the phone page', await page.evaluate(() => document.documentElement.scrollWidth-document.documentElement.clientWidth <= 1));
   } finally { await ctx.close(); }
