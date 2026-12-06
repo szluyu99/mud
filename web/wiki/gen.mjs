@@ -1195,8 +1195,19 @@ function stripC(src) {
         else rq = neg ? 'lt' : 'gte';
         push(skillCn(m[1]) + (rq === 'gte' ? ' ' + m[3] + ' 级以上' : rq === 'gt' ? ' 高于 ' + m[3] + ' 级' : rq === 'lte' ? ' 不高于 ' + m[3] + ' 级' : ' 低于 ' + m[3] + ' 级'));
       }
-      for (const m of body.matchAll(/present\("([^"]+)"/g)) { const it = itemSet['/clone/' + m[1]]; if (it) push('身上带着' + it.name); }
-      for (const m of body.matchAll(/query_temp\("([\w\/]+)"\)/g)) push('身上留有「' + m[1] + '」的标记');
+      // 只认玩家侧、且位于「满足才给」分支里的标记/携带判定；NPC 自己的 query_temp、
+      // 冷却计时和 display 字符串里的检查都不算前提。
+      for (const m of body.matchAll(/present\("([^"]+)"\s*,\s*(?:me|this_player\(\))\)/g)) {
+        const ctx = [...handled].reverse().find(([a, b]) => m.index >= a && m.index <= b);
+        if (!ctx || ctx[2] !== false) continue;
+        const it = itemSet['/clone/' + m[1]]; if (it) push('身上带着' + it.name);
+      }
+      for (const m of body.matchAll(/(?:me|this_player\(\))->query_temp\("([\w\/]+)"\)/g)) {
+        const ctx = [...handled].reverse().find(([a, b]) => m.index >= a && m.index <= b);
+        if (!ctx || ctx[2] !== false) continue;
+        if (/^\s*(?:==|!=|<|>|\+|-|\*|\/)/.test(body.slice(m.index + m[0].length, m.index + m[0].length + 10))) continue;
+        push('身上留有「' + m[1] + '」的标记');
+      }
       return c.slice(0, 4);
     };
     for (const f of npcFiles) {

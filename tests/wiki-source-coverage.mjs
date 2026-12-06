@@ -394,6 +394,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     check('wiki: an item an ask actually creates counts as a known source', items['/d/city/wuguan/npc/obj/chutou']?.askGive === 1 && related(items['/d/city/wuguan/npc/obj/chutou'], '/d/city/wuguan/npc/obj/chutou'));
     check('wiki: random room and NPC pools count as known sources', items['/d/beijing/npc/dan/danC_4']?.randRoom === 1 && items['/d/city/wuguan/npc/obj/beixin']?.randNpc === 1);
     check('wiki: a status display is not turned into an ask prerequisite', (npcs['/adm/npc/wizard']?.qa || []).find((q) => q.k === 'VIP成就')?.cond.length === 0);
+    check('wiki: NPC-side temp state is not listed as a player prerequisite', !((npcs['/kungfu/class/ultra/dugu']?.qa || []).find((q) => q.k === '评价')?.cond || []).some((c) => /opinion/.test(c)));
     const tracedExpected = Object.entries(items).filter(([id, i]) => !related(i, id) && (i.orig || []).length).length;
     await page.goto(base + 'wiki/?g=zjmud#/items?f=traced');
     await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '反查到出处', null, {timeout: 12000});
