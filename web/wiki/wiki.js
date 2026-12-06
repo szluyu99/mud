@@ -379,8 +379,14 @@
     return String(s == null ? '' : s).replace(/[\u4e00-\u9fff]/g, (c) => T2S[c] || c);
   }
 
+  // 玩家习惯按游戏里的写法搜「help mapall」，前缀 help 不是要搜的词
+  const stripHelpPrefix = (q) => {
+    const words = q.split(/\s+/).filter(Boolean);
+    return words.length > 1 && words[0].toLowerCase() === 'help' ? words.slice(1).join(' ') : q;
+  };
+
   function search(q) {
-    q = t2s(q).trim().toLowerCase();
+    q = stripHelpPrefix(t2s(q).trim().toLowerCase());
     if (!q) return [];
     const res = [];
     const qk = searchKey(q);
@@ -407,7 +413,7 @@
   }
   // 多词全都出现的结果为空时，退一步按「含任意一个词」列，并在页面上写明这是放宽后的结果。
   function searchLoose(q) {
-    q = t2s(q).trim().toLowerCase();
+    q = stripHelpPrefix(t2s(q).trim().toLowerCase());
     const words = q.split(/\s+/).filter(Boolean).map(searchKey);
     if (words.length < 2) return [];
     const res = [];
