@@ -1509,7 +1509,8 @@
           seen.add(k); return true;
         });
         return '<div class="tags">' + list.slice(0, 30).map((n) => npcLink(n).replace('<a ', '<a class="tag" ') +
-          (atOf(n) ? ' <span class="muted">' + esc(roomName(atOf(n))) + '</span>' : '')).join('') + '</div>';
+          (atOf(n) ? ' <span class="muted">' + esc(roomName(atOf(n))) + '</span>' : '')).join('') + '</div>' +
+          (list.length > 30 ? '<p class="muted">另有 ' + (list.length - 30) + ' 位身上也有</p>' : '');
       })() : '') +
       section('谁倒下会掉', i.drop.length ? (() => {
         const rows = i.drop.map((n) => ({ n, at: atOf(n), e: atOf(n) ? near(atOf(n)) : null })).sort(nearSort);
