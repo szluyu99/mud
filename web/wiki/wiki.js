@@ -385,7 +385,7 @@
     return words.length > 1 && words[0].toLowerCase() === 'help' ? words.slice(1).join(' ') : q;
   };
   // 输入法常带出的句末标点不该让整条查询落空：「少林？」按「少林」搜
-  const cleanQuery = (q) => q.replace(/[?？!！。．,，、;；:：]+$/g, '').trim();
+  const cleanQuery = (q) => q.replace(/[?？!！。．,，、;；:：…～~]+$/g, '').trim();
 
   function search(q) {
     q = stripHelpPrefix(cleanQuery(t2s(q).trim().toLowerCase()));
