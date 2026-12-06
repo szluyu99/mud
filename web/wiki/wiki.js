@@ -1009,7 +1009,7 @@
     const i = D.items[f];
     if (!i) return [];
     const out = [];
-    const push = (o) => { if (o.npc && !(D.npcs[o.npc] || {}).at) return; out.push(o); };
+    const push = (o) => { if (o.npc && o.k !== 'npcrand' && !(D.npcs[o.npc] || {}).at) return; out.push(o); };
     for (const n of i.sold || []) push({ k: 'buy', npc: n });
     for (const n of i.carried || []) push({ k: 'carry', npc: n });
     for (const n of i.drop || []) push({ k: 'kill', npc: n });
