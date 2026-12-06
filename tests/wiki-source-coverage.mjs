@@ -309,6 +309,11 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const fubenPlan = await page.locator('main').innerText();
     check('wiki: a fuben-only item points at the fuben page instead of a raw path',
       /副本页/.test(fubenPlan) && /副本掉落/.test(fubenPlan), fubenPlan.slice(0, 260));
+    await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('十八木偶'));
+    await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /十八泥偶/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const itemPlan = await page.locator('main').innerText();
+    check('wiki: an item made from another item links the container instead of a dead end',
+      /十八泥偶/.test(itemPlan) && /别的物品里出/.test(itemPlan) && !/获取方式待查/.test(itemPlan), itemPlan.slice(0, 260));
     await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('建设令牌'));
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /建设令牌/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const questPlan = await page.locator('main').innerText();
@@ -326,6 +331,16 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       /常见档（约 97%）/.test(questPageText) && /稀有档（约 3%）/.test(questPageText) && /建设令牌/.test(questPageText) && /九转金丹/.test(questPageText), questPageText.slice(0, 300));
     check('wiki: the quest page lists the rare 师门 skill-transfer pool',
       /师门任务极小概率传功/.test(questPageText) && /百花错拳/.test(questPageText) && /0.01%/.test(questPageText), questPageText.slice(0, 300));
+    await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('传功'));
+    await page.waitForSelector('main a.row', {timeout: 15000});
+    const searchQuestSkill = await page.locator('main').innerText();
+    check('wiki: searching 传功 finds the rare 师门 skill pool',
+      /传功/.test(searchQuestSkill) && /百花错拳/.test(searchQuestSkill), searchQuestSkill.slice(0, 220));
+    await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('稀有'));
+    await page.waitForSelector('main a.row', {timeout: 15000});
+    const searchRare = await page.locator('main').innerText();
+    check('wiki: searching 稀有 finds the rare 师门 reward items',
+      /九转金丹/.test(searchRare) && /变性丹/.test(searchRare), searchRare.slice(0, 220));
     await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('宝石刀'));
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /宝石刀/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const targetPlan = await page.locator('main').innerText();

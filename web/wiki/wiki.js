@@ -134,7 +134,7 @@
   let IDX = null;
   function buildIndex() {
     IDX = [];
-    for (const [k, s] of Object.entries(D.skills)) IDX.push(['skill', k, s.name, k, s.name + ' ' + k + ((s.learn || []).length ? ' 不拜师 请教' : '')]);
+    for (const [k, s] of Object.entries(D.skills)) IDX.push(['skill', k, s.name, k, s.name + ' ' + k + ((s.learn || []).length ? ' 不拜师 请教' : '') + (s.questBonus ? ' 师门 传功' : '')]);
     // 首屏只有名字：at/fam/value 这些要等详情包到了才有，取不到就当空
     for (const [k, n] of Object.entries(D.npcs)) {
       // 立场也进搜索：直接搜「邪派」「正派」能列出对应的人。旧缓存里没有 shen 时不猜。
@@ -160,7 +160,7 @@
       const fstat = fm ? (fm.broken || fm.noEffect ? '开不了副本' : (fm.legacy ? '旧版，地点固定' : '能开副本')) : '';
       // 物品的英文别名（set_name 的 id）也进搜索：玩家常按游戏里敲的词查东西。
       const alias = i.ids && i.ids.length ? ' ' + i.ids.join(' ') : '';
-      IDX.push(['item', k, i.name, [i.value ? money(i.value) : '', fstat, hint].filter(Boolean).join(' · '), i.name + ' ' + k.split('/').pop() + alias + (i.book ? ' 秘籍 武功书' : '') + (fstat ? ' ' + fstat : '')]);
+      IDX.push(['item', k, i.name, [i.value ? money(i.value) : '', fstat, hint].filter(Boolean).join(' · '), i.name + ' ' + k.split('/').pop() + alias + (i.book ? ' 秘籍 武功书' : '') + (i.quest ? ' 师门任务 任务奖励' + (i.questRare ? ' 稀有' : '') : '') + (fstat ? ' ' + fstat : '')]);
     }
     for (const [k, r] of Object.entries(D.rooms)) IDX.push(['room', k, r.s, regionName(regionOf(k)), r.s + ' ' + regionName(regionOf(k))]);
     for (const k of Object.keys(D.fams)) IDX.push(['fam', k, k, D.fams[k].length + ' 人', k]);
@@ -980,7 +980,7 @@
     for (const r of randRoomsOf(f)) push({ k: 'rand', room: r });
     for (const [f2, j] of Object.entries(D.items)) if (f2 !== f && (j.inner || []).includes(f)) push({ k: 'inner', container: f2 });
     for (const [k, r, t] of i.orig || []) {
-      if (k === 'story' || k === 'box' || k === 'fuben' || k === 'npc' || k === 'event') push({ k, ref: r, t });
+      if (k === 'story' || k === 'box' || k === 'fuben' || k === 'npc' || k === 'event' || k === 'item') push({ k, ref: r, t });
       else if (k === 'room' && D.rooms[r] && !(i.found || []).includes(r)) push({ k: 'roomref', ref: r, t });
       // 师门奖池是真能拿到；其余 quest/ 文件里的多半是任务目标或货物，不能当成获取来源。
       else if (k === 'quest' && QUEST_REF[r]) push({ k: r === '/adm/daemons/questd' ? 'quest' : 'questobj', ref: r, t });
@@ -996,7 +996,7 @@
     }
     return out;
   }
-  const PLAN_KIND = { buy: '买', carry: '身上有', kill: '打倒他掉', room: '地上捡', roomref: '房间线索', inner: '装在别的东西里', rand: '随机产出', story: '剧情给', quest: '任务奖励', questobj: '任务相关', box: '宝箱里开', fuben: '副本掉落', npc: 'NPC 给', event: '活动发放' };
+  const PLAN_KIND = { buy: '买', carry: '身上有', kill: '打倒他掉', room: '地上捡', roomref: '房间线索', inner: '装在别的东西里', item: '别的物品里出', rand: '随机产出', story: '剧情给', quest: '任务奖励', questobj: '任务相关', box: '宝箱里开', fuben: '副本掉落', npc: 'NPC 给', event: '活动发放' };
   function planStepHtml(step, idx) {
     return '<li class="pstep"><div class="ph"><b>' + idx + '. ' + esc(step.title) + '</b><span class="conf ' + (step.hard ? 'mid' : 'ok') + '">' + esc(step.kindLabel || '') + '</span></div>' +
       (step.where ? '<div class="pw">在哪：' + step.where + '</div>' : '') +
@@ -1108,6 +1108,11 @@
         } else if (s2.k === 'fuben') {
           steps.push({ title: '去副本里拿', kindLabel: PLAN_KIND.fuben, where: '<a href="#/fuben">副本页</a>',
             note: '源码在副本文件里提到这件东西；具体掉落和条件看副本页。', hard: 1 });
+        } else if (s2.k === 'item') {
+          const c = D.items[s2.ref];
+          steps.push({ title: c ? '从「' + c.name + '」里得到' : '从别的物品里得到', kindLabel: PLAN_KIND.item,
+            where: c ? itemLink(s2.ref) : esc(s2.ref),
+            note: '源码里这件东西写在另一件物品的文件里；具体合成、打开或触发方式看那件物品页。', hard: 1 });
         } else if (s2.k === 'carry' || s2.k === 'drop' || s2.k === 'kill' || s2.k === 'buy') {
           const verb = s2.k === 'buy' ? '买' : s2.k === 'carry' ? '身上带着，打倒他拿' : '倒下会掉';
           const sp = s2.k === 'buy' && n && n.sellPrice && n.sellPrice[f] != null ? n.sellPrice[f] : null;
