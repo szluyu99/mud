@@ -1218,14 +1218,20 @@ function stripC(src) {
       const m = /set\("inquiry"\s*,\s*\(\[([\s\S]*?)\]\)\s*\)/.exec(src);
       if (!m) continue;
       const list = [], st = [];
-      for (const e of m[1].matchAll(/"([^"]+)"\s*:\s*(?:"((?:[^"\\]|\\.)*)"|\(\s*:\s*(\w+)\s*:\)\s*(?:\n\s*|\s*)?\(\s*:\s*(\w+)?\s*:\)?|\(\s*:\s*(\w+)\s*:\))/g)) {
+      const retLines = (b2) => [...b2.matchAll(/return\s+((?:"(?:[^"\\]|\\.)*"(?:\s*(?:\+\s*)?"(?:[^"\\]|\\.)*")*))/g)]
+        .map((x) => [...x[1].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((y) => y[1]).join(''));
+      for (const e of m[1].matchAll(/"([^"]+)"\s*:\s*((?:"(?:[^"\\]|\\.)*"(?:\s*(?:\+\s*)?"(?:[^"\\]|\\.)*")*)|\(\s*:\s*(\w+)\s*:\)\s*(?:\n\s*|\s*)?\(\s*:\s*(\w+)?\s*:\)?|\(\s*:\s*(\w+)\s*:\))/g)) {
         const k = e[1];
-        if (e[2] !== undefined) { const txt = e[2].replace(/\\n/g, ' ').trim(); if (txt) list.push({ k, a: txt }); continue; }
+        if (e[2] && e[2].startsWith('"')) {
+          const txt = [...e[2].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((x) => x[1]).join('').replace(/\\n/g, ' ').trim();
+          if (txt) list.push({ k, a: txt });
+          continue;
+        }
         const fn = e[3] || (e[4] ? e[4] : e[5]);
         if (!fn) continue;
         const body = fnText(src, fn);
         if (!body) continue;
-        const say = [...body.matchAll(/return\s+"((?:[^"\\]|\\.)*)"/g)].map((x) => x[1]).filter(Boolean);
+        const say = retLines(body).filter(Boolean);
         const mv = [...body.matchAll(/command\("say\s+([^"]+)"\)/g)].map((x) => x[1]);
         const gives = [...body.matchAll(/set\("can_perform\/([\w-]+)\/(\w+)"/g)].map((x) => '学会「' + skillCn(x[1]) + '」里的「' + x[2] + '」');
         // 问话里 new 出来的物品（给了什么／生成了什么），只留能对上物品文件的
@@ -1252,7 +1258,7 @@ function stripC(src) {
         if (!sets.length && !news.length) continue;
         if (sets.every((k) => /^(temp|pending)\//.test(k)) && !news.length) continue;
         const say = [...body.matchAll(/command\("say\s+([^"]+)"\)/g)].map((x) => x[1]);
-        const rets = [...body.matchAll(/return\s+"((?:[^"\\]|\\.){4,})"/g)].map((x) => x[1]);
+        const rets = retLines(body).filter((x) => x.length >= 4);
         const gifts = news.map((x) => {
           // __DIR__ 要相对这个 NPC 文件解析；以前存成名字，页面就再也链接不回物品页
           const p = /^__DIR__/.test(x)

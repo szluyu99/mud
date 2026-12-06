@@ -440,6 +440,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     check('wiki: ask conditions use Chinese labels for attribute keys',
       (npcs['/d/yanziwu/npc/azhu']?.qa || []).some((q) => (q.cond || []).indexOf('性别 是 女性') >= 0) && !JSON.stringify(npcs['/d/yanziwu/npc/azhu']?.qa || []).includes('gender 是'));
     check('wiki: plain ask answers drop the source newline escape', (npcs['/d/fuzhou/npc/chen']?.qa || []).every((q) => !/\\n/.test(q.a || '')));
+    const dubi = (npcs['/d/beijing/npc/dubi']?.qa || []).find((q) => q.k === '阿珂');
+    const dizi = (npcs['/d/city/wuguan/npc/dizi8']?.qa || []).find((q) => q.k === '经验');
+    check('wiki: an NPC reply split across adjacent string literals is joined', /骗去了/.test(dubi?.a || '') && !/[，、]$/.test((dubi?.a || '').trim()), dubi?.a);
+    check('wiki: an NPC reply split across plus-concatenated string literals is joined', /胜算也就越高/.test(dizi?.a || ''), (dizi?.a || '').slice(0, 80));
     await page.goto(base + 'wiki/?g=zjmud#/skill/xuanxu-dao');
     await page.waitForFunction(() => /玄虚刀法/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const moveText = await page.locator('main').innerText();
