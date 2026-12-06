@@ -1466,7 +1466,7 @@ function stripC(src) {
 
 
   // ---- 数据缺口：只写「静态反查能看到的事实」，不猜价值 ----
-  const gapPlain = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe || it.quest || it.askGive || it.storyGive || it.randRoom || it.randNpc || it.roomAct);
+  const gapPlain = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe || it.quest || it.askGive || it.storyGive || it.randRoom || it.randNpc || it.roomAct || it.eventGift);
   // 元宝商城摆出来卖的也算来源；标了 no_shop（不摆出来）的不算
   const mallBuyable = new Set((mall.items || []).filter((x) => !x.noShop).map((x) => x.id.replace(/\.c$/, '')));
   const gapItems = [];
@@ -1488,7 +1488,9 @@ function stripC(src) {
     skills: { total: Object.keys(skills).length, list: gapSkills, learnOnly: gapLearnOnly },
     npcs: { total: Object.keys(npcs).length, noAt: gapNpcAt, noAsk: gapNpcAsk },
   };
-  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, markSrc, markUse, markStep, roomActs, scenes, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help, helpIdx, itemStem: stems.uniq, itemStemOf: stems.stemOf, rank, jj, mer, org, trade, gem, cmd, forge, mount, penalty, auto, gap, tops, sale, swear, marry, titleCfg, level, daily, suit, fight, train, heal, school, attr, mall, fuben, pk, shimen, casino, vip: vipTable(mudlibDir), invent: inventTable(mudlibDir), league: leagueTable(mudlibDir), deep: deepTable(mudlibDir), fame: fameTable(mudlibDir), news: newsTable(mudlibDir), chat: chatTable(mudlibDir), settings: settingsTable(mudlibDir), exp: expTable(mudlibDir), nature: natureTable(mudlibDir), gift: giftTable(mudlibDir), steal: stealTable(mudlibDir), breakup: breakupTable(mudlibDir), derive: deriveTable(mudlibDir), beg: begTable(mudlibDir), poison: poisonTable(mudlibDir), combine: combineTable(mudlibDir),
+  const gift = giftTable(mudlibDir);
+  for (const g of gift.gifts || []) for (const f of g.items || []) if (items[f]) items[f].eventGift = 1;
+  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, markSrc, markUse, markStep, roomActs, scenes, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help, helpIdx, itemStem: stems.uniq, itemStemOf: stems.stemOf, rank, jj, mer, org, trade, gem, cmd, forge, mount, penalty, auto, gap, tops, sale, swear, marry, titleCfg, level, daily, suit, fight, train, heal, school, attr, mall, fuben, pk, shimen, casino, vip: vipTable(mudlibDir), invent: inventTable(mudlibDir), league: leagueTable(mudlibDir), deep: deepTable(mudlibDir), fame: fameTable(mudlibDir), news: newsTable(mudlibDir), chat: chatTable(mudlibDir), settings: settingsTable(mudlibDir), exp: expTable(mudlibDir), nature: natureTable(mudlibDir), gift, steal: stealTable(mudlibDir), breakup: breakupTable(mudlibDir), derive: deriveTable(mudlibDir), beg: begTable(mudlibDir), poison: poisonTable(mudlibDir), combine: combineTable(mudlibDir),
     escort,
     reborn, tough, rules, verify };
 }
