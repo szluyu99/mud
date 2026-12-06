@@ -1605,7 +1605,7 @@
     };
     const board = section('完整度', '<div class="muted">这里统计静态记录／线索覆盖率，不是获取或学习成功率。暂无记录的不算已覆盖；代码引用、NPC 使用或图中有路线，都还需要核对对象、条件和入口。</div>' +
       '<table id="coverage-table" class="board"><thead><tr><th scope="col">哪一类</th><th scope="col">示意</th><th scope="col" class="r">覆盖</th><th scope="col" class="r">条数</th><th scope="col">待核对</th></tr></thead><tbody>' +
-      bar('物品：来源／关联线索', itCovered, itf.length, '#/items?f=orphan', '未反查到出处', num(itUnresolved) + ' 件待查；含商店、商城、产出、配方与引用') +
+      bar('物品：来源／关联线索', itCovered, itf.length, '#/items?f=orphan', '未反查到出处', num(itUnresolved) + ' 件待查；含商店、商城、问话/剧情、随机产出、房间机关、配方与引用') +
       bar('武功：教学／赋值线索', sCovered, sf.length, '#/gap', '核对获取方式', '按教学、请教、秘籍、赋值字段统计') +
       bar('人物：位置／引用记录', nReach + nOrig, nf.length, '#/npcs?f=noat', '核对动态位置') +
       bar('房间：有路线线索', reach, rf.length, '#/check', '核对入口', '通行门槛仍待核对') +
