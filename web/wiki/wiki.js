@@ -614,6 +614,11 @@
 
   // 列表页顶部的小结：现在筛出来多少、按什么排的
   function pline(txt) { return txt ? '<div class="pline">' + txt + '</div>' : ''; }
+  // 排序按钮：当前排序标给读屏软件，链接保留筛选条件
+  function sortLinks(base, f, opts, cur) {
+    return '<div class="sorts">排序：' + opts.map(([v, t]) => '<a href="' + base + '?f=' + enc(f) + '&s=' + v + '"' + (v === cur ? ' aria-current="true"' : '') + '>' + t + '</a>').join(' · ') + '</div>';
+  }
+  const SORT_NAME = { count: '按师父数从多到少', pfm: '按绝招数从多到少', exp: '按经验从高到低', qi: '按气血从高到低', neili: '按内力从高到低', value: '按价值从高到低', weight: '按重量从轻到重', damage: '按最大伤害从高到低', armor: '按防御从高到低' };
   function skills(f, page, sort) {
     const types = [['', '全部'], ['martial', '武功'], ['knowledge', '知识'], ['basic', '基本功夫'], ['pfm', '有绝招'], ['noteach', '没人教没秘籍']];
     let es = Object.entries(D.skills);
@@ -627,7 +632,7 @@
     const pfmN = es.filter(([, s]) => s.pfm.length).length, teachN = es.filter(([, s]) => s.teach.length).length;
     const learnN = es.filter(([, s]) => !s.teach.length && (s.learn || []).length).length;
     return '<div class="phead"><h2>武功</h2><div class="muted">武功、知识、基本功夫都在这里；能当兵器技能用的会标出来。</div></div>' +
-      chips(types, f, '#/skills') + '<div class="sorts">排序：<a href="#/skills?f=' + enc(f) + '&s=count">师父数</a> · <a href="#/skills?f=' + enc(f) + '&s=pfm">绝招数</a></div>' + pline('筛出 <b>' + es.length + '</b> 门（有师父教 <b>' + teachN + '</b> · 不拜师可请教 <b>' + learnN + '</b> · 有绝招 <b>' + pfmN + '</b>），按名字排。') + listPage(es, '#/skills' + (f ? '?f=' + f : ''), page, ([k, s]) =>
+      chips(types, f, '#/skills') + sortLinks('#/skills', f, [['count', '师父数'], ['pfm', '绝招数']], sort) + pline('筛出 <b>' + es.length + '</b> 门（有师父教 <b>' + teachN + '</b> · 不拜师可请教 <b>' + learnN + '</b> · 有绝招 <b>' + pfmN + '</b>），' + (SORT_NAME[sort] || '按名字排') + '。') + listPage(es, '#/skills' + (f ? '?f=' + f : ''), page, ([k, s]) =>
       row('#/skill/' + enc(k), s.name, s.teach.length ? s.teach.length + ' 位师父' : (s.learn || []).length ? '不拜师可请教 ' + s.learn.length + ' 位' : s.questBonus ? '师门极小概率传功' : s.orig ? (SK_WHY[s.orig.why] || [''])[0] : '', (TYPE[s.type] || s.type) + (s.enable.length ? ' · 可当 ' + s.enable.map(skName).join('、') : '')));
   }
   function skill(id) {
@@ -699,7 +704,7 @@
     else es.sort((a, b) => b[1].exp - a[1].exp);
     const teachN = es.filter(([, n]) => n.teach && n.fam).length, sellN = es.filter(([, n]) => n.sell.length).length;
     return '<div class="phead"><h2>人物</h2><div class="muted">资料里的大多数 NPC 能查到固定位置；只会随机刷新、在剧情里出现或由系统叫出来的，位置可能查不到，点「没有固定位置」看这些。「正派／邪派」按 NPC 的 <code>shen_type</code> 分，师门任务要求你和掌门立场相容。也可以直接搜「正派」「邪派」。</div></div>' +
-      chips(opts, f, '#/npcs') + '<div class="sorts">排序：<a href="#/npcs?f=' + enc(f) + '&s=exp">经验</a> · <a href="#/npcs?f=' + enc(f) + '&s=qi">气血</a> · <a href="#/npcs?f=' + enc(f) + '&s=neili">内力</a></div>' + pline('筛出 <b>' + es.length + '</b> 个（可拜师 <b>' + teachN + '</b> · 卖东西 <b>' + sellN + '</b>），按经验从高到低。') + listPage(es, '#/npcs' + (f ? '?f=' + f : ''), page, ([k, n]) =>
+      chips(opts, f, '#/npcs') + sortLinks('#/npcs', f, [['exp', '经验'], ['qi', '气血'], ['neili', '内力']], sort) + pline('筛出 <b>' + es.length + '</b> 个（可拜师 <b>' + teachN + '</b> · 卖东西 <b>' + sellN + '</b>），' + (SORT_NAME[sort] || '按经验从高到低') + '。') + listPage(es, '#/npcs' + (f ? '?f=' + f : ''), page, ([k, n]) =>
       row('#/npc/' + enc(k), n.name + (n.nick ? '「' + n.nick + '」' : ''), n.fam ? n.fam.n : '', n.at[0] ? roomLabel(n.at[0]) : n.orig ? (n.orig.length ? '由「' + (ORIG_KIND[n.orig[0][0]] || '其它') + '」叫出来' : '查不到怎么出现') : n.title));
   }
   // 拜师条件逐条比对。c = [键, 运算, 值]，含义是「玩家的这项 运算 值 时师父拒绝」。
@@ -1346,7 +1351,7 @@
     for (const [, i] of Object.entries(D.items)) dup[i.name] = (dup[i.name] || 0) + 1;
     const solN = es.filter(([, i]) => (i.sold || []).length).length;
     return '<div class="phead"><h2>物品</h2><div class="muted">从武器、秘籍到一块干粮都在这里；点进去能看到谁卖、谁身上带着、谁倒下会掉。</div></div>' +
-      chips(opts, f, '#/items') + '<div class="sorts">排序：<a href="#/items?f=' + enc(f) + '&s=value">价值</a> · <a href="#/items?f=' + enc(f) + '&s=weight">重量</a> · <a href="#/items?f=' + enc(f) + '&s=damage">伤害</a> · <a href="#/items?f=' + enc(f) + '&s=armor">防御</a></div>' + pline('筛出 <b>' + es.length + '</b> 件（有人卖 <b>' + solN + '</b> 件），按名字排。') + note + listPage(es, '#/items' + (f ? '?f=' + enc(f) : ''), page, ([k, i]) =>
+      chips(opts, f, '#/items') + sortLinks('#/items', f, [['value', '价值'], ['weight', '重量'], ['damage', '伤害'], ['armor', '防御']], sort) + pline('筛出 <b>' + es.length + '</b> 件（有人卖 <b>' + solN + '</b> 件），' + (SORT_NAME[sort] || '按名字排') + '。') + note + listPage(es, '#/items' + (f ? '?f=' + enc(f) : ''), page, ([k, i]) =>
       row('#/item/' + enc(k), i.name + (dup[i.name] > 1 ? ' ×' + dup[i.name] : ''), itemKindText(i) + (i.quest ? ' · 师门' + (i.questRare ? '稀有' : '奖励') : '') + (i.use && i.use.length ? ' · 药材' : ''),
         (i.value ? money(i.value) : '') + (WHERE_OF(i, k) ? ' · ' + WHERE_OF(i, k) : (i.orig ? ' · ' + origWord(i.orig) : !hasSource(i, k) ? ' · 来源不明' : ''))));
   }

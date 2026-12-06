@@ -533,6 +533,18 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction(() => [...document.querySelectorAll('main .chips a[aria-current="true"]')].length === 1, null, {timeout: 12000});
     const slotChipCurrent = await page.evaluate(() => [...document.querySelectorAll('main .chips a[aria-current="true"]')].map((a) => a.textContent));
     check('wiki: the selected equipment slot is marked for screen readers', slotChipCurrent.length === 1 && /戒指|指/.test(slotChipCurrent[0]), slotChipCurrent);
+    await page.goto(base + 'wiki/?g=zjmud#/skills?s=count');
+    await page.waitForFunction(() => /按师父数从多到少/.test(document.querySelector('main .pline')?.innerText || ''), null, {timeout: 12000});
+    const skillSort = await page.evaluate(() => ({ cur: document.querySelector('main .sorts a[aria-current="true"]')?.textContent || '', line: document.querySelector('main .pline')?.innerText || '' }));
+    check('wiki: the skills summary names the sort actually in use', skillSort.cur === '师父数' && /按师父数从多到少/.test(skillSort.line), skillSort);
+    await page.goto(base + 'wiki/?g=zjmud#/npcs?s=qi');
+    await page.waitForFunction(() => /按气血从高到低/.test(document.querySelector('main .pline')?.innerText || ''), null, {timeout: 12000});
+    const npcSort = await page.evaluate(() => ({ cur: document.querySelector('main .sorts a[aria-current="true"]')?.textContent || '', line: document.querySelector('main .pline')?.innerText || '' }));
+    check('wiki: the NPC summary names the sort actually in use', npcSort.cur === '气血' && /按气血从高到低/.test(npcSort.line), npcSort);
+    await page.goto(base + 'wiki/?g=zjmud#/items?f=&s=weight');
+    await page.waitForFunction(() => /按重量从轻到重/.test(document.querySelector('main .pline')?.innerText || ''), null, {timeout: 12000});
+    const itemSort = await page.evaluate(() => ({ cur: document.querySelector('main .sorts a[aria-current="true"]')?.textContent || '', line: document.querySelector('main .pline')?.innerText || '' }));
+    check('wiki: the item summary names the sort actually in use', itemSort.cur === '重量' && /按重量从轻到重/.test(itemSort.line), itemSort);
     const sample = unknownItems.find(([id]) => id === '/clone/baoshi/ccrystal') || unknownItems[0];
     await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent(sample[0]));
     await page.waitForFunction((name) => document.querySelector('main h2')?.textContent === name, sample[1].name, {timeout: 15000});
