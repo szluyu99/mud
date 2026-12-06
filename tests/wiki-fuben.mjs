@@ -276,6 +276,11 @@ export async function wikiFubenChecks(browser, base, check) {
         check('wiki: a generated npc in the family list is not labeled as generation zero at ' + width,
           randFamText.includes(randNpc.name) && /没标代数 · 名字随机/.test(randFamText) && !/第 0 代/.test(randFamText), randFamText.slice(0, 300));
       }
+      await page.goto(base + 'wiki/?g=zjmud#/fam/' + encodeURIComponent('华山前辈'));
+      await page.waitForFunction(() => /华山前辈/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
+      const hsqFam = await page.locator('main').innerText();
+      check('wiki: the family list reads the generation from the title when the npc has no explicit one at ' + width,
+        /第 12 代[\s\S]{0,20}风清扬/.test(hsqFam), hsqFam.slice(0, 300));
       await page.goto(base + 'wiki/?g=zjmud#/fams');
       await page.waitForSelector('main .famgrid');
       const sunCard = await page.locator('main .famcard[href="#/fam/' + encodeURIComponent('日月神教') + '"]').innerText();
