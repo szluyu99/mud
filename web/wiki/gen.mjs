@@ -1117,7 +1117,7 @@ function stripC(src) {
     const condOf = (body) => {
       const c = [];
       const push = (v) => { if (v && c.indexOf(v) < 0) c.push(v); };
-      const N = (v) => Number(v).toLocaleString();
+      const N = (v) => (Object.is(Number(v), -0) ? '0' : Number(v).toLocaleString());
       // 把「if (X <op> v) 拒绝」改写成真正的要求：比如 shen > -1000 拒绝，等于要求 shen 不高于 -1000，
       // 不能照抄成「神 高于 -1000」（方向相反）。
       const phrase = (k, op, raw, neg, isStr) => {
@@ -1166,11 +1166,15 @@ function stripC(src) {
           const k = body.indexOf(';', j);
           blk = body.slice(j, k < 0 ? body.length : k + 1);
         }
-        // 拒绝分支：直接 return 一句话/0/-1，而且没有真的给东西
-        const reject = /return\s+(?:"|0\b|-1\b|notify_fail\b)/.test(blk) && !/new\s*\(|->move\s*\(|->set\s*\(|->add\s*\(/.test(blk);
+        // 只改了对话、没 return 也没给东西的分支，是同一段问话里的答话变化，不当成硬门槛
+        const hasReturn = /\breturn\b/.test(blk);
+        const gives = /\bnew\s*\(|->move\s*\(|->(?:set|add)(?:_temp)?\s*\(|->delete(?:_temp)?\s*\(|->(?:improve|set|add)_skill\b/.test(blk);
+        handled.push([m.index, i, gives ? false : hasReturn ? true : null]);
+        if (!hasReturn && !gives) continue;
+        // 拒绝分支：只要 return（含 return 1;）且没有真的给东西/改玩家状态
+        const reject = hasReturn && !gives;
         const hit = /query\("([\w\/]+)"\)\s*(?:(<=|>=|==|!=|<|>)\s*(-?\d+)|(!=)\s*"([^"]+)")/.exec(raw);
         if (!hit) continue;
-        handled.push([m.index, i, reject]);
         const k = hit[1].replace(/^family\/family_name$/, 'family_name');
         if (/^(id|name|object|ob|nick|title|long|short)$/.test(k)) continue;
         if (hit[5] !== undefined) push(phrase(k, '!=', hit[5], reject, true));
@@ -1188,7 +1192,8 @@ function stripC(src) {
         else push(phrase(k, m[2] === '==' ? '==' : m[2], m[3], true, false));
       }
       for (const m of body.matchAll(/query_skill\("([\w-]+)",\s*1?\)\s*(<=|>=|<|>)\s*(\d+)/g)) {
-        const ctx = handled.find(([a, b]) => m.index >= a && m.index <= b);
+        const ctx = [...handled].reverse().find(([a, b]) => m.index >= a && m.index <= b);
+        if (ctx && ctx[2] === null) continue;
         const neg = ctx ? !!ctx[2] : false;
         let rq;
         if (m[2] === '<') rq = neg ? 'gte' : 'lt';
