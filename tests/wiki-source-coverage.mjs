@@ -24,6 +24,9 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
   try {
     await page.goto(base + 'wiki/?g=zjmud#/stats');
     await page.waitForSelector('#coverage-table tbody tr', {timeout: 15000});
+    const iconHref = await page.evaluate(() => document.querySelector('link[rel="icon"]')?.href || '');
+    const iconOk = iconHref ? await page.evaluate(async (h) => (await fetch(h)).ok, iconHref).catch(() => false) : false;
+    check('wiki: page declares an existing favicon instead of requesting a 404 fallback', iconOk, iconHref);
     const rows = await page.evaluate(() => [...document.querySelectorAll('#coverage-table tbody tr')].map((r) => ({
       label: r.cells[0].textContent.trim(),
       percent: parseFloat(r.cells[2].textContent),
@@ -445,6 +448,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction(() => /华山拳法/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const joinedMove = await page.locator('main').innerText();
     check('wiki: a move message split across C string literals is joined', /梅花弄影」击向对手要害/.test(joinedMove), joinedMove.slice(0, 200));
+    check('wiki: a move name split across C string literals is joined', /梅花弄影/.test(joinedMove) && !/梅花"/.test(joinedMove), joinedMove.slice(0, 200));
     check('wiki: a room action that creates an item counts as a known source', items['/d/huashan/obj/paper']?.roomAct === 1 && related(items['/d/huashan/obj/paper'], '/d/huashan/obj/paper'));
     check('wiki: a festival gift item counts as a known source', items['/clone/shizhe/yuebing1']?.eventGift === 1 && related(items['/clone/shizhe/yuebing1'], '/clone/shizhe/yuebing1'));
     const tracedExpected = Object.entries(items).filter(([id, i]) => !related(i, id) && (i.orig || []).length).length;

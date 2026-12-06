@@ -107,7 +107,8 @@ const pwaHead = (id, title, iconBase) =>
   `<meta name="mobile-web-app-capable" content="yes">\n` +
   `<meta name="apple-mobile-web-app-status-bar-style" content="black">\n` +
   `<meta name="apple-mobile-web-app-title" content="${title}">\n` +
-  `<link rel="apple-touch-icon" href="${iconBase}icons/${id}-180.png">\n`;
+  `<link rel="apple-touch-icon" href="${iconBase}icons/${id}-180.png">\n` +
+  `<link rel="icon" type="image/png" sizes="192x192" href="${iconBase}icons/${id}-192.png">\n`;
 // insert right after <head>; drop the game's own duplicates of the same tags first
 function addPwaHead(html, g) {
   html = html.replace(/\s*<meta name="apple-mobile-web-app-(capable|status-bar-style)"[^>]*>/g, '');
