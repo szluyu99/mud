@@ -977,6 +977,10 @@
       hits = base.filter((x) => terms.some((t) => x.hay.includes(t)));
       loose = hits.length > 0;
     }
+    if (hits.length && terms.length > 1) {
+      const score = (x) => terms.filter((t) => x.hay.includes(t)).length;
+      hits = hits.slice().sort((a, b) => score(b) - score(a));
+    }
     const rows = hits.slice(0, 160).map(({ f, n, e, kind }) => {
       const topic = kind === 'ask' ? e.k : (e.ob ? '交 ' + (iname(e.ob) || String(e.ob).split('/').pop()) : '剧情动作');
       const ans = (e.ans && e.ans.length ? e.ans[0] : e.a || (e.say && e.say[0]) || '').replace(/\$[Nn]/g, '你');
