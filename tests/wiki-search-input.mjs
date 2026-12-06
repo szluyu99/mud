@@ -35,6 +35,13 @@ export async function wikiSearchInputChecks(browser, base, check) {
       await page.waitForSelector('main a.c2[href="#/all"]', {timeout: 12000});
       const allCard = await page.evaluate(() => document.querySelector('main a.c2[href="#/all"]')?.innerText || '');
       check('wiki: the all-pages card does not carry a stale route count', /按用途分组列全/.test(allCard) && !/七十多/.test(allCard), allCard);
+      await page.goto(base + 'wiki/?g=zjmud#/all');
+      await page.waitForFunction(() => /共 \d+ 条路由/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+      const allText = await page.locator('main').innerText();
+      const routeCount = Number((allText.match(/共 (\d+) 条路由/) || [])[1]);
+      const groupRoutes = await page.evaluate(() => [...document.querySelectorAll('main table a')].filter((a) => (a.getAttribute('href') || '').startsWith('#/')).length);
+      check('wiki: the all-pages heading count matches the routes it lists and has no stale faction count',
+        routeCount === groupRoutes && !/三十七家/.test(allText), {count: routeCount, listed: groupRoutes});
       await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('帮助'));
       await page.waitForFunction(() => document.querySelector('main a.c2[href="#/help"]'), null, {timeout: 12000});
       const helpIndex = await page.evaluate(() => ({ rows: document.querySelectorAll('main a.row').length, card: !!document.querySelector('main a.c2[href="#/help"]') }));
