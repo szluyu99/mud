@@ -1380,7 +1380,17 @@
         const rows = i.sold.map((n) => ({ n, at: atOf(n), e: atOf(n) ? near(atOf(n)) : null })).sort(nearSort);
         return '<table>' + rows.map(({ n, at, e }) => { const sp = D.npcs[n] && D.npcs[n].sellPrice; return '<tr><td>' + npcLink(n) + (sp && sp[f] != null ? ' <span class="muted">' + money(sp[f]) + '</span>' : '') + '</td><td class="n">' + (at ? nearText(e) : '') + '</td><td>' + (at ? roomLink(at) + goBtn(at, '去') : '') + '</td></tr>'; }).join('') + '</table>';
       })() : '') +
-      section('谁身上有', i.carried.length ? '<div class="tags">' + i.carried.slice(0, 30).map((n) => npcLink(n).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
+      section('谁身上有', i.carried.length ? (() => {
+        // 同名人物在几个房间各有一份，只靠名字看不出区别；按「名字 + 位置」去重并标出位置。
+        const seen = new Set();
+        const list = i.carried.filter((n) => {
+          const k = ((D.npcs[n] || {}).name || n) + '|' + atOf(n);
+          if (seen.has(k)) return false;
+          seen.add(k); return true;
+        });
+        return '<div class="tags">' + list.slice(0, 30).map((n) => npcLink(n).replace('<a ', '<a class="tag" ') +
+          (atOf(n) ? ' <span class="muted">' + esc(roomName(atOf(n))) + '</span>' : '')).join('') + '</div>';
+      })() : '') +
       section('谁倒下会掉', i.drop.length ? (() => {
         const rows = i.drop.map((n) => ({ n, at: atOf(n), e: atOf(n) ? near(atOf(n)) : null })).sort(nearSort);
         return '<table>' + rows.map(({ n, at, e }) => '<tr><td>' + npcLink(n) + '</td><td class="n">' + (at ? nearText(e) : '') + '</td><td>' + (at ? roomLink(at) + goBtn(at, '去') : '') + '</td></tr>').join('') + '</table>';
