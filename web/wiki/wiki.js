@@ -354,16 +354,23 @@
     if (!q) return [];
     const res = [];
     const qk = searchKey(q);
+    // 空格分开的词按「都要出现」搜，例如「师门 稀有」；单字词仍是原来的子串匹配。
+    const words = q.split(/\s+/).filter(Boolean);
+    const qwords = words.map(searchKey);
+    const single = words.length === 1;
     for (const e of IDX) {
       const name = searchKey(e[2]);
       const hay = name + ' ' + e[1] + ' ' + (e[4] || '') + ' ' + searchKey(hayOf(e[0], e[1], e[4]));
-      const i = hay.indexOf(qk);
-      if (i < 0 && qk === q && q.length >= 2) {
+      let ok = qwords.every((w) => hay.indexOf(w) >= 0);
+      let py = false;
+      if (!ok && single && qk === q && q.length >= 2) {
         // 输入的是拼音首字母（dgjj、jyzj）：跟名字的拼音串比
         const p = PY_LIST.find(([k, v]) => v === q);
-        if (!p || name.indexOf(p[0]) < 0) continue;
-      } else if (i < 0) continue;
-      res.push([e[2] === q ? 0 : e[2].startsWith(q) ? 1 : e[2].includes(q) ? 2 : qk !== q && hay.includes(qk) ? 2 : 3, e]);
+        if (p && name.indexOf(p[0]) >= 0) { ok = true; py = true; }
+      }
+      if (!ok) continue;
+      const rank = e[2] === q ? 0 : name.startsWith(qwords[0]) ? 1 : (qwords.every((w) => name.indexOf(w) >= 0) || (single && qk !== q && hay.includes(qk))) ? 2 : 3;
+      res.push([py ? 3 : rank, e]);
     }
     res.sort((a, b) => a[0] - b[0] || a[1][2].length - b[1][2].length);
     return res.map((r) => r[1]);

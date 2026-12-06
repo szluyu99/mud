@@ -377,6 +377,11 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const searchRare = await page.locator('main').innerText();
     check('wiki: searching 稀有 finds the rare 师门 reward items',
       /九转金丹/.test(searchRare) && /变性丹/.test(searchRare) && /师门稀有/.test(searchRare), searchRare.slice(0, 220));
+    await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('师门 稀有'));
+    await page.waitForFunction(() => /条|没有找到/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const searchMulti = await page.locator('main').innerText();
+    check('wiki: a two-word search requires both words instead of the exact phrase',
+      !/没有找到/.test(searchMulti) && /师门稀有/.test(searchMulti), searchMulti.slice(0, 220));
     await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('宝石刀'));
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /宝石刀/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const targetPlan = await page.locator('main').innerText();
