@@ -159,8 +159,9 @@ function actionsOf(src) {
     for (const k of ['force', 'attack', 'dodge', 'parry', 'damage', 'lvl']) { const v = numField(b, k); if (v !== null) a[k] = v; }
     const dt = /"damage_type"\s*:\s*"([^"]+)"/.exec(b);
     if (dt) a.t = dt[1];
-    const ac = /"action"\s*:\s*"([^"]*)"/.exec(b);
-    if (ac) a.a = ac[1];
+    // C 里长描写常拆成几个相邻字符串字面量，拼起来才是完整的一句
+    const ac = /"action"\s*:\s*((?:"(?:[^"\\]|\\.)*"\s*)+)/.exec(b);
+    if (ac) a.a = [...ac[1].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((x) => x[1]).join('');
     out.push(a);
   }
   return out;

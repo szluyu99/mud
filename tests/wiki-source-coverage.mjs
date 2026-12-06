@@ -441,6 +441,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction(() => /玄虚刀法/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const moveText = await page.locator('main').innerText();
     check('wiki: perform messages show spacing instead of a literal newline escape', !/\\n/.test(moveText), moveText.slice(0, 160));
+    await page.goto(base + 'wiki/?g=zjmud#/skill/huashan-quanfa');
+    await page.waitForFunction(() => /华山拳法/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const joinedMove = await page.locator('main').innerText();
+    check('wiki: a move message split across C string literals is joined', /梅花弄影」击向对手要害/.test(joinedMove), joinedMove.slice(0, 200));
     check('wiki: a room action that creates an item counts as a known source', items['/d/huashan/obj/paper']?.roomAct === 1 && related(items['/d/huashan/obj/paper'], '/d/huashan/obj/paper'));
     check('wiki: a festival gift item counts as a known source', items['/clone/shizhe/yuebing1']?.eventGift === 1 && related(items['/clone/shizhe/yuebing1'], '/clone/shizhe/yuebing1'));
     const tracedExpected = Object.entries(items).filter(([id, i]) => !related(i, id) && (i.orig || []).length).length;
