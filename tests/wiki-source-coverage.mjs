@@ -22,6 +22,17 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   try {
+    const idx = await json('zjmud.index.json');
+    check('wiki: the index carries the named-perform total for the home page', (idx.counts?.pfm || 0) > 0, idx.counts?.pfm);
+    const homePage = await ctx.newPage();
+    try {
+      await homePage.goto(base + 'wiki/?g=zjmud#/');
+      await homePage.waitForFunction(() => /绝招/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+      const homeText = await homePage.locator('main').innerText();
+      check('wiki: the home page shows the perform total on first load instead of zero',
+        new RegExp('绝招[\\s\\S]{0,30}' + idx.counts.pfm + ' 个').test(homeText) && !/绝招\s*0 个/.test(homeText),
+        homeText.match(/绝招[^\n]*\n?[^\n]*/)?.[0]);
+    } finally { await homePage.close(); }
     await page.goto(base + 'wiki/?g=zjmud#/stats');
     await page.waitForSelector('#coverage-table tbody tr', {timeout: 15000});
     const iconHref = await page.evaluate(() => document.querySelector('link[rel="icon"]')?.href || '');

@@ -576,7 +576,7 @@
       c('#/check', '地图纠错', '哪些房间走不通、画不全') +
       c('#/gates', '进不去的地方', '哪里在拦人、要什么条件') + '</div>' +
       '<h3>查东西</h3><div class="cards">' +
-      c('#/pfm', '绝招', (D.skills ? Object.values(D.skills).reduce((n, s) => n + (s.pfm || []).filter((p) => p.name).length, 0) : 0) + ' 个，谁能教') +
+      c('#/pfm', '绝招', (D.counts && D.counts.pfm != null ? D.counts.pfm : (D.skills ? Object.values(D.skills).reduce((n, s) => n + (s.pfm || []).filter((p) => p.name).length, 0) : 0)) + ' 个，谁能教') +
       c('#/gear', '装备', '伤害防御排行，谁卖谁掉') +
       c('#/shops', '补给', '每个城能买什么') +
       c('#/learn', '收徒', '想学什么，谁收，差什么') +

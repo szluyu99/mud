@@ -274,6 +274,8 @@ for (const g of GAMES) {
     meta.helpTextPending = true;
     fs.writeFileSync(path.join(wdir, g.id + '.help-text.json'), JSON.stringify({ help: data.help || [] }));
     const counts = Object.fromEntries(Object.entries(data).filter(([, v]) => v && typeof v === 'object' && !Array.isArray(v)).map(([k, v]) => [k, Object.keys(v).length]));
+    // 首页要在详情包到达前就显示绝招总数，别先写 0 再跳
+    counts.pfm = Object.values(data.skills || {}).reduce((n, s) => n + (s.pfm || []).filter((p) => p.name).length, 0);
     // 首屏先只拿名字（几百 KB），点进具体条目时再拉对应的一份详情（名字相同，后到的覆盖上去）。
     const parts = {};
     let sizes;
