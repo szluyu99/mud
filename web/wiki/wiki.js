@@ -1649,8 +1649,7 @@
     const rowsF = Object.entries(D.fams).map(([k, l]) => {
       const ns = l.map((f) => D.npcs[f]).filter(Boolean);
       const gens = ns.map(genOf).filter((g) => g > 0);
-      const lead = ns.find((n) => LEAD_RE.test(n.title || '')) ||
-        ns.slice().sort((a, b) => genOf(a) - genOf(b) || b.exp - a.exp)[0];
+      const lead = famLead(k, ns);
       return { k, n: ns.length, lo: gens.length ? Math.min(...gens) : 0, hi: gens.length ? Math.max(...gens) : 0, lead, g: new Set(gens).size };
     }).sort((a, b) => b.n - a.n);
     return '<h2>师承</h2><div class="muted">按门派里标的「第几代」排。游戏本身不记录谁拜了谁，所以同一代并列，不画师徒连线。</div>' +
@@ -5861,6 +5860,22 @@ function changesPage() {
   };
 
   // ---------- 门派：一览 + 怎么入门 + 比拼 ----------
+  // 掌门/核心：头衔里带本派名字的「帮主/教主/掌门…」优先；否则按代数（排除生成 NPC）再看经验。
+  // 耶律齐的「全真教第二代弟子 丐帮帮主」不能被当成全真掌门。
+  const famLead = (k, ns) => {
+    const kk = k.replace(/第$/, '');
+    const titled = ns.find((n) => {
+      const t = n.title || '';
+      const m = LEAD_RE.exec(t);
+      if (!m) return false;
+      const head = t.slice(0, m.index);
+      const other = Object.keys(D.fams).find((f) => f !== kk && f.length > 1 && head.includes(f));
+      return head.includes(kk) && !other;
+    });
+    return titled ||
+      ns.filter((n) => n.exp && n.fam && n.fam.g > 0).sort((a, b) => a.fam.g - b.fam.g || b.exp - a.exp)[0] ||
+      ns.slice().sort((a, b) => b.exp - a.exp)[0];
+  };
   function famStats(k) {
     const l = D.fams[k] || [];
     const ns = l.map((f) => D.npcs[f]).filter(Boolean);
@@ -5868,7 +5883,7 @@ function changesPage() {
     // 门派武功按「会教本门的人」算：只拒绝收徒的长辈也能教同门，不等于门派没武功。
     const sks = new Map();
     for (const n of ns) if (n.teachFn) for (const [s, lv] of Object.entries(n.sk)) if (D.skills[s] && D.skills[s].enable.length) sks.set(s, Math.max(sks.get(s) || 0, lv));
-    const top = ns.slice().sort((a, b) => b.exp - a.exp)[0];
+    const top = famLead(k, ns);
     const gens = ns.map((n) => n.fam.g).filter((g) => g > 0).sort((a, b) => a - b);
     // 正邪：门人的 shen_type 立场；战力：经验最高的几位（掌门常常才几万经验，名下弟子才是真打手）
     let shen = 0;
@@ -5887,7 +5902,7 @@ function changesPage() {
         return '<a class="famcard" href="#/fam/' + enc(f.k) + '"><b>' + esc(f.k) + '</b>' +
           '<span class="s">' + f.n + ' 人 · ' + f.teach + ' 位收徒 · ' + f.skills.size + ' 门武功</span>' +
           '<span class="bar"><i style="width:' + Math.max(4, pct) + '%"></i></span>' +
-          '<span class="s">掌门 ' + (f.top ? esc(f.top.name) : '—') + (f.top ? ' · ' + f.top.exp.toLocaleString() : '') + '</span></a>';
+          '<span class="s">掌门/核心 ' + (f.top ? esc(f.top.name) : '—') + (f.top ? ' · ' + f.top.exp.toLocaleString() : '') + (f.top && f.top.rand ? '（名字随机）' : '') + '</span></a>';
       }).join('') + '</div>' +
       '<h3>门派势力</h3>' + famPower() +
       '<h3>门派对比（同名武功：哪个门派的师父教得最高）</h3>' + famCompare() +

@@ -272,6 +272,12 @@ export async function wikiFubenChecks(browser, base, check) {
       const sunCard = await page.locator('main .famcard[href="#/fam/' + encodeURIComponent('日月神教') + '"]').innerText();
       check('wiki: the family card separates zero recruiters from its art count at ' + width,
         /0 位收徒/.test(sunCard) && /[1-9]\d* 门武功/.test(sunCard), sunCard);
+      const leader = async (fam) => (await page.locator('main .famcard[href="#/fam/' + encodeURIComponent(fam) + '"]').innerText()).replace(/\n/g, ' | ');
+      const quanzhenCard = await leader('全真教'), mingCard = await leader('明教'), riyueCard = await leader('日月神教'), gaiCard = await leader('丐帮');
+      check('wiki: the family card names the founder or sect leader, not a randomly generated namesake at ' + width,
+        /掌门\/核心 王重阳 ·/.test(quanzhenCard) && /掌门\/核心 张无忌 ·/.test(mingCard) &&
+        /掌门\/核心 东方不败 ·/.test(riyueCard) && /掌门\/核心 洪七公 ·/.test(gaiCard),
+        [quanzhenCard, mingCard, riyueCard, gaiCard]);
       await page.goto(base + 'wiki/?g=zjmud#/tree/' + encodeURIComponent('华山前辈'));
       await page.waitForFunction(() => /华山前辈/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
       const fengCard = await page.locator('main a.gcard[href="#/npc/' + encodeURIComponent('/kungfu/class/huashan/feng') + '"]').innerText();
