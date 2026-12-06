@@ -195,9 +195,10 @@ function gates(body, skName) {
   const out = [];
   const seen = new Set();
   const push = (t) => { if (!seen.has(t)) { seen.add(t); out.push(t); } };
-  for (const m of body.matchAll(/query_skill\(\s*"([\w-]+)"\s*(,\s*1\s*)?\)\s*<\s*(\d+)/g)) push(skName(m[1]) + (m[2] ? '' : '（有效）') + ' ≥ ' + m[3]);
-  for (const m of body.matchAll(/query\(\s*"(max_neili|neili|max_jingli|jingli|qi|jing|combat_exp|str|int|con|dex|age)"\s*\)\s*<\s*(\d+)/g)) push(STAT[m[1]] + ' ≥ ' + m[2]);
-  for (const m of body.matchAll(/query_(str|int|con|dex)\(\s*\)\s*<\s*(\d+)/g)) push('后天' + STAT[m[1]] + ' ≥ ' + m[2]);
+  // 门槛 0 只是源码的防御性检查：这些值不会小于 0，写出来反而像一条要求
+  for (const m of body.matchAll(/query_skill\(\s*"([\w-]+)"\s*(,\s*1\s*)?\)\s*<\s*(\d+)/g)) if (+m[3] > 0) push(skName(m[1]) + (m[2] ? '' : '（有效）') + ' ≥ ' + m[3]);
+  for (const m of body.matchAll(/query\(\s*"(max_neili|neili|max_jingli|jingli|qi|jing|combat_exp|str|int|con|dex|age)"\s*\)\s*<\s*(\d+)/g)) if (+m[2] > 0) push(STAT[m[1]] + ' ≥ ' + m[2]);
+  for (const m of body.matchAll(/query_(str|int|con|dex)\(\s*\)\s*<\s*(\d+)/g)) if (+m[2] > 0) push('后天' + STAT[m[1]] + ' ≥ ' + m[2]);
   for (const m of body.matchAll(/query_skill\(\s*"([\w-]+)"\s*,\s*1\s*\)\s*<\s*(?:\(int\))?\s*me->query_skill\(\s*"([\w-]+)"\s*,\s*1\s*\)/g)) push(skName(m[1]) + ' 不低于 ' + skName(m[2]));
   for (const m of body.matchAll(/query_skill\(\s*"([\w-]+)"\s*,\s*1\s*\)\s*>\s*(?:\(int\))?\s*me->query_skill\(\s*"([\w-]+)"\s*,\s*1\s*\)\s*\+\s*(\d+)/g)) push(skName(m[1]) + ' 不能比 ' + skName(m[2]) + ' 高 ' + m[3] + ' 级以上');
   if (/query\(\s*"gender"\s*\)\s*!=\s*"女性"/.test(body) || /"gender"\)\s*==\s*"男性"[\s\S]{0,40}notify_fail/.test(body)) push('只有女性能学');
