@@ -125,6 +125,11 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       ['danC_4', 'danD_2', 'danD_3', 'danD_4'].every((n) => (items['/d/beijing/npc/dan/' + n]?.orig || []).some(([k, r]) => k === 'room' && r === '/d/beijing/liandan_fang')));
     const candle = items['/clone/herb/candle'];
     check('wiki: an item whose description function needs a player is still catalogued', candle?.name === '蜡烛' && candle.value === 200000 && (candle.orig || []).length > 0, candle);
+    await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/weapon/yinsuo'));
+    await page.waitForFunction(() => document.querySelector('main h2')?.textContent === '银索金铃', null, {timeout: 15000});
+    const aliasCodes = await page.evaluate(() => [...document.querySelectorAll('main code')].map((x) => x.textContent)
+      .filter((t) => ['yinsuo jinling', 'suo', 'ling', 'yinsuo', 'jinling'].includes(t)));
+    check('wiki: every game id alias is shown, not just the first three', new Set(aliasCodes).size === 5, aliasCodes);
     await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/herb/candle'));
     await page.waitForFunction(() => document.querySelector('main h2')?.textContent === '蜡烛', null, {timeout: 15000});
     check('wiki: that item page renders its price and source clue without a page error', /20两黄金/.test(await page.locator('main').innerText()) && errors.length === 0);
