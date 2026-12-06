@@ -1490,7 +1490,8 @@ function stripC(src) {
       if (dup > 0 && dup + 1 < lines.length && sep.test(lines[dup - 1].trim()) && sep.test(lines[dup + 1].trim())) lines.splice(dup - 1, 2);
       else lines.splice(dup, 1);
     }
-    const stem = lines.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd();
+    // 正文开头的空行只是原始排版留下的，页头已经隔开了
+    const stem = lines.join('\n').replace(/^(?:[ \t]*\n)+/, '').replace(/\n{3,}/g, '\n\n').trimEnd();
     help.push({ k: rel, t: title, x: (stem.trim() ? stem : '（上游原文只有标题，没有正文。）').slice(0, 6000) });
   }
   help.sort((a, b) => a.k.localeCompare(b.k));

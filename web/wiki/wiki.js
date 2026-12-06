@@ -13,7 +13,9 @@
   // 实测证据是终端抓屏：去掉颜色标记和「$5,5,28,45#」这类客户端菜单码，只留玩家能读的文字
   const evText = (s) => String(s == null ? '' : s)
     .replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').replace(/\$[A-Z]{2,}\$/g, '').replace(/\$U\$/g, '')
-    .replace(/\$sp#/g, ' ').replace(/\$zj#/g, '\n').replace(/\$\d[\d,]*#[\s\S]*$/, '').replace(/#\d+\b/g, '')
+    .replace(/\$sp#/g, ' ').replace(/\$zj#/g, '\n').replace(/\$\d[\d,]*#[\s\S]*$/, '')
+    // 有些旧记录里状态栏前面没有 $5,5,28,45# 标记，直接从「名字:血/血:#颜色║气血」截到结尾
+    .replace(/\n?\s*[^\s:]{1,12}:\d+\/\d+(?::#[0-9A-Fa-f]{6,8}|:║)[\s\S]*$/, '').replace(/#\d+\b/g, '')
     .replace(/\\n/g, ' ').replace(/[ \t]{2,}/g, ' ').trim();
   const enc = encodeURIComponent;
   const link = (kind, key, text) => '<a href="#/' + kind + '/' + enc(key) + '">' + esc(text) + '</a>';
@@ -2106,7 +2108,7 @@
       '</tbody></table>' +
       (!rows.length && !shownSkipped.length ? '<p class="muted">当前筛选没有记录。</p>' : '') +
       (shownSkipped.length ? section('这次没跑起来（不计入通过率）', '<table class="verify" id="verify-skipped"><thead><tr><th>类别</th><th>目标</th><th>为什么</th></tr></thead><tbody>' +
-        shownSkipped.map((x) => '<tr><td>' + esc(x.kind) + '</td><td>' + esc(x.target) + '</td><td class="ev">' + esc(x.why) + verifyHistory(x) + '</td></tr>').join('') + '</tbody></table>') : '') +
+        shownSkipped.map((x) => '<tr><td>' + esc(x.kind) + '</td><td>' + esc(x.target) + '</td><td class="ev">' + esc(evText(x.why)) + verifyHistory(x) + '</td></tr>').join('') + '</tbody></table>') : '') +
       '<p class="muted">当前结果按每条最新记录统计，旧记录仅供追溯，不重复计数。“实测通过”只表示该条所述观察通过，不保证所有拜师门槛或获取条件都已遍历；“部分核对”表示静态核对或仅观察到部分门槛；“结果不符”与“没跑起来”分开列出。复跑：<code>node tools/wiki-verify.mjs</code>。</p>';
   }
 

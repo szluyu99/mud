@@ -467,6 +467,8 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     check('wiki: a help body does not repeat the page title', dupHelp.length === 0, dupHelp.slice(0, 3).map((h) => h.k));
     const emptyHelp = helpText.help.filter((h) => !(h.x || '').trim());
     check('wiki: every help page has a body or an explicit only-title note', emptyHelp.length === 0, emptyHelp.map((h) => h.k));
+    const leadBlankHelp = helpText.help.filter((h) => /^[ \t]*\n/.test(h.x || ''));
+    check('wiki: a help body starts with its text instead of leftover blank lines', leadBlankHelp.length === 0, leadBlankHelp.slice(0, 3).map((h) => h.k));
     const longHelp = helpText.help.find((h) => h.k === 'newbie/gonglue1');
     check('wiki: a long help title is shortened in the heading but kept whole in the body', /…$/.test(longHelp?.t || '') && /第一步：选择性格和天赋/.test(longHelp?.x || ''), { title: longHelp?.t, body: (longHelp?.x || '').slice(0, 80) });
     const welcome = helpText.help.find((h) => h.k === 'welcome');
@@ -509,6 +511,8 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForSelector('#verify-records tbody tr', {timeout: 15000});
     const verifyPageTxt = await page.evaluate(() => document.querySelector('#verify-records')?.innerText || '');
     check('wiki: captured verification evidence hides the client HUD and click ids', verifyPageTxt && !/\$\d[\d,]*#/.test(verifyPageTxt) && !/李青云:100/.test(verifyPageTxt) && !/#\d+\b/.test(verifyPageTxt), verifyPageTxt.slice(0, 200));
+    const verifySkipTxt = await page.evaluate(() => document.querySelector('#verify-skipped')?.innerText || '');
+    check('wiki: a skipped verification explains why without the client HUD', verifySkipTxt && !/\$\d[\d,]*#/.test(verifySkipTxt) && !/李青云:100/.test(verifySkipTxt), verifySkipTxt.slice(0, 200));
     const roomSays = Object.values(meta.roomActs || {}).flatMap((list) => list.flatMap((a) => a.say || []));
     check('wiki: room action lines do not show client command macros', roomSays.length > 0 && roomSays.every((t) => !/ZJ[A-Z]|\$/.test(t)), roomSays.filter((t) => /ZJ[A-Z]|\$/.test(t)).slice(0, 3));
     check('wiki: room action lines drop newline escapes and do not end mid-sentence', roomSays.every((t) => !/\\n/.test(t) && !/[，、；：]$/.test(t.trim())), roomSays.filter((t) => /\\n/.test(t) || /[，、；：]$/.test(t.trim())).slice(0, 3));
