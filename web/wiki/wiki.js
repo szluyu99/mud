@@ -1102,6 +1102,12 @@
           steps.push({ title: rm ? '去' + rm.s + '看看' : '去这间房看看', kindLabel: PLAN_KIND.roomref, where: roomLink(s2.ref),
             cmd: rm ? 'goto ' + s2.ref : '', cmdBtn: rm ? goBtn(s2.ref, '去') : '',
             note: '源码里这间房提到这件东西；具体触发（搜索、开容器等）看房间页。', hard: 1 });
+        } else if (s2.k === 'story') {
+          steps.push({ title: '等奇遇／剧情发放' + (s2.t ? '：' + s2.t : ''), kindLabel: PLAN_KIND.story, where: '<a href="#/story">情节页</a>',
+            note: '源码在剧情文件里提到这件东西；触发条件、对象和入口看情节页或对应文件。', hard: 1 });
+        } else if (s2.k === 'fuben') {
+          steps.push({ title: '去副本里拿', kindLabel: PLAN_KIND.fuben, where: '<a href="#/fuben">副本页</a>',
+            note: '源码在副本文件里提到这件东西；具体掉落和条件看副本页。', hard: 1 });
         } else if (s2.k === 'carry' || s2.k === 'drop' || s2.k === 'kill' || s2.k === 'buy') {
           const verb = s2.k === 'buy' ? '买' : s2.k === 'carry' ? '身上带着，打倒他拿' : '倒下会掉';
           const sp = s2.k === 'buy' && n && n.sellPrice && n.sellPrice[f] != null ? n.sellPrice[f] : null;

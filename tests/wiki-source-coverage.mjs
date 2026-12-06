@@ -299,6 +299,16 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const roomPlan = await page.locator('main').innerText();
     check('wiki: a room-only item gets a goto step instead of a dead end',
       /雪山藏经室/.test(roomPlan) && /房间线索/.test(roomPlan) && /goto \/d\/xueshan\/cangjingge/.test(roomPlan), roomPlan.slice(0, 260));
+    await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('「九阳真经」'));
+    await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /情节页/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const storyPlan = await page.locator('main').innerText();
+    check('wiki: a story-only item points at the story page instead of a dead end',
+      /情节页/.test(storyPlan) && /奇遇/.test(storyPlan), storyPlan.slice(0, 260));
+    await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('金砂'));
+    await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /副本页/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const fubenPlan = await page.locator('main').innerText();
+    check('wiki: a fuben-only item points at the fuben page instead of a raw path',
+      /副本页/.test(fubenPlan) && /副本掉落/.test(fubenPlan), fubenPlan.slice(0, 260));
     await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('建设令牌'));
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /建设令牌/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const questPlan = await page.locator('main').innerText();
