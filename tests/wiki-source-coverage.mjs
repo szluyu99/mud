@@ -139,6 +139,8 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const danint = items['/clone/vip/dan_int'];
     check('wiki: a story header without a title does not swallow the next #include line',
       danint && (danint.orig || []).every((o) => !/^#include/.test(o[2] || '')), danint?.orig);
+    const taohuaBook = items['/clone/book/taohua'];
+    check('wiki: a book description with an ANSI code broken across a newline is cleaned', taohuaBook && !/[\x1b]/.test(taohuaBook.long || '') && /活筋舒血丸、跌打伤愈膏/.test(taohuaBook.long || ''), taohuaBook?.long);
     const roomGiftPaths = Object.values(meta.roomActs || {}).flatMap((list) => list.flatMap((a) => a.give || [])).filter((g) => items[g]);
     check('wiki: room action gifts resolve to item paths too', roomGiftPaths.length > 40, roomGiftPaths.length);
     await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/baituo/npc/laocai'));
@@ -455,6 +457,8 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const chaski = helpText.help.find((h) => h.k === 'tit/chaski');
     check('wiki: help titles drop client layout markers such as $sp#', meta.help.every((h) => !/\$/.test(h.t || '')), meta.help.filter((h) => /\$/.test(h.t || '')).slice(0, 3).map((h) => h.t));
     check('wiki: help bodies drop client menu/line-break markers', chaski && !/\$sp#|\$zj#|\$ZJOBACTS2\$|^\$\d[\d,]*#/m.test(chaski.x || ''), (chaski?.x || '').slice(0, 120));
+    const mapallHelp = helpText.help.find((h) => h.k === 'mapall');
+    check('wiki: the map help drops client fly command markers but keeps the place names', mapallHelp && !/\x1b/.test(mapallHelp.x || '') && /北京城/.test(mapallHelp.x || '') && /关外长白山/.test(mapallHelp.x || ''), (mapallHelp?.x || '').slice(0, 160));
     const welcome = helpText.help.find((h) => h.k === 'welcome');
     check('wiki: help bodies drop client URL macros so legacy addresses stay readable', welcome && !/\$U\$/.test(welcome.x || '') && /ultrahell\.yeah\.net/.test(welcome.x || ''), (welcome?.x || '').slice(0, 160));
     await page.goto(base + 'wiki/?g=zjmud#/help/faq');

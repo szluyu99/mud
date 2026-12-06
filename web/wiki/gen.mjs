@@ -77,7 +77,7 @@ const stripMark = (s) => {
   return s;
 };
 const plain = (s) => (typeof s === 'string'
-  ? stripMark(s.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').replace(/\x1b\d{3}/g, '').replace(/\$(br|zj|z2)#/g, ''))
+  ? stripMark(s.replace(/\x1b\[[0-9;\r\n]*[A-Za-z]/g, '').replace(/\x1b\d{3}/g, '').replace(/\$(br|zj|z2)#/g, ''))
       .replace(/ {2,}/g, ' ').replace(/^[\s,，]+/, '').trim()
   : '');
 // 去掉 .c，补上开头的 /（有的房间写成 "d/gaibang/..."，游戏里一样能走）
@@ -1471,7 +1471,8 @@ function stripC(src) {
     const body = raw.replace(/\$[A-Z]{2,}\$/g, '').replace(/\$U\$/g, '').replace(/\$sp#/g, ' ').replace(/\$zj#/g, '\n')
       .replace(/^\$ZJOBACTS2\$\s*$/gm, '').replace(/^\$\d[\d,]*#\s*$/gm, '')
       .replace(/\t/g, '    ')
-      .replace(/\[[a-zA-Z]:[a-zA-Z]+:([^\]]*)\]/g, '$1').trimEnd();
+      .replace(/\[[a-zA-Z]:[a-zA-Z]+:([^\]]*)\]/g, '$1')
+      .replace(/\x1b(?:fly|goto)\s+[a-z0-9]+/gi, '').trimEnd();
     if (!body.trim()) continue;
     // 标题只取第一行正文；跳过 ─── 这类装饰分隔线，客户端的 $sp# / $zj# 也不是标题
     const firstText = body.split('\n').map((x) => x.trim()).find((x) => x && !/^[─━—\-=_·.*\s]+$/.test(x));
