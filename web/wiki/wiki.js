@@ -6534,6 +6534,7 @@ function changesPage() {
       if (loose.length) { res = loose; looseNote = '<p class="muted">没有同时包含这些词的结果，下面按其中任一词列出。</p>'; }
     }
     const eg = '<div class="muted">还能按条件找：' + SEARCH_EG.map((e) => '<a class="tag" href="#/search/' + enc(e) + '">' + esc(e) + '</a>').join(' ') + ' <span class="muted">（繁体字会当成简体搜，例如「劍法」＝「剑法」）</span></div>';
+    if (!t2s(cq).trim()) return '<h2 class="visually-hidden">搜索</h2><div class="muted">在顶栏搜索框里输入名字、武功、人物、物品或地点；也可以按下面的条件找。</div>' + eg;
     const KN = { room: '房间', npc: '人物', item: '物品', help: '帮助' };
     const allHits = textHits(cq, 100000).filter((h) => h.k !== 'help');
     const hits = allHits.slice(0, 60);

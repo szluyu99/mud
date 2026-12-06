@@ -70,6 +70,10 @@ export async function wikiSearchInputChecks(browser, base, check) {
       await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('打坐…'));
       await page.waitForFunction(() => /原文里提到「打坐…」/.test(document.querySelector('main')?.innerText || '') && document.querySelectorAll('main .hit').length > 0, null, {timeout: 12000});
       check('wiki: a trailing ellipsis is ignored too', true);
+      await page.goto(base + 'wiki/?g=zjmud#/search/%20');
+      await page.waitForFunction(() => /在顶栏搜索框里输入/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+      check('wiki: a blank search asks for a keyword instead of reporting an empty miss',
+        !/没有找到「」/.test(await page.locator('main').innerText()));
       await page.goto(base + 'wiki/?g=zjmud#/search/zzzzzz');
       await page.waitForFunction(() => /没有找到/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
       check('wiki: a no-result page points at searchable help text', /help 里的原文/.test(await page.locator('main').innerText()));
