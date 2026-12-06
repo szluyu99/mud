@@ -274,6 +274,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const hufeiPlan = await page.locator('main').innerText();
     check('wiki: an ask that hands over the item replaces the generic NPC source step',
       (hufeiPlan.match(/问胡斐「胡家刀谱」/g) || []).length === 1 && !/NPC 给/.test(hufeiPlan), hufeiPlan.slice(0, 260));
+    await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('军服'));
+    await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /军服/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const junfuPlan = await page.locator('main').innerText();
+    check('wiki: a plan keeps a slot for a random NPC source among many carriers', /随机给/.test(junfuPlan) && /万圭：随机给/.test(junfuPlan) && !/万圭：NPC 给/.test(junfuPlan), junfuPlan.slice(0, 300));
     await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/d/heimuya/npc/obj/letter'));
     await page.waitForFunction(() => /^信$/.test(document.querySelector('main h2')?.textContent?.trim() || ''), null, {timeout: 15000});
     const letterText = await page.locator('main').innerText();

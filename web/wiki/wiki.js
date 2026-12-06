@@ -1046,6 +1046,7 @@
       const steps = [];
       // 问话里已经能给的东西，不再单列一条泛泛的「NPC 给」；否则同一趟会写两遍。
       const askNpcs = new Set(givers.filter((g) => g.via === 'ask').map((g) => g.npc));
+      const randNpcs = new Set(srcs.filter((s) => s.k === 'npcrand').map((s) => s.npc));
       // 前置：剧情要你带别的东西来，那件东西先单独成一步
       const pre = [];
       for (const g of givers) for (const c of g.st.cond || []) {
@@ -1072,8 +1073,13 @@
           need: (g.st.cond || []).slice(0, 5), note: g.via === 'ask' ? '把该带的带上，问完他会给你' : '完整线索见人物页的「剧情线」', hard: 1 });
         idx++;
       }
-      for (const s2 of srcs.slice(0, 6)) {
-        if (s2.k === 'npc' && askNpcs.has(s2.ref)) continue;
+      // 步骤名额有限：先给每种来源留一个位置，再看剩下的人/地点；否则同类「谁身上有」会把随机给挤掉。
+      const orderedSrcs = [];
+      const seenKind = new Set();
+      for (const s of srcs) if (!seenKind.has(s.k)) { seenKind.add(s.k); orderedSrcs.push(s); }
+      for (const s of srcs) if (orderedSrcs.indexOf(s) < 0) orderedSrcs.push(s);
+      for (const s2 of orderedSrcs.slice(0, 6)) {
+        if (s2.k === 'npc' && (askNpcs.has(s2.ref) || randNpcs.has(s2.ref))) continue;
         if (s2.ref && D.npcs[s2.ref]) { const n2 = D.npcs[s2.ref], a2 = n2.at && n2.at[0];
           steps.push({ title: (n2.name || s2.ref) + '：' + (PLAN_KIND[s2.k] || s2.k), kindLabel: PLAN_KIND[s2.k] || s2.k, where: a2 ? roomLink(a2) : '位置不固定',
             cmd: a2 ? 'goto ' + a2 : '', cmdBtn: a2 ? goBtn(a2, '去') : '', hard: 1 }); idx++; continue; }
@@ -1124,6 +1130,10 @@
         } else if (s2.k === 'sysref') {
           steps.push({ title: (s2.label || '系统') + '：源码里发放／创建', kindLabel: s2.label || PLAN_KIND.sysref,
             where: origRef(s2.ref), note: '静态反查只能看到这里提到它；具体发放条件、对象和入口仍需核对。', hard: 1 });
+        } else if (s2.k === 'npcrand') {
+          steps.push({ title: (n ? n.name : s2.npc) + '：随机给', kindLabel: PLAN_KIND.npcrand, where: at ? roomLink(at) : '位置不固定',
+            cmd: at ? 'goto ' + at : '', cmdBtn: at ? goBtn(at, '去') : '',
+            note: '源码里这个人会从一批东西里随机给一件；触发条件、次数和概率看人物页', hard: 1 });
         } else if (s2.k === 'carry' || s2.k === 'drop' || s2.k === 'kill' || s2.k === 'buy') {
           const verb = s2.k === 'buy' ? '买' : s2.k === 'carry' ? '身上带着，打倒他拿' : '倒下会掉';
           const sp = s2.k === 'buy' && n && n.sellPrice && n.sellPrice[f] != null ? n.sellPrice[f] : null;
@@ -1154,7 +1164,7 @@
       const uniq = steps.filter((x) => { const k = (x.title || '') + '|' + (x.cmd || '') + '|' + (x.where || ''); if (seenStep.has(k)) return false; seenStep.add(k); return true; });
       // 一键复制：只拼能直接 goto 的那些
       const seq = uniq.map((x) => x.cmd).filter(Boolean);
-      const from = [...new Set(srcs.filter((x) => !(x.k === 'npc' && askNpcs.has(x.ref))).map((x) => PLAN_KIND[x.k] || x.k))];
+      const from = [...new Set(srcs.filter((x) => !(x.k === 'npc' && (askNpcs.has(x.ref) || randNpcs.has(x.ref)))).map((x) => PLAN_KIND[x.k] || x.k))];
       if (givers.length) from.push('问话／剧情给');
       if (mall && !mall.noShop) from.push('元宝商城');
       const sameNote = sameFiles.length > 1 ? '<p class="muted">资料里有 ' + sameFiles.length + ' 个同名文件，下面的来源合并展示；具体是哪一件、数值有没有差别，看物品页。</p>' : '';
