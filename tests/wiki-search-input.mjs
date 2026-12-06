@@ -19,6 +19,11 @@ export async function wikiSearchInputChecks(browser, base, check) {
       await page.waitForSelector('main a.row[href="#/help/faq"]', {timeout: 12000});
       const helpRow = await page.evaluate(() => { const a = document.querySelector('main a.row[href="#/help/faq"]'); return a ? {text: a.innerText, label: a.querySelector('.r')?.textContent || ''} : null; });
       check('wiki: a help topic can be found by its title in the main search', helpRow && /常见问题解答/.test(helpRow.text) && /帮助/.test(helpRow.label), helpRow);
+      await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('武功'));
+      await page.waitForFunction(() => [...document.querySelectorAll('main h3')].some((h) => /原文里提到/.test(h.textContent)), null, {timeout: 12000});
+      const hitCount = await page.evaluate(() => [...document.querySelectorAll('main h3')].map((h) => h.textContent).find((t) => /原文里提到/.test(t)) || '');
+      const hm = /（(\d+) 处，只列前 (\d+) 处）/.exec(hitCount);
+      check('wiki: a long text-hit list reports the real total and how many are shown', hm && Number(hm[1]) > Number(hm[2]) && Number(hm[2]) === 60, hitCount);
     } finally { await ctx.close(); }
   }
   {

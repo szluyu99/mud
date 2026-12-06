@@ -6491,14 +6491,15 @@ function changesPage() {
     }
     const eg = '<div class="muted">还能按条件找：' + SEARCH_EG.map((e) => '<a class="tag" href="#/search/' + enc(e) + '">' + esc(e) + '</a>').join(' ') + ' <span class="muted">（繁体字会当成简体搜，例如「劍法」＝「剑法」）</span></div>';
     const KN = { room: '房间', npc: '人物', item: '物品', help: '帮助' };
-    const hits = textHits(q, 60).filter((h) => h.k !== 'help');
-    const hitBox = hits.length ? section('原文里提到「' + esc(q) + '」（' + hits.length + ' 处）',
+    const allHits = textHits(q, 100000).filter((h) => h.k !== 'help');
+    const hits = allHits.slice(0, 60);
+    const hitBox = allHits.length ? section('原文里提到「' + esc(q) + '」（' + allHits.length + ' 处' + (allHits.length > hits.length ? '，只列前 ' + hits.length + ' 处' : '') + '）',
       hits.map((h) => '<div class="hit"><h4><a href="#/' + h.k + '/' + enc(h.f) + '">' + esc(h.t) + '</a>' +
         ' <span class="muted">' + KN[h.k] + (h.k === 'room' ? ' · ' + nearText(near(h.f)) : '') + '</span></h4>' +
         '<p>' + h.sn + '</p></div>').join('')) : '';
     // 帮助原文单独列：房间、人物、物品的命中多起来时，help 里的解释容易被挤掉
-    const helpHits = textHits(q, 999, 'help');
-    const helpBox = helpHits.length ? section('帮助原文里提到「' + esc(q) + '」（' + helpHits.length + ' 篇）',
+    const helpHits = textHits(q, 100000, 'help');
+    const helpBox = helpHits.length ? section('帮助原文里提到「' + esc(q) + '」（' + helpHits.length + ' 篇' + (helpHits.length > 8 ? '，只列前 8 篇' : '') + '）',
       helpHits.slice(0, 8).map((h) => '<div class="hit"><h4><a href="#/help/' + enc(h.f) + '">' + esc(h.t) + '</a>' +
         ' <span class="muted">帮助 · help/' + esc(h.f) + '</span></h4><p>' + h.sn + '</p></div>').join('')) : '';
     const ph = pageHits(q);

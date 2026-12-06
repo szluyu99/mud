@@ -550,6 +550,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction((name) => document.querySelector('main h2')?.textContent === name, sample[1].name, {timeout: 15000});
     const itemText = await page.locator('main').innerText();
     check('wiki: item details distinguish no extracted source from impossible acquisition', /未识别到生成／获取出处/.test(itemText) && /不能据此断定/.test(itemText) && !/正常游戏里拿不到|没有任何地方会产生/.test(itemText));
+    await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/book/yijinjing'));
+    await page.waitForFunction(() => /易筋经/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const itemHelpLinks = await page.evaluate(() => [...document.querySelectorAll('main a[href^="#/help/"]')].map((a) => decodeURIComponent(a.getAttribute('href'))));
+    check('wiki: an item page links the help topics that mention it', itemHelpLinks.some((h) => h.includes('/help/menpai/huashan')), itemHelpLinks.slice(0, 4));
     await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/baoshi/agate'));
     await page.waitForFunction(() => /宝石获取与合成/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
     const gemText = await page.locator('main').innerText();
