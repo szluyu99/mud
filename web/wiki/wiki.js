@@ -1234,10 +1234,11 @@
   const hasSource = (i, f) => !!(mallBuyable(f) || (i.sold || []).length || (i.carried || []).length || (i.found || []).length ||
     (i.drop || []).length || (i.inner || []).length || i.recipe || i.quest);
   function items(f, page, sort) {
-    const opts = [['', '全部'], ['秘籍', '秘籍'], ['武器', '武器'], ['防具', '防具'], ['食物', '食物'], ['材料', '药材'], ['sold', '有卖'], ['nosrc', '来源不明'], ['traced', '反查到出处'], ['orphan', '未反查到出处']];
+    const opts = [['', '全部'], ['秘籍', '秘籍'], ['武器', '武器'], ['防具', '防具'], ['食物', '食物'], ['材料', '药材'], ['quest', '师门奖励'], ['sold', '有卖'], ['nosrc', '来源不明'], ['traced', '反查到出处'], ['orphan', '未反查到出处']];
     let es = Object.entries(D.items);
     if (f === 'sold') es = es.filter(([, i]) => (i.sold || []).length);
     else if (f === '材料') es = es.filter(([, i]) => i.use && i.use.length);
+    else if (f === 'quest') es = es.filter(([, i]) => !!i.quest);
     else if (f === 'nosrc') es = es.filter(([k, i]) => !hasSource(i, k));
     else if (f === 'traced') es = es.filter(([k, i]) => !hasSource(i, k) && (i.orig || []).length);
     else if (f === 'orphan') es = es.filter(([k, i]) => !hasSource(i, k) && !(i.orig || []).length);
@@ -1259,7 +1260,7 @@
     const solN = es.filter(([, i]) => (i.sold || []).length).length;
     return '<div class="phead"><h2>物品</h2><div class="muted">从武器、秘籍到一块干粮都在这里；点进去能看到谁卖、谁身上带着、谁倒下会掉。</div></div>' +
       chips(opts, f, '#/items') + '<div class="sorts">排序：<a href="#/items?f=' + enc(f) + '&s=value">价值</a> · <a href="#/items?f=' + enc(f) + '&s=weight">重量</a> · <a href="#/items?f=' + enc(f) + '&s=damage">伤害</a> · <a href="#/items?f=' + enc(f) + '&s=armor">防御</a></div>' + pline('筛出 <b>' + es.length + '</b> 件（有人卖 <b>' + solN + '</b> 件），按名字排。') + note + listPage(es, '#/items' + (f ? '?f=' + enc(f) : ''), page, ([k, i]) =>
-      row('#/item/' + enc(k), i.name + (dup[i.name] > 1 ? ' ×' + dup[i.name] : ''), itemKindText(i) + (i.use && i.use.length ? ' · 药材' : ''),
+      row('#/item/' + enc(k), i.name + (dup[i.name] > 1 ? ' ×' + dup[i.name] : ''), itemKindText(i) + (i.quest ? ' · 师门' + (i.questRare ? '稀有' : '奖励') : '') + (i.use && i.use.length ? ' · 药材' : ''),
         (i.value ? money(i.value) : '') + (WHERE_OF(i, k) ? ' · ' + WHERE_OF(i, k) : (i.orig ? ' · ' + origWord(i.orig) : !hasSource(i, k) ? ' · 来源不明' : ''))));
   }
   // 防具常在 weapon_prop 和 armor_prop 里写同一条闪避惩罚，合并成一行；数值不同则分开标来源

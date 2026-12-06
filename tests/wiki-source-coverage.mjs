@@ -11,6 +11,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
   const noDirect = Object.entries(items).filter(([id, i]) => !related(i, id)).length;
   const bookN = Object.values(items).filter((i) => i.book).length;
   const weaponN = Object.values(items).filter((i) => i.dmg && (i.dmg[0] || i.dmg[1])).length;
+  const questN = Object.values(items).filter((i) => i.quest).length;
   const knownSkills = Object.values(skills).filter((s) => (s.teach || []).length || (s.learn || []).length || (s.books || []).length || ['story', 'item', 'gift'].includes(s.orig?.why)).length;
   const noTeaching = Object.values(skills).filter((s) => !(s.teach || []).length && !(s.learn || []).length && !(s.books || []).length).length;
   const moves = Object.values(skills).filter((s) => s.type === 'martial' && (s.st?.act || []).length).length;
@@ -253,6 +254,11 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction(() => /筛出 \d+ 件/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     check('wiki: a skill book with real damage is counted among weapons',
       new RegExp('筛出 ' + weaponN + ' 件').test(await page.locator('main').innerText()), {expected: weaponN});
+    await page.goto(base + 'wiki/?g=zjmud#/items?f=quest');
+    await page.waitForFunction(() => /筛出 \d+ 件/.test(document.querySelector('main')?.innerText || '') && /建设令牌/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const questItemList = await page.locator('main').innerText();
+    check('wiki: the item list has a working 师门奖励 filter with tier labels',
+      new RegExp('筛出 ' + questN + ' 件').test(questItemList) && /建设令牌/.test(questItemList) && /九转金丹/.test(questItemList) && /师门稀有/.test(questItemList), questItemList.slice(0, 260));
     await page.goto(base + 'wiki/?g=zjmud#/skill/huashan-sword');
     await page.waitForFunction(() => /华山剑法/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
     check('wiki: the skill page links to the step-by-step learning plan',
