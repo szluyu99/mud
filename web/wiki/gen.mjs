@@ -1378,7 +1378,12 @@ function stripC(src) {
       if (body.length > 4000) continue;
       const joinLits = (seq) => [...seq.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((x) => x[1]).join('');
       const say = [
-        ...[...body.matchAll(/command\("say\s+([^"]{2,})"/g)].map((x) => x[1]),
+        // say 的消息可能由相邻字符串拼成（"前半句，" "后半句"），必须一起读，不能只取第一段
+        ...[...body.matchAll(/command\(\s*"say\s+((?:[^"\\]|\\.)*)"((?:\s*"(?:[^"\\]|\\.)*")*)/g)].map((x) => {
+          let txt = x[1] + [...x[2].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((y) => y[1]).join('');
+          if (/^\s*\+/.test(body.slice(x.index + x[0].length)) && !/[。！？…”」]$/.test(txt.trim())) txt += '……';
+          return txt;
+        }).filter((t) => t.trim().length >= 2),
         // tell_object 直接跟字符串才算台词；ZJFORCECMD(...) 这类客户端命令宏不是给人看的文字
         ...[...body.matchAll(/tell_object\([^,]+,\s*((?:"(?:[^"\\]|\\.)*"\s*)+)/g)].map((x) => {
           const txt = joinLits(x[1]);
@@ -1401,9 +1406,10 @@ function stripC(src) {
       }
       for (const m2 of body.matchAll(/query_skill\("([\w-]+)",\s*1?\)\s*(?:<|<=)\s*(\d+)/g)) cond.push(m2[1] + ' ' + m2[2] + ' 级以上');
       if (!say.length && !gifts.length && !marks.length && !to.length) continue;
-      list.push({ v: verb, fn, cond: cond.slice(0, 3), say: say.slice(0, 2).map((x) => x.replace(/\\n/g, ' ').trim()), give: gifts.slice(0, 4), mark: marks.slice(0, 3), to: to.slice(0, 2) });
+      // 同一句台词、同一个去向在多个分支里重复出现，先去重再存；条数由源码决定，不再截断
+      list.push({ v: verb, fn, cond: [...new Set(cond)], say: [...new Set(say.map((x) => x.replace(/\\n/g, ' ').trim()))], give: [...new Set(gifts)], mark: [...new Set(marks)], to: [...new Set(to)] });
     }
-    if (list.length) roomActs[rel] = list.slice(0, 6);
+    if (list.length) roomActs[rel] = list;
   }
 
   const markSrc = {};

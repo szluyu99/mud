@@ -7091,7 +7091,7 @@ function changesPage() {
   function actParts(a) {
     const parts = [];
     if ((a.cond || []).length) parts.push('要' + a.cond.join('、'));
-    if ((a.say || []).length) parts.push('说「' + esc(a.say[0]) + '」');
+    if ((a.say || []).length) parts.push('说「' + esc(a.say[0]) + '」' + (a.say.length > 1 ? '（另有 ' + (a.say.length - 1) + ' 句）' : ''));
     if ((a.give || []).length) parts.push('给' + a.give.map((g) => { const it = itemByBase(g); return it ? itemLink(it) : '<span class="muted">' + esc(g) + '</span>'; }).join('、'));
     if ((a.mark || []).length) parts.push('记下「' + a.mark.map((x) => esc(x)).join('、') + '」');
     if ((a.to || []).length) parts.push('把人送到' + a.to.map((t) => (D.rooms[t] ? roomLink(t) : esc(t))).join('、'));

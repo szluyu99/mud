@@ -171,6 +171,17 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     check('wiki: a book description with an ANSI code broken across a newline is cleaned', taohuaBook && !/[\x1b]/.test(taohuaBook.long || '') && /活筋舒血丸、跌打伤愈膏/.test(taohuaBook.long || ''), taohuaBook?.long);
     const roomGiftPaths = Object.values(meta.roomActs || {}).flatMap((list) => list.flatMap((a) => a.give || [])).filter((g) => items[g]);
     check('wiki: room action gifts resolve to item paths too', roomGiftPaths.length > 40, roomGiftPaths.length);
+    const flowerAct = (meta.roomActs['/d/city/xiaohuayuan'] || []).find((a) => a.v === 'jiaoshui');
+    check('wiki: a room action that can give seven different flowers keeps all seven',
+      (flowerAct?.give || []).length === 7 && flowerAct.give.every((g) => items[g]), flowerAct?.give);
+    const ferry = (meta.roomActs['/d/city/npc/jieyin-shi'] || []).find((a) => a.v === 'fly');
+    check('wiki: a ferry action lists every destination once, without dropping extras',
+      (ferry?.to || []).length === 11 && new Set(ferry.to).size === ferry.to.length, (ferry?.to || []).length);
+    await page.goto(base + 'wiki/?g=zjmud#/room/' + encodeURIComponent('/d/city/xiaohuayuan'));
+    await page.waitForFunction(() => /在这儿能做什么/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const flowerLinks = await page.evaluate(() => [...document.querySelectorAll('main table.story a[href^="#/item/"]')].map((a) => decodeURIComponent(a.getAttribute('href').slice('#/item/'.length))));
+    check('wiki: the room page links all seven flower outputs',
+      flowerAct && flowerAct.give.every((g) => flowerLinks.includes(g)), flowerLinks.slice(0, 10));
     await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/baituo/npc/laocai'));
     await page.waitForFunction(() => /老[材财]/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
     const giftLink = await page.evaluate(() => [...document.querySelectorAll('main table.story a[href^="#/item/"]')].map((a) => decodeURIComponent(a.getAttribute('href').slice('#/item/'.length))).find((x) => x === '/d/baituo/obj/chaidao'));
