@@ -1113,24 +1113,90 @@ function stripC(src) {
     const seen = new Set();
     const CLASSMAP = { bonze: '出家人', eunach: '太监', fighter: '武人', scholar: '书生', beggar: '乞丐', taoist: '道士' };
     const HUMAN = /[\u4e00-\u9fa5]/;
+    const ATTR = { per: '福缘', int: '悟性', con: '根骨', str: '膂力', dex: '身法' };
     const condOf = (body) => {
       const c = [];
       const push = (v) => { if (v && c.indexOf(v) < 0) c.push(v); };
-      for (const m of body.matchAll(/query\("([\w\/]+)"\)\s*(?:!=\s*"([^"]+)"|(?:<|<=|>|>=)\s*(-?\d+)|\s*==\s*(-?\d+))/g)) {
-        const k = m[1].replace(/^family\/family_name$/, 'family_name'), v = m[2] || m[3] || m[4];
+      const N = (v) => Number(v).toLocaleString();
+      // 把「if (X <op> v) 拒绝」改写成真正的要求：比如 shen > -1000 拒绝，等于要求 shen 不高于 -1000，
+      // 不能照抄成「神 高于 -1000」（方向相反）。
+      const phrase = (k, op, raw, neg, isStr) => {
+        const v = isStr ? raw : Number(raw);
+        if (isStr) {
+          if (!HUMAN.test(raw) && !CLASSMAP[raw]) return '';
+          const val = CLASSMAP[raw] || raw.replace(/派$/, '派');
+          if (k === 'family_name') return neg ? '是本门弟子' : '不是本门弟子';
+          if (k === 'class') return neg ? '身份是' + val : '身份不是' + val;
+          if (op === '==') return k + ' 是 ' + val;
+          return k + (neg ? ' 是 ' : ' 不是 ') + val;
+        }
+        // 先还原真正的要求：拒绝分支里的条件要取反
+        let rq;
+        if (op === '<') rq = neg ? 'gte' : 'lt';
+        else if (op === '<=') rq = neg ? 'gt' : 'lte';
+        else if (op === '>') rq = neg ? 'lte' : 'gt';
+        else if (op === '>=') rq = neg ? 'lt' : 'gte';
+        else rq = neg ? 'ne' : 'eq';
+        const low = rq === 'gte' ? ' ' + v + ' 以上' : rq === 'gt' ? ' 高于 ' + v : rq === 'lte' ? ' 不高于 ' + v : ' 低于 ' + v;
+        if (/combat_exp/.test(k)) return '经验' + (rq === 'gte' ? ' ' + N(v) + ' 以上' : (rq === 'gt' ? ' 高于 ' : rq === 'lte' ? ' 不高于 ' : ' 低于 ') + N(v));
+        if (/^shen/.test(k)) {
+          if (rq === 'gte') return v >= 10000 ? '神 ' + N(v) + ' 以上（行侠仗义）' : '神 ' + N(v) + ' 以上';
+          return '神' + (rq === 'gt' ? ' 高于 ' : rq === 'lte' ? ' 不高于 ' : ' 低于 ') + N(v) + (v <= 0 ? '（恶人方向）' : '');
+        }
+        if (/^(per|int|con|str|dex)$/.test(k)) return ATTR[k] + low;
+        if (/age/.test(k)) return '年龄' + low;
+        if (/^class/.test(k)) return '身份是' + (CLASSMAP[v] || v);
+        return k + ' 达标（' + (rq === 'gte' ? v + ' 以上' : rq === 'gt' ? '高于 ' + v : rq === 'lte' ? '不高于 ' + v : '低于 ' + v) + '）';
+      };
+      const cmpPhrase = (k, op, v, neg) => phrase(k, op, v, neg, false);
+      const handled = [];
+      for (const m of body.matchAll(/(^|[^\w])if\s*\(/g)) {
+        let i = m.index + m[0].length, depth = 1;
+        for (; i < body.length && depth; i++) { if (body[i] === '(') depth++; else if (body[i] === ')') depth--; }
+        if (depth) continue;
+        const raw = body.slice(m.index + m[0].length, i - 1);
+        if (/&&|\|\||!/.test(raw.replace(/!=/g, ''))) { handled.push([m.index, i, null]); continue; }
+        let j = i; while (/\s/.test(body[j] || '')) j++;
+        let blk;
+        if (body[j] === '{') {
+          let d = 0, k = j;
+          for (; k < body.length; k++) { if (body[k] === '{') d++; else if (body[k] === '}') { d--; if (!d) break; } }
+          blk = body.slice(j, k + 1);
+        } else {
+          const k = body.indexOf(';', j);
+          blk = body.slice(j, k < 0 ? body.length : k + 1);
+        }
+        // 拒绝分支：直接 return 一句话/0/-1，而且没有真的给东西
+        const reject = /return\s+(?:"|0\b|-1\b|notify_fail\b)/.test(blk) && !/new\s*\(|->move\s*\(|->set\s*\(|->add\s*\(/.test(blk);
+        const hit = /query\("([\w\/]+)"\)\s*(?:(<=|>=|==|!=|<|>)\s*(-?\d+)|(!=)\s*"([^"]+)")/.exec(raw);
+        if (!hit) continue;
+        handled.push([m.index, i, reject]);
+        const k = hit[1].replace(/^family\/family_name$/, 'family_name');
         if (/^(id|name|object|ob|nick|title|long|short)$/.test(k)) continue;
-        if (m[2]) {
-          if (!HUMAN.test(m[2]) && !CLASSMAP[m[2]]) continue;
-          const val = CLASSMAP[m[2]] || m[2].replace(/派$/, '派');
-          push((k === 'family_name' ? '是本门弟子' : k === 'class' ? '身份是' + val : k + ' 是 ' + val));
-        } else if (/combat_exp/.test(k)) push('经验 ' + Number(v).toLocaleString() + ' 以上');
-        else if (/^shen/.test(k)) push(Number(v) > 0 ? '神 ' + Number(v).toLocaleString() + ' 以上（行侠仗义）' : '神 高于 ' + Number(v));
-        else if (/^(per|int|con|str|dex)$/.test(k)) push({ per: '福缘', int: '悟性', con: '根骨', str: '膂力', dex: '身法' }[k] + ' ' + v);
-        else if (/age/.test(k)) push('年龄 ' + v + ' 以上');
-        else if (/^class/.test(k)) push('身份是' + (CLASSMAP[v] || v));
-        else push(k + ' 达标（' + v + ' 以上）');
+        if (hit[5] !== undefined) push(phrase(k, '!=', hit[5], reject, true));
+        else if (hit[2] === '!=') continue;
+        else if (hit[2] === '==') push(phrase(k, '==', hit[3], reject, false));
+        else push(cmpPhrase(k, hit[2], hit[3], reject));
       }
-      for (const m of body.matchAll(/query_skill\("([\w-]+)",\s*1?\)\s*(?:<|<=)\s*(\d+)/g)) push(skillCn(m[1]) + ' ' + m[2] + ' 级以上');
+      const inHandled = (idx) => handled.some(([a, b]) => idx >= a && idx <= b);
+      for (const m of body.matchAll(/query\("([\w\/]+)"\)\s*(?:(<=|>=|==|!=|<|>)\s*(-?\d+)|(!=)\s*"([^"]+)")/g)) {
+        if (inHandled(m.index)) continue;
+        const k = m[1].replace(/^family\/family_name$/, 'family_name');
+        if (/^(id|name|object|ob|nick|title|long|short)$/.test(k)) continue;
+        if (m[5] !== undefined) { if (!HUMAN.test(m[5]) && !CLASSMAP[m[5]]) continue; push(phrase(k, '!=', m[5], true, true)); }
+        else if (m[2] === '!=') continue;
+        else push(phrase(k, m[2] === '==' ? '==' : m[2], m[3], true, false));
+      }
+      for (const m of body.matchAll(/query_skill\("([\w-]+)",\s*1?\)\s*(<=|>=|<|>)\s*(\d+)/g)) {
+        const ctx = handled.find(([a, b]) => m.index >= a && m.index <= b);
+        const neg = ctx ? !!ctx[2] : false;
+        let rq;
+        if (m[2] === '<') rq = neg ? 'gte' : 'lt';
+        else if (m[2] === '<=') rq = neg ? 'gt' : 'lte';
+        else if (m[2] === '>') rq = neg ? 'lte' : 'gt';
+        else rq = neg ? 'lt' : 'gte';
+        push(skillCn(m[1]) + (rq === 'gte' ? ' ' + m[3] + ' 级以上' : rq === 'gt' ? ' 高于 ' + m[3] + ' 级' : rq === 'lte' ? ' 不高于 ' + m[3] + ' 级' : ' 低于 ' + m[3] + ' 级'));
+      }
       for (const m of body.matchAll(/present\("([^"]+)"/g)) { const it = itemSet['/clone/' + m[1]]; if (it) push('身上带着' + it.name); }
       for (const m of body.matchAll(/query_temp\("([\w\/]+)"\)/g)) push('身上留有「' + m[1] + '」的标记');
       return c.slice(0, 4);
@@ -1152,7 +1218,7 @@ function stripC(src) {
         const mv = [...body.matchAll(/command\("say\s+([^"]+)"\)/g)].map((x) => x[1]);
         const gives = [...body.matchAll(/set\("can_perform\/([\w-]+)\/(\w+)"/g)].map((x) => '学会「' + skillCn(x[1]) + '」里的「' + x[2] + '」');
         // 问话里 new 出来的物品（给了什么／生成了什么），只留能对上物品文件的
-        const itemsGiven = [...body.matchAll(/new\((__DIR__\s*"[^"]+"|"\/[^"]+")\)/g)].map((x) => {
+        const itemsGiven = [...body.matchAll(/\bnew\s*\((__DIR__\s*"[^"]+"|"\/[^"]+")\)/g)].map((x) => {
           const p = /^__DIR__/.test(x[1])
             ? path.posix.join(path.posix.dirname(f), x[1].replace(/__DIR__\s*"/, '').replace(/"/g, ''))
             : x[1].replace(/"/g, '');
@@ -1171,7 +1237,7 @@ function stripC(src) {
         const body = fnText(src, fn);
         if (!body || body.length > 6000) continue;
         const sets = [...body.matchAll(/(?:\w+|me)->set\("([\w\/]+)"\s*,\s*\(?\s*(-?\d+|"[^"]*")/g)].map((x) => x[1]);
-        const news = [...body.matchAll(/new\((__DIR__\s*"[^"]+"|"\/[^"]+")\)/g)].map((x) => x[1]);
+        const news = [...body.matchAll(/\bnew\s*\((__DIR__\s*"[^"]+"|"\/[^"]+")\)/g)].map((x) => x[1]);
         if (!sets.length && !news.length) continue;
         if (sets.every((k) => /^(temp|pending)\//.test(k)) && !news.length) continue;
         const say = [...body.matchAll(/command\("say\s+([^"]+)"\)/g)].map((x) => x[1]);
@@ -1254,7 +1320,7 @@ function stripC(src) {
       const body = src.slice(i2, j2 + 1);
       if (body.length > 4000) continue;
       const say = [...body.matchAll(/(?:command\("say\s+|tell_object\([^,]+,\s*)([^"]{2,})"/g)].map((x) => x[1]).filter((x) => !/[\$]/.test(x));
-      const gifts = [...body.matchAll(/new\((__DIR__\s*"[^"]+"|"\/[^"]+")\)/g)].map((x) => x[1])
+      const gifts = [...body.matchAll(/\bnew\s*\((__DIR__\s*"[^"]+"|"\/[^"]+")\)/g)].map((x) => x[1])
         .map((x) => (/^__DIR__/.test(x)
           ? path.posix.join(path.posix.dirname(rel), x.replace(/__DIR__\s*"/, '').replace(/"/g, ''))
           : x.replace(/"/g, '')))

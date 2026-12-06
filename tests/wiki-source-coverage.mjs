@@ -259,6 +259,21 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const questItemList = await page.locator('main').innerText();
     check('wiki: the item list has a working 师门奖励 filter with tier labels',
       new RegExp('筛出 ' + questN + ' 件').test(questItemList) && /建设令牌/.test(questItemList) && /九转金丹/.test(questItemList) && /师门稀有/.test(questItemList), questItemList.slice(0, 260));
+    await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/kungfu/class/hu/hufei'));
+    await page.waitForFunction(() => /胡斐/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const hufeiText = await page.locator('main').innerText();
+    check('wiki: a rejection gate is written as the real requirement, not its opposite',
+      /神 0 以上/.test(hufeiText) && !/神 高于 0/.test(hufeiText), hufeiText.slice(0, 220));
+    await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/kungfu/class/shenlong/hong'));
+    await page.waitForFunction(() => /洪安通/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const hongText = await page.locator('main').innerText();
+    check('wiki: an evil-only gate keeps its direction instead of flipping to 高于',
+      /神 不高于 -50,000（恶人方向）/.test(hongText) && !/神 高于 -50,000/.test(hongText), hongText.slice(0, 220));
+    await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('胡家刀谱'));
+    await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /胡家刀谱/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const hufeiPlan = await page.locator('main').innerText();
+    check('wiki: an ask that hands over the item replaces the generic NPC source step',
+      /问胡斐「胡家刀谱」/.test(hufeiPlan) && !/胡斐：NPC 给/.test(hufeiPlan), hufeiPlan.slice(0, 260));
     await page.goto(base + 'wiki/?g=zjmud#/skill/huashan-sword');
     await page.waitForFunction(() => /华山剑法/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
     check('wiki: the skill page links to the step-by-step learning plan',

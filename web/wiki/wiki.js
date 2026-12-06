@@ -1043,6 +1043,8 @@
         seenGiver.add(key); givers.push(g);
       }
       const steps = [];
+      // 问话里已经能给的东西，不再单列一条泛泛的「NPC 给」；否则同一趟会写两遍。
+      const askNpcs = new Set(givers.filter((g) => g.via === 'ask').map((g) => g.npc));
       // 前置：剧情要你带别的东西来，那件东西先单独成一步
       const pre = [];
       for (const g of givers) for (const c of g.st.cond || []) {
@@ -1070,6 +1072,7 @@
         idx++;
       }
       for (const s2 of srcs.slice(0, 6)) {
+        if (s2.k === 'npc' && askNpcs.has(s2.ref)) continue;
         if (s2.ref && D.npcs[s2.ref]) { const n2 = D.npcs[s2.ref], a2 = n2.at && n2.at[0];
           steps.push({ title: (n2.name || s2.ref) + '：' + (PLAN_KIND[s2.k] || s2.k), kindLabel: PLAN_KIND[s2.k] || s2.k, where: a2 ? roomLink(a2) : '位置不固定',
             cmd: a2 ? 'goto ' + a2 : '', cmdBtn: a2 ? goBtn(a2, '去') : '', hard: 1 }); idx++; continue; }
