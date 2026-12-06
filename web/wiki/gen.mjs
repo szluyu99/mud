@@ -740,7 +740,7 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
       sellPrice: Object.fromEntries(Object.entries(n.sell_price && typeof n.sell_price === 'object' ? n.sell_price : {})
         .filter(([, v]) => typeof v === 'number' && v > 0).map(([k, v]) => [norm(k), v])),
       inv: (n.inv || []).map(norm),
-      chat: (n.chat || []).filter((x) => typeof x === 'string').map((x) => plain(x).replace(/\$[Nn]/g, '')).filter(Boolean).slice(0, 8),
+      chat: (n.chat || []).filter((x) => typeof x === 'string').map((x) => plain(x).replace(/\$[Nn]/g, '')).filter(Boolean).slice(0, 40),
       ask: Object.entries(n.ask || {}).filter(([k]) => typeof k === 'string' && k.length < 20)
         .map(([k, v]) => [plain(k), typeof v === 'string' ? plain(v) : '']).slice(0, 40),
       at: npcAt[f] || [],

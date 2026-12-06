@@ -133,6 +133,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction(() => /万圭/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
     const wanText = await page.locator('main').innerText();
     check('wiki: an NPC page lists what he can hand out randomly', /他会随机给的东西/.test(wanText) && /军服/.test(wanText) && /随机取一件/.test(wanText), wanText.slice(-180));
+    const xiaozhao = npcs['/kungfu/class/mingjiao/xiaozhao'], xingzhe = npcs['/kungfu/class/shaolin/xingzhe'];
+    check('wiki: NPC random chat keeps every line, not the first eight',
+      (xiaozhao?.chat || []).length === 20 && /不识张郎是张郎/.test(xiaozhao.chat[xiaozhao.chat.length - 1] || '') && (xingzhe?.chat || []).length === 11,
+      { xiaozhao: (xiaozhao?.chat || []).length, xingzhe: (xingzhe?.chat || []).length });
     check('wiki: story gifts keep item paths so they can be linked',
       (npcs['/d/baituo/npc/laocai']?.story || []).some((s) => (s.gifts || []).includes('/d/baituo/obj/chaidao')) &&
       (npcs['/d/baituo/npc/xiaoqing']?.story || []).some((s) => (s.gifts || []).includes('/d/baituo/obj/shedangao')));
