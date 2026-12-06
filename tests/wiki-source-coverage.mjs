@@ -182,6 +182,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const ferry = (meta.roomActs['/d/city/npc/jieyin-shi'] || []).find((a) => a.v === 'fly');
     check('wiki: a ferry action lists every destination once, without dropping extras',
       (ferry?.to || []).length === 11 && new Set(ferry.to).size === ferry.to.length, (ferry?.to || []).length);
+    await page.goto(base + 'wiki/?g=zjmud#/room/' + encodeURIComponent('/d/changan/prison'));
+    await page.waitForFunction(() => /在这儿能做什么/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    check('wiki: a room action with several possible lines says how many more there are',
+      /另有 3 句/.test(await page.locator('main').innerText()));
     await page.goto(base + 'wiki/?g=zjmud#/room/' + encodeURIComponent('/d/city/xiaohuayuan'));
     await page.waitForFunction(() => /在这儿能做什么/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const flowerLinks = await page.evaluate(() => [...document.querySelectorAll('main table.story a[href^="#/item/"]')].map((a) => decodeURIComponent(a.getAttribute('href').slice('#/item/'.length))));
