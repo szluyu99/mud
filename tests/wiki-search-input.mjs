@@ -41,6 +41,9 @@ export async function wikiSearchInputChecks(browser, base, check) {
       await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('help mapall'));
       await page.waitForSelector('main a.row[href="#/help/mapall"]', {timeout: 12000});
       check('wiki: the game-style help prefix is not treated as a search word', true);
+      await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('少林？'));
+      await page.waitForFunction(() => [...document.querySelectorAll('main a.row')].some((a) => (a.getAttribute('href') || '').includes('fam/')), null, {timeout: 12000});
+      check('wiki: a trailing question mark does not empty the search', true);
       await page.goto(base + 'wiki/?g=zjmud#/search/zzzzzz');
       await page.waitForFunction(() => /没有找到/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
       check('wiki: a no-result page points at searchable help text', /help 里的原文/.test(await page.locator('main').innerText()));

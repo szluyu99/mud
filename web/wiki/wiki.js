@@ -384,15 +384,19 @@
     const words = q.split(/\s+/).filter(Boolean);
     return words.length > 1 && words[0].toLowerCase() === 'help' ? words.slice(1).join(' ') : q;
   };
+  // 输入法常带出的句末标点不该让整条查询落空：「少林？」按「少林」搜
+  const cleanQuery = (q) => q.replace(/[?？!！。．,，、;；:：]+$/g, '').trim();
 
   function search(q) {
-    q = stripHelpPrefix(t2s(q).trim().toLowerCase());
+    q = stripHelpPrefix(cleanQuery(t2s(q).trim().toLowerCase()));
     if (!q) return [];
     const res = [];
     const qk = searchKey(q);
     // 空格分开的词按「都要出现」搜，例如「师门 稀有」；单字词仍是原来的子串匹配。
+    // 查询词保持原样：hay 里已经带了名字和拼音，再给查询词追加拼音会拼成
+    // 「少林 sl」这种连写，反而匹配不到「少林派 sl」。
     const words = q.split(/\s+/).filter(Boolean);
-    const qwords = words.map(searchKey);
+    const qwords = words;
     const single = words.length === 1;
     for (const e of IDX) {
       const name = searchKey(e[2]);
@@ -413,8 +417,8 @@
   }
   // 多词全都出现的结果为空时，退一步按「含任意一个词」列，并在页面上写明这是放宽后的结果。
   function searchLoose(q) {
-    q = stripHelpPrefix(t2s(q).trim().toLowerCase());
-    const words = q.split(/\s+/).filter(Boolean).map(searchKey);
+    q = stripHelpPrefix(cleanQuery(t2s(q).trim().toLowerCase()));
+    const words = q.split(/\s+/).filter(Boolean);
     if (words.length < 2) return [];
     const res = [];
     for (const e of IDX) {
