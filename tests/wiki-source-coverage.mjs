@@ -535,8 +535,8 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     check('wiki: the selected equipment slot is marked for screen readers', slotChipCurrent.length === 1 && /戒指|指/.test(slotChipCurrent[0]), slotChipCurrent);
     await page.goto(base + 'wiki/?g=zjmud#/skills?s=count');
     await page.waitForFunction(() => /按师父数从多到少/.test(document.querySelector('main .pline')?.innerText || ''), null, {timeout: 12000});
-    const skillSort = await page.evaluate(() => ({ cur: document.querySelector('main .sorts a[aria-current="true"]')?.textContent || '', line: document.querySelector('main .pline')?.innerText || '' }));
-    check('wiki: the skills summary names the sort actually in use', skillSort.cur === '师父数' && /按师父数从多到少/.test(skillSort.line), skillSort);
+    const skillSort = await page.evaluate(() => ({ cur: document.querySelector('main .sorts a[aria-current="true"]')?.textContent || '', line: document.querySelector('main .pline')?.innerText || '', weight: getComputedStyle(document.querySelector('main .sorts a[aria-current="true"]')).fontWeight }));
+    check('wiki: the skills summary names the sort actually in use', skillSort.cur === '师父数' && /按师父数从多到少/.test(skillSort.line) && skillSort.weight === '600', skillSort);
     await page.goto(base + 'wiki/?g=zjmud#/npcs?s=qi');
     await page.waitForFunction(() => /按气血从高到低/.test(document.querySelector('main .pline')?.innerText || ''), null, {timeout: 12000});
     const npcSort = await page.evaluate(() => ({ cur: document.querySelector('main .sorts a[aria-current="true"]')?.textContent || '', line: document.querySelector('main .pline')?.innerText || '' }));

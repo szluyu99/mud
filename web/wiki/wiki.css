@@ -584,6 +584,7 @@ table.verify code { white-space: pre-wrap; }
 .decision td:first-child { white-space:nowrap; }
 .sorts { font-size:13px; color:var(--fg-dim); margin:7px 0; }
 .sorts a { color:var(--accent); }
+.sorts a[aria-current="true"] { font-weight:600; }
 
 /* 实测页：通过/部分/没跑起来 */
 .stats b.plain, .stats span.plain { display: inline-block; }
