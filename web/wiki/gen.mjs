@@ -1431,7 +1431,7 @@ function stripC(src) {
     let raw = '';
     try { raw = fs.readFileSync(p2, 'utf8'); } catch (e) { continue; }
     // 行首对齐有意义（ASCII 地图），所以只把制表符换空格、清颜色码和命令标记，不做整体压缩
-    const body = raw.replace(/\$[A-Z]{2,}\$/g, '').replace(/\$sp#/g, ' ').replace(/\$zj#/g, '\n')
+    const body = raw.replace(/\$[A-Z]{2,}\$/g, '').replace(/\$U\$/g, '').replace(/\$sp#/g, ' ').replace(/\$zj#/g, '\n')
       .replace(/^\$ZJOBACTS2\$\s*$/gm, '').replace(/^\$\d[\d,]*#\s*$/gm, '')
       .replace(/\t/g, '    ')
       .replace(/\[[a-zA-Z]:[a-zA-Z]+:([^\]]*)\]/g, '$1').trimEnd();

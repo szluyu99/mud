@@ -448,6 +448,8 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const chaski = helpText.help.find((h) => h.k === 'tit/chaski');
     check('wiki: help titles drop client layout markers such as $sp#', meta.help.every((h) => !/\$/.test(h.t || '')), meta.help.filter((h) => /\$/.test(h.t || '')).slice(0, 3).map((h) => h.t));
     check('wiki: help bodies drop client menu/line-break markers', chaski && !/\$sp#|\$zj#|\$ZJOBACTS2\$|^\$\d[\d,]*#/m.test(chaski.x || ''), (chaski?.x || '').slice(0, 120));
+    const welcome = helpText.help.find((h) => h.k === 'welcome');
+    check('wiki: help bodies drop client URL macros so legacy addresses stay readable', welcome && !/\$U\$/.test(welcome.x || '') && /ultrahell\.yeah\.net/.test(welcome.x || ''), (welcome?.x || '').slice(0, 160));
     await page.goto(base + 'wiki/?g=zjmud#/skill/xuanxu-dao');
     await page.waitForFunction(() => /玄虚刀法/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const moveText = await page.locator('main').innerText();
