@@ -1395,8 +1395,15 @@
           for (const e of n.qa || []) if ((e.items || []).indexOf(f) >= 0) out.push({ nf, n, topic: e.k });
           for (const st of n.story || []) if ((st.gifts || []).indexOf(f) >= 0) out.push({ nf, n, story: st });
         }
-        if (!out.length) return '';
-        return '<table>' + out.slice(0, 12).map((x) => '<tr><td>' + npcLink(x.nf) + '</td><td>' +
+        // 同一个名字常对应好几个文件（任盈盈在几间房各有一份），按「谁 + 问什么 + 在哪」去重
+        const seenWho = new Set();
+        const uniqWho = out.filter((x) => {
+          const key = (x.n.name || x.nf) + '|' + (x.topic ? 'ask:' + x.topic : 'story') + '|' + ((x.n.at && x.n.at[0]) || '');
+          if (seenWho.has(key)) return false;
+          seenWho.add(key); return true;
+        });
+        if (!uniqWho.length) return '';
+        return '<table>' + uniqWho.slice(0, 12).map((x) => '<tr><td>' + npcLink(x.nf) + '</td><td>' +
           (x.topic ? '问「' + esc(x.topic) + '」' : '剧情给') + '</td><td class="n">' + esc(x.n.at && x.n.at[0] ? roomName(x.n.at[0]) : '') +
           '</td></tr>').join('') + '</table><p class="muted">源码里这个问话或剧情会创建这件东西；触发条件、次数看人物页。</p>';
       })()) +
