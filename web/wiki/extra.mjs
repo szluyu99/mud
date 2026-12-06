@@ -330,15 +330,15 @@ export function skillOrigin(mudlibDir, skills, skillsSrc, npcs, sstats) {
     const src = (skillsSrc[id] || []).filter((r) => !/\/npc\/|^\/kungfu\/class\//.test(r));
     const kb = knownBy[id] || [];
     const par = [...(parentOf[id] || [])].filter((p) => p !== id && skills[p]);
-    if (st) { e.why = 'story'; e.from = st.slice(0, 4); }
-    else if (ig.length) { e.why = 'item'; e.from = ig.slice(0, 4).map((r) => ({ r })); }
-    else if (src.length) { e.why = 'gift'; e.from = src.slice(0, 4).map((r) => ({ r, k: refKind(r) })); }
-    else if (par.length) { e.why = 'part'; e.par = par.slice(0, 4); }
+    if (st) { e.why = 'story'; e.from = st; }
+    else if (ig.length) { e.why = 'item'; e.from = ig.map((r) => ({ r })); }
+    else if (src.length) { e.why = 'gift'; e.from = src.map((r) => ({ r, k: refKind(r) })); }
+    else if (par.length) { e.why = 'part'; e.par = par; }
     else if (createSrc.includes('"' + id + '"')) e.why = 'base';
     else if (s.type === 'knowledge') e.why = 'know';
     else if (kb.length) e.why = 'npc';
     else e.why = 'none';
-    if (kb.length) e.npc = kb.slice(0, 6);
+    if (kb.length) e.npc = kb;
     if (sstats[id] && sstats[id].nolearn) e.nolearn = 1;
     out[id] = e;
   }

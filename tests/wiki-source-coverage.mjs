@@ -96,6 +96,17 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const beiText = await page.locator('main').innerText();
     check('wiki: a skill whose only book has no traced source points at the gap page',
       /资料里没查到这本书的出处/.test(beiText) && /缺口说明/.test(beiText), beiText.slice(0, 220));
+    await page.goto(base + 'wiki/?g=zjmud#/skill/xuanyuan-arrow');
+    await page.waitForFunction(() => /会这门功夫的 NPC/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const xuanyuanText = await page.locator('main').innerText();
+    const xuanyuanLinks = await page.evaluate(() => {
+      const p = [...document.querySelectorAll('main p.muted')].find((x) => x.textContent.startsWith('会这门功夫的 NPC：'));
+      return p ? p.querySelectorAll('a').length : 0;
+    });
+    const xuanyuanRows = await page.evaluate(() => document.querySelectorAll('main table.orig tr').length);
+    check('wiki: same-named NPC copies are told apart by their location',
+      /李四摧 庭院/.test(xuanyuanText) && /钱二败 汇英酒楼二楼/.test(xuanyuanText) && xuanyuanLinks === 16, {links: xuanyuanLinks});
+    check('wiki: every source file setting the skill is listed, not the first four', xuanyuanRows === 6, {rows: xuanyuanRows});
     await page.goto(base + 'wiki/?g=zjmud#/forge');
     await page.waitForFunction(() => /铸造/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
     const forgeText = await page.locator('main').innerText();

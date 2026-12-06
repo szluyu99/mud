@@ -1869,7 +1869,22 @@
     let body = '<div class="note"><b>' + esc((SK_WHY[o.why] || [''])[0]) + '</b>：' + esc(txt) + '</div>';
     if (o.from && o.from.length) body += '<table class="orig">' + o.from.map((x) => '<tr><td>' + origRef(x.r) + (x.t ? ' <span class="muted">「' + esc(x.t) + '」</span>' : '') + '</td></tr>').join('') + '</table>';
     if (o.par && o.par.length) body += '<p>相关武功引用：' + o.par.map((x) => skLink(x)).join('、') + '</p>';
-    if (o.npc && o.npc.length) body += '<p class="muted">会这门功夫的 NPC：' + o.npc.map((x) => npcLink(x)).join('、') + '</p>';
+    if (o.npc && o.npc.length) {
+      // 同名 NPC 在两个地方各有一份时，只写名字会像重复条目；带上所在地区分开来
+      const nameN = {};
+      for (const x of o.npc) { const nm = (D.npcs[x] || {}).name || x; nameN[nm] = (nameN[nm] || 0) + 1; }
+      const seenNpc = new Set();
+      const list = o.npc.filter((x) => {
+        const n = D.npcs[x] || {}, at = n.at && n.at[0];
+        const key = (n.name || x) + '|' + (at || '');
+        if (seenNpc.has(key)) return false;
+        seenNpc.add(key); return true;
+      }).map((x) => {
+        const n = D.npcs[x] || {}, at = n.at && n.at[0];
+        return npcLink(x) + (at && nameN[n.name || x] > 1 ? ' <span class="muted">' + esc(roomName(at)) + '</span>' : '');
+      });
+      body += '<p class="muted">会这门功夫的 NPC：' + list.join('、') + '</p>';
+    }
     return body;
   }
   function skillGates(s) {
