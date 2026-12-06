@@ -1479,7 +1479,17 @@ function stripC(src) {
     // 标题只取第一行正文；跳过 ───、一一一 这类装饰分隔线，客户端的 $sp# / $zj# 也不是标题
     const sepLine = (x) => /^[─━—\-=_·.*\s]+$/.test(x) || /^(\S)\1{5,}$/.test(x);
     const firstText = body.split('\n').map((x) => x.trim()).find((x) => x && !sepLine(x));
-    const fullTitle = (firstText || rel).replace(/\$[a-zA-Z0-9]+#?/g, ' ').replace(/\s+/g, ' ').trim();
+    // 有些帮助根本没有标题：正文第一句被折行，前半句当标题会读到一半断掉。
+    // 这类散文式开头（「刚入泥潭时需要…并没」）改用第一个短句作标题，正文保留整句。
+    const titleText = (() => {
+      if (!firstText) return rel;
+      const prose = firstText.length > 12 && !/[。！？!?：:；;】）》…]$/.test(firstText) && !/\s/.test(firstText) &&
+        (/[，,]$/.test(firstText) || !/[：:]/.test(firstText));
+      if (!prose) return firstText;
+      const clause = firstText.split(/[，,]/)[0].trim();
+      return clause.length >= 8 ? clause : firstText.slice(0, 20) + '…';
+    })();
+    const fullTitle = titleText.replace(/\$[a-zA-Z0-9]+#?/g, ' ').replace(/\s+/g, ' ').trim();
     // 太长的标题在页头用省略号收住，正文里保留整句，别把后半段一起删掉
     const title = fullTitle.length > 40 ? fullTitle.slice(0, 40) + '…' : fullTitle;
     // 标题已经显示在页头，正文里重复的第一行去掉，免得每篇开头都写两遍

@@ -475,6 +475,8 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     check('wiki: a decorative line is never used as a help title', sepTitleHelp.length === 0, sepTitleHelp.slice(0, 3).map((h) => h.t));
     const menpaiHelp = helpText.help.find((h) => h.k === 'menpai/huashan');
     check('wiki: a family help page is titled by its intro heading and starts with the description', /华山派简介/.test(menpaiHelp?.t || '') && /^五岳剑派/.test(menpaiHelp?.x || ''), { title: menpaiHelp?.t, body: (menpaiHelp?.x || '').slice(0, 40) });
+    const proseHelp = helpText.help.find((h) => h.k === 'newbie/character');
+    check('wiki: a help page that starts mid-sentence gets a short title but keeps the whole sentence', proseHelp?.t === '刚入泥潭时需要选择性格' && /^刚入泥潭时需要选择性格，性格对你拜哪个门派并没/.test(proseHelp?.x || ''), { title: proseHelp?.t, body: (proseHelp?.x || '').slice(0, 40) });
     const cmdTitles = ['cmdaction', 'cmdskill', 'cmdspecial', 'cmdsystem', 'cmdtalk'].map((k) => helpText.help.find((h) => h.k === k)?.t || '');
     check('wiki: command help sections that share one intro get distinct titles', new Set(cmdTitles).size === 5 && cmdTitles.every((t) => /泥潭常用指令详细解说：/.test(t)), cmdTitles);
     const faqHelp = helpText.help.find((h) => h.k === 'faq'), longHelpDoc = helpText.help.find((h) => h.k === 'help');
