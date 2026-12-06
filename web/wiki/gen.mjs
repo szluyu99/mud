@@ -1114,6 +1114,8 @@ function stripC(src) {
     const CLASSMAP = { bonze: '出家人', eunach: '太监', fighter: '武人', scholar: '书生', beggar: '乞丐', taoist: '道士' };
     const HUMAN = /[\u4e00-\u9fa5]/;
     const ATTR = { per: '福缘', int: '悟性', con: '根骨', str: '膂力', dex: '身法' };
+    const KCN = { gender: '性别', qi: '气血', jing: '精', max_neili: '内力上限', born_family: '出身', 'party/party_name': '帮派' };
+    const klabel = (k) => KCN[k] || k;
     const condOf = (body) => {
       const c = [];
       const push = (v) => { if (v && c.indexOf(v) < 0) c.push(v); };
@@ -1127,8 +1129,8 @@ function stripC(src) {
           const val = CLASSMAP[raw] || raw.replace(/派$/, '派');
           if (k === 'family_name') return neg ? '是本门弟子' : '不是本门弟子';
           if (k === 'class') return neg ? '身份是' + val : '身份不是' + val;
-          if (op === '==') return k + ' 是 ' + val;
-          return k + (neg ? ' 是 ' : ' 不是 ') + val;
+          if (op === '==') return klabel(k) + ' 是 ' + val;
+          return klabel(k) + (neg ? ' 是 ' : ' 不是 ') + val;
         }
         // 先还原真正的要求：拒绝分支里的条件要取反
         let rq;
@@ -1146,7 +1148,7 @@ function stripC(src) {
         if (/^(per|int|con|str|dex)$/.test(k)) return ATTR[k] + low;
         if (/age/.test(k)) return '年龄' + low;
         if (/^class/.test(k)) return '身份是' + (CLASSMAP[v] || v);
-        return k + ' 达标（' + (rq === 'gte' ? v + ' 以上' : rq === 'gt' ? '高于 ' + v : rq === 'lte' ? '不高于 ' + v : '低于 ' + v) + '）';
+        return klabel(k) + ' 达标（' + (rq === 'gte' ? v + ' 以上' : rq === 'gt' ? '高于 ' + v : rq === 'lte' ? '不高于 ' + v : '低于 ' + v) + '）';
       };
       const cmpPhrase = (k, op, v, neg) => phrase(k, op, v, neg, false);
       const handled = [];
