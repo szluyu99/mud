@@ -481,6 +481,18 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction((name) => document.querySelector('main h2')?.textContent === name, sample[1].name, {timeout: 15000});
     const itemText = await page.locator('main').innerText();
     check('wiki: item details distinguish no extracted source from impossible acquisition', /未识别到生成／获取出处/.test(itemText) && /不能据此断定/.test(itemText) && !/正常游戏里拿不到|没有任何地方会产生/.test(itemText));
+    await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/baoshi/agate'));
+    await page.waitForFunction(() => /宝石获取与合成/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+    const gemText = await page.locator('main').innerText();
+    check('wiki: gem item pages link to the shared gem source and combine guide', /宝石与神器/.test(gemText) && /3 颗可合成「稀世玛瑙」/.test(gemText) && /没查到不代表宝石拿不到/.test(gemText), gemText.slice(0, 160));
+    await page.goto(base + 'wiki/?g=zjmud#/gem');
+    await page.waitForFunction(() => /宝石与神器/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+    const gemHrefs = await page.evaluate(() => [...document.querySelectorAll('main a')].map((a) => a.getAttribute('href') || ''));
+    check('wiki: gem guide links gem names back to their item pages', gemHrefs.some((h) => h.includes('item/%2Fclone%2Fgift%2Fcagate')) && gemHrefs.some((h) => h.includes('item/%2Fclone%2Fgift%2Fudiamond')), gemHrefs.filter((h) => h.includes('/clone/gift/')).slice(0, 4));
+    await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/gift/mdiamond'));
+    await page.waitForFunction(() => /宝石获取与合成/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+    const godGemText = await page.locator('main').innerText();
+    check('wiki: three-of-a-kind and mixed-gem upgrades are described correctly', /神之玛瑙 \+ 神之水晶 \+ 神之翡翠 各一颗可合成「上帝之眼」/.test(godGemText) && !/3 颗可合成「上帝之眼」/.test(godGemText), godGemText.split('\n').find((l) => /各一颗/.test(l)));
     await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/d/shaolin/obj/map'));
     await page.waitForFunction(() => /少林旅游图/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
     const mapFit = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth - document.documentElement.clientWidth, scroller: (() => { const d = document.querySelector('main .long'); return d ? d.scrollWidth > d.clientWidth : false; })() }));
