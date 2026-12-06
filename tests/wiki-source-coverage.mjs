@@ -289,11 +289,11 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const giftPlan = await page.locator('main').innerText();
     check('wiki: a holiday gift item gets its festival date in the plan',
       /中秋节/.test(giftPlan) && /10 月 4–8 日/.test(giftPlan) && /活动发放/.test(giftPlan), giftPlan.slice(0, 260));
-    await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('金蛇秘芨'));
-    await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /金蛇秘芨/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('论语'));
+    await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /高级宝箱/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const boxPlan = await page.locator('main').innerText();
     check('wiki: a box-only item names and links the box instead of showing a raw path',
-      /小铁盒/.test(boxPlan) && /宝箱里开/.test(boxPlan) && !/smallbox/.test(boxPlan), boxPlan.slice(0, 260));
+      /高级宝箱/.test(boxPlan) && /宝箱里开/.test(boxPlan) && !/box_gaoji/.test(boxPlan), boxPlan.slice(0, 260));
     await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('密宗心经'));
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /雪山藏经室/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const roomPlan = await page.locator('main').innerText();
@@ -309,11 +309,11 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const fubenPlan = await page.locator('main').innerText();
     check('wiki: a fuben-only item points at the fuben page instead of a raw path',
       /副本页/.test(fubenPlan) && /副本掉落/.test(fubenPlan), fubenPlan.slice(0, 260));
-    await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('十八木偶'));
-    await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /十八泥偶/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('玛瑙'));
+    await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /玛瑙残片/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const itemPlan = await page.locator('main').innerText();
     check('wiki: an item made from another item links the container instead of a dead end',
-      /十八泥偶/.test(itemPlan) && /别的物品里出/.test(itemPlan) && !/获取方式待查/.test(itemPlan), itemPlan.slice(0, 260));
+      /玛瑙残片/.test(itemPlan) && /别的物品里出/.test(itemPlan) && !/获取方式待查/.test(itemPlan), itemPlan.slice(0, 260));
     await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('建设令牌'));
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /建设令牌/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const questPlan = await page.locator('main').innerText();

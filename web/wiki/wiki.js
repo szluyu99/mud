@@ -980,6 +980,8 @@
     for (const r of randRoomsOf(f)) push({ k: 'rand', room: r });
     for (const [f2, j] of Object.entries(D.items)) if (f2 !== f && (j.inner || []).includes(f)) push({ k: 'inner', container: f2 });
     for (const [k, r, t] of i.orig || []) {
+      // 容器的 inner 已经会生成「先弄到…打开它」时，不再重复一条宝箱/物品来源。
+      if ((k === 'box' || k === 'item') && D.items[r] && (D.items[r].inner || []).includes(f)) continue;
       if (k === 'story' || k === 'box' || k === 'fuben' || k === 'npc' || k === 'event' || k === 'item') push({ k, ref: r, t });
       else if (k === 'room' && D.rooms[r] && !(i.found || []).includes(r)) push({ k: 'roomref', ref: r, t });
       // 师门奖池是真能拿到；其余 quest/ 文件里的多半是任务目标或货物，不能当成获取来源。
