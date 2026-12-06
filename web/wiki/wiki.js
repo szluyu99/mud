@@ -189,6 +189,8 @@
       IDX.push(['room', k, r.s, regionName(regionOf(k)) + board, r.s + ' ' + regionName(regionOf(k)) + board]);
     }
     for (const k of Object.keys(D.fams)) IDX.push(['fam', k, k, D.fams[k].length + ' 人', k]);
+    // 游戏里的 help 原文也进搜索：标题可能重名，副标题写 help/键名区分
+    for (const h of (D.help || [])) if (h && h.k && h.t) IDX.push(['help', h.k, h.t, 'help/' + h.k, h.t + ' ' + h.k + ' help 帮助']);
   }
   // ---------- 条件式搜索：门派 X / 师父 X / 卖 X / 身上有 X / 掉 X / 教 X / 等级>=N ----------
   // 例：门派 少林；教 剑法；卖 药；身上有 银两；掉 刀谱；经验>=50000
@@ -320,7 +322,7 @@
     }
     return out;
   }
-  const KIND = { skill: '武功', npc: '人物', item: '物品', room: '地点', fam: '门派' };
+  const KIND = { skill: '武功', npc: '人物', item: '物品', room: '地点', fam: '门派', help: '帮助' };
   // 除了名字，还能按「用途/属性」搜：门派、师父、掉落、买卖、兵器类型…
   function hayOf(kind, k, e) {
     let extra = '';
@@ -6379,6 +6381,10 @@ function changesPage() {
       const b = [i.name, i.long || ''].join(' ').trim();
       if (b) out.push({ k: 'item', f: f, t: i.name, x: b });
     }
+    for (const h of (D.help || [])) {
+      const b = (h.x || '').trim();
+      if (b) out.push({ k: 'help', f: h.k, t: h.t || h.k, x: b });
+    }
     TIDX = out;
     return out;
   }
@@ -6389,12 +6395,13 @@ function changesPage() {
     const raw = (a > 0 ? '…' : '') + txt.slice(a, b) + (b < txt.length ? '…' : '');
     return esc(raw).replace(new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), (m) => '<mark>' + m + '</mark>');
   };
-  function textHits(q, limit) {
+  function textHits(q, limit, kind) {
     q = t2s(q);
     if (!q || q.length < 2) return [];
     const low = q.toLowerCase();
     const res = [];
     for (const e of textIndex()) {
+      if (kind && e.k !== kind) continue;
       if (e.x.toLowerCase().indexOf(low) < 0) continue;
       const sn = snapText(e.x, q);
       if (!sn) continue;
@@ -6483,12 +6490,17 @@ function changesPage() {
       if (loose.length) { res = loose; looseNote = '<p class="muted">没有同时包含这些词的结果，下面按其中任一词列出。</p>'; }
     }
     const eg = '<div class="muted">还能按条件找：' + SEARCH_EG.map((e) => '<a class="tag" href="#/search/' + enc(e) + '">' + esc(e) + '</a>').join(' ') + ' <span class="muted">（繁体字会当成简体搜，例如「劍法」＝「剑法」）</span></div>';
-    const KN = { room: '房间', npc: '人物', item: '物品' };
-    const hits = textHits(q, 60);
+    const KN = { room: '房间', npc: '人物', item: '物品', help: '帮助' };
+    const hits = textHits(q, 60).filter((h) => h.k !== 'help');
     const hitBox = hits.length ? section('原文里提到「' + esc(q) + '」（' + hits.length + ' 处）',
       hits.map((h) => '<div class="hit"><h4><a href="#/' + h.k + '/' + enc(h.f) + '">' + esc(h.t) + '</a>' +
         ' <span class="muted">' + KN[h.k] + (h.k === 'room' ? ' · ' + nearText(near(h.f)) : '') + '</span></h4>' +
         '<p>' + h.sn + '</p></div>').join('')) : '';
+    // 帮助原文单独列：房间、人物、物品的命中多起来时，help 里的解释容易被挤掉
+    const helpHits = textHits(q, 999, 'help');
+    const helpBox = helpHits.length ? section('帮助原文里提到「' + esc(q) + '」（' + helpHits.length + ' 篇）',
+      helpHits.slice(0, 8).map((h) => '<div class="hit"><h4><a href="#/help/' + enc(h.f) + '">' + esc(h.t) + '</a>' +
+        ' <span class="muted">帮助 · help/' + esc(h.f) + '</span></h4><p>' + h.sn + '</p></div>').join('')) : '';
     const ph = pageHits(q);
     const pageBox = ph.length ? section('讲这个的页面', '<div class="cards2">' + ph.map((r) => '<a class="c2" href="#/' + r[0] + '"><b>' + esc(r[1]) + '</b><span>' + esc(r[3] || '') + '</span></a>').join('') + '</div>') : '';
     const comp = '<div class="combo"><b>组合筛</b>：<a class="tag" href="#/combo">用下面的下拉框拼条件</a> <span class="muted">（也可以直接在搜索框里写，例如「门派 少林 伤害>=100 剑」）</span></div>';
@@ -6497,10 +6509,10 @@ function changesPage() {
       '<div class="cards2">' + nearHits.map((e) => '<a class="c2" href="#/' + e[0] + '/' + enc(e[1]) + '"><b>' + esc(e[2]) + '</b><span>' + esc(KIND[e[0]] || '') + ' · ' + esc(e[3] || '') + '</span></a>').join('') + '</div>' +
       '<p class="muted">差一个字或两个字打颠倒时，这里会猜你想找什么。</p>') : '';
     if (!res.length) {
-      const none = (hits.length || ph.length || nearHits.length) ? '' : '<p class="muted">没有找到「' + esc(q) + '」。换个说法试试：门派名、武功名、人物名、或者「在哪 某地」。</p>';
-      return pageBox + hitBox + nearBox + none + comp + eg;
+      const none = (hits.length || helpHits.length || ph.length || nearHits.length) ? '' : '<p class="muted">没有找到「' + esc(q) + '」。换个说法试试：门派名、武功名、人物名、或者「在哪 某地」。</p>';
+      return pageBox + hitBox + helpBox + nearBox + none + comp + eg;
     }
-    return pageBox + looseNote + listPage(res, '#/search/' + enc(q), page, (e) => row('#/' + e[0] + '/' + enc(e[1]), e[2], KIND[e[0]], e[3])) + hitBox + comp + eg;
+    return pageBox + looseNote + listPage(res, '#/search/' + enc(q), page, (e) => row('#/' + e[0] + '/' + enc(e[1]), e[2], KIND[e[0]], e[3])) + hitBox + helpBox + comp + eg;
   }
 
 
@@ -6546,6 +6558,7 @@ function changesPage() {
       if (!(D.help || []).every((h) => keys.has(h.k))) throw new Error('帮助正文不完整');
       D.help = d.help;
       D.helpTextPending = false;
+      TIDX = null;
     }).catch((e) => { helpTextLoading = null; throw e; });
     return helpTextLoading;
   }
@@ -7660,7 +7673,7 @@ function changesPage() {
       try { await ensureHelp(); } catch (e) { loadFailed('帮助数据', e); return; }
       if (revision !== routeRevision) return;
     }
-    if (kind === 'item' || (kind === 'help' && key)) {
+    if (kind === 'item' || kind === 'search' || (kind === 'help' && key)) {
       try { await ensureHelpText(); } catch (e) { loadFailed('帮助正文', e); return; }
       if (revision !== routeRevision) return;
     }

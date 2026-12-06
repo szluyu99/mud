@@ -13,6 +13,12 @@ export async function wikiSearchInputChecks(browser, base, check) {
         return {pageAt: t.indexOf('讲这个的页面'), nearAt: t.indexOf('你是不是想找'), train: /修炼/.test(t), over: document.documentElement.scrollWidth - document.documentElement.clientWidth};
       });
       check('wiki: matching pages come before did-you-mean suggestions', order.pageAt >= 0 && (order.nearAt < 0 || order.pageAt < order.nearAt) && order.train && order.over <= 1, order);
+      const helpHits = await page.evaluate(() => [...document.querySelectorAll('main .hit a')].map((a) => a.getAttribute('href')).filter((h) => h && h.includes('/help/')));
+      check('wiki: help topics that mention the query are listed as text hits', helpHits.length > 0, helpHits.slice(0, 5));
+      await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('常见问题解答'));
+      await page.waitForSelector('main a.row[href="#/help/faq"]', {timeout: 12000});
+      const helpRow = await page.evaluate(() => { const a = document.querySelector('main a.row[href="#/help/faq"]'); return a ? {text: a.innerText, label: a.querySelector('.r')?.textContent || ''} : null; });
+      check('wiki: a help topic can be found by its title in the main search', helpRow && /常见问题解答/.test(helpRow.text) && /帮助/.test(helpRow.label), helpRow);
     } finally { await ctx.close(); }
   }
   {
