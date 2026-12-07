@@ -284,6 +284,12 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.goto(base + 'wiki/?g=zjmud#/find/book');
     await page.waitForFunction(() => /随机刷出/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     check('wiki: the book finder also shows random room sources', /随机刷出/.test(await page.locator('main').innerText()));
+    // 没有固定位置的商人不能被塞进一张「别处」卡片里，点进去又回到商店首页。
+    await page.goto(base + 'wiki/?g=zjmud#/shops');
+    await page.waitForFunction(() => /\d+ 个商人/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const shopsText = await page.locator('main').innerText();
+    check('wiki: sellers without a fixed room are listed separately instead of an empty 别处 card',
+      /没有固定位置的商人/.test(shopsText) && /杨永福|陈阿婆|游讯/.test(shopsText) && /没法给出固定路线/.test(shopsText) && !/别处/.test(shopsText), shopsText.slice(0, 200));
     await page.goto(base + 'wiki/?g=zjmud#/skill/xiuluo-zhi');
     await page.waitForFunction(() => document.querySelector('main h2')?.textContent === '修罗指', null, {timeout: 12000});
     const xiuluoText = await page.locator('main').innerText();

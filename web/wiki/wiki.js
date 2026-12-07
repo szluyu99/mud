@@ -2360,22 +2360,28 @@
   // ---------- 补给地图 ----------
   function shopsPage(f, page) {
     const all = Object.entries(D.npcs).filter(([, n]) => n.sell && n.sell.length);
-    const byReg = {};
+    const byReg = {}, nowhere = [];
     for (const [k, n] of all) {
-      const rg = n.at[0] ? regionOf(n.at[0]) : '';
+      if (!n.at[0]) { nowhere.push([k, n]); continue; }
+      const rg = regionOf(n.at[0]);
       (byReg[rg] = byReg[rg] || []).push([k, n]);
     }
     const keys = Object.keys(byReg).sort((a, b) => byReg[b].length - byReg[a].length);
     const rows0 = keys.map((rg) => [rg, byReg[rg]]);
     const cur = f ? byReg[f] || [] : [];
-    const head = '<div class="muted">' + all.length + ' 个商人、' + keys.length + ' 个地方有卖东西。点城市看这条街上能买什么。</div>';
+    const head = '<div class="muted">' + all.length + ' 个商人、' + keys.length + ' 个地方有卖东西' +
+      (nowhere.length ? '；另有 ' + nowhere.length + ' 个没有固定位置' : '') + '。点城市看这条街上能买什么。</div>';
     if (!f) {
+      const nowhereTable = nowhere.length ? section('没有固定位置的商人', '<div class="muted">这些商人在资料里没有固定房间，可能是系统或巡游商人；货单可查，但没法给出固定路线。</div>' +
+        '<table><thead><tr><th>谁在卖</th><th>卖什么</th></tr></thead><tbody>' +
+        nowhere.map(([k, n]) => '<tr><td>' + npcLink(k) + '</td><td>' + n.sell.slice(0, 10).map((g) => itemLink(g)).join('、') + (n.sell.length > 10 ? ' <span class="muted">等 ' + n.sell.length + ' 种</span>' : '') + '</td></tr>').join('') +
+        '</tbody></table>') : '';
       return head + '<div class="cards2">' + rows0.map(([rg, list]) => {
         const goods = new Set();
         for (const [, n] of list) for (const g of n.sell) goods.add(g);
         const sample = [...goods].slice(0, 3).map((g) => itemLink(g)).join('、');
-        return card('#/shops/' + enc(rg), (regionName(rg) || '别处') + ' ' + list.length + ' 家', sample || '');
-      }).join('') + '</div>';
+        return card('#/shops/' + enc(rg), (regionName(rg) || rg) + ' ' + list.length + ' 家', sample || '');
+      }).join('') + '</div>' + nowhereTable;
     }
     const goods = new Set();
     for (const [, n] of cur) for (const g of n.sell) goods.add(g);
