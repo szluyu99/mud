@@ -480,15 +480,23 @@ function staticRoomObjects(mudlibDir, rooms) {
       for (const x of m[2].matchAll(/__DIR__\s*"([^"]+)"|"((?:[^"\\]|\\.)*)"/g)) names.push(x[1] ? normPath(dir + x[1]) : x[2]);
       if (names.length) arrays[m[1]] = names;
     }
+    // 同文件里返回对象路径的小函数：string flower() { ... return __DIR__"obj/hua"; ... }
+    const funcs = {};
+    for (const m of src.matchAll(/\b(\w+)\s*\([^)]*\)\s*\{([\s\S]{0,4000}?)\n\}/g)) {
+      if (!/^(if|for|while|switch|foreach|do|else|catch)$/.test(m[1])) funcs[m[1]] = m[2];
+    }
     const fixedList = [], randList = [];
     for (const m of src.matchAll(/set\s*\(\s*"objects"\s*,\s*\(\[([\s\S]{0,4000}?)\]\)\s*\)/g)) {
       for (const entry of splitTop(m[1], ',')) {
         const kv = splitTop(entry, ':');
         if (kv.length < 2) continue;
         const key = kv[0].trim(), val = kv.slice(1).join(':').trim();
-        const keyRand = /\brandom\s*\(|\w+\s*\[/.test(key);
+        const fnRand = [...key.matchAll(/\b(\w+)\s*\(\s*\)/g)].some((x) => funcs[x[1]] && /\brandom\s*\(/.test(funcs[x[1]]));
+        const keyRand = fnRand || /\brandom\s*\(|\w+\s*\[/.test(key);
         const paths = listPaths(key);
         if (keyRand) {
+          // flower() 这种函数返回随机对象：把函数体里的候选路径都算上
+          for (const id of key.matchAll(/\b(\w+)\s*\(\s*\)/g)) if (funcs[id[1]]) randList.push(...listPaths(funcs[id[1]]));
           // npcs[random(sizeof(npcs))]、__DIR__"npc/"+npcs[i]：把同文件的名单展开成候选
           const prefix = paths.find((p) => p.endsWith('/'));
           for (const id of key.matchAll(/\b(\w+)\s*\[/g)) {
@@ -497,7 +505,15 @@ function staticRoomObjects(mudlibDir, rooms) {
               else if (prefix) randList.push(normPath(prefix + nm));
             }
           }
-          randList.push(...paths.filter((p) => !p.endsWith('/')));
+          // "/clone/book/yijing" + random(4)、__DIR__"obj/fojing1"+random(2)：展开成 0..N-1
+          const bases = new Set();
+          for (const mm of key.matchAll(/(?:"([^"]+)"|__DIR__\s*"([^"]+)")\s*\+\s*random\s*\(\s*(\d+)\s*\)/g)) {
+            const raw = mm[1] ? mm[1] : dir + mm[2];
+            const base = normPath(raw.startsWith('/') ? raw : '/' + raw);
+            bases.add(base);
+            for (let i = 0; i < +mm[3]; i++) randList.push(base + i);
+          }
+          randList.push(...paths.filter((p) => !p.endsWith('/') && !bases.has(p)));
           continue;
         }
         if (!paths.length) continue;
