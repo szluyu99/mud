@@ -235,7 +235,13 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     check('wiki: a random-name NPC is marked in the room people list', /镖师\s*（名字随机）/.test(await page.locator('main').innerText()));
     await page.goto(base + 'wiki/?g=zjmud#/room/' + encodeURIComponent('/d/shaolin/cjlou1'));
     await page.waitForFunction(() => /（名字随机）/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
-    check('wiki: a random-name item is marked wherever it is linked from a room', /大金刚拳法|一指禅功|醉棍|风云手/.test(await page.locator('main').innerText()) && /（名字随机）/.test(await page.locator('main').innerText()));
+    // 随机书名可能是哪一本要看生成，不能绑死某个样本名；只看物品区确实有链接带标记。
+    const roomItemMarked = await page.evaluate(() => {
+      const tags = [...document.querySelectorAll('main a[href^="#/item/"]')];
+      return tags.some((a) => /（名字随机）/.test(a.nextElementSibling?.textContent || ''));
+    });
+    check('wiki: a random-name item is marked wherever it is linked from a room',
+      roomItemMarked && /物品[\s\S]{0,400}（名字随机）/.test(await page.locator('main').innerText()));
     // 全景图直接打开时也要先载入人物／物品详情，随机刷新才不会被当成常驻。
     await page.goto(base + 'wiki/?g=zjmud#/atlas/shenlong?r=' + encodeURIComponent('/d/shenlong/damen'));
     await page.waitForFunction(() => /可能随机刷新/.test(document.querySelector('#atlaspanel')?.innerText || ''), null, {timeout: 20000});
