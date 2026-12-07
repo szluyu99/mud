@@ -1355,6 +1355,14 @@ async function zjmudExtras(page, ctx) {
     const noRoute = mustRoutes.filter((k) => !aLinks.includes('#/' + k));
     check('zjmud: 全部页面不会漏掉导航里的系统页',
       !noRoute.length, 'missing=' + JSON.stringify(noRoute));
+    const badRoutes = [];
+    for (const h of [...new Set(aLinks)].filter((x) => x.startsWith('#/') && x !== '#/all')) {
+      await pga.evaluate((x) => { location.hash = x; }, h);
+      await pga.waitForTimeout(150);
+      const rt = await pga.evaluate(() => document.querySelector('main')?.innerText || '');
+      if (!rt || /没找到这一页/.test(rt)) badRoutes.push(h);
+    }
+    check('zjmud: 全部页面里的每条路由都能打开', !badRoutes.length, 'bad=' + JSON.stringify(badRoutes));
     await ctxA.close();
   }
 
