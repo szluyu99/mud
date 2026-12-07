@@ -617,6 +617,7 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
       const src = fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8');
       v = /generate_cn_name\s*\(/.test(src) ||
           /set_name\(\s*[a-zA-Z_][\w]*\s*,/.test(src) ||
+          /set_name\(\s*query\(/.test(src) ||
           /set_name\([^;]{0,160}random\s*\(/.test(src) ||
           /random\s*\([\s\S]{0,600}?set_name\s*\(/.test(src) ||
           !/set_name\s*\(/.test(src) ? 1 : 0;

@@ -331,6 +331,8 @@ export async function wikiFubenChecks(browser, base, check) {
       const allFamMembers = Object.values(ALL_FAM).flat();
       check('wiki: generated npcs stay out of the family rosters so the counts do not drift per build',
         allFamMembers.length > 0 && allFamMembers.every((f) => ALL_NPC[f] && !ALL_NPC[f].rand && !ALL_NPC[f].randFam), allFamMembers.filter((f) => !ALL_NPC[f] || ALL_NPC[f].rand || ALL_NPC[f].randFam).slice(0, 5));
+      check('wiki: a name picked from the generator through query("name") is still marked random',
+        ALL_NPC['/d/room/roomnpc/shouwei']?.rand === 1 && ALL_NPC['/d/room/roomnpc/shouwei']?.randFam === 1, ALL_NPC['/d/room/roomnpc/shouwei']);
       const sceneFams = [...new Set(Object.values(ALL_SCENES || {}).flatMap((s) => Object.keys(s.fams || {})))];
       check('wiki: place pages only count fixed members when listing the families of an area',
         sceneFams.length > 0 && sceneFams.every((f) => (ALL_FAM[f] || []).length), sceneFams.filter((f) => !(ALL_FAM[f] || []).length));
