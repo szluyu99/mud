@@ -243,6 +243,35 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/clone/npc/xunbu'));
     await page.waitForFunction(() => /generate_cn_name/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
     check('wiki: a generate_cn_name NPC names the real mechanism instead of a generic note', /名字由 generate_cn_name 在生成时取/.test(await page.locator('main').innerText()));
+    // 主列表本身也要标；翻页时按实际排序算页码，避免绑死某次样本。
+    const randNamedNpc = Object.entries(npcs).find(([, n]) => n.rand && n.at && n.at.length);
+    if (randNamedNpc) {
+      const order = Object.entries(npcs).sort((a, b) => (b[1].exp || 0) - (a[1].exp || 0));
+      const pg = Math.floor(order.findIndex(([k]) => k === randNamedNpc[0]) / 60);
+      let ok = false;
+      for (const q of [pg, pg + 1, pg - 1]) {
+        if (q < 0) continue;
+        await page.goto(base + 'wiki/?g=zjmud#/npcs?p=' + q);
+        await page.waitForFunction(() => /筛出 \d+ 个/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+        ok = await page.evaluate((name) => [...document.querySelectorAll('main a.row')].some((a) => a.innerText.includes(name) && /名字随机/.test(a.innerText)), randNamedNpc[1].name);
+        if (ok) break;
+      }
+      check('wiki: the NPC list marks a sampled random name in the row', ok, randNamedNpc[0]);
+    }
+    const randNamedItem = Object.entries(items).find(([, i]) => i.rand);
+    if (randNamedItem) {
+      const order = Object.entries(items).sort((a, b) => a[1].name.localeCompare(b[1].name, 'zh'));
+      const pg = Math.floor(order.findIndex(([k]) => k === randNamedItem[0]) / 60);
+      let ok = false;
+      for (const q of [pg, pg + 1, pg - 1]) {
+        if (q < 0) continue;
+        await page.goto(base + 'wiki/?g=zjmud#/items?p=' + q);
+        await page.waitForFunction(() => /筛出 \d+ 件/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+        ok = await page.evaluate((name) => [...document.querySelectorAll('main a.row')].some((a) => a.innerText.includes(name) && /名字随机/.test(a.innerText)), randNamedItem[1].name);
+        if (ok) break;
+      }
+      check('wiki: the item list marks a sampled random name in the row', ok, randNamedItem[0]);
+    }
     // 列表里的人物／物品链接也要标出「名字随机」，不能只在详情页说。
     await page.goto(base + 'wiki/?g=zjmud#/room/' + encodeURIComponent('/d/changan/biaoju-damen'));
     await page.waitForFunction(() => /镖师/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
