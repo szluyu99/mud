@@ -192,12 +192,25 @@
     for (const k of Object.keys(D.fams)) IDX.push(['fam', k, k, D.fams[k].length + ' 人', k]);
     // 游戏里的 help 原文也进搜索：标题可能重名，副标题写 help/键名区分
     for (const h of (D.help || [])) if (h && h.k && h.t) IDX.push(['help', h.k, h.t, 'help/' + h.k, h.t + ' ' + h.k]);
-    // 同名同色的宝石常在 baoshi/ 和 gift/ 各有一份，价格、描述、来源提示全一样。
-    // 搜索里把文件路径尾段带上，至少能看出点进去的是哪一份。
-    const itemMeta = {};
-    for (const e of IDX) if (e[0] === 'item') (itemMeta[e[2] + '\u0000' + e[3]] = itemMeta[e[2] + '\u0000' + e[3]] || []).push(e);
-    for (const list of Object.values(itemMeta)) if (list.length > 1) {
-      for (const e of list) e[3] += ' · ' + e[1].split('/').filter(Boolean).slice(-2).join('/');
+    // 同名 NPC 在搜索结果里可能只写门派和房间，看不出区别；先补头衔。
+    const npcMeta = {};
+    for (const e of IDX) if (e[0] === 'npc') (npcMeta[e[2] + '\u0000' + e[3]] = npcMeta[e[2] + '\u0000' + e[3]] || []).push(e);
+    for (const list of Object.values(npcMeta)) {
+      // 重名的要区分；没有门派和房间的行也不能只剩一个名字，能补头衔就补上。
+      if (list.length < 2 && list[0][3]) continue;
+      for (const e of list) {
+        const t = D.npcs[e[1]] && D.npcs[e[1]].title;
+        if (t && e[3].indexOf(t) < 0) e[3] = e[3] ? e[3] + ' · ' + t : t;
+      }
+    }
+    // 补完头衔仍一样（同名同色宝石、无名守卫），再把文件路径尾段带上，至少能看出点进去的是哪一份。
+    const sameMeta = {};
+    for (const e of IDX) if (e[0] === 'item' || e[0] === 'npc') {
+      const k = e[0] + '|' + e[2] + '\u0000' + e[3];
+      (sameMeta[k] = sameMeta[k] || []).push(e);
+    }
+    for (const list of Object.values(sameMeta)) if (list.length > 1) {
+      for (const e of list) { const tail = e[1].split('/').filter(Boolean).slice(-2).join('/'); e[3] = e[3] ? e[3] + ' · ' + tail : tail; }
     }
   }
   // ---------- 条件式搜索：门派 X / 师父 X / 卖 X / 身上有 X / 掉 X / 教 X / 等级>=N ----------

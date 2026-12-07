@@ -41,6 +41,11 @@ export async function wikiSearchInputChecks(browser, base, check) {
       const agateRows = await page.evaluate(() => [...document.querySelectorAll('main a.row')].map((a) => a.innerText).filter((t) => /玛瑙/.test(t) && !/残片|稀世|神之/.test(t)));
       check('wiki: identical duplicate gems show which file they come from',
         agateRows.some((t) => /baoshi\/agate/.test(t)) && agateRows.some((t) => /gift\/agate/.test(t)), agateRows);
+      await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('老船夫'));
+      await page.waitForSelector('main a.row', {timeout: 12000});
+      const boatRows = await page.evaluate(() => [...document.querySelectorAll('main a.row')].map((a) => a.innerText).filter((t) => t.includes('老船夫')));
+      check('wiki: duplicate boatmen with neither sect nor room are told apart by file, without a dangling separator',
+        boatRows.some((t) => /npc\/chuanfu1/.test(t)) && boatRows.some((t) => /npc\/chuanfu2/.test(t)) && boatRows.every((t) => !/·\s*$/.test(t) && !/\|\s*·/.test(t)), boatRows);
       await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('全部页面'));
       await page.waitForSelector('main a.c2[href="#/all"]', {timeout: 12000});
       const allCard = await page.evaluate(() => document.querySelector('main a.c2[href="#/all"]')?.innerText || '');
