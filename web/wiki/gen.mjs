@@ -451,42 +451,66 @@ function regionNames(mudlibDir) {
 }
 
 // 房间源码里 set("objects", ([ __DIR__"npc/x" : 1, "/path/y" : 2 ])) 写死的对象；
-// 以及 npcs[random(sizeof(npcs))] 这种每次加载随机抽的对象（不能当成固定位置）。
+// 以及 npcs[random(sizeof(npcs))]、"obj/x" : random(2) 这种每次加载可能不出现的对象（不能当成固定位置）。
 function staticRoomObjects(mudlibDir, rooms) {
-  const fixed = {}, rand = {}, randAll = new Set();
+  const fixed = {}, rand = {};
+  const splitTop = (s, sep) => {
+    const out = [];
+    let d = 0, cur = '';
+    for (const ch of s) {
+      if (ch === '(' || ch === '[' || ch === '{') d++;
+      else if (ch === ')' || ch === ']' || ch === '}') d--;
+      if (ch === sep && d === 0) { out.push(cur); cur = ''; } else cur += ch;
+    }
+    out.push(cur);
+    return out;
+  };
   for (const f of Object.keys(rooms)) {
     let src;
     try { src = fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8'); } catch { continue; }
     src = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:"])\/\/[^\n]*/g, '$1');
     const dir = path.posix.dirname(f) + '/';
-    const normPath = (p) => path.posix.normalize(p);
+    const normPath = (p) => path.posix.normalize(p.replace(/\.c$/, ''));
     const listPaths = (body) => [...body.matchAll(/__DIR__\s*"([^"]+)"|"(\/(?:d|clone|obj|quest|kungfu)\/[^"]+)"/g)]
       .map((k) => normPath(k[1] ? dir + k[1] : k[2]));
-    // 同文件里的对象名单：string* npcs = ({ __DIR__"npc/a", ... });
+    // 同文件里的对象名单：string* npcs = ({ "little_bee", __DIR__"npc/a", ... });
     const arrays = {};
     for (const m of src.matchAll(/(\w+)\s*=\s*\(\{([\s\S]{0,4000}?)\}\)/g)) {
-      const paths = listPaths(m[2]);
-      if (paths.length) arrays[m[1]] = paths;
+      const names = [];
+      for (const x of m[2].matchAll(/__DIR__\s*"([^"]+)"|"((?:[^"\\]|\\.)*)"/g)) names.push(x[1] ? normPath(dir + x[1]) : x[2]);
+      if (names.length) arrays[m[1]] = names;
     }
     const fixedList = [], randList = [];
-    let blocks = 0, randBlocks = 0;
     for (const m of src.matchAll(/set\s*\(\s*"objects"\s*,\s*\(\[([\s\S]{0,4000}?)\]\)\s*\)/g)) {
-      blocks++;
-      const body = m[1];
-      const isRand = /\brandom\s*\(|\w+\s*\[/.test(body);
-      const paths = listPaths(body);
-      if (isRand) {
-        randBlocks++;
-        for (const id of body.matchAll(/\b(\w+)\s*\[/g)) if (arrays[id[1]]) paths.push(...arrays[id[1]]);
-        randList.push(...paths);
-      } else fixedList.push(...paths);
+      for (const entry of splitTop(m[1], ',')) {
+        const kv = splitTop(entry, ':');
+        if (kv.length < 2) continue;
+        const key = kv[0].trim(), val = kv.slice(1).join(':').trim();
+        const keyRand = /\brandom\s*\(|\w+\s*\[/.test(key);
+        const paths = listPaths(key);
+        if (keyRand) {
+          // npcs[random(sizeof(npcs))]、__DIR__"npc/"+npcs[i]：把同文件的名单展开成候选
+          const prefix = paths.find((p) => p.endsWith('/'));
+          for (const id of key.matchAll(/\b(\w+)\s*\[/g)) {
+            for (const nm of arrays[id[1]] || []) {
+              if (nm.startsWith('/')) randList.push(normPath(nm));
+              else if (prefix) randList.push(normPath(prefix + nm));
+            }
+          }
+          randList.push(...paths.filter((p) => !p.endsWith('/')));
+          continue;
+        }
+        if (!paths.length) continue;
+        // 数量里带 random 且最小可能为 0 的，本次加载可能不出现；5 + random(3) 至少 5 个，算固定
+        const minCount = (/^\s*(\d+)\s*\+/.exec(val) || [])[1];
+        const canVanish = minCount === undefined && /^\s*random\s*\(/.test(val);
+        (canVanish ? randList : fixedList).push(...paths);
+      }
     }
     if (fixedList.length) fixed[f] = [...new Set(fixedList)];
     if (randList.length) rand[f] = [...new Set(randList)];
-    // 整个房间的对象都由随机表达式决定时，dump 里抓到的只是这一次抽中的样本，不能算固定位置
-    if (blocks && blocks === randBlocks && rooms[f].n.length) randAll.add(f);
   }
-  return { fixed, rand, randAll };
+  return { fixed, rand };
 }
 
 export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', title = '' }) {
@@ -566,14 +590,16 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
       if (!(itemAt[o] ||= []).includes(f)) itemAt[o].push(f);
     }
   }
-  // 纯随机房间：dump 抓到的只是这次抽中的样本，从固定位置里拿掉，改记「可能在这里随机刷新」。
-  for (const f of sobj.randAll) for (const o of rooms[f].n) {
-    if (npcAt[o]) npcAt[o] = npcAt[o].filter((x) => x !== f);
-    if (itemAt[o]) itemAt[o] = itemAt[o].filter((x) => x !== f);
+  // 随机出现的对象：dump 抓到的只是这次抽中的样本，从固定位置里拿掉，改记「可能在这里随机刷新」。
+  for (const [f, list] of Object.entries(sobj.rand)) {
+    for (const o of rooms[f].n) if (list.includes(o)) {
+      if (npcAt[o]) npcAt[o] = npcAt[o].filter((x) => x !== f);
+      if (itemAt[o]) itemAt[o] = itemAt[o].filter((x) => x !== f);
+    }
+    rooms[f].rn = list;
   }
   const npcRandAt = {}, itemRandAt = {};
   for (const [f, list] of Object.entries(sobj.rand)) for (const o of list) (npcRandAt[o] ||= []).push(f), (itemRandAt[o] ||= []).push(f);
-  for (const [f, list] of Object.entries(sobj.rand)) rooms[f].rn = list;
 
   // 特殊进出：房间源码里 add_action 的指令会开出口（knock gate → 开 east）或直接把人挪走（enter dong）
   const xe = actionEdges(mudlibDir, rooms);
