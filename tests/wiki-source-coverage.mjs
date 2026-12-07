@@ -32,6 +32,8 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       check('wiki: the home page shows the perform total on first load instead of zero',
         new RegExp('绝招[\\s\\S]{0,30}' + idx.counts.pfm + ' 个').test(homeText) && !/绝招\s*0 个/.test(homeText),
         homeText.match(/绝招[^\n]*\n?[^\n]*/)?.[0]);
+      check('wiki: the home settings card counts the set switches from data instead of hardcoding a number',
+        (idx.counts?.setTerms || 0) > 0 && homeText.includes(idx.counts.setTerms + ' 个 set 开关'), {count: idx.counts?.setTerms});
     } finally { await homePage.close(); }
     await page.goto(base + 'wiki/?g=zjmud#/stats');
     await page.waitForSelector('#coverage-table tbody tr', {timeout: 15000});
