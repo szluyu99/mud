@@ -1,4 +1,5 @@
 // Evidence coverage is not proof that an item can be obtained or a skill learned.
+import fs from 'node:fs';
 import {textContrast} from './text-contrast.mjs';
 
 export async function wikiSourceCoverageChecks(browser, base, check) {
@@ -891,6 +892,32 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       const text = await page.locator('main').innerText();
       check('wiki: ' + kind + ' skill evidence does not become a guaranteed learning claim', text.includes(label) && !/只有 NPC 身上有，源码里没有给玩家的地方|读\/吃下某样东西就会|练那门功夫就有/.test(text));
     }
+    // 导出表也要带随机口径：只有随机来源的物品不能看起来没来源。
+    await page.goto(base + 'wiki/?g=zjmud#/about');
+    await page.waitForSelector('#dl-items', {timeout: 15000});
+    const grab = async (sel) => {
+      const [dl] = await Promise.all([page.waitForEvent('download'), page.click(sel)]);
+      const p = await dl.path();
+      return fs.readFileSync(p, 'utf8');
+    };
+    const parseCsv = (text) => text.replace(/^﻿/, '').split(/\r\n/).filter(Boolean).map((line) => line.slice(1, -1).split('","'));
+    const itemsCsv = await grab('#dl-items');
+    const itemRows = parseCsv(itemsCsv), itemHead = itemRows[0];
+    const icol = (n) => itemHead.indexOf(n);
+    const irow = (f) => itemRows.find((r) => r[1] === f) || [];
+    check('wiki: the items csv has separate columns for random spawn, production, gift and name',
+      ['随机刷出', '随机产出', '随机给', '名字随机'].every((n) => icol(n) > 0), itemHead);
+    const rBagua = irow('/clone/book/bagua0'), rDieda = irow('/clone/medicine/dieda'), rAgate = irow('/clone/gift/agate'), rWuji = irow('/clone/book/wuji1');
+    check('wiki: the items csv does not leave random-only items looking source-less',
+      rBagua[icol('随机刷出')] === '1' && rDieda[icol('随机产出')] === '是' && rAgate[icol('随机给')] === '是' && rWuji[icol('名字随机')] === '是',
+      {bagua: rBagua, dieda: rDieda, agate: rAgate, wuji: rWuji});
+    const roomsCsv = await grab('#dl-rooms');
+    const roomRows = parseCsv(roomsCsv), roomHead = roomRows[0];
+    const rcol = (n) => roomHead.indexOf(n);
+    const rLiandan = roomRows.find((r) => r[1] === '/d/beijing/liandan_fang') || [];
+    check('wiki: the rooms csv counts random pools and random spawns instead of dropping them',
+      rcol('随机产出物品数') > 0 && rcol('随机刷新人物数') > 0 && rcol('随机刷出物品数') > 0 && Number(rLiandan[rcol('随机产出物品数')]) > 0,
+      {head: roomHead, liandan: rLiandan});
     await page.goto(base + 'wiki/?g=zjmud#/stats');
     await page.waitForSelector('#coverage-table');
     await page.click('#theme');

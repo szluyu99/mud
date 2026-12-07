@@ -7746,7 +7746,7 @@ function changesPage() {
         '<button class="mini" id="dl-items">物品表 csv</button>' +
         '<button class="mini" id="dl-skills">武功表 csv</button>' +
         '<button class="mini" id="dl-rooms">地点表 csv</button></div>' +
-        '<p class="muted">csv 带 BOM，Excel 直接打开不乱码。</p>') +
+        '<p class="muted">csv 带 BOM，Excel 直接打开不乱码；随机刷出、随机产出、随机给和名字随机也分列标出。</p>') +
       section('怎么做的', '<div class="muted">构建时用 FluffOS 跑一遍游戏源码，把房间、人物、物品 dump 成 json（' +
         'web/wiki/wikid.c + gen.mjs），再在浏览器里渲染。全部是静态文件，没有后端。</div>') +
       '<p class="muted">最近更新：' + esc(D.made || '') + '</p>';
@@ -7755,14 +7755,14 @@ function changesPage() {
     const j = $('#dl-json');
     if (j) j.onclick = () => download('zjmud.json', JSON.stringify(D), 'application/json');
     const it = $('#dl-items');
-    if (it) it.onclick = () => download('items.csv', csvOf([['名称', '文件', '价值', '重量', '伤害', '防御', '谁在卖', '地上有', '掉落于']].concat(
-      Object.entries(D.items).map(([f, i]) => [i.name, f, i.value, i.w, (i.dmg || []).join('/'), i.arm || '', (i.sold || []).length, (i.found || []).length, (i.drop || []).length]))));
+    if (it) it.onclick = () => download('items.csv', csvOf([['名称', '文件', '价值', '重量', '伤害', '防御', '谁在卖', '地上有', '随机刷出', '随机产出', '随机给', '名字随机', '掉落于']].concat(
+      Object.entries(D.items).map(([f, i]) => [i.name, f, i.value, i.w, (i.dmg || []).join('/'), i.arm || '', (i.sold || []).length, (i.found || []).length, (i.randFound || []).length, i.randRoom ? '是' : '', i.randNpc ? '是' : '', i.rand ? '是' : '', (i.drop || []).length]))));
     const sk = $('#dl-skills');
     if (sk) sk.onclick = () => download('skills.csv', csvOf([['名称', '编号', '种类', '能当', '绝招数', '师父数']].concat(
       Object.entries(D.skills).map(([k, v]) => [v.name, k, v.type || '', (v.enable || []).join('/'), (v.pfm || []).length, (v.teach || []).length]))));
     const rm = $('#dl-rooms');
-    if (rm) rm.onclick = () => download('rooms.csv', csvOf([['名称', '文件', '区域', '出口数', '户外', '有商店']].concat(
-      Object.entries(D.rooms).map(([f, r]) => [r.s, f, (D.regions[f.split('/')[2]] || {}).name || '', Object.keys(r.e || {}).length, r.o ? '是' : '', (r.n || []).some((o) => D.npcs[o] ? !(D.npcs[o].randAt || []).includes(f) : D.items[o] ? !(D.items[o].randFound || []).includes(f) : false) ? '有' : '']))));
+    if (rm) rm.onclick = () => download('rooms.csv', csvOf([['名称', '文件', '区域', '出口数', '户外', '有商店', '随机产出物品数', '随机刷新人物数', '随机刷出物品数']].concat(
+      Object.entries(D.rooms).map(([f, r]) => [r.s, f, (D.regions[f.split('/')[2]] || {}).name || '', Object.keys(r.e || {}).length, r.o ? '是' : '', (r.n || []).some((o) => D.npcs[o] ? !(D.npcs[o].randAt || []).includes(f) : D.items[o] ? !(D.items[o].randFound || []).includes(f) : false) ? '有' : '', (r.rand || []).length, (r.rn || []).filter((x) => D.npcs[x]).length, (r.rn || []).filter((x) => D.items[x]).length]))));
   }
 
   // ---------- 游戏自带的帮助文本 ----------
