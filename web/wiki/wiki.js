@@ -686,9 +686,12 @@
     if (!s) return notFound();
     const fams = {};
     for (const [f] of s.teach) { const n = D.npcs[f]; if (n && n.fam) fams[n.fam.n] = 1; }
+    // 源码里有成对的同名武功（辟邪剑法、玉女剑法），教的人和秘籍各算各的，不能混成一门。
+    const sameName = Object.entries(D.skills).filter(([k2, s2]) => k2 !== id && s2.name === s.name);
     return '<h2>' + esc(s.name) + '</h2><div class="muted">' + esc(id) + ' · ' + esc(TYPE[s.type] || s.type) + '</div>' +
       '<p class="muted"><a class="btn" href="#/plan/' + enc(s.name) + '">按步骤看怎么学 →</a></p>' +
       section('游戏里的说法', helpSkillArts(id, s)) +
+      (sameName.length ? section('同名的另一门武功', '<p class="muted">源码里还有 ' + sameName.length + ' 门武功同样叫「' + esc(s.name) + '」，但 id、会教的人和秘籍是分开的，不是同一门：</p><div class="tags">' + sameName.map(([k2]) => skLink(k2).replace('<a ', '<a class="tag" ') + ' <code>' + esc(k2) + '</code>').join('') + '</div>') : '') +
       section('门派', Object.keys(fams).length ? '<div class="tags">' + Object.keys(fams).map((n) => link('fam', n, n).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
       section('可以激发为', s.enable.length ? '<div class="tags">' + s.enable.map((e) => skLink(e).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
       (cmpCands(s).length > 1 ? section('和同类武功比', '<div class="tags"><a class="tag" href="#/cmp/' + enc(id) + '">同类 ' + cmpCands(s).length + ' 门排一排</a></div>') : '') +

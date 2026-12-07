@@ -258,6 +258,11 @@ export async function wikiFubenChecks(browser, base, check) {
       check('wiki: the learn page separates recruiters from recognize-only teachers at ' + width,
         /资料里没有会这门功夫的师父/.test(baishengTeach) && /另有 1 位不收徒/.test(baishengTeach) &&
         /不拜师也能请教/.test(baishengTeach) && /胡逸之/.test(baishengTeach), baishengTeach.slice(0, 260));
+      await page.goto(base + 'wiki/?g=zjmud#/skill/pixie-jian');
+      await page.waitForFunction(() => /辟邪剑法/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
+      const pixieText = await page.locator('main').innerText();
+      check('wiki: two skills that share a name point at each other instead of pretending to be one at ' + width,
+        /同名的另一门武功/.test(pixieText) && /pixie-sword/.test(pixieText), pixieText.slice(0, 260));
       await page.goto(base + 'wiki/?g=zjmud#/skills');
       await page.waitForSelector('main a.row');
       const skillsText = await page.locator('main').innerText();
