@@ -267,7 +267,7 @@ export async function wikiFubenChecks(browser, base, check) {
       await page.waitForFunction(() => /日月神教/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
       const sunText = await page.locator('main').innerText();
       check('wiki: a family whose elders refuse apprentices still shows its arts at ' + width,
-        /门派武功/.test(sunText) && /蟾蜍步法/.test(sunText), sunText.slice(0, 220));
+        /门派武功/.test(sunText) && /蟾蜍步法/.test(sunText) && !/是不同的 create_family 名字/.test(sunText), sunText.slice(0, 220));
       const randFamHolder = Object.entries(ALL_NPC).find(([, n]) => n.rand && n.fam && ALL_FAM[n.fam.n]);
       if (randFamHolder) {
         const randNpc = randFamHolder[1];
