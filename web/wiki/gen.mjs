@@ -625,6 +625,22 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     return v;
   };
 
+  // 有些 NPC 的门派也是 create() 里 random 分的（generate/chinese 的 setup_family）：
+  // 名字固定也照样每次构建换门派，不能算进门派名单。
+  const randFamCache = new Map();
+  const randFam = (f) => {
+    if (randFamCache.has(f)) return randFamCache.get(f);
+    let v = 0;
+    try {
+      const src = fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8');
+      v = /setup_family\s*\(/.test(src) ||
+          /generate\/chinese/.test(src) ||
+          /CLASS_D\(\s*["']generate["']\s*\)\s*\+\s*["']\/chinese/.test(src) ? 1 : 0;
+    } catch (e) { v = 0; }
+    randFamCache.set(f, v);
+    return v;
+  };
+
   // 有些 NPC 的属性是 create() 里 random() 出来的（卧龙堡的教头、总管，屠龙岛的
   // 元广波等），dump 只拿到生成那一次的数，不能当成固定值。能看懂简单写法就给个区间。
   // 只认 NPC 自己 create() 里的 set()，不认 ob->set() 这类改别人的写法。
@@ -729,7 +745,7 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     // teach = 真的会收（源码里有 recruit）；appNo = 有这个函数但只拒绝。
     const appt = n.teach ? apprenticeAccepts(mudlibDir, f) : 0;
     npcs[f] = {
-      name: plain(n.name), id: (n.ids || [])[0] || '', nick: plain(n.nick), title: titleText(n.title), rand: randName(f),
+      name: plain(n.name), id: (n.ids || [])[0] || '', nick: plain(n.nick), title: titleText(n.title), rand: randName(f), randFam: randFam(f),
       gender: typeof n.gender === 'string' ? n.gender : '', age: num(n.age), ageRange: rangeOf(f, 'age'), exp: num(n.exp), expRange: expRangeOf(f), qi: num(n.qi), qiRange: rangeOf(f, 'max_qi'), jing: num(n.jing), jingRange: rangeOf(f, 'max_jing'), neili: num(n.neili), neiliRange: rangeOf(f, 'max_neili'),
       shen: num(n.shen), long: plain(n.long),
       fam: n.fam && typeof n.fam.n === 'string' ? { n: plain(n.fam.n), g: num(n.fam.g), t: titleText(n.fam.t) } : null,
@@ -956,7 +972,7 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   // families：生成出来的路人（rand 名字）不算门派成员，否则每次构建的分组和人数都会跟着变，
   // 还会凭空冒出一个单人「少林寺」式的假门派。
   const fams = {};
-  for (const [nf, n] of Object.entries(npcs)) if (n.fam && !n.rand) (fams[n.fam.n] ||= []).push(nf);
+  for (const [nf, n] of Object.entries(npcs)) if (n.fam && !n.rand && !n.randFam) (fams[n.fam.n] ||= []).push(nf);
 
   // regions
   const regions = {};
@@ -1466,7 +1482,7 @@ function stripC(src) {
     const sn = roomScene((npcs[f].at || [])[0] || '');
     (scenes[sn] = scenes[sn] || { rooms: 0, fams: {}, npcs: 0, feuds: [] });
     scenes[sn].npcs++;
-    if (npcs[f].fam && !npcs[f].rand) scenes[sn].fams[npcs[f].fam.n] = (scenes[sn].fams[npcs[f].fam.n] || 0) + 1;
+    if (npcs[f].fam && !npcs[f].rand && !npcs[f].randFam) scenes[sn].fams[npcs[f].fam.n] = (scenes[sn].fams[npcs[f].fam.n] || 0) + 1;
   }
   for (const f of Object.keys(roomOut)) { const sn = roomScene(f); (scenes[sn] = scenes[sn] || { rooms: 0, fams: {}, npcs: 0, feuds: [] }); scenes[sn].rooms++; }
   const helpEnd = 0;

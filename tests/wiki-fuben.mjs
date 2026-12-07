@@ -281,7 +281,16 @@ export async function wikiFubenChecks(browser, base, check) {
         const randNpcText = await page.locator('main').innerText();
         const randNpcFamLinks = await page.locator('main a[href^="#/fam/"]').count();
         check('wiki: a generated npc page does not link to a family roster it is not part of at ' + width,
-          randNpcFamLinks === 0 && /生成人物，不计入门派/.test(randNpcText) && !/第 0 代/.test(randNpcText), randNpcText.slice(0, 300));
+          randNpcFamLinks === 0 && /（(?:生成人物|门派每次进游戏随机分)，不计入门派）/.test(randNpcText) && !/第 0 代/.test(randNpcText), randNpcText.slice(0, 300));
+      }
+      const randFamilyNpc = Object.entries(ALL_NPC).find(([, n]) => n.randFam && n.fam);
+      if (randFamilyNpc) {
+        await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent(randFamilyNpc[0]));
+        await page.waitForFunction((nm) => new RegExp(nm).test(document.querySelector('main h2')?.textContent || ''), randFamilyNpc[1].name, {timeout: 12000});
+        const randFamNpcText = await page.locator('main').innerText();
+        const randFamNpcLinks = await page.locator('main a[href^="#/fam/"]').count();
+        check('wiki: a npc whose family is assigned at random says so instead of linking a roster at ' + width,
+          randFamNpcLinks === 0 && /门派每次进游戏随机分，不计入门派/.test(randFamNpcText), randFamNpcText.slice(0, 260));
       }
       await page.goto(base + 'wiki/?g=zjmud#/fam/' + encodeURIComponent('华山前辈'));
       await page.waitForFunction(() => /华山前辈/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
@@ -316,7 +325,7 @@ export async function wikiFubenChecks(browser, base, check) {
         randomLeaderCards.length === 0, randomLeaderCards);
       const allFamMembers = Object.values(ALL_FAM).flat();
       check('wiki: generated npcs stay out of the family rosters so the counts do not drift per build',
-        allFamMembers.length > 0 && allFamMembers.every((f) => ALL_NPC[f] && !ALL_NPC[f].rand), allFamMembers.filter((f) => !ALL_NPC[f] || ALL_NPC[f].rand).slice(0, 5));
+        allFamMembers.length > 0 && allFamMembers.every((f) => ALL_NPC[f] && !ALL_NPC[f].rand && !ALL_NPC[f].randFam), allFamMembers.filter((f) => !ALL_NPC[f] || ALL_NPC[f].rand || ALL_NPC[f].randFam).slice(0, 5));
       const sceneFams = [...new Set(Object.values(ALL_SCENES || {}).flatMap((s) => Object.keys(s.fams || {})))];
       check('wiki: place pages only count fixed members when listing the families of an area',
         sceneFams.length > 0 && sceneFams.every((f) => (ALL_FAM[f] || []).length), sceneFams.filter((f) => !(ALL_FAM[f] || []).length));

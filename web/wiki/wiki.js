@@ -1304,10 +1304,12 @@
     if (!n) return notFound();
     const stance = n.shen > 0 ? '正派' : n.shen < 0 ? '邪派' : '中立';
     // 生成路人的门派是每次随机分到的，不进门派名单；没有对应的门派页就不要给死链。
-    const knownFam = n.fam && !n.rand && D.fams[n.fam.n];
+    const knownFam = n.fam && !n.rand && !n.randFam && D.fams[n.fam.n];
     const famVal = n.fam ? (knownFam ? link('fam', n.fam.n, n.fam.n) : esc(n.fam.n)) +
       ' ' + genLabel(n) + (n.fam.t ? ' ' + esc(n.fam.t) : '') +
-      (n.rand ? ' <span class="muted">（生成人物，不计入门派）</span>' : !knownFam && D.fams[n.fam.n] === undefined ? ' <span class="muted">（不在门派名单里）</span>' : '') : '';
+      (n.randFam ? ' <span class="muted">（门派每次进游戏随机分，不计入门派）</span>'
+        : n.rand ? ' <span class="muted">（生成人物，不计入门派）</span>'
+        : !knownFam && D.fams[n.fam.n] === undefined ? ' <span class="muted">（不在门派名单里）</span>' : '') : '';
     return '<h2>' + esc(n.name) + (n.nick ? ' <span class="muted">「' + esc(n.nick) + '」</span>' : '') + '</h2>' +
       '<div class="muted">' + esc(n.title) + (n.id ? ' · ' + esc(n.id) : '') +
         (n.rand ? ' · 名字每次进游戏随机（这类 NPC 的 name 由 NPC_D->generate_cn_name 生成）' : '') + '</div>' +
