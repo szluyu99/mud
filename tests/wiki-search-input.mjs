@@ -61,7 +61,7 @@ export async function wikiSearchInputChecks(browser, base, check) {
       const cmdCard = await page.evaluate(() => document.querySelector('main a.c2[href="#/cmd"]')?.innerText || '');
       check('wiki: the command manual card count comes from the data', cmdCard.includes(W.cmd.length + ' 条玩家命令的用法'), cmdCard);
       const pageCardMiss = [];
-      for (const [q, key] of [['设置', 'settings'], ['聊天', 'chat'], ['新闻', 'news'], ['乞讨', 'beg'], ['推演', 'derive'], ['天时', 'nature'], ['偷窃', 'steal'], ['毒药', 'poison'], ['收徒', 'learn'], ['商店', 'shops'], ['残留模板', 'items'], ['任务后教学', 'skills'], ['零引用', 'gap']]) {
+      for (const [q, key] of [['设置', 'settings'], ['聊天', 'chat'], ['新闻', 'news'], ['乞讨', 'beg'], ['推演', 'derive'], ['天时', 'nature'], ['偷窃', 'steal'], ['毒药', 'poison'], ['收徒', 'learn'], ['商店', 'shops'], ['残留模板', 'items'], ['任务后教学', 'skills'], ['零引用', 'gap'], ['随机刷新', 'npcs'], ['随机刷出', 'items']]) {
         await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent(q));
         await page.waitForTimeout(400);
         if (!(await page.locator('main a.c2[href="#/' + key + '"]').count())) pageCardMiss.push(q);

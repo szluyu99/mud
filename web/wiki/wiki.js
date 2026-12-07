@@ -6192,7 +6192,7 @@ function changesPage() {
       const m = { npc: 0, shop: 0, teach: 0 };
       for (const o of r.n || []) {
         const n = D.npcs[o];
-        if (!n) continue;
+        if (!n || (n.randAt || []).includes(c.f)) continue;
         m.npc++;
         if (n.sell && n.sell.length) m.shop++;
         if (n.teach) m.teach++;
@@ -6405,7 +6405,7 @@ function changesPage() {
     if (!p || !r) return;
     const region = f.split('/')[2];
     p.innerHTML = '<h3>' + esc(r.s) + '</h3><div class="muted">' + esc(regionName(region)) + ' · ' + esc(f) + '</div>' +
-      (r.n && r.n.length ? '<div class="apn">' + r.n.filter((o) => D.npcs[o]).slice(0, 8).map((o) => npcLink(o)).join('、') + '</div>' : '') +
+      (r.n && r.n.length ? '<div class="apn">' + r.n.filter((o) => D.npcs[o] && !(D.npcs[o].randAt || []).includes(f)).slice(0, 8).map((o) => npcLink(o)).join('、') + '</div>' : '') +
       (() => {
         const pins = (famPins().get(f) || []);
         if (!pins.length) return '';
@@ -6458,7 +6458,7 @@ function changesPage() {
       clearTimeout(hideT);
       if (!hit || !hov) { if (hov) hov.style.display = 'none'; return; }
       const r = D.rooms[hit.f] || {};
-      const who = (r.n || []).filter((o) => D.npcs[o]);
+      const who = (r.n || []).filter((o) => D.npcs[o] && !(D.npcs[o].randAt || []).includes(hit.f));
       const shops = who.filter((o) => D.npcs[o].sell.length);
       const teaches = who.filter((o) => D.npcs[o].teach && D.npcs[o].fam);
       let h = '<b>' + esc(r.s || hit.f) + '</b>';
@@ -6639,8 +6639,8 @@ function changesPage() {
     ['exp', '武功升级', '升级 练功 读书 请教 上限 潜能', '练功、请教、读书各涨多少、上限在哪'],
     ['gear', '装备', '装备 部位 穿 防具 兵器', '按身体部位看能穿什么'],
     ['slot', '装备对比', '装备对比 同部位 谁更强', '同一部位谁更强'],
-    ['items', '物品', '物品 东西 道具 秘籍 残留模板 零引用', '兵器、护甲、丹药、秘籍，标出处和同类里排第几'],
-    ['npcs', '人物', '人物 NPC 师父 商人 在哪', '一千多个人物，按门派、收徒、位置筛'],
+    ['items', '物品', '物品 东西 道具 秘籍 残留模板 零引用 随机刷出', '兵器、护甲、丹药、秘籍，标出处和同类里排第几'],
+    ['npcs', '人物', '人物 NPC 师父 商人 在哪 随机刷新 没有固定位置', '一千多个人物，按门派、收徒、位置筛'],
     ['fams', '门派', '门派 帮派 门派列表', '各家的收徒师父、本门武功、专属称号'],
     ['rooms', '地点', '地点 房间 地图 出口', '三千多间房，出口、动武、进门条件'],
     ['atlas', '全景图', '全景 地图 地区 小地图', '按大地图看地区'],
@@ -7563,11 +7563,11 @@ function changesPage() {
     ['查资料', [
       ['all', '全部页面', '就是这一页：所有路由按用途分组'],
       ['find', '寻物', '按用途找东西、找教你的人、找卖货的人'],
-      ['npcs', '人物', '一千多个人物，按门派、会不会收徒、在哪个房间筛'],
+      ['npcs', '人物', '随机刷新 没有固定位置 一千多个人物，按门派、会不会收徒、在哪个房间筛'],
       ['learn', '收徒', '谁收徒、教到几级、不拜师能不能请教'],
-      ['items', '物品', '残留模板 零引用 兵器、护甲、丹药、秘籍，标出处和同类里排第几'],
+      ['items', '物品', '残留模板 零引用 随机刷出 兵器、护甲、丹药、秘籍，标出处和同类里排第几'],
       ['shops', '补给', '按城市看商人卖什么、怎么走过去'],
-      ['rooms', '地点', '三千多间房，出口、能不能动武、进门要不要条件'],
+      ['rooms', '地点', '随机刷新 三千多间房，出口、能不能动武、进门要不要条件'],
       ['skills', '武功', '武功 任务后教学 做完任务 三百多门武功，等级、招式、谁能教、哪本书能读'],
       ['pfm', '绝招', '哪些武功有绝招、要多少级才能用'],
       ['cmp', '武功对比', '同类武功按伤害、附加力量与招式排一排'],
