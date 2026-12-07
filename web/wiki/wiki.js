@@ -5618,7 +5618,7 @@ function changesPage() {
       section('游戏里的门派介绍', famArt || npcArt) +
       section('人物简介（游戏原文）', famArt && npcArt ? npcArt : '') +
       section('门派武功（师父会的特殊武功）', Object.keys(sks).length ? '<div class="tags">' + Object.keys(sks).sort((a, b) => sks[b] - sks[a]).map((s) => skLink(s).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
-      section('人物（按辈分）', rows(ns.map(([f, n]) => row('#/npc/' + enc(f), n.name, genLabel(n) + (nameN[n.name] > 1 && n.title ? ' · ' + esc(n.title) : '') + (n.rand ? ' · 名字随机' : '') + (n.teach ? ' · 收徒' : ''), n.at[0] ? roomLabel(n.at[0]) : n.fam.t)))) +
+      section('人物（按辈分）', rows(ns.map(([f, n]) => row('#/npc/' + enc(f), n.name, genLabel(n) + (nameN[n.name] > 1 && n.title ? ' · ' + esc(n.title) : '') + (n.rand ? ' · 名字随机' : '') + (n.teach ? ' · 收徒' : ''), n.at[0] ? roomLabel(n.at[0]) : '没有固定位置')))) +
       famProbe(k) +
       cmpLink +
       section('入门', '<div class="muted">点师父那一行进去，能看到拜师条件、「差的条件怎么补」和「去拜师」。' +

@@ -307,6 +307,11 @@ export async function wikiFubenChecks(browser, base, check) {
       const wudangFam = await page.locator('main').innerText();
       check('wiki: two members with the same name are told apart by their titles at ' + width,
         /第 2 代 · 武当五侠[\s\S]{0,20}张翠山/.test(wudangFam) && /第 2 代 · 武当派第二代弟子[\s\S]{0,20}张翠山/.test(wudangFam), wudangFam.slice(0, 300));
+      await page.goto(base + 'wiki/?g=zjmud#/fam/' + encodeURIComponent('全真教'));
+      await page.waitForFunction(() => /全真教/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
+      const quanzhenFam = await page.locator('main').innerText();
+      check('wiki: a family member with no fixed room says so instead of showing a role as the place at ' + width,
+        /第 1 代 · 全真教第一代弟子[\s\S]{0,20}周伯通[\s\S]{0,20}没有固定位置/.test(quanzhenFam), quanzhenFam.slice(0, 300));
       await page.goto(base + 'wiki/?g=zjmud#/fam/' + encodeURIComponent('日月神教第'));
       await page.waitForFunction(() => /日月神教第/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
       const typoFam = await page.locator('main').innerText();
