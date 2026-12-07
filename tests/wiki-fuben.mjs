@@ -302,6 +302,11 @@ export async function wikiFubenChecks(browser, base, check) {
       const fengNpc = await page.locator('main').innerText();
       check('wiki: the npc page reads the generation from the title instead of writing generation zero at ' + width,
         /第 12 代/.test(fengNpc) && !/第 0 代/.test(fengNpc), fengNpc.slice(0, 260));
+      await page.goto(base + 'wiki/?g=zjmud#/fam/' + encodeURIComponent('武当派'));
+      await page.waitForFunction(() => /武当派/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
+      const wudangFam = await page.locator('main').innerText();
+      check('wiki: two members with the same name are told apart by their titles at ' + width,
+        /第 2 代 · 武当五侠[\s\S]{0,20}张翠山/.test(wudangFam) && /第 2 代 · 武当派第二代弟子[\s\S]{0,20}张翠山/.test(wudangFam), wudangFam.slice(0, 300));
       await page.goto(base + 'wiki/?g=zjmud#/fam/' + encodeURIComponent('日月神教第'));
       await page.waitForFunction(() => /日月神教第/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
       const typoFam = await page.locator('main').innerText();

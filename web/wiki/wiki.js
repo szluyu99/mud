@@ -5603,6 +5603,8 @@ function changesPage() {
     if (!l) return notFound();
     const cmpLink = '<p><a class="btn" href="#/fams">在同名武功的对比表里看这个门派 →</a> <a class="btn" href="#/tree/' + enc(k) + '">这一门的代数图 →</a></p>';
     const ns = l.map((f) => [f, D.npcs[f]]).sort((a, b) => (genOf(a[1]) || 999) - (genOf(b[1]) || 999) || b[1].exp - a[1].exp);
+    const nameN = {};
+    for (const [, n] of ns) nameN[n.name] = (nameN[n.name] || 0) + 1;
     const teachList = ns.filter(([, n]) => n.teach && n.fam);
     const sks = {};
     for (const [, n] of ns) if (n.teachFn) for (const s of Object.keys(n.sk)) if (D.skills[s] && D.skills[s].enable.length) sks[s] = Math.max(sks[s] || 0, n.sk[s]);
@@ -5616,7 +5618,7 @@ function changesPage() {
       section('游戏里的门派介绍', famArt || npcArt) +
       section('人物简介（游戏原文）', famArt && npcArt ? npcArt : '') +
       section('门派武功（师父会的特殊武功）', Object.keys(sks).length ? '<div class="tags">' + Object.keys(sks).sort((a, b) => sks[b] - sks[a]).map((s) => skLink(s).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
-      section('人物（按辈分）', rows(ns.map(([f, n]) => row('#/npc/' + enc(f), n.name, genLabel(n) + (n.rand ? ' · 名字随机' : '') + (n.teach ? ' · 收徒' : ''), n.at[0] ? roomLabel(n.at[0]) : n.fam.t)))) +
+      section('人物（按辈分）', rows(ns.map(([f, n]) => row('#/npc/' + enc(f), n.name, genLabel(n) + (nameN[n.name] > 1 && n.title ? ' · ' + esc(n.title) : '') + (n.rand ? ' · 名字随机' : '') + (n.teach ? ' · 收徒' : ''), n.at[0] ? roomLabel(n.at[0]) : n.fam.t)))) +
       famProbe(k) +
       cmpLink +
       section('入门', '<div class="muted">点师父那一行进去，能看到拜师条件、「差的条件怎么补」和「去拜师」。' +
