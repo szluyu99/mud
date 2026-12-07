@@ -10,6 +10,10 @@ export async function wikiComparisonChecks(browser, base, check) {
       await page.locator('main .cards2 a[href^="#/cmp/"]').first().click();
       const opened = await page.waitForFunction(() => document.querySelectorAll('main table.slot tbody tr').length > 0, null, {timeout: 10000}).then(() => true, () => false);
       check('wiki: a comparison category opens a populated skill table', opened);
+      await page.goto(base + 'wiki/?g=zjmud#/cmp/yunu-sword');
+      await page.waitForFunction(() => /武功对比/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 10000});
+      const dupText = await page.locator('main').innerText();
+      check('wiki: a same-named skill in the comparison table is marked with its id', /yunv-jian/.test(dupText), dupText.slice(0, 240));
       await page.goto(base + 'wiki/?g=zjmud#/cmp');
       await page.waitForSelector('main .cards2 a[href*="type=force"]');
       const force = page.locator('main .cards2 a[href*="type=force"]');

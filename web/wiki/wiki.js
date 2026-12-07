@@ -2075,11 +2075,13 @@
     const filters = '<div class="chips">' + options.map(([f, label]) => '<a href="' + base + (f ? (selectedType ? '&' : '?') + 'f=' + f : '') + '" class="' + (current === f ? 'on' : '') + '"' + (current === f ? ' aria-current="true"' : '') + '>' + esc(label) + ' ' + all.filter(([, x]) => matches(x, f)).length + '</a>').join('') + '</div>';
     const cands = all.filter(([, x]) => matches(x, current));
     cands.sort((a, b) => compareRecordedNumbers(cmpStat(a[1]).dmg, cmpStat(b[1]).dmg, 'desc') || compareRecordedNumbers(cmpStat(a[1]).force, cmpStat(b[1]).force, 'desc'));
+    const nameN = {};
+    for (const [, x] of Object.entries(D.skills)) nameN[x.name] = (nameN[x.name] || 0) + 1;
     const rows = cands.map(([k, x]) => {
       const t = cmpStat(x);
       const me = k === id;
       const source = hasTeaching(x) || hasBooks(x) ? '教学 ' + (x.teach || []).length + '／秘籍 ' + (x.books || []).length : (x.learn || []).length ? '不拜师能请教 ' + x.learn.length + ' 位' : (SK_WHY[x.orig?.why] || ['获取方式待查'])[0];
-      return '<tr data-skill="' + esc(k) + '"' + (me ? ' class="top"' : '') + '><td>' + (me ? '<b>' + esc(x.name) + '</b> <span class="muted">本门</span>' : skLink(k)) + '</td>' +
+      return '<tr data-skill="' + esc(k) + '"' + (me ? ' class="top"' : '') + '><td>' + (me ? '<b>' + esc(x.name) + '</b> <span class="muted">本门</span>' : skLink(k) + (nameN[x.name] > 1 ? ' <code>' + esc(k) + '</code>' : '')) + '</td>' +
         '<td class="n">' + (t.dmg == null ? '—' : t.dmg + '%') + '</td><td class="n">' + (t.force == null ? '—' : t.force + '%') + '</td><td class="n">' + t.acts + '</td>' +
         '<td class="n">' + t.pfm + '</td><td class="n">' + (t.lv == null ? '—' : t.lv) + '</td><td class="n">' + (x.know || 0) + '</td><td><a href="#/skill/' + enc(k) + '">' + esc(source) + '</a></td></tr>';
     }).join('');
