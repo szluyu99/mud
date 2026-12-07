@@ -1472,7 +1472,7 @@
       ? '<p class="muted">这 ' + es.length + ' 项没有解析到直接来源／产出记录。其中 <a href="#/items?f=traced">' + oT + ' 件有代码引用</a>可继续核对，<a href="#/items?f=orphan">' + (oO - oDead) + ' 件提到过但没有生成入口</a>，还有 <a href="#/items?f=dead">' + oDead + ' 件全库零引用</a>（多半是残留模板）；这些数字不代表游戏里一定拿不到。</p>'
       : f === 'traced' ? '<p class="muted">这些条目有静态代码引用；引用不等于一定会给玩家，还需核对调用对象、条件和入口。</p>'
       : f === 'orphan' ? '<p class="muted">' + (es.length ? '这些条目在别处被提到过（源码里出现过这个路径），但当前提取结果没有生成／获取线索；不代表源码里不存在或玩家一定拿不到。' : '当前没有「提到过但生成入口没识别出来」的条目。') + '全库零引用的 ' + oDead + ' 件残留模板另列在 <a href="#/items?f=dead">残留模板</a>。判定范围见<a href="#/gap">缺口说明</a>。</p>'
-      : f === 'dead' ? '<p class="muted">这些文件在全库源码里没有任何引用，多半是残留模板或旧版本文件，游戏里没有入口；也有可能是动态拼接路径尚未覆盖。零引用不等于绝对拿不到，但没有任何静态入口可核。</p>'
+      : f === 'dead' ? '<p class="muted">除文件自身外，源码里没有创建或引用这些文件（注释除外），多半是残留模板或旧版本文件；也有可能是动态拼接路径尚未覆盖。零引用不等于绝对拿不到，但没有任何静态入口可核。</p>'
       : '';
     const dup = {};
     for (const [, i] of Object.entries(D.items)) dup[i.name] = (dup[i.name] || 0) + 1;
@@ -5163,7 +5163,7 @@ function changesPage() {
       (itemRows ? '<table class="verify"><thead><tr><th>物品</th><th>文件</th><th>备注</th></tr></thead><tbody>' + itemRows + '</tbody></table>' + more((I.list || []).length, '#/items?f=orphan', '在物品列表里看全部') : '<p class="muted">当前构建没有这类条目：所有非模板物品都已有直接来源或代码引用。</p>'));
     h += section('物品：全库零引用（' + (I.dead || []).length + '）',
       '<p><b>怎么判定的</b>：除了文件自身的名字声明，源码里没有创建或引用这个路径（注释掉的代码不算）；也没有商店、商城、NPC 携带、地面摆放、掉落、容器产出或配方记录。</p>' +
-      '<p><b>怎么理解</b>：这类文件多半是残留模板或旧版本文件，游戏里没有入口；但不能排除动态拼接路径恰好没被引用表覆盖。它们不再混在「待核对来源」里，避免把 ' + (I.dead || []).length + ' 个死文件看得像 ' + (I.dead || []).length + ' 个未解之谜。</p>' +
+      '<p><b>怎么理解</b>：这类文件多半是残留模板或旧版本文件，可能没有游戏内入口；但不能排除动态拼接路径恰好没被引用表覆盖。它们不再混在「待核对来源」里，避免把 ' + (I.dead || []).length + ' 个死文件看得像 ' + (I.dead || []).length + ' 个未解之谜。</p>' +
       '<table class="verify"><thead><tr><th>物品</th><th>文件</th><th>备注</th></tr></thead><tbody>' + deadRows + '</tbody></table>' + more((I.dead || []).length, '#/items?f=dead', '在物品列表里看全部'));
 
     h += section('武功：未解析到师父、请教或秘籍（' + (S.list || []).length + '）',
