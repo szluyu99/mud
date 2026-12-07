@@ -1845,9 +1845,9 @@ async function zjmudExtras(page, ctx) {
   await p2.evaluate(() => { location.hash = '#/item/%2Fclone%2Fgift%2Fagate'; });
   const orOk = await until(p2, () => /从哪来（源码反查）/.test(document.querySelector('main')?.innerText || ''), 8000);
   check('zjmud: wiki 物品 shows where a no-shop item comes from', orOk && (await p2.evaluate(() => document.querySelectorAll('main table.orig tr').length)) >= 1, '');
-  await p2.evaluate(() => { location.hash = '#/items?f=orphan'; });
-  const orphOk = await until(p2, () => /未反查到出处/.test(document.querySelector('main .chips a.on')?.innerText || ''), 8000);
-  check('zjmud: wiki 物品 lists untraced items without claiming they cannot spawn', orphOk && (await p2.evaluate(() => document.querySelectorAll('main a.row').length)) > 20, '');
+  await p2.evaluate(() => { location.hash = '#/items?f=dead'; });
+  const orphOk = await until(p2, () => /残留模板/.test(document.querySelector('main .chips a.on')?.innerText || ''), 8000);
+  check('zjmud: wiki 物品 lists zero-reference templates without claiming they cannot spawn', orphOk && (await p2.evaluate(() => document.querySelectorAll('main a.row').length)) > 20, '');
 
   await p2.evaluate(() => { location.hash = '#/skill/huashan-sword'; });
   const mvOk = await until(p2, () => /招式数值/.test(document.querySelector('main')?.innerText || ''), 8000);

@@ -86,11 +86,17 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const noatM = noatTxt.match(/这 (\d+) 人里，(\d+) 人有系统／剧情／副本等生成引用，(\d+) 人连引用也查不到/);
     check('wiki: the no-position NPC list separates referenced and unreferenced people honestly',
       !!noatM && Number(noatM[1]) === noatAll && Number(noatM[2]) === noatRef && Number(noatM[3]) === noatAll - noatRef, {shown: noatM && noatM.slice(1), noatAll, noatRef});
+    const orphanExpect = unknownItems.filter(([, it]) => it.refAny).map(([id]) => id);
     await page.goto(base + 'wiki/?g=zjmud#/items?f=orphan');
     await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '未反查到出处', null, {timeout: 12000});
-    const actualItems = await page.evaluate(() => [...document.querySelectorAll('main a.row[href^="#/item/"]')].map((a) => decodeURIComponent(a.getAttribute('href').slice('#/item/'.length))));
-    const expected = new Set(unknownItems.map(([id]) => id));
-    check('wiki: old orphan URLs still list untraced items without claiming they are unobtainable', actualItems.length > 20 && actualItems.every((id) => expected.has(id)) && !/残留·拿不到|全库没有任何文件会产生/.test(await page.locator('main').innerText()));
+    const orphanItems = await page.evaluate(() => [...document.querySelectorAll('main a.row[href^="#/item/"]')].map((a) => decodeURIComponent(a.getAttribute('href').slice('#/item/'.length))));
+    check('wiki: the orphan filter lists only items mentioned elsewhere but never spawned', orphanItems.length === orphanExpect.length && orphanItems.every((id) => orphanExpect.includes(id)) && !/残留·拿不到|全库没有任何文件会产生/.test(await page.locator('main').innerText()));
+    const deadExpect = new Set(unknownItems.filter(([, it]) => !it.refAny).map(([id]) => id));
+    await page.goto(base + 'wiki/?g=zjmud#/items?f=dead');
+    await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '残留模板', null, {timeout: 12000});
+    const deadItems = await page.evaluate(() => [...document.querySelectorAll('main a.row[href^="#/item/"]')].map((a) => decodeURIComponent(a.getAttribute('href').slice('#/item/'.length))));
+    const deadTxt = await page.locator('main').innerText();
+    check('wiki: the template filter lists zero-reference items without claiming they are definitely unobtainable', deadItems.length > 20 && deadItems.every((id) => deadExpect.has(id)) && /零引用不等于绝对拿不到/.test(deadTxt));
     await page.goto(base + 'wiki/?g=zjmud#/gap');
     await page.waitForFunction(() => /缺口说明：未解析到的资料与已有线索/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
     const gapTxt = await page.locator('main').innerText();

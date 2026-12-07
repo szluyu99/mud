@@ -1457,7 +1457,7 @@
     else if (f === 'quest') es = es.filter(([, i]) => !!i.quest);
     else if (f === 'nosrc') es = es.filter(([k, i]) => !hasSource(i, k));
     else if (f === 'traced') es = es.filter(([k, i]) => !hasSource(i, k) && (i.orig || []).length);
-    else if (f === 'orphan') es = es.filter(([k, i]) => !hasSource(i, k) && !(i.orig || []).length);
+    else if (f === 'orphan') es = es.filter(([k, i]) => !hasSource(i, k) && !(i.orig || []).length && i.refAny);
     else if (f === 'dead') es = es.filter(([k, i]) => !hasSource(i, k) && !(i.orig || []).length && !i.refAny);
     else if (f === '秘籍') es = es.filter(([, i]) => !!i.book);
     else if (f) es = es.filter(([, i]) => itemKind(i) === f);
@@ -1471,7 +1471,7 @@
     const note = f === 'nosrc'
       ? '<p class="muted">这 ' + es.length + ' 项没有解析到直接来源／产出记录。其中 <a href="#/items?f=traced">' + oT + ' 件有代码引用</a>可继续核对，<a href="#/items?f=orphan">' + (oO - oDead) + ' 件提到过但没有生成入口</a>，还有 <a href="#/items?f=dead">' + oDead + ' 件全库零引用</a>（多半是残留模板）；这些数字不代表游戏里一定拿不到。</p>'
       : f === 'traced' ? '<p class="muted">这些条目有静态代码引用；引用不等于一定会给玩家，还需核对调用对象、条件和入口。</p>'
-      : f === 'orphan' ? '<p class="muted">这些条目在别处被提到过，但当前提取结果没有生成／获取线索；不代表源码里不存在或玩家一定拿不到。全库零引用的 ' + oDead + ' 件残留模板另列在 <a href="#/items?f=dead">残留模板</a>。判定范围见<a href="#/gap">缺口说明</a>。</p>'
+      : f === 'orphan' ? '<p class="muted">' + (es.length ? '这些条目在别处被提到过（源码里出现过这个路径），但当前提取结果没有生成／获取线索；不代表源码里不存在或玩家一定拿不到。' : '当前没有「提到过但生成入口没识别出来」的条目。') + '全库零引用的 ' + oDead + ' 件残留模板另列在 <a href="#/items?f=dead">残留模板</a>。判定范围见<a href="#/gap">缺口说明</a>。</p>'
       : f === 'dead' ? '<p class="muted">这些文件在全库源码里没有任何引用，多半是残留模板或旧版本文件，游戏里没有入口；也有可能是动态拼接路径尚未覆盖。零引用不等于绝对拿不到，但没有任何静态入口可核。</p>'
       : '';
     const dup = {};
