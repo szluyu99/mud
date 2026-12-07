@@ -288,6 +288,11 @@ export async function wikiFubenChecks(browser, base, check) {
       const hsqFam = await page.locator('main').innerText();
       check('wiki: the family list reads the generation from the title when the npc has no explicit one at ' + width,
         /第 12 代[\s\S]{0,20}风清扬/.test(hsqFam), hsqFam.slice(0, 300));
+      await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/kungfu/class/huashan/feng'));
+      await page.waitForFunction(() => /风清扬/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
+      const fengNpc = await page.locator('main').innerText();
+      check('wiki: the npc page reads the generation from the title instead of writing generation zero at ' + width,
+        /第 12 代/.test(fengNpc) && !/第 0 代/.test(fengNpc), fengNpc.slice(0, 260));
       await page.goto(base + 'wiki/?g=zjmud#/fams');
       await page.waitForSelector('main .famgrid');
       const sunCard = await page.locator('main .famcard[href="#/fam/' + encodeURIComponent('日月神教') + '"]').innerText();

@@ -881,7 +881,7 @@
       const ms = (D.fams[w] || []).filter((f) => D.npcs[f].teach && (D.npcs[f].at || []).length).map((nf) => ({ nf, bad: canJoin(D.npcs[nf], st), cost: npcCost(nf, st) }))
         .filter((m) => m.bad === 0 || m.bad === -1).sort((a, b) => (a.bad === 0 ? 0 : 1) - (b.bad === 0 ? 0 : 1) || D.npcs[a.nf].exp - D.npcs[b.nf].exp);
       const r = box('要先拜入' + w + '的低辈分师父。你现在就能拜的：', ms.length ? '<ul class="how">' + ms.slice(0, 5).map((m) => '<li>' + npcLink(m.nf) +
-        ' <span class="muted">第 ' + D.npcs[m.nf].fam.g + ' 代' + (m.bad === -1 ? ' · 没读出条件' : '') + (m.cost[1] ? ' · ' + esc(m.cost[1]) : '') + '</span></li>').join('') + '</ul>' : '<div class="muted">没找到条件都满足的。</div>');
+        ' <span class="muted">' + genLabel(D.npcs[m.nf]) + (m.bad === -1 ? ' · 没读出条件' : '') + (m.cost[1] ? ' · ' + esc(m.cost[1]) : '') + '</span></li>').join('') + '</ul>' : '<div class="muted">没找到条件都满足的。</div>');
       if (ms[0]) r.short = '先拜' + npcName(ms[0].nf);
       return r;
     }
@@ -1306,7 +1306,7 @@
     // 生成路人的门派是每次随机分到的，不进门派名单；没有对应的门派页就不要给死链。
     const knownFam = n.fam && !n.rand && D.fams[n.fam.n];
     const famVal = n.fam ? (knownFam ? link('fam', n.fam.n, n.fam.n) : esc(n.fam.n)) +
-      (n.fam.g ? ' 第 ' + n.fam.g + ' 代' : ' · 没标辈分') + (n.fam.t ? ' ' + esc(n.fam.t) : '') +
+      ' ' + genLabel(n) + (n.fam.t ? ' ' + esc(n.fam.t) : '') +
       (n.rand ? ' <span class="muted">（生成人物，不计入门派）</span>' : !knownFam && D.fams[n.fam.n] === undefined ? ' <span class="muted">（不在门派名单里）</span>' : '') : '';
     return '<h2>' + esc(n.name) + (n.nick ? ' <span class="muted">「' + esc(n.nick) + '」</span>' : '') + '</h2>' +
       '<div class="muted">' + esc(n.title) + (n.id ? ' · ' + esc(n.id) : '') +
@@ -1642,6 +1642,11 @@
     if (n.fam && n.fam.g) return n.fam.g;
     const m = (n.title || '').match(/第([^代]{1,6})代/);
     return m ? cnNum(m[1]) : 0;
+  };
+  // 生成路人的 fam.g 恒为 0，不能写成「第 0 代」；固定 NPC 没有 fam.g 时再从名号里读。
+  const genLabel = (n) => {
+    const g = (n && n.fam && n.fam.g) || (n && !n.rand ? genOf(n) : 0);
+    return g ? '第 ' + g + ' 代' : '没标辈分';
   };
   const roleOf = (n) => {
     let t = n.title || '';
@@ -2290,7 +2295,7 @@
       '<table><thead><tr><th>师父</th><th>身份</th><th class="n">经验</th><th>在哪</th><th>收徒条件</th><th></th></tr></thead><tbody>' +
       list.map(({ k, n, e }) => {
         const req = ((n.rc && n.rc.req) || []).map((r) => r.t).filter(Boolean);
-        return '<tr><td>' + npcLink(k) + '</td><td>' + esc(n.fam.t || '') + '（第 ' + (n.fam.g || 0) + ' 代）</td><td class="n">' + expText(n) + '</td>' +
+        return '<tr><td>' + npcLink(k) + '</td><td>' + esc(n.fam.t || '') + '（' + genLabel(n) + '）</td><td class="n">' + expText(n) + '</td>' +
           '<td>' + (n.at[0] ? roomLink(n.at[0]) : '') + (e ? ' <span class="muted">' + esc(nearText(e)) + '</span>' : '') + '</td>' +
           '<td>' + (req.length ? esc(req.join('；')) : '<span class="muted">资料里没解析到条件</span>') + '</td>' +
           '<td>' + (n.at[0] ? goBtn(n.at[0], '去') : '') + '</td></tr>';
@@ -5605,7 +5610,7 @@ function changesPage() {
       section('游戏里的门派介绍', famArt || npcArt) +
       section('人物简介（游戏原文）', famArt && npcArt ? npcArt : '') +
       section('门派武功（师父会的特殊武功）', Object.keys(sks).length ? '<div class="tags">' + Object.keys(sks).sort((a, b) => sks[b] - sks[a]).map((s) => skLink(s).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
-      section('人物（按辈分）', rows(ns.map(([f, n]) => row('#/npc/' + enc(f), n.name, (genOf(n) ? '第 ' + genOf(n) + ' 代' : '没标代数') + (n.rand ? ' · 名字随机' : '') + (n.teach ? ' · 收徒' : ''), n.at[0] ? roomLabel(n.at[0]) : n.fam.t)))) +
+      section('人物（按辈分）', rows(ns.map(([f, n]) => row('#/npc/' + enc(f), n.name, genLabel(n) + (n.rand ? ' · 名字随机' : '') + (n.teach ? ' · 收徒' : ''), n.at[0] ? roomLabel(n.at[0]) : n.fam.t)))) +
       famProbe(k) +
       cmpLink +
       section('入门', '<div class="muted">点师父那一行进去，能看到拜师条件、「差的条件怎么补」和「去拜师」。' +
@@ -7632,7 +7637,7 @@ function changesPage() {
     const line = ([f, n, bad]) => {
       let sub = n.at[0] ? roomLabel(n.at[0]) : '不知道在哪';
       if (bad === 1) { const r = failing(n, st)[0], h = r ? howTo(r, st, n) : null; sub = '差：' + (r ? r.t : '') + (h && h.short ? '。' + h.short : ''); }
-      const a = row('#/npc/' + enc(f), n.name, n.fam.n + ' 第 ' + n.fam.g + ' 代', sub);
+      const a = row('#/npc/' + enc(f), n.name, n.fam.n + ' ' + genLabel(n), sub);
       return bad === 1 ? a : '<div class="rowb">' + a + baiBtn(f, n, st, 0).replace(/ <span class="muted">.*<\/span><\/div>$/, '</div>') + '</div>';
     };
     const more = (l, n) => (l.length > n ? '<div class="muted">按经验从低到高，只列前 ' + n + ' 位。</div>' : '');
