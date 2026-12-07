@@ -1628,7 +1628,7 @@
       section('产出线索（源码）', inner.length ? '<div class="tags" data-item-outputs>' + inner.map((x) => itemLink(x).replace('<a ', '<a class="tag" ')).join('') + '</div><p class="muted">这些是该文件中的物品创建引用，不代表打开就能获取；还需核对触发动作和条件。</p>' : '') +
       (!hasSource(i, f) && !(i.orig || []).length ? section('来源说明', '<p class="muted">' +
         (i.refAny ? '源码别处提到过这个文件，但没识别出生成它的入口；可能是动态拼接路径、继承或未接上的代码。'
-          : '全库源码没有任何地方引用这个文件，多半是残留模板或旧版本文件，游戏里没有入口。') + '</p>') : '') +
+          : '除文件自身外，源码里没有创建或引用这个文件（注释除外），多半是残留模板或旧版本文件；不排除动态拼接路径能在运行时创建它。') + '</p>') : '') +
       section('谁问起这件东西', (() => {
         const ids = [i.name].concat(i.id || []).filter(Boolean);
         if (!ids.length) return '';
@@ -5162,7 +5162,7 @@ function changesPage() {
       '<p><b>怎么判定的</b>：构建时没有识别到生成／获取线索，但其他源码文件里出现过这个路径。可能是动态拼接、继承或运行时创建，也可能只是注释／旧代码残留；动态路径、对象条件和入口仍需逐条核对。</p>' +
       (itemRows ? '<table class="verify"><thead><tr><th>物品</th><th>文件</th><th>备注</th></tr></thead><tbody>' + itemRows + '</tbody></table>' + more((I.list || []).length, '#/items?f=orphan', '在物品列表里看全部') : '<p class="muted">当前构建没有这类条目：所有非模板物品都已有直接来源或代码引用。</p>'));
     h += section('物品：全库零引用（' + (I.dead || []).length + '）',
-      '<p><b>怎么判定的</b>：除了文件自身的名字声明，全库源码没有出现这个路径；也没有商店、商城、NPC 携带、地面摆放、掉落、容器产出或配方记录。</p>' +
+      '<p><b>怎么判定的</b>：除了文件自身的名字声明，源码里没有创建或引用这个路径（注释掉的代码不算）；也没有商店、商城、NPC 携带、地面摆放、掉落、容器产出或配方记录。</p>' +
       '<p><b>怎么理解</b>：这类文件多半是残留模板或旧版本文件，游戏里没有入口；但不能排除动态拼接路径恰好没被引用表覆盖。它们不再混在「待核对来源」里，避免把 ' + (I.dead || []).length + ' 个死文件看得像 ' + (I.dead || []).length + ' 个未解之谜。</p>' +
       '<table class="verify"><thead><tr><th>物品</th><th>文件</th><th>备注</th></tr></thead><tbody>' + deadRows + '</tbody></table>' + more((I.dead || []).length, '#/items?f=dead', '在物品列表里看全部'));
 
