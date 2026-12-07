@@ -34,6 +34,9 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
         homeText.match(/绝招[^\n]*\n?[^\n]*/)?.[0]);
       check('wiki: the home settings card counts the set switches from data instead of hardcoding a number',
         (idx.counts?.setTerms || 0) > 0 && homeText.includes(idx.counts.setTerms + ' 个 set 开关'), {count: idx.counts?.setTerms});
+      const homeBars = [['间房', idx.counts.rooms], ['个人', idx.counts.npcs], ['件东西', idx.counts.items], ['门武功', idx.counts.skills], ['个门派', idx.counts.fams], ['篇 help', idx.counts.help]];
+      check('wiki: every home bar count matches the precomputed index count',
+        homeBars.every(([label, n]) => Number.isFinite(n) && homeText.includes(n.toLocaleString() + label)), homeBars.filter(([label, n]) => !homeText.includes(Number(n).toLocaleString() + label)));
     } finally { await homePage.close(); }
     await page.goto(base + 'wiki/?g=zjmud#/stats');
     await page.waitForSelector('#coverage-table tbody tr', {timeout: 15000});
