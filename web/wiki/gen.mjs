@@ -893,7 +893,7 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     skills[s.id] = {
       name: plain(s.name) || s.id, type: s.type, enable: s.enable || [],
       pfm: (s.pfm || []).map((p) => { const w = p.split(/[\t ]/); return { id: w[0], name: plain(w.slice(1, -1).join('')), k: w[w.length - 1] }; }),
-      teach: [], learn: [], know: 0, books: [],
+      teach: [], learn: [], kt: [], know: 0, books: [],
     };
   }
   for (const [nf, n] of Object.entries(npcs)) for (const k of Object.keys(n.sk)) {
@@ -903,7 +903,21 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     // 不收徒、也不在门派里的师父（越女、姚春、厨娘…）：靠 recognize_apprentice 指定放行某几门。
     if (n.learnSk.includes(k) && !(n.teachFn && n.fam)) skills[k].learn.push([nf, n.sk[k]]);
   }
-  for (const s of Object.values(skills)) { s.teach.sort((a, b) => b[1] - a[1]); s.learn.sort((a, b) => b[1] - a[1]); }
+  // 做完任务才教的技能：recognize_apprentice 靠 can_learn 标记放行，签名不一定带 skill 参数，
+  // 只按 skill 参数解析会漏（例如独臂神尼的神行百变）。
+  for (const [nf, n] of Object.entries(npcs)) {
+    let src = '';
+    try { src = fs.readFileSync(path.join(mudlibDir, nf + '.c'), 'utf8'); } catch (e) { continue; }
+    if (!src.includes('can_learn')) continue;
+    for (const m of src.matchAll(/can_learn(?:_|\/)([\w-]+)(?:\/([\w-]+))?/g)) {
+      const id = [m[1], m[2]].find((x) => x && skills[x]);
+      if (!id) continue;
+      const s = skills[id];
+      if (s.teach.some(([f]) => f === nf) || s.learn.some(([f]) => f === nf)) continue;
+      if (!s.kt.some(([f]) => f === nf)) s.kt.push([nf, n.sk[id] || 0]);
+    }
+  }
+  for (const s of Object.values(skills)) { s.teach.sort((a, b) => b[1] - a[1]); s.learn.sort((a, b) => b[1] - a[1]); s.kt.sort((a, b) => b[1] - a[1]); }
   for (const [f, it] of Object.entries(items)) {
     if (!it.book) continue;
     for (const k of new Set([it.book.s, ...(it.book.many || [])])) if (skills[k] && !skills[k].books.includes(f)) skills[k].books.push(f);
@@ -1647,13 +1661,16 @@ function stripC(src) {
   // 元宝商城摆出来卖的也算来源；标了 no_shop（不摆出来）的不算
   const mallBuyable = new Set((mall.items || []).filter((x) => !x.noShop).map((x) => x.id.replace(/\.c$/, '')));
   const gapItems = [];
-  for (const [f, x] of Object.entries(items)) if (!(x.orig && x.orig.length) && !gapPlain(x) && !mallBuyable.has(f)) gapItems.push({ f, name: x.name });
+  const gapItemsDead = [];
+  for (const [f, x] of Object.entries(items)) if (!(x.orig && x.orig.length) && !gapPlain(x) && !mallBuyable.has(f)) (x.refAny ? gapItems : gapItemsDead).push({ f, name: x.name });
   const gapSkills = [];
-  let gapLearnOnly = 0;
+  let gapLearnOnly = 0, gapCondTeach = 0;
   for (const [id, s] of Object.entries(skills)) {
     if ((s.teach && s.teach.length) || (s.books && s.books.length)) continue;
     // recognize_apprentice 已解析到师父（不收徒但能请教）的，不算「没师父也没秘籍」
     if (s.learn && s.learn.length) { gapLearnOnly++; continue; }
+    // 做完任务才教的（can_learn 标记）也是明确的学习途径
+    if (s.kt && s.kt.length) { gapCondTeach++; continue; }
     gapSkills.push({ id, name: s.name, type: s.type });
   }
   const gapNpcAt = [];
@@ -1663,8 +1680,8 @@ function stripC(src) {
   for (const n of dlgNpcs) if (!(n.ask && n.ask.length) && !(n.qa && n.qa.length)) gapNpcAsk++;
   const gapDeadAsk = Object.values(npcs).filter((n) => n.deadAsk).length;
   const gap = {
-    items: { total: Object.keys(items).length, list: gapItems },
-    skills: { total: Object.keys(skills).length, list: gapSkills, learnOnly: gapLearnOnly },
+    items: { total: Object.keys(items).length, list: gapItems, dead: gapItemsDead },
+    skills: { total: Object.keys(skills).length, list: gapSkills, learnOnly: gapLearnOnly, condTeach: gapCondTeach },
     npcs: { total: Object.keys(npcs).length, dlg: dlgNpcs.length, noAt: gapNpcAt, noAsk: gapNpcAsk, deadAsk: gapDeadAsk },
   };
   const gift = giftTable(mudlibDir);

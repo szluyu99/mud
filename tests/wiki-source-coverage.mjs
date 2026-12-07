@@ -12,8 +12,8 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
   const bookN = Object.values(items).filter((i) => i.book).length;
   const weaponN = Object.values(items).filter((i) => i.dmg && (i.dmg[0] || i.dmg[1])).length;
   const questN = Object.values(items).filter((i) => i.quest).length;
-  const knownSkills = Object.values(skills).filter((s) => (s.teach || []).length || (s.learn || []).length || (s.books || []).length || ['story', 'item', 'gift'].includes(s.orig?.why)).length;
-  const noTeaching = Object.values(skills).filter((s) => !(s.teach || []).length && !(s.learn || []).length && !(s.books || []).length).length;
+  const knownSkills = Object.values(skills).filter((s) => (s.teach || []).length || (s.learn || []).length || (s.kt || []).length || (s.books || []).length || ['story', 'item', 'gift'].includes(s.orig?.why)).length;
+  const noTeaching = Object.values(skills).filter((s) => !(s.teach || []).length && !(s.learn || []).length && !(s.kt || []).length && !(s.books || []).length).length;
   const ATK_ENABLE = new Set(['sword', 'blade', 'unarmed', 'finger', 'cuff', 'strike', 'claw', 'hand', 'whip', 'staff', 'club', 'pole', 'axe', 'hammer', 'throwing', 'dagger', 'brush', 'fork', 'mace', 'spear', 'bow']);
   const atkSkills = Object.values(skills).filter((s) => (s.enable || []).some((e) => ATK_ENABLE.has(e)));
   const moves = atkSkills.filter((s) => (s.st?.act || []).length).length;
@@ -55,7 +55,8 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     })));
     const find = (label) => rows.find((r) => r.label === label);
     const itemRow = find('物品：来源／关联线索'), skillRow = find('武功：教学／赋值线索');
-    check('wiki: untraced items do not inflate coverage to 100 percent', itemRow?.pair[0] === knownItems && itemRow.pair[1] === Object.keys(items).length && unknownItems.length > 0 && itemRow.percent < 100, itemRow);
+    const gapDeadN = ((meta.gap && meta.gap.items && meta.gap.items.dead) || []).length;
+    check('wiki: untraced items do not inflate coverage to 100 percent, and never-referenced templates are not counted in the denominator', itemRow?.pair[0] === knownItems && itemRow.pair[1] === Object.keys(items).length - gapDeadN && itemRow.pair[0] < itemRow.pair[1] && unknownItems.length > 0 && itemRow.percent < 100, {row: itemRow, knownItems, gapDeadN});
     check('wiki: skill coverage counts teaching, books or assignment clues, not inferred NPC-only status', skillRow?.pair[0] === knownSkills && skillRow.pair[1] === Object.keys(skills).length, skillRow);
     check('wiki: move and perform coverage require actual recorded fields', JSON.stringify(find('武学：静态招式表')?.pair) === JSON.stringify([moves, martial]) && JSON.stringify(find('绝招：门槛／内力记录')?.pair) === JSON.stringify([pfmRecords, pfms.length]));
     check('wiki: defensive zero thresholds are not shown as perform requirements', pfms.every((p) => !(p.req || []).some((r) => / ≥ 0$/.test(r))), pfms.flatMap((p) => p.req || []).filter((r) => / ≥ 0$/.test(r)).slice(0, 3));
@@ -66,18 +67,35 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.goto(base + 'wiki/?g=zjmud#/skill/dodge');
     await page.waitForFunction(() => /基本轻功/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
     check('wiki: a skill without a static action table says so instead of showing an empty section', /没有静态 action 招式表/.test(await page.locator('main').innerText()));
+    await page.goto(base + 'wiki/?g=zjmud#/skill/shenxing-baibian');
+    await page.waitForFunction(() => /神行百变/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
+    const ktTxt = await page.locator('main').innerText();
+    check('wiki: a skill gated behind a quest names the can_learn teacher instead of claiming it is unlearnable',
+      /做完任务后才会教/.test(ktTxt) && /独臂神尼/.test(ktTxt) && /can_learn/.test(ktTxt), ktTxt.slice(0, 200));
+    await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('神行百变'));
+    await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+    const ktPlan = await page.locator('main').innerText();
+    check('wiki: the plan page turns conditional teaching into a quest-then-learn step', /任务后请教/.test(ktPlan) && /独臂神尼/.test(ktPlan) && /can_learn/.test(ktPlan), ktPlan.slice(0, 240));
+    const noatAll = Object.values(npcs).filter((n) => !(n.at || []).length).length;
+    const noatRef = Object.values(npcs).filter((n) => !(n.at || []).length && (n.orig || []).length).length;
+    await page.goto(base + 'wiki/?g=zjmud#/npcs?f=noat');
+    await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '没有固定位置', null, {timeout: 12000});
+    const noatTxt = await page.locator('main').innerText();
+    const noatM = noatTxt.match(/这 (\d+) 人里，(\d+) 人有系统／剧情／副本等生成引用，(\d+) 人连引用也查不到/);
+    check('wiki: the no-position NPC list separates referenced and unreferenced people honestly',
+      !!noatM && Number(noatM[1]) === noatAll && Number(noatM[2]) === noatRef && Number(noatM[3]) === noatAll - noatRef, {shown: noatM && noatM.slice(1), noatAll, noatRef});
     await page.goto(base + 'wiki/?g=zjmud#/items?f=orphan');
     await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '未反查到出处', null, {timeout: 12000});
     const actualItems = await page.evaluate(() => [...document.querySelectorAll('main a.row[href^="#/item/"]')].map((a) => decodeURIComponent(a.getAttribute('href').slice('#/item/'.length))));
     const expected = new Set(unknownItems.map(([id]) => id));
     check('wiki: old orphan URLs still list untraced items without claiming they are unobtainable', actualItems.length > 20 && actualItems.every((id) => expected.has(id)) && !/残留·拿不到|全库没有任何文件会产生/.test(await page.locator('main').innerText()));
     await page.goto(base + 'wiki/?g=zjmud#/gap');
-    await page.waitForFunction(() => /物品：未识别来源线索/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+    await page.waitForFunction(() => /缺口说明：未解析到的资料与已有线索/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
     const gapTxt = await page.locator('main').innerText();
     const noRef = unknownItems.filter(([, it]) => !it.refAny).length;
-    const gm = gapTxt.match(/其中 (\d+) 件在全库源码里没有任何引用/);
+    const mentioned = unknownItems.length - noRef;
     check('wiki: untraced items are split into never-referenced templates and mentioned-but-unspawned files',
-      !!gm && Number(gm[1]) === noRef && /另 \d+ 件在别处被提到过/.test(gapTxt), {shown: gm && gm[1], noRef});
+      gapTxt.includes('物品：全库零引用（' + noRef + '）') && gapTxt.includes('物品：别处提到过，但没生成入口（' + mentioned + '）'), {noRef, mentioned});
     await page.goto(base + 'wiki/?g=zjmud#/skills?f=noteach');
     await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '没人教没秘籍', null, {timeout: 12000});
     const noteachShown = Number((await page.locator('main').innerText()).match(/筛出 (\d+) 门/)?.[1]);

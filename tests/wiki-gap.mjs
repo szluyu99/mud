@@ -3,7 +3,7 @@ export async function wikiGapChecks(browser, base, check) {
   const response = await fetch(base + 'wiki/zjmud.skills.json');
   if (!response.ok) throw new Error('gap fixture HTTP ' + response.status);
   const {skills} = await response.json();
-  const missing = Object.entries(skills).filter(([,s]) => !(s.teach || []).length && !(s.books || []).length && !(s.learn || []).length);
+  const missing = Object.entries(skills).filter(([,s]) => !(s.teach || []).length && !(s.books || []).length && !(s.learn || []).length && !(s.kt || []).length);
   const learnOnly = Object.entries(skills).filter(([,s]) => !(s.teach || []).length && !(s.books || []).length && (s.learn || []).length);
   const group = (s) => ['story', 'item', 'gift'].includes(s.orig?.why) ? 'source' : ['part', 'base'].includes(s.orig?.why) ? 'reference' : s.orig?.why === 'npc' ? 'npc' : 'unknown';
   const ctx = await browser.newContext({viewport: {width: 390, height: 844}, serviceWorkers: 'block'}), page = await ctx.newPage();
@@ -15,7 +15,7 @@ export async function wikiGapChecks(browser, base, check) {
     const text = await page.locator('main').innerText();
     check('wiki: data gaps describe parser limits, not guaranteed unavailability', loaded && /不代表游戏里一定没有/.test(text) && !/没写的就真的是学不到|全库没有一行提到它/.test(text));
     const moreLinks = await page.evaluate(() => [...document.querySelectorAll('main a[href^="#/items?f=orphan"], main a[href^="#/skills?f=noteach"], main a[href^="#/npcs?f=noat"]')].map((a) => a.getAttribute('href')));
-    check('wiki: truncated gap tables link to the full filtered lists', moreLinks.length === 3, {moreLinks});
+    check('wiki: truncated gap tables link to the full filtered lists', moreLinks.includes('#/skills?f=noteach') && moreLinks.includes('#/npcs?f=noat') && moreLinks.every((h) => /^#\/(items|skills|npcs)\?f=/.test(h)), {moreLinks});
     check('wiki: recognize_apprentice teachers are excluded from the skill gap', loaded && learnOnly.length > 0 &&
       text.includes('另有 ' + learnOnly.length + ' 门'), {learnOnly: learnOnly.length});
     const gapRow = await page.evaluate(() => [...document.querySelectorAll('#gap-skills tbody tr td:first-child a')].map((a) => decodeURIComponent(a.getAttribute('href').slice('#/skill/'.length))));
