@@ -229,6 +229,13 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/clone/npc/xunbu'));
     await page.waitForFunction(() => /generate_cn_name/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
     check('wiki: a generate_cn_name NPC names the real mechanism instead of a generic note', /名字由 generate_cn_name 在生成时取/.test(await page.locator('main').innerText()));
+    // 列表里的人物／物品链接也要标出「名字随机」，不能只在详情页说。
+    await page.goto(base + 'wiki/?g=zjmud#/room/' + encodeURIComponent('/d/changan/biaoju-damen'));
+    await page.waitForFunction(() => /镖师/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    check('wiki: a random-name NPC is marked in the room people list', /镖师\s*（名字随机）/.test(await page.locator('main').innerText()));
+    await page.goto(base + 'wiki/?g=zjmud#/room/' + encodeURIComponent('/d/shaolin/cjlou1'));
+    await page.waitForFunction(() => /（名字随机）/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    check('wiki: a random-name item is marked wherever it is linked from a room', /大金刚拳法|一指禅功|醉棍|风云手/.test(await page.locator('main').innerText()) && /（名字随机）/.test(await page.locator('main').innerText()));
     // 寻物页不能把「只有随机来源」的物品写成「—」或「没找到固定途径」。
     check('wiki: find data keeps random-only items with their random source',
       Object.values(items).some((i) => !(i.sold || []).length && !(i.drop || []).length && !(i.found || []).length && (i.randFound || []).length) &&

@@ -95,8 +95,11 @@
   };
   const atOf = (f) => (D.npcs[f] && D.npcs[f].at[0]) || '';
   const skLink = (id) => (D.skills[id] ? link('skill', id, skName(id)) : esc(id));
-  const npcLink = (f) => (D.npcs[f] ? link('npc', f, npcName(f)) : esc(npcName(f)));
-  const itemLink = (f, label) => (D.items[f] ? link('item', f, label || itemName(f)) : esc(label || itemName(f)));
+  // 生成时随机取的名字，列表里也要标一下：不然抓到的那一次会被当成固定名。
+  const npcLink = (f) => (!D.npcs[f] ? esc(npcName(f))
+    : link('npc', f, npcName(f)) + (D.npcs[f].rand ? ' <span class="muted">（名字随机）</span>' : ''));
+  const itemLink = (f, label) => (!D.items[f] ? esc(label || itemName(f))
+    : link('item', f, label || itemName(f)) + (D.items[f].rand ? ' <span class="muted">（名字随机）</span>' : ''));
   const roomLink = (f) => (D.rooms[f] ? link('room', f, roomLabel(f)) : esc(f));
   const money = (v) => {
     if (!v) return '—';
@@ -7551,8 +7554,7 @@ function changesPage() {
       const myset = (n ? Object.keys(D.markSrc || {}).filter((k) => (D.markSrc[k] || []).indexOf(f) >= 0 && ((D.markUse || {})[k] || []).length) : [])
         .slice(0, 3);
       return '<li><div class="wname">' + (n ? npcLink(f) : roomLink(f)) +
-        (n && n.fam ? ' <span class="muted">' + esc(n.fam.n) + (n.title ? ' · ' + esc(n.title) : '') + '</span>' : '') +
-        (n && n.rand ? ' <span class="muted">（名字随机）</span>' : '') + '</div>' +
+        (n && n.fam ? ' <span class="muted">' + esc(n.fam.n) + (n.title ? ' · ' + esc(n.title) : '') + '</span>' : '') + '</div>' +
         '<div class="wrow">在哪：' + walkWhere(f) + '</div>' +
         walkWhat(f).map((x) => '<div class="wrow">' + x + '</div>').join('') +
         (myset.length ? '<div class="wrow">他打上的记号：' + myset.map((k) => '<a href="#/mark/' + enc(k) + '"><code>' + esc(k) + '</code></a>').join('、') + '</div>' : '') +
