@@ -770,7 +770,7 @@
     else es.sort((a, b) => b[1].exp - a[1].exp);
     const teachN = es.filter(([, n]) => n.teach && n.fam).length, sellN = es.filter(([, n]) => n.sell.length).length;
     // 同名、同门派、同位置（或都没位置）的 NPC 在列表里会一模一样；只有这种撞车的才补文件路径。
-    const subOf = (n) => n.at[0] ? roomLabel(n.at[0]) : n.orig ? (n.orig.length ? '由「' + origLabel(n.orig[0][0], n.orig[0][3]) + '」叫出来' : '查不到怎么出现') : n.title;
+    const subOf = (n) => n.at[0] ? roomLabel(n.at[0]) : (n.randAt || []).length ? '随机刷新：' + roomLabel(n.randAt[0]) + (n.randAt.length > 1 ? ' 等 ' + n.randAt.length + ' 间' : '') : n.orig ? (n.orig.length ? '由「' + origLabel(n.orig[0][0], n.orig[0][3]) + '」叫出来' : '查不到怎么出现') : n.title;
     const rightOf = (n) => n.fam ? n.fam.n : '';
     const sigN = {};
     for (const [, n] of Object.entries(D.npcs)) {
@@ -778,7 +778,8 @@
       sigN[sig] = (sigN[sig] || 0) + 1;
     }
     const noatOrig = f === 'noat' ? es.filter(([, n]) => (n.orig || []).length).length : 0;
-    const noatNote = f === 'noat' ? '<p class="muted">这 ' + es.length + ' 人里，<b>' + noatOrig + '</b> 人有系统／剧情／副本等生成引用，<b>' + (es.length - noatOrig) + '</b> 人连引用也查不到；有引用的会写在行末的出处里。</p>' : '';
+    const noatRand = f === 'noat' ? es.filter(([, n]) => !(n.orig || []).length && (n.randAt || []).length).length : 0;
+    const noatNote = f === 'noat' ? '<p class="muted">这 ' + es.length + ' 人里，<b>' + noatOrig + '</b> 人有系统／剧情／副本等生成引用，<b>' + noatRand + '</b> 人只可能在某些房间随机刷新，<b>' + (es.length - noatOrig - noatRand) + '</b> 人连引用也查不到；有引用的会写在行末的出处里。</p>' : '';
     return '<div class="phead"><h2>人物</h2><div class="muted">资料里的大多数 NPC 能查到固定位置；只会随机刷新、在剧情里出现或由系统叫出来的，位置可能查不到，点「没有固定位置」看这些。「正派／邪派」按 NPC 的 <code>shen_type</code> 分，师门任务要求你和掌门立场相容。也可以直接搜「正派」「邪派」。</div></div>' +
       chips(opts, f, '#/npcs', sort) + sortLinks('#/npcs', f, [['exp', '经验'], ['qi', '气血'], ['neili', '内力']], sort) + pline('筛出 <b>' + es.length + '</b> 个（可拜师 <b>' + teachN + '</b> · 卖东西 <b>' + sellN + '</b>），' + (SORT_NAME[sort] || '按经验从高到低') + '。') + noatNote + listPage(es, listBase('#/npcs', f, sort), page, ([k, n]) => {
         const sub = subOf(n), sig = n.name + '\u0000' + (n.nick || '') + '\u0000' + rightOf(n) + '\u0000' + sub;
@@ -1420,7 +1421,10 @@
         ((st.learn || []).length ? '　' + st.learn.join('、') : '') + '</td></tr>').join('') + '</table>' : '') +
       section('他会念叨的话', (n.chat || []).length ? '<div class="chats">' + n.chat.map((c) => '<div>「' + esc(c) + '」</div>').join('') + '</div>' : '') +
       section('他常待的地方', (n.at.length ? '' : n.orig && n.orig.length ? '<div class="note">未解析到固定位置，以下文件里有相关引用；生成方式和触发入口还需核对：</div>' + origHtml(n.orig, '个人')
-        : '<div class="note">当前位置和生成线索尚未解析到，不能据此断定人物不会出现。还需核对动态创建、继承或其他入口。</div>') + showWhere(n.at) + atlasHint(n.at[0])) +
+        : (n.randAt || []).length ? '<div class="note">没有固定位置；下面这些房间每次加载会随机刷出其中之一。</div>'
+        : '<div class="note">当前位置和生成线索尚未解析到，不能据此断定人物不会出现。还需核对动态创建、继承或其他入口。</div>') + showWhere(n.at) + atlasHint(n.at[0]) +
+        ((n.randAt || []).length ? '<h4>可能随机刷新的房间</h4><p class="muted">这些房间每次加载从一份名单里随机刷，不能当成固定位置。</p><table>' +
+          n.randAt.map((r) => '<tr><td>' + roomLink(r) + '</td><td>' + goBtn(r, '去') + '</td></tr>').join('') + '</table>' : '')) +
       section('强弱', npcPower(n)) +
       section('武功', skillTable(n.sk, n.skRange)) +
       section('出售', (n.sell.length || n.sellMissing) ? ((n.sell.length ? '<table>' + n.sell.map((i) => '<tr><td>' + itemLink(i) + '</td><td class="n">' + money(n.sellPrice && n.sellPrice[i] != null ? n.sellPrice[i] : (D.items[i] ? D.items[i].value : 0)) + '</td></tr>').join('') + '</table>' : '') + (n.sellMissing ? '<p class="muted">源码里还登记了 ' + n.sellMissing + ' 样货，但物品文件已经找不到；游戏里的伙计也会跳过这些，实际买不到。</p>' : '')) : '') +
@@ -1831,6 +1835,7 @@
     const sCondTeach = sf.filter((f) => (S[f].kt || []).length).length;
     const nNo = nf.filter((f) => !(N[f].at || []).length);
     const nOrig = nNo.filter((f) => N[f].orig && N[f].orig.length).length;
+    const nRand = nNo.filter((f) => !(N[f].orig || []).length && (N[f].randAt || []).length).length;
     // 内功、轻功、招架本来就没有静态 action 表，不该算进「招式表缺失」的分母；
     // 分母只取能当攻击技能用的武功（enable 里有兵器／拳脚类），或已有招式表的。
     const ATK_ENABLE = new Set(['sword', 'blade', 'unarmed', 'finger', 'cuff', 'strike', 'claw', 'hand', 'whip', 'staff', 'club', 'pole', 'axe', 'hammer', 'throwing', 'dagger', 'brush', 'fork', 'mace', 'spear', 'bow']);
@@ -1854,7 +1859,7 @@
       '<table id="coverage-table" class="board"><thead><tr><th scope="col">哪一类</th><th scope="col">示意</th><th scope="col" class="r">覆盖</th><th scope="col" class="r">条数</th><th scope="col">待核对</th></tr></thead><tbody>' +
       bar('物品：来源／关联线索', itCovered, itBase, '#/items?f=orphan', '看待核对', num(itUnresolved) + ' 件待查；含商店、商城、问话/剧情、随机产出、房间机关、配方与引用' + (itDeadN ? '；另 ' + num(itDeadN) + ' 件全库零引用（残留模板）已单列' : '')) +
       bar('武功：教学／赋值线索', sCovered, sf.length, '#/gap', '核对获取方式', '按教学、请教、秘籍、赋值字段统计' + (sCondTeach ? '；' + num(sCondTeach) + ' 门要完成任务后才教' : '')) +
-      bar('人物：位置／引用记录', nReach + nOrig, nf.length, '#/npcs?f=noat', '核对动态位置', nNo.length + ' 人没固定位置：' + num(nOrig) + ' 人有系统／剧情／副本引用，' + num(nNo.length - nOrig) + ' 人查不到') +
+      bar('人物：位置／引用记录', nReach + nOrig + nRand, nf.length, '#/npcs?f=noat', '核对动态位置', nNo.length + ' 人没固定位置：' + num(nOrig) + ' 人有系统／剧情／副本引用，' + num(nRand) + ' 人只在随机房间刷新，' + num(nNo.length - nOrig - nRand) + ' 人查不到') +
       bar('房间：有路线线索', reach, rf.length, '#/check', '核对入口', '走不到的成片房间多为副本／活动场景；单独一间多为暗门，详见地图纠错') +
       bar('武学：静态招式表', sAtkMoves, sAtk.length, '#/skills?f=martial', '', '只计可当攻击技能用的武功；内功／轻功本就没有招式表') +
       bar('绝招：门槛／内力记录', pReq, pAll, '#/pfm', '', '0 消耗也算有记录') +
@@ -1875,7 +1880,7 @@
       section('连不上的地方', tbl([
         '<tr><td>图中未推导路线的房间</td><td class="r">' + num(dark) + '</td><td class="muted">可能需要特殊入口或尚未识别的路径</td><td>' + (dark ? '<a class="mini" href="#/check">看看</a>' : '') + '</td></tr>',
         '<tr><td>有 go 路线记录的房间</td><td class="r">' + num(withGo) + '</td><td class="muted">已经生成路线记录，仍需核对通行条件</td><td></td></tr>',
-        '<tr><td>没有固定位置记录的人物</td><td class="r">' + num(nf.length - nReach) + '</td><td class="muted">可能是动态生成，也可能是位置尚未解析</td><td></td></tr>',
+        '<tr><td>没有固定位置记录的人物</td><td class="r">' + num(nf.length - nReach) + '</td><td class="muted">可能是动态生成，也可能是位置尚未解析' + (nRand ? '；其中 ' + num(nRand) + ' 人只在随机房间刷新' : '') + '</td><td></td></tr>',
         '<tr><td>没有直接来源／产出记录的物品</td><td class="r">' + num(itf.length - itSrc) + '</td><td class="muted">仍可能有代码引用或尚未识别的获取逻辑</td><td><a class="mini" href="#/items?f=nosrc">看看</a></td></tr>',
         '<tr><td>未解析到教学、请教和秘籍的武功</td><td class="r">' + num(sMissingTeaching) + '</td><td class="muted">可继续核对赋值代码或其他入口，不等于玩家学不到</td><td><a class="mini" href="#/gap">看看线索</a></td></tr>',
         '<tr><td>有绝招的武功</td><td class="r">' + num(sPfm) + '</td><td class="muted">带 pfm 的技能</td><td><a class="mini" href="#/skills?f=pfm">看看</a></td></tr>',
@@ -5176,9 +5181,10 @@ function changesPage() {
       '<table id="gap-skills" class="verify"><thead><tr><th scope="col">武功</th><th scope="col">id</th><th scope="col">类型</th><th scope="col">当前线索</th></tr></thead><tbody>' + skillRows + '</tbody></table>' + more(visibleSkills.length, '#/skills?f=noteach', '在武功列表里看全部'));
 
     const noAtOrig = (N.noAt || []).filter((x) => ((D.npcs[x.f] || {}).orig || []).length).length;
+    const noAtRand = (N.noAt || []).filter((x) => { const n = D.npcs[x.f] || {}; return !((n.orig || []).length) && ((n.randAt || []).length); }).length;
     h += section('人物：没有固定位置（' + (N.noAt || []).length + '）',
       '<p><b>怎么判定的</b>：当前房间聚合中没有它的固定出生位置（<code>at</code> 为空）。</p>' +
-      '<p>这 ' + (N.noAt || []).length + ' 人里，<b>' + noAtOrig + '</b> 人在源码里有生成／引用记录（系统叫出、剧情、副本、房间或物品创建），<b>' + ((N.noAt || []).length - noAtOrig) + '</b> 人连引用也查不到。</p>' +
+      '<p>这 ' + (N.noAt || []).length + ' 人里，<b>' + noAtOrig + '</b> 人在源码里有生成／引用记录（系统叫出、剧情、副本、房间或物品创建），<b>' + noAtRand + '</b> 人只可能在某些房间随机刷新，<b>' + ((N.noAt || []).length - noAtOrig - noAtRand) + '</b> 人连引用也查不到。</p>' +
       '<p><b>怎么继续查</b>：可能在运行时由 NPC、房间或 daemon 创建，例如追杀目标；也可能是静态位置尚未识别。详情页若有「谁生成他」可继续追查触发条件，没有这条记录仍只表示未知，不证明人物没有可到达的位置。</p>' +
       '<table class="verify"><thead><tr><th>人物</th><th>文件</th></tr></thead><tbody>' + npcRows + '</tbody></table>' + more((N.noAt || []).length, '#/npcs?f=noat', '在人物列表里看全部'));
 

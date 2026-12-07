@@ -80,12 +80,18 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     check('wiki: the plan page turns conditional teaching into a quest-then-learn step', /任务后请教/.test(ktPlan) && /独臂神尼/.test(ktPlan) && /can_learn/.test(ktPlan), ktPlan.slice(0, 240));
     const noatAll = Object.values(npcs).filter((n) => !(n.at || []).length).length;
     const noatRef = Object.values(npcs).filter((n) => !(n.at || []).length && (n.orig || []).length).length;
+    const noatRand = Object.values(npcs).filter((n) => !(n.at || []).length && !(n.orig || []).length && (n.randAt || []).length).length;
     await page.goto(base + 'wiki/?g=zjmud#/npcs?f=noat');
     await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '没有固定位置', null, {timeout: 12000});
     const noatTxt = await page.locator('main').innerText();
-    const noatM = noatTxt.match(/这 (\d+) 人里，(\d+) 人有系统／剧情／副本等生成引用，(\d+) 人连引用也查不到/);
-    check('wiki: the no-position NPC list separates referenced and unreferenced people honestly',
-      !!noatM && Number(noatM[1]) === noatAll && Number(noatM[2]) === noatRef && Number(noatM[3]) === noatAll - noatRef, {shown: noatM && noatM.slice(1), noatAll, noatRef});
+    const noatM = noatTxt.match(/这 (\d+) 人里，(\d+) 人有系统／剧情／副本等生成引用，(\d+) 人只可能在某些房间随机刷新，(\d+) 人连引用也查不到/);
+    check('wiki: the no-position NPC list separates referenced, randomly spawned and unreferenced people honestly',
+      !!noatM && Number(noatM[1]) === noatAll && Number(noatM[2]) === noatRef && Number(noatM[3]) === noatRand && Number(noatM[4]) === noatAll - noatRef - noatRand, {shown: noatM && noatM.slice(1), noatAll, noatRef, noatRand});
+    await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/shenlong/npc/boy4'));
+    await page.waitForFunction(() => /年轻弟子/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
+    const randNpc = await page.locator('main').innerText();
+    check('wiki: an NPC picked at random by a room is described as a random spawn, not as a fixed location',
+      /可能随机刷新的房间/.test(randNpc) && /大门/.test(randNpc) && /神龙教大厅/.test(randNpc) && /不能当成固定位置/.test(randNpc), randNpc.slice(0, 240));
     await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/beijing/npc/liandan_dushe'));
     await page.waitForFunction(() => /毒蛇/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
     const npcGen = await page.locator('main').innerText();
