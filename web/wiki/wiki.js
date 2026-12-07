@@ -5923,7 +5923,9 @@ function changesPage() {
         byReg.get(rg).push(e);
       }
       const groups = [...byReg].sort((a, b) => b[1].length - a[1].length);
+      const noAt = Object.values(D.npcs).filter((n) => n.sell.length && !n.at.length).length;
       return '<h2>寻物</h2>' + top + '<div class="muted">' + es.length + ' 个卖货的人，按所在地方分组；点「去」直接带路。' +
+        (noAt ? '另有 ' + noAt + ' 个商人没有固定位置，货单见 <a href="#/shops">商店页</a>。' : '') +
         '<span class="chips" style="margin-left:8px">' + groups.slice(0, 8).map(([rg, arr]) => '<a href="#reg-' + esc(rg) + '">' + esc(regionName(rg)) + ' ' + arr.length + '</a>').join('') + '</span></div>' +
         groups.map(([rg, arr]) => '<h3 id="reg-' + esc(rg) + '">' + esc(regionName(rg)) + ' <span class="muted">' + arr.length + ' 人</span></h3>' +
           '<table class="find">' + arr.map(([f, n]) => '<tr><td>' + npcLink(f) + '</td><td>' + roomLink(n.at[0]) + '</td>' +
@@ -5995,7 +5997,7 @@ function changesPage() {
   // 寻物首页：按用途给入口（这门武功去哪学/哪买书，这档兵器哪里弄）
   function supplyStart() {
     const books = bookGroups(Object.entries(D.items)).length;
-    const sellers = Object.values(D.npcs).filter((n) => n.sell.length).length;
+    const sellers = Object.values(D.npcs).filter((n) => n.sell.length && n.at.length).length;
     return '<h2>寻物</h2>' +
       '<div class="cards2">' +
       '<a class="c2" href="#/find/book"><b>秘籍 ' + books + ' 类</b><span>按武功和等级排，标出处和能带的师父</span></a>' +

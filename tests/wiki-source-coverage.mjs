@@ -290,6 +290,16 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const shopsText = await page.locator('main').innerText();
     check('wiki: sellers without a fixed room are listed separately instead of an empty 别处 card',
       /没有固定位置的商人/.test(shopsText) && /杨永福|陈阿婆|游讯/.test(shopsText) && /没法给出固定路线/.test(shopsText) && !/别处/.test(shopsText), shopsText.slice(0, 200));
+    const sellerLoc = Object.values(npcs).filter((n) => n.sell.length && n.at.length).length;
+    await page.goto(base + 'wiki/?g=zjmud#/find/seller');
+    await page.waitForFunction(() => /个卖货的人/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const sellerText = await page.locator('main').innerText();
+    check('wiki: the seller finder points at the no-location merchants instead of silently dropping them',
+      /另有 \d+ 个商人没有固定位置/.test(sellerText) && /商店页/.test(sellerText));
+    await page.goto(base + 'wiki/?g=zjmud#/find');
+    await page.waitForFunction(() => /商人/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    check('wiki: the find page merchant count matches the sellers that have a fixed room',
+      new RegExp('商人 ' + sellerLoc + '\\b').test(await page.locator('main').innerText()), {sellerLoc});
     await page.goto(base + 'wiki/?g=zjmud#/skill/xiuluo-zhi');
     await page.waitForFunction(() => document.querySelector('main h2')?.textContent === '修罗指', null, {timeout: 12000});
     const xiuluoText = await page.locator('main').innerText();
