@@ -127,6 +127,20 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
           freshItems.fixed === null && /草莓/.test(freshItems.rand || ''), freshItems);
       } finally { await fresh.close(); }
     }
+    // 区域页直接打开也要先载入人物详情，随机刷新的人物不能混进固定住户名单。
+    {
+      const fresh = await browser.newContext({viewport: {width: 390, height: 844}, serviceWorkers: 'block'}), fp = await fresh.newPage();
+      try {
+        await fp.goto(base + 'wiki/?g=zjmud#/region/shenlong');
+        await fp.waitForFunction(() => [...document.querySelectorAll('main a.row')].some((a) => /大门/.test(a.innerText)), null, {timeout: 15000});
+        const rows = await fp.evaluate(() => [...document.querySelectorAll('main a.row')].map((a) => a.innerText.replace(/\n/g, ' | ')));
+        const damen = rows.find((t) => /大门/.test(t)) || '';
+        const hall = rows.find((t) => /神龙教大厅/.test(t)) || '';
+        check('wiki: opening a region directly keeps random-spawn people out of the fixed resident list',
+          /\d+ 人随机刷新/.test(damen) && !/年轻弟子/.test(damen.split('随机刷新')[0]) &&
+          /洪安通/.test(hall) && /随机刷新/.test(hall) && !/年轻弟子/.test(hall.split('随机刷新')[0]), {damen, hall});
+      } finally { await fresh.close(); }
+    }
     const randExpNpc = Object.entries(npcs).find(([, n]) => n.at && n.at.length && n.expRange && n.expRange[0] !== n.expRange[1]);
     await page.goto(base + 'wiki/?g=zjmud#/npcs?sort=exp');
     await page.waitForFunction(() => /筛出 \d+ 个/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});

@@ -2676,13 +2676,18 @@
     if (!r) return notFound();
     const es = r.rooms.map((f) => [f, D.rooms[f]]).sort((a, b) => a[1].s.localeCompare(b[1].s, 'zh'));
     // 同一片里同名、同远近、同 NPC 的房间（街段、林子）在列表里会一模一样；只有这种撞车的才补文件路径。
-    const sigOf = (f, rm) => rm.s + '\u0000' + (rm.go ? rm.go.steps.length : '') + '\u0000' + rm.n.filter((o) => D.npcs[o]).map(npcName).join('、');
+    // 随机刷新的人物不算固定住户：否则抓到的样本会在区域列表里看起来常住。
+    const fixedN = (f, rm) => (rm.n || []).filter((o) => D.npcs[o] && !(D.npcs[o].randAt || []).includes(f));
+    const randN = (f, rm) => new Set((rm.rn || []).filter((o) => D.npcs[o] && !fixedN(f, rm).includes(o))).size;
+    const sigOf = (f, rm) => rm.s + '\u0000' + (rm.go ? rm.go.steps.length : '') + '\u0000' + fixedN(f, rm).map(npcName).join('、');
     const sigN = {};
     for (const f of r.rooms) if (D.rooms[f]) { const sig = sigOf(f, D.rooms[f]); sigN[sig] = (sigN[sig] || 0) + 1; }
     return '<h2>' + esc(r.name) + '</h2>' + listPage(es, '#/region/' + enc(k), page, ([f, rm]) => {
-      const sub = rm.n.filter((o) => D.npcs[o]).map(npcName).join('、');
+      const sub = fixedN(f, rm).map(npcName).join('、');
+      const rn = randN(f, rm);
       const dup = sigN[sigOf(f, rm)] > 1;
-      return row('#/room/' + enc(f), rm.s, rm.go ? rm.go.steps.length + ' 步' : '', sub + (dup ? (sub ? ' · ' : '') + f.split('/').filter(Boolean).slice(-2).join('/') : ''));
+      return row('#/room/' + enc(f), rm.s, rm.go ? rm.go.steps.length + ' 步' : '',
+        sub + (rn ? (sub ? ' · ' : '') + rn + ' 人随机刷新' : '') + (dup ? (sub || rn ? ' · ' : '') + f.split('/').filter(Boolean).slice(-2).join('/') : ''));
     });
   }
   // 某个房间要是有对应的全景图，就给一句跳过去的链接（AT 还没载入时不给）
@@ -6894,7 +6899,7 @@ function changesPage() {
     return helpTextLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'learnskill', 'start', 'npc', 'item', 'room', 'npcs', 'items', 'skills', 'rooms', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'atlas', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings', 'exp', 'nature', 'gift', 'steal', 'breakup', 'derive', 'beg', 'poison', 'combine', 'fuben' ];
+  const DETAIL_KINDS = ['skill', 'learnskill', 'start', 'npc', 'item', 'room', 'npcs', 'items', 'skills', 'rooms', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'atlas', 'region', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings', 'exp', 'nature', 'gift', 'steal', 'breakup', 'derive', 'beg', 'poison', 'combine', 'fuben' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
