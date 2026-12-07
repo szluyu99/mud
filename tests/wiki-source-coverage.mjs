@@ -137,8 +137,14 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     check('wiki: a random-exp NPC shows its experience as a range with a per-generation note',
       randNpcText.includes(randExpNpc[1].expRange[0].toLocaleString()) && randNpcText.includes(randExpNpc[1].expRange[1].toLocaleString()) && /每次生成随机/.test(randNpcText), randExpNpc[0]);
     const tough = (meta.tough || { exp: [] }).exp;
-    let bi = 0;
-    for (let i = 0; i < tough.length; i++) if (randExpNpc[1].exp >= tough[i]) bi = i;
+    // 页面按 look 表的区间判档（toughOf），不是按下界数组直接数；随机经验每次构建都不同，
+    // 必须用同一个规则找档，否则档号和实际列表会差一位。
+    const bucketOf = (exp) => {
+      if (exp < 500) return 0;
+      for (let i = 0; i < tough.length - 1; i++) if (exp >= tough[i] && exp < tough[i + 1]) return i + 1;
+      return tough.length - 1;
+    };
+    const bi = bucketOf(randExpNpc[1].exp);
     await page.goto(base + 'wiki/?g=zjmud#/power?b=' + bi);
     await page.waitForFunction(() => /（\d+ 人）/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
     const powerText = await page.locator('main').innerText();
@@ -205,7 +211,23 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       {many: wuji?.book?.many});
     await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/book/wuji4'));
     await page.waitForFunction(() => /可能是以下 5 门之一/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
-    check('wiki: the random book item explains the name and skill vary', /修罗指法/.test(await page.locator('main').innerText()) && /名字每次生成随机/.test(await page.locator('main').innerText()));
+    check('wiki: the random book item explains the name and skill vary', /修罗指法/.test(await page.locator('main').innerText()) && /名字从源码的名字表里随机取/.test(await page.locator('main').innerText()));
+    // 名字随机不能只看 set_name( 的写法：固定名也可能走变量或只在头文件里 set_name。
+    const fixedNames = ['/clone/misc/baibao', '/clone/misc/wedding-ring', '/d/changan/npc/obj/lhjiyu', '/d/changan/npc/obj/snxiangji']
+      .filter((f) => !items[f] || items[f].rand);
+    check('wiki: fixed item names that only look variable in set_name are not marked random', fixedNames.length === 0, fixedNames);
+    const fixedNpcNames = ['/clone/npc/meng-zhu', '/kungfu/class/generate/girl'].filter((f) => !npcs[f] || npcs[f].rand);
+    check('wiki: fixed NPC names are not marked random just because set_name takes a variable', fixedNpcNames.length === 0, fixedNpcNames);
+    check('wiki: random NPC names keep the mechanism that actually generates them',
+      npcs['/clone/npc/xunbu']?.rand === 1 && npcs['/clone/npc/xunbu'].randWhy === 'cn' &&
+      npcs['/d/fuben/xixia/npc/wushi']?.randWhy === 'level', {xunbu: npcs['/clone/npc/xunbu']?.randWhy, wushi: npcs['/d/fuben/xixia/npc/wushi']?.randWhy});
+    await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/clone/npc/meng-zhu'));
+    await page.waitForFunction(() => /魏无双/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
+    check('wiki: a unique NPC with a fixed name does not claim the name changes every game',
+      !/名字由|名字从源码|名字会按/.test(await page.locator('main').innerText()));
+    await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/clone/npc/xunbu'));
+    await page.waitForFunction(() => /generate_cn_name/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+    check('wiki: a generate_cn_name NPC names the real mechanism instead of a generic note', /名字由 generate_cn_name 在生成时取/.test(await page.locator('main').innerText()));
     await page.goto(base + 'wiki/?g=zjmud#/skill/xiuluo-zhi');
     await page.waitForFunction(() => document.querySelector('main h2')?.textContent === '修罗指', null, {timeout: 12000});
     const xiuluoText = await page.locator('main').innerText();

@@ -555,6 +555,11 @@
     return section(title || '在哪', fs.slice(0, 6).map((f) => '<div class="wherebox">' + roomLink(f) + goBox(f) + '</div>').join('') +
       (fs.length > 6 ? '<div class="muted">另有 ' + (fs.length - 6) + ' 处</div>' : ''));
   }
+  // 名字随机的依据分开写：generate_cn_name、名字表随机、按等级／场景改，
+  // 不能一律说成「由 generate_cn_name 生成」。
+  const nameRandText = (o) => o.randWhy === 'cn' ? '名字由 generate_cn_name 在生成时取，每次可能不同'
+    : o.randWhy === 'level' ? '名字会按等级／场景换，不是固定值'
+    : '名字从源码的名字表里随机取，每次生成可能不同';
   const skillTable = (sk, ranges) => {
     const ks = Object.keys(sk).sort((a, b) => sk[b] - sk[a]);
     if (!ks.length) return '';
@@ -1403,7 +1408,7 @@
         : !knownFam && D.fams[n.fam.n] === undefined ? ' <span class="muted">（不在门派名单里）</span>' : '') : '';
     return '<h2>' + esc(n.name) + (n.nick ? ' <span class="muted">「' + esc(n.nick) + '」</span>' : '') + '</h2>' +
       '<div class="muted">' + esc(n.title) + (n.id ? ' · ' + esc(n.id) : '') +
-        (n.rand ? ' · 名字每次进游戏随机（这类 NPC 的 name 由 NPC_D->generate_cn_name 生成）' : '') + '</div>' +
+        (n.rand ? ' · ' + esc(nameRandText(n)) + '；当前值只是抓到的一次' : '') + '</div>' +
       (() => {
         const sibs = Object.entries(D.npcs).filter(([f2, n2]) => f2 !== f && n2.name === n.name);
         if (!sibs.length) return '';
@@ -1530,7 +1535,7 @@
     const mallItem = D.mall && (D.mall.items || []).find((x) => x.id === f + '.c');
     const inner = i.inner || [];
     return '<h2>' + esc(i.name) + '</h2><div class="muted">' + esc(itemKindText(i)) + (i.skt ? ' · ' + esc(skName(i.skt)) : '') + (i.at ? ' · ' + esc(i.at) : '') +
-      (i.ids && i.ids.length ? ' · 游戏里叫 ' + i.ids.map((x) => '<code>' + esc(x) + '</code>').join('、') : '') + (i.rand ? ' · 名字每次生成随机，这里是抓到的一次' : '') + '</div>' +
+      (i.ids && i.ids.length ? ' · 游戏里叫 ' + i.ids.map((x) => '<code>' + esc(x) + '</code>').join('、') : '') + (i.rand ? ' · ' + esc(nameRandText(i)) + '；当前值只是抓到的一次' : '') + '</div>' +
       kv([['价格', i.value ? money(i.value) : ''], ['重量', i.w ? i.w + '' : ''],
         ['元宝商城', mallItem ? '<a href="#/mall">' + mallItem.yuanbao + ' 元宝</a>' + (mallItem.noShop ? '<span class="muted">（不摆出来）</span>' : '') : ''],
         ['食物', i.food ? '可吃 ' + i.food : ''], ['饮水', i.water ? '可以喝' : '']]) +
@@ -6084,7 +6089,7 @@ function changesPage() {
         '<td class="n">' + (f.byExp[0] ? esc(f.byExp[0].name) + ' ' + expText(f.byExp[0]) + (f.byExp[0].rand ? '（名字随机）' : '') : '—') + '</td></tr>';
     }).join('');
     return '<p class="muted">战力 = 门下经验最高的三位加起来（随机生成的按本次抓取值算）；正邪按门人的立场（<code>shen_type</code>）投票，看不出倾向的算中立。</p>' +
-      '<p class="muted">头号人物按经验取。名字每次进游戏随机生成的跑龙套不计入门派名单，所以不会出现在这里。</p>' +
+      '<p class="muted">头号人物按经验取。名字不固定的生成人物不计入门派名单，所以不会出现在这里。</p>' +
       '<table><tr><td>门派</td><td class="n">立场</td><td class="n">规模</td><td></td><td class="n">头号人物</td></tr>' + rows + '</table>';
   }
   // 两个门派的武功重叠：能一起练的有多少

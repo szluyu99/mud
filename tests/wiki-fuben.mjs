@@ -412,7 +412,7 @@ export async function wikiFubenChecks(browser, base, check) {
       const famsAll = await page.locator('main').innerText();
       const powerTable = famsAll.slice(famsAll.indexOf('门派势力'));
       check('wiki: no randomly generated namesake is used as a top member of the power table at ' + width,
-        /门派势力/.test(powerTable) && /头号人物/.test(powerTable) && /跑龙套不计入门派名单/.test(powerTable) &&
+        /门派势力/.test(powerTable) && /头号人物/.test(powerTable) && /名字不固定的生成人物不计入门派名单/.test(powerTable) &&
         !/[\d,]+（名字随机）/.test(powerTable), powerTable.slice(0, 260));
       await page.goto(base + 'wiki/?g=zjmud#/tree/' + encodeURIComponent('华山前辈'));
       await page.waitForFunction(() => /华山前辈/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});

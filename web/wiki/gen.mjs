@@ -705,23 +705,81 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     return warn.length ? warn.slice(0, 4) : null;
   };
 
-  // 有些 NPC 在 create() 里用 NPC_D->generate_cn_name() 随机取名（巡捕、镖师一类），
-  // 百科里读到的是生成时的那个名字，标一下免得让人以为是数据错了。
-  const randCache = new Map();
-  const randName = (f) => {
-    if (randCache.has(f)) return randCache.get(f);
-    let v = 0;
+  // 有些 NPC／物品在生成时随机取名（巡捕、镖师、随机秘籍一类），百科里读到的是
+  // 生成时的那个名字，标一下免得让人以为是数据错了。但不能只看 set_name( 的写法：
+  // set_name(变量) 可能赋的是固定值，从不写 set_name 的文件也不一定随机。
+  // 这里读实际赋值、宏和同一文件里 include 的头文件，分开「每次随机」「按等级换」。
+  const nameCache = new Map();
+  const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
+  const setNameCalls = (src) => {
+    const out = [];
+    const re = /(?:^|[^\w>.])set_name\s*\(/g;
+    let m;
+    while ((m = re.exec(src))) {
+      const start = m.index + m[0].length;
+      let d = 1, i = start;
+      while (i < src.length && d) { const c = src[i]; if (c === '(') d++; else if (c === ')') d--; i++; }
+      if (d) break;
+      const body = src.slice(start, i - 1), parts = [];
+      let dep = 0, cur = '';
+      for (const c of body) {
+        if ('([{'.includes(c)) dep++;
+        else if (')]}'.includes(c)) dep--;
+        if (c === ',' && !dep) { parts.push(cur); cur = ''; } else cur += c;
+      }
+      parts.push(cur);
+      const fm = [...src.slice(0, m.index).matchAll(/([A-Za-z_]\w*)\s*\([^;{}]*\)\s*\{/g)].pop();
+      out.push({ arg: parts[0].trim().replace(/\s+/g, ' '), fn: fm ? fm[1] : '' });
+    }
+    return out;
+  };
+  const nameInfo = (f) => {
+    if (nameCache.has(f)) return nameCache.get(f);
+    let info = { rand: 0 };
     try {
-      const src = fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8');
-      v = /generate_cn_name\s*\(/.test(src) ||
-          /set_name\(\s*[a-zA-Z_][\w]*[a-z][\w]*\s*,/.test(src) ||
-          /set_name\(\s*[a-zA-Z_][\w]*\s*\[/.test(src) ||
-          /set_name\(\s*query\(/.test(src) ||
-          /set_name\([^;]{0,160}random\s*\(/.test(src) ||
-          !/set_name\s*\(/.test(src) ? 1 : 0;
-    } catch (e) { v = 0; }
-    randCache.set(f, v);
-    return v;
+      const file = path.join(mudlibDir, f + '.c');
+      let src = stripComments(fs.readFileSync(file, 'utf8'));
+      // 名字也可能写在同一个文件 include 进来的头文件里（结婚戒指就是），一起看。
+      for (const inc of [...src.matchAll(/#include\s+"([^"]+)"/g)].map((m) => m[1])) {
+        try {
+          const p = inc.startsWith('/') ? path.join(mudlibDir, inc) : path.join(path.dirname(file), inc);
+          src += '\n' + stripComments(fs.readFileSync(p, 'utf8'));
+        } catch (e) {}
+      }
+      const defs = {};
+      for (const m of src.matchAll(/^[ \t]*#define[ \t]+([A-Za-z_]\w*)[ \t]+([^\n]+)$/gm)) defs[m[1]] = m[2].trim();
+      const assigns = (id) => [...src.matchAll(new RegExp('(?:^|[;{}\\s])' + id + '\\s*(?:\\+=|=)\\s*([^;]+);', 'g'))].map((m) => m[1]);
+      const randomLike = (expr, seen = new Set()) => {
+        let e = expr.trim().replace(/^\((.*)\)$/, '$1');
+        for (let g = 0; defs[e] && g < 4; g++) e = defs[e].trim();
+        if (/random\s*\(|(?:generate|get)_cn_name\s*\(/.test(e)) return true;
+        if (/^[A-Za-z_]\w*$/.test(e)) {
+          if (seen.has(e)) return false;
+          seen.add(e);
+          return assigns(e).some((x) => randomLike(x, new Set(seen)));
+        }
+        const idx = /^([A-Za-z_]\w*)\s*\[([\s\S]+)\]$/.exec(e);
+        if (idx) {
+          if (seen.has(idx[1])) return false;
+          seen.add(idx[1]);
+          if (randomLike(idx[2], new Set(seen))) return true;
+          return randomLike(idx[1], new Set(seen));
+        }
+        const parts = e.split('+');
+        return parts.length > 1 && parts.some((x) => randomLike(x, new Set(seen)));
+      };
+      const calls = setNameCalls(src);
+      const byRandom = calls.find((c) => randomLike(c.arg));
+      const hasLiteral = calls.some((c) => /^[@"]/.test(c.arg));
+      const onlyQuery = calls.length && calls.every((c) => /^query\s*\(\s*["'](?:name|id)["']\s*\)$/.test(c.arg));
+      if (byRandom) info = { rand: 1, why: /(?:generate|get)_cn_name/.test(byRandom.arg) ? 'cn' : 'random' };
+      else if (!hasLiteral && /(?:generate|get)_cn_name\s*\(/.test(src)) info = { rand: 1, why: 'cn' };
+      else if (!hasLiteral && (onlyQuery || !calls.length) && /generate\/chinese|CLASS_D\(\s*["']generate["']\s*\)\s*\+\s*["']\/chinese/.test(src)) info = { rand: 1, why: 'cn' };
+      // 有的文件 create() 里名字固定，到 init_data(level) 才按等级段换成 names[level-1]。
+      else if (calls.some((c) => c.fn && c.fn !== 'create' && /^[A-Za-z_]\w*\s*\[/.test(c.arg))) info = { rand: 1, why: 'level' };
+    } catch (e) { info = { rand: 0 }; }
+    nameCache.set(f, info);
+    return info;
   };
 
   // 有些 NPC 的门派也是 create() 里 random 分的（generate/chinese 的 setup_family）：
@@ -843,8 +901,9 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     // 有 attempt_apprentice 不等于会收徒：很多人的这个函数只写了一句「我不收弟子」。
     // teach = 真的会收（源码里有 recruit）；appNo = 有这个函数但只拒绝。
     const appt = n.teach ? apprenticeAccepts(mudlibDir, f) : 0;
+    const ni = nameInfo(f);
     npcs[f] = {
-      name: plain(n.name), id: (n.ids || [])[0] || '', nick: plain(n.nick), title: titleText(n.title), rand: randName(f), randFam: randFam(f),
+      name: plain(n.name), id: (n.ids || [])[0] || '', nick: plain(n.nick), title: titleText(n.title), rand: ni.rand, randWhy: ni.rand ? ni.why : undefined, randFam: randFam(f),
       gender: typeof n.gender === 'string' ? n.gender : '', age: num(n.age), ageRange: rangeOf(f, 'age'), exp: num(n.exp), expRange: expRangeOf(f), qi: num(n.qi), qiRange: rangeOf(f, 'max_qi'), jing: num(n.jing), jingRange: rangeOf(f, 'max_jing'), neili: num(n.neili), neiliRange: rangeOf(f, 'max_neili'),
       shen: num(n.shen), long: plain(n.long),
       fam: n.fam && typeof n.fam.n === 'string' ? { n: plain(n.fam.n), g: num(n.fam.g), t: titleText(n.fam.t) } : null,
@@ -866,12 +925,13 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   const items = {};
   for (const it of raw.item) {
     const f = norm(it.f);
+    const ni = nameInfo(f);
     const bookRaw = it.skill && typeof it.skill === 'object' ? it.skill : null;
     const choice = bookRaw ? bookChoices(f) : null;
     const bookName = bookRaw && typeof bookRaw.name === 'string' ? bookRaw.name : (choice ? choice.skills[0] : '');
     items[f] = {
       name: plain(it.name), ids: Array.isArray(it.ids) ? it.ids.map(plain).filter(Boolean) : [],
-      rand: randName(f), unit: plain(it.unit), value: num(it.value), w: num(it.w), long: plain(it.long),
+      rand: ni.rand, randWhy: ni.rand ? ni.why : undefined, unit: plain(it.unit), value: num(it.value), w: num(it.w), long: plain(it.long),
       book: bookName ? { s: bookName, min: num(bookRaw && bookRaw.min_skill != null ? bookRaw.min_skill : choice && choice.min),
         max: num(bookRaw && bookRaw.max_skill != null ? bookRaw.max_skill : choice && choice.max),
         exp: num(bookRaw && bookRaw.exp_required != null ? bookRaw.exp_required : choice && choice.exp),
