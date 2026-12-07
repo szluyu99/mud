@@ -192,6 +192,13 @@
     for (const k of Object.keys(D.fams)) IDX.push(['fam', k, k, D.fams[k].length + ' 人', k]);
     // 游戏里的 help 原文也进搜索：标题可能重名，副标题写 help/键名区分
     for (const h of (D.help || [])) if (h && h.k && h.t) IDX.push(['help', h.k, h.t, 'help/' + h.k, h.t + ' ' + h.k]);
+    // 同名同色的宝石常在 baoshi/ 和 gift/ 各有一份，价格、描述、来源提示全一样。
+    // 搜索里把文件路径尾段带上，至少能看出点进去的是哪一份。
+    const itemMeta = {};
+    for (const e of IDX) if (e[0] === 'item') (itemMeta[e[2] + '\u0000' + e[3]] = itemMeta[e[2] + '\u0000' + e[3]] || []).push(e);
+    for (const list of Object.values(itemMeta)) if (list.length > 1) {
+      for (const e of list) e[3] += ' · ' + e[1].split('/').filter(Boolean).slice(-2).join('/');
+    }
   }
   // ---------- 条件式搜索：门派 X / 师父 X / 卖 X / 身上有 X / 掉 X / 教 X / 等级>=N ----------
   // 例：门派 少林；教 剑法；卖 药；身上有 银两；掉 刀谱；经验>=50000

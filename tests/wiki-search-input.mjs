@@ -36,6 +36,11 @@ export async function wikiSearchInputChecks(browser, base, check) {
       const gemRows = await page.evaluate(() => [...document.querySelectorAll('main a.row')].map((a) => a.innerText).filter((t) => t.includes('玛瑙残片')));
       check('wiki: same-named items are told apart by seller, drop or quest info instead of looking identical',
         gemRows.length >= 3 && new Set(gemRows).size === gemRows.length && gemRows.some((t) => /卖|掉落/.test(t)), gemRows);
+      await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('玛瑙'));
+      await page.waitForSelector('main a.row', {timeout: 12000});
+      const agateRows = await page.evaluate(() => [...document.querySelectorAll('main a.row')].map((a) => a.innerText).filter((t) => /玛瑙/.test(t) && !/残片|稀世|神之/.test(t)));
+      check('wiki: identical duplicate gems show which file they come from',
+        agateRows.some((t) => /baoshi\/agate/.test(t)) && agateRows.some((t) => /gift\/agate/.test(t)), agateRows);
       await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('全部页面'));
       await page.waitForSelector('main a.c2[href="#/all"]', {timeout: 12000});
       const allCard = await page.evaluate(() => document.querySelector('main a.c2[href="#/all"]')?.innerText || '');
