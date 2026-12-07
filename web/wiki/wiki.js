@@ -203,9 +203,10 @@
         if (t && e[3].indexOf(t) < 0) e[3] = e[3] ? e[3] + ' · ' + t : t;
       }
     }
-    // 补完头衔仍一样（同名同色宝石、无名守卫），再把文件路径尾段带上，至少能看出点进去的是哪一份。
+    // 补完头衔仍一样（同名同色宝石、无名守卫、同一带里的同名房间），
+    // 再把文件路径尾段带上，至少能看出点进去的是哪一份。
     const sameMeta = {};
-    for (const e of IDX) if (e[0] === 'item' || e[0] === 'npc') {
+    for (const e of IDX) if (e[0] === 'item' || e[0] === 'npc' || e[0] === 'room') {
       const k = e[0] + '|' + e[2] + '\u0000' + e[3];
       (sameMeta[k] = sameMeta[k] || []).push(e);
     }

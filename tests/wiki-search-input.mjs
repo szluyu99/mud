@@ -46,6 +46,11 @@ export async function wikiSearchInputChecks(browser, base, check) {
       const boatRows = await page.evaluate(() => [...document.querySelectorAll('main a.row')].map((a) => a.innerText).filter((t) => t.includes('老船夫')));
       check('wiki: duplicate boatmen with neither sect nor room are told apart by file, without a dangling separator',
         boatRows.some((t) => /npc\/chuanfu1/.test(t)) && boatRows.some((t) => /npc\/chuanfu2/.test(t)) && boatRows.every((t) => !/·\s*$/.test(t) && !/\|\s*·/.test(t)), boatRows);
+      await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('草丛'));
+      await page.waitForSelector('main a.row', {timeout: 12000});
+      const grassRows = await page.evaluate(() => [...document.querySelectorAll('main a.row')].map((a) => a.innerText).filter((t) => t.includes('草丛')));
+      check('wiki: same-named rooms in one area are told apart by file',
+        grassRows.some((t) => /baituo\/cao1/.test(t)) && grassRows.some((t) => /baituo\/cao2/.test(t)) && new Set(grassRows).size === grassRows.length, grassRows);
       await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('全部页面'));
       await page.waitForSelector('main a.c2[href="#/all"]', {timeout: 12000});
       const allCard = await page.evaluate(() => document.querySelector('main a.c2[href="#/all"]')?.innerText || '');
