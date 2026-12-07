@@ -236,6 +236,15 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.goto(base + 'wiki/?g=zjmud#/room/' + encodeURIComponent('/d/shaolin/cjlou1'));
     await page.waitForFunction(() => /（名字随机）/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     check('wiki: a random-name item is marked wherever it is linked from a room', /大金刚拳法|一指禅功|醉棍|风云手/.test(await page.locator('main').innerText()) && /（名字随机）/.test(await page.locator('main').innerText()));
+    // 全景图直接打开时也要先载入人物／物品详情，随机刷新才不会被当成常驻。
+    await page.goto(base + 'wiki/?g=zjmud#/atlas/shenlong?r=' + encodeURIComponent('/d/shenlong/damen'));
+    await page.waitForFunction(() => /可能随机刷新/.test(document.querySelector('#atlaspanel')?.innerText || ''), null, {timeout: 20000});
+    const atlasNpc = await page.locator('#atlaspanel').innerText();
+    check('wiki: the atlas panel lists random-spawn NPCs separately instead of as residents',
+      /神龙岛 · \/d\/shenlong\/damen\n可能随机刷新/.test(atlasNpc) && /年轻弟子/.test(atlasNpc) && /随机刷新不计入「有人」/.test(await page.locator('.atlasbar').innerText()));
+    await page.goto(base + 'wiki/?g=zjmud#/atlas/baituo?r=' + encodeURIComponent('/d/baituo/caomeide'));
+    await page.waitForFunction(() => /可能随机刷出/.test(document.querySelector('#atlaspanel')?.innerText || ''), null, {timeout: 20000});
+    check('wiki: the atlas panel lists random-spawn items with the room', /可能随机刷出/.test(await page.locator('#atlaspanel').innerText()) && /草莓/.test(await page.locator('#atlaspanel').innerText()));
     // 寻物页不能把「只有随机来源」的物品写成「—」或「没找到固定途径」。
     check('wiki: find data keeps random-only items with their random source',
       Object.values(items).some((i) => !(i.sold || []).length && !(i.drop || []).length && !(i.found || []).length && (i.randFound || []).length) &&

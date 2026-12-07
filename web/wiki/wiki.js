@@ -6264,7 +6264,7 @@ function changesPage() {
       '<div class="atlasrooms">' + cells.map((c, i) => '<a href="#" data-atlasroom="' + esc(c.f) + '" class="aroom">' + esc(names[i]) + '</a>').join('') + '</div>' +
       '</aside>' +
       '<div class="atlasmain">' +
-      '<div class="atlasbar"><b>' + esc(a.n) + '</b><span class="muted">' + a.r + ' 处 · ' + esc(TERN[a.t] || '') + ' · 路画全了 ' + a.k + '%</span>' +
+      '<div class="atlasbar"><b>' + esc(a.n) + '</b><span class="muted">' + a.r + ' 处 · ' + esc(TERN[a.t] || '') + ' · 路画全了 ' + a.k + '% · 随机刷新不计入「有人」</span>' +
       '<span class="layers">' +
       [['npc', '有人'], ['teach', '能拜师'], ['shop', '卖东西'], ['fam', '门派']].map(([k2, t]) =>
         '<button class="mini lb' + (ACL.layers[k2] ? ' on' : '') + '" data-layer="' + k2 + '" title="把这类地点标在图上">' + t + '</button>').join('') +
@@ -6463,6 +6463,9 @@ function changesPage() {
     const region = f.split('/')[2];
     p.innerHTML = '<h3>' + esc(r.s) + '</h3><div class="muted">' + esc(regionName(region)) + ' · ' + esc(f) + '</div>' +
       (r.n && r.n.length ? '<div class="apn">' + r.n.filter((o) => D.npcs[o] && !(D.npcs[o].randAt || []).includes(f)).slice(0, 8).map((o) => npcLink(o)).join('、') + '</div>' : '') +
+      ((r.rn || []).some((o) => D.npcs[o]) ? '<div class="apn"><b>可能随机刷新</b> ' + r.rn.filter((o) => D.npcs[o]).slice(0, 8).map((o) => npcLink(o)).join('、') + '</div>' : '') +
+      ((r.rn || []).some((o) => D.items[o]) ? '<div class="apn"><b>可能随机刷出</b> ' + r.rn.filter((o) => D.items[o]).slice(0, 8).map((o) => itemLink(o)).join('、') + '</div>' : '') +
+      ((r.rand || []).length ? '<div class="apn"><b>随机产出</b> ' + r.rand.slice(0, 8).map((o) => itemLink(o)).join('、') + '</div>' : '') +
       (() => {
         const pins = (famPins().get(f) || []);
         if (!pins.length) return '';
@@ -6520,6 +6523,8 @@ function changesPage() {
       const teaches = who.filter((o) => D.npcs[o].teach && D.npcs[o].fam);
       let h = '<b>' + esc(r.s || hit.f) + '</b>';
       if (who.length) h += '<div>' + who.slice(0, 3).map((o) => esc(D.npcs[o].name)).join('、') + (who.length > 3 ? ' 等 ' + who.length + ' 人' : '') + '</div>';
+      const rnNames = (r.rn || []).filter((o) => D.npcs[o]).map((o) => D.npcs[o].name);
+      if (rnNames.length) h += '<div class="hof">可能随机刷新：' + rnNames.slice(0, 2).map(esc).join('、') + (rnNames.length > 2 ? ' 等 ' + rnNames.length + ' 人' : '') + '</div>';
       if (shops.length) {
         const goods = new Map();
         for (const o of shops) for (const it of D.npcs[o].sell) if (!goods.has(it)) goods.set(it, D.items[it] ? D.items[it].name : it);
@@ -6889,7 +6894,7 @@ function changesPage() {
     return helpTextLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'learnskill', 'start', 'npc', 'item', 'room', 'npcs', 'items', 'skills', 'rooms', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings', 'exp', 'nature', 'gift', 'steal', 'breakup', 'derive', 'beg', 'poison', 'combine', 'fuben' ];
+  const DETAIL_KINDS = ['skill', 'learnskill', 'start', 'npc', 'item', 'room', 'npcs', 'items', 'skills', 'rooms', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'atlas', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings', 'exp', 'nature', 'gift', 'steal', 'breakup', 'derive', 'beg', 'poison', 'combine', 'fuben' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
