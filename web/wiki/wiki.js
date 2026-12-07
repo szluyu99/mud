@@ -132,7 +132,7 @@
     const g = {};
     for (const [k, r, t, mk] of orig) { const key = mk ? k + '+mk' : k; const h = origRef(r) + (t ? '<span class="muted">「' + esc(t) + '」</span>' : ''); const L = (g[key] = g[key] || []); if (!L.includes(h)) L.push(h); }
     return '<table class="orig">' + Object.entries(g).map(([k, list]) => '<tr><td class="n">' + esc(origLabel(k.replace(/\+mk$/, ''), k.endsWith('+mk'))) + '</td><td>' + list.join('、') + '</td></tr>').join('') +
-      '</table><p class="muted">这些是源码里提到它的地方（全库反查），不代表一定掉/一定给，具体看对应文件的条件。</p>';
+      '</table><p class="muted">这些是源码里提到它的地方（全库反查），' + (what === '个人' ? '不代表一定按这个方式出现' : '不代表一定掉/一定给') + '，具体看对应文件的条件。</p>';
   }
   const origWord = (orig) => (!orig ? '' : !orig.length ? '未反查到出处' : origLabel(orig[0][0], orig[0][3]));
   // 列表里的一行来源：优先写具体获取方式（比 orig 的类别更准），没有直接来源再退回代码反查
@@ -770,7 +770,7 @@
     else es.sort((a, b) => b[1].exp - a[1].exp);
     const teachN = es.filter(([, n]) => n.teach && n.fam).length, sellN = es.filter(([, n]) => n.sell.length).length;
     // 同名、同门派、同位置（或都没位置）的 NPC 在列表里会一模一样；只有这种撞车的才补文件路径。
-    const subOf = (n) => n.at[0] ? roomLabel(n.at[0]) : n.orig ? (n.orig.length ? '由「' + (ORIG_KIND[n.orig[0][0]] || '其它') + '」叫出来' : '查不到怎么出现') : n.title;
+    const subOf = (n) => n.at[0] ? roomLabel(n.at[0]) : n.orig ? (n.orig.length ? '由「' + origLabel(n.orig[0][0], n.orig[0][3]) + '」叫出来' : '查不到怎么出现') : n.title;
     const rightOf = (n) => n.fam ? n.fam.n : '';
     const sigN = {};
     for (const [, n] of Object.entries(D.npcs)) {

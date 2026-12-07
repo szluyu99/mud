@@ -173,10 +173,12 @@ export function itemOrigin(mudlibDir, refs, items, hasPlainSource) {
 }
 
 export function npcOrigin(mudlibDir, refs, npcs) {
-  const out = {};
+  const out = {}, creations = new Map();
   for (const [f, n] of Object.entries(npcs)) {
     if ((n.at || []).length) continue;
-    out[f] = originOf(refs, mudlibDir, f);
+    const created = (r) => literalCreationTargets(mudlibDir, r, creations).has(f);
+    // NPC 仍然不接受 base 类引用（底层 new 规则会误报），只给已有出处补「生成」标记。
+    out[f] = originOf(refs, mudlibDir, f, undefined, undefined, created);
   }
   return out;
 }

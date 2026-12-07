@@ -86,6 +86,11 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const noatM = noatTxt.match(/这 (\d+) 人里，(\d+) 人有系统／剧情／副本等生成引用，(\d+) 人连引用也查不到/);
     check('wiki: the no-position NPC list separates referenced and unreferenced people honestly',
       !!noatM && Number(noatM[1]) === noatAll && Number(noatM[2]) === noatRef && Number(noatM[3]) === noatAll - noatRef, {shown: noatM && noatM.slice(1), noatAll, noatRef});
+    await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/beijing/npc/liandan_dushe'));
+    await page.waitForFunction(() => /毒蛇/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
+    const npcGen = await page.locator('main').innerText();
+    check('wiki: a dynamically spawned NPC says its room creates it, and uses NPC wording rather than item drop wording',
+      /房间生成/.test(npcGen) && /liandan_lin/.test(npcGen) && /不代表一定按这个方式出现/.test(npcGen) && !/不代表一定掉\/一定给/.test(npcGen), npcGen.slice(0, 220));
     const orphanExpect = unknownItems.filter(([, it]) => it.refAny).map(([id]) => id);
     await page.goto(base + 'wiki/?g=zjmud#/items?f=orphan');
     await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '未反查到出处', null, {timeout: 12000});
