@@ -293,6 +293,11 @@ export async function wikiFubenChecks(browser, base, check) {
       const fengNpc = await page.locator('main').innerText();
       check('wiki: the npc page reads the generation from the title instead of writing generation zero at ' + width,
         /第 12 代/.test(fengNpc) && !/第 0 代/.test(fengNpc), fengNpc.slice(0, 260));
+      await page.goto(base + 'wiki/?g=zjmud#/fam/' + encodeURIComponent('日月神教第'));
+      await page.waitForFunction(() => /日月神教第/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
+      const typoFam = await page.locator('main').innerText();
+      check('wiki: a family name typo from the game source is kept as-is and explained at ' + width,
+        /多写了一个「第」/.test(typoFam) && /任盈盈/.test(typoFam), typoFam.slice(0, 260));
       await page.goto(base + 'wiki/?g=zjmud#/fams');
       await page.waitForSelector('main .famgrid');
       const sunCard = await page.locator('main .famcard[href="#/fam/' + encodeURIComponent('日月神教') + '"]').innerText();
@@ -300,10 +305,12 @@ export async function wikiFubenChecks(browser, base, check) {
         /0 位收徒/.test(sunCard) && /[1-9]\d* 门武功/.test(sunCard), sunCard);
       const leader = async (fam) => (await page.locator('main .famcard[href="#/fam/' + encodeURIComponent(fam) + '"]').innerText()).replace(/\n/g, ' | ');
       const quanzhenCard = await leader('全真教'), mingCard = await leader('明教'), riyueCard = await leader('日月神教'), gaiCard = await leader('丐帮');
+      const xiakeCard = await leader('侠客岛'), huCard = await leader('关外胡家');
       check('wiki: the family card names the founder or sect leader, not a randomly generated namesake at ' + width,
         /掌门\/核心 王重阳 ·/.test(quanzhenCard) && /掌门\/核心 张无忌 ·/.test(mingCard) &&
-        /掌门\/核心 东方不败 ·/.test(riyueCard) && /掌门\/核心 洪七公 ·/.test(gaiCard),
-        [quanzhenCard, mingCard, riyueCard, gaiCard]);
+        /掌门\/核心 东方不败 ·/.test(riyueCard) && /掌门\/核心 洪七公 ·/.test(gaiCard) &&
+        /掌门\/核心 龙岛主 ·/.test(xiakeCard) && /掌门\/核心 胡一刀 ·/.test(huCard),
+        [quanzhenCard, mingCard, riyueCard, gaiCard, xiakeCard, huCard]);
       const randomLeaderCards = await page.$$eval('main .famcard', (els) => els.map((e) => e.innerText).filter((t) => /掌门\/核心 .+名字随机/.test(t)));
       check('wiki: no family card names a randomly generated person as its leader at ' + width,
         randomLeaderCards.length === 0, randomLeaderCards);

@@ -1654,7 +1654,7 @@
     t = t.replace(/第[^代]{1,6}代/, '').trim();
     return t || '同门';
   };
-  const LEAD_RE = /教主|帮主|掌门|方丈|门主|宫主|洞主|首座|盟主/;
+  const LEAD_RE = /教主|帮主|掌门|方丈|门主|宫主|洞主|岛主|谷主|庄主|寨主|堡主|首座|盟主/;
   function treeIndex() {
     const rowsF = Object.entries(D.fams).map(([k, l]) => {
       const ns = l.map((f) => D.npcs[f]).filter(Boolean);
@@ -5606,7 +5606,8 @@ function changesPage() {
     for (const [, n] of ns) if (n.teachFn) for (const s of Object.keys(n.sk)) if (D.skills[s] && D.skills[s].enable.length) sks[s] = Math.max(sks[s] || 0, n.sk[s]);
     const npcArt = helpFamArts(k, true);
     const famArt = helpFamArts(k, false);
-    return '<h2>' + esc(k) + '</h2>' +
+    const famTypo = /第$/.test(k) ? '<p class="muted">源码里 create_family 的门派名字末尾多写了一个「第」，这里照原文列出，没有自动改掉。</p>' : '';
+    return '<h2>' + esc(k) + '</h2>' + famTypo +
       section('游戏里的门派介绍', famArt || npcArt) +
       section('人物简介（游戏原文）', famArt && npcArt ? npcArt : '') +
       section('门派武功（师父会的特殊武功）', Object.keys(sks).length ? '<div class="tags">' + Object.keys(sks).sort((a, b) => sks[b] - sks[a]).map((s) => skLink(s).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
