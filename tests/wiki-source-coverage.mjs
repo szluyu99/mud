@@ -271,6 +271,9 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
         if (ok) break;
       }
       check('wiki: the item list marks a sampled random name in the row', ok, randNamedItem[0]);
+      await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent(randNamedItem[1].name));
+      await page.waitForFunction((n) => (document.querySelector('main')?.innerText || '').includes(n) && /任务规划/.test(document.querySelector('main')?.innerText || ''), randNamedItem[1].name, {timeout: 15000});
+      check('wiki: the plan page says a sampled item name is not fixed', /名字每次生成会随机取/.test(await page.locator('main').innerText()));
     }
     // 列表里的人物／物品链接也要标出「名字随机」，不能只在详情页说。
     await page.goto(base + 'wiki/?g=zjmud#/room/' + encodeURIComponent('/d/changan/biaoju-damen'));

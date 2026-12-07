@@ -1351,7 +1351,8 @@
       if (givers.length) from.push('问话／剧情给');
       if (mall && !mall.noShop) from.push('元宝商城');
       const sameNote = sameFiles.length > 1 ? '<p class="muted">资料里有 ' + sameFiles.length + ' 个同名文件，下面的来源合并展示；具体是哪一件、数值有没有差别，看物品页。</p>' : '';
-      return head + form + '<h3>' + esc(i.name) + '</h3>' + kv([['类型', itemKindText(i)], ['价格', i.value ? money(i.value) : ''], ['从哪来', from.length ? from.join('、') : '资料里没写']]) + sameNote +
+      const randNote = sameFiles.some((k) => D.items[k].rand) ? '<p class="muted">这件东西的名字每次生成会随机取，页面按抓到的一次显示；具体候选看物品页。</p>' : '';
+      return head + form + '<h3>' + esc(i.name) + '</h3>' + kv([['类型', itemKindText(i)], ['价格', i.value ? money(i.value) : ''], ['从哪来', from.length ? from.join('、') : '资料里没写']]) + randNote + sameNote +
         '<ol class="plan">' + uniq.map((x, n2) => planStepHtml(x, n2 + 1)).join('') + '</ol>' +
         (seq.length > 1 ? '<p class="muted">能直接走的命令（复制到游戏里逐条发）：</p><div class="routecmd"><code>' + esc(seq.join('\n')) + '</code><button class="btn" data-copy>复制</button></div>' : '') +
         '<p class="muted"><a class="btn" href="#/item/' + enc(f) + '">看这件东西的完整页 →</a> <a class="btn" href="#/ask/' + enc(key) + '">看相关问话 →</a></p>';
