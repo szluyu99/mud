@@ -37,6 +37,27 @@ export async function wikiSearchInputChecks(browser, base, check) {
       const gemRows = await page.evaluate(() => [...document.querySelectorAll('main a.row')].map((a) => a.innerText).filter((t) => t.includes('玛瑙残片')));
       check('wiki: same-named items are told apart by seller, drop or quest info instead of looking identical',
         gemRows.length >= 3 && new Set(gemRows).size === gemRows.length && gemRows.some((t) => /卖|掉落/.test(t)), gemRows);
+      const rowsFor = async (q) => {
+        await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent(q));
+        await page.waitForSelector('main a.row', {timeout: 12000});
+        return page.evaluate(() => [...document.querySelectorAll('main a.row')].map((a) => a.innerText));
+      };
+      // 搜索行也要说明随机来源，不能用空白让人以为「没有来源」。
+      const riverRows = await rowsFor('河图');
+      check('wiki: a randomly spawned item says 随机刷出 in search results',
+        riverRows.some((t) => t.includes('「河图」') && /随机刷出/.test(t)), riverRows.filter((t) => t.includes('河图')).slice(0, 3));
+      const diedaRows = await rowsFor('跌打');
+      check('wiki: an item produced randomly by a room says 随机产出 in search results',
+        diedaRows.some((t) => t.includes('跌打伤愈膏') && /随机产出/.test(t)), diedaRows.slice(0, 3));
+      const junfuRows = await rowsFor('军服');
+      check('wiki: an item handed out randomly by an NPC says 随机给 in search results',
+        junfuRows.some((t) => /随机给/.test(t)), junfuRows.slice(0, 4));
+      const biaoRows = await rowsFor('镖');
+      check('wiki: a sampled random name is marked 名字随机 in search results',
+        biaoRows.some((t) => /镖师|镖头/.test(t) && /名字随机/.test(t)), biaoRows.filter((t) => /镖/.test(t)).slice(0, 4));
+      const diziRows = await rowsFor('弟子');
+      check('wiki: a randomly spawned NPC shows the random room instead of an empty place',
+        diziRows.some((t) => /随机刷新：/.test(t)), diziRows.slice(0, 3));
       await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('玛瑙'));
       await page.waitForSelector('main a.row', {timeout: 12000});
       const agateRows = await page.evaluate(() => [...document.querySelectorAll('main a.row')].map((a) => a.innerText).filter((t) => /玛瑙/.test(t) && !/残片|稀世|神之/.test(t)));

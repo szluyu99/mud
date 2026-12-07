@@ -169,7 +169,10 @@
       const stance = typeof n.shen === 'number' ? (n.shen > 0 ? '正派' : n.shen < 0 ? '邪派' : '中立') : '';
       // 拜师/请教也进搜索：搜「收徒」「不收徒」「不拜师」能直接筛人。
       const teachWords = [(n.teach && n.fam ? '收徒 拜师 师父' : ''), (n.learnSk && n.learnSk.length ? '不收徒 不拜师 请教' : '')].filter(Boolean).join(' ');
-      IDX.push(['npc', k, n.name, (n.fam ? n.fam.n + ' ' : '') + (n.at && n.at[0] ? roomLabel(n.at[0]) : ''),
+      const place = n.at && n.at[0] ? roomLabel(n.at[0])
+        : (n.randAt || []).length ? '随机刷新：' + roomLabel(n.randAt[0]) + (n.randAt.length > 1 ? ' 等 ' + n.randAt.length + ' 间' : '')
+        : '';
+      IDX.push(['npc', k, n.name, (n.fam ? n.fam.n + ' ' : '') + place + (n.rand ? ' · 名字随机' : ''),
         [n.name, n.id || '', n.nick || '', n.title || '', stance, teachWords].filter(Boolean).join(' ')]);
     }
     // 同名物品（藏宝图、卧龙令、cloth…）只写价格分不清是哪一件，重名时补一句原文描述。
@@ -181,6 +184,9 @@
       // 重名物品：先给原文描述；描述也一样时再把「谁卖／有掉落」补在后面，避免两行一模一样。
       const longHint = i.long ? String(i.long).split(/[。\n]/)[0].trim().slice(0, 20) : '';
       const srcHint = (i.sold || []).length ? npcName(i.sold[0]) + ' 卖' : (i.drop || []).length ? '有掉落' : '';
+      // 只有随机来源的物品：搜索行里要说明来源，不能看起来什么都没有。
+      const randHint = !(i.sold || []).length && !(i.drop || []).length && !(i.found || []).length
+        ? ((i.randFound || []).length ? '随机刷出' : i.randRoom ? '随机产出' : i.randNpc ? '随机给' : '') : '';
       const hint = itemNames[i.name] > 1
         ? [longHint, longHint && srcHint ? srcHint : ''].filter(Boolean).join(' · ') || srcHint || '同名 ' + itemNames[i.name] + ' 件'
         : '';
@@ -189,7 +195,7 @@
       const fstat = fm ? (fm.broken || fm.noEffect ? '开不了副本' : (fm.legacy ? '旧版，地点固定' : '能开副本')) : '';
       // 物品的英文别名（set_name 的 id）也进搜索：玩家常按游戏里敲的词查东西。
       const alias = i.ids && i.ids.length ? ' ' + i.ids.join(' ') : '';
-      IDX.push(['item', k, i.name, [i.value ? money(i.value) : '', fstat, i.quest ? (i.questRare ? '师门稀有' : '师门奖励') : '', hint].filter(Boolean).join(' · '), i.name + ' ' + k.split('/').pop() + alias + (i.book ? ' 秘籍 武功书' : '') + (i.quest ? ' 师门任务 任务奖励' + (i.questRare ? ' 稀有' : '') : '') + (fstat ? ' ' + fstat : '')]);
+      IDX.push(['item', k, i.name, [i.value ? money(i.value) : '', fstat, i.quest ? (i.questRare ? '师门稀有' : '师门奖励') : '', hint, randHint].filter(Boolean).join(' · '), i.name + ' ' + k.split('/').pop() + alias + (i.book ? ' 秘籍 武功书' : '') + (i.quest ? ' 师门任务 任务奖励' + (i.questRare ? ' 稀有' : '') : '') + (fstat ? ' ' + fstat : '')]);
     }
     for (const [k, r] of Object.entries(D.rooms)) {
       // 牌子上的「叫船 / 暗号 / 洗点」也进搜索：搜得到房间，再说清是牌子上的内容
@@ -200,8 +206,10 @@
     // 游戏里的 help 原文也进搜索：标题可能重名，副标题写 help/键名区分
     for (const h of (D.help || [])) if (h && h.k && h.t) IDX.push(['help', h.k, h.t, 'help/' + h.k, h.t + ' ' + h.k]);
     // 同名 NPC 在搜索结果里可能只写门派和房间，看不出区别；先补头衔。
+    // 「名字随机」「随机刷出」这类附注不算区分信息，去重时先忽略它们。
+    const baseMeta = (t) => String(t || '').replace(/ · (?:随机刷出|随机产出|随机给|名字随机)$/, '');
     const npcMeta = {};
-    for (const e of IDX) if (e[0] === 'npc') (npcMeta[e[2] + '\u0000' + e[3]] = npcMeta[e[2] + '\u0000' + e[3]] || []).push(e);
+    for (const e of IDX) if (e[0] === 'npc') (npcMeta[e[2] + '\u0000' + baseMeta(e[3])] = npcMeta[e[2] + '\u0000' + baseMeta(e[3])] || []).push(e);
     for (const list of Object.values(npcMeta)) {
       // 重名的要区分；没有门派和房间的行也不能只剩一个名字，能补头衔就补上。
       if (list.length < 2 && list[0][3]) continue;
@@ -214,7 +222,7 @@
     // 再把文件路径尾段带上，至少能看出点进去的是哪一份。
     const sameMeta = {};
     for (const e of IDX) if (e[0] === 'item' || e[0] === 'npc' || e[0] === 'room') {
-      const k = e[0] + '|' + e[2] + '\u0000' + e[3];
+      const k = e[0] + '|' + e[2] + '\u0000' + baseMeta(e[3]);
       (sameMeta[k] = sameMeta[k] || []).push(e);
     }
     for (const list of Object.values(sameMeta)) if (list.length > 1) {
