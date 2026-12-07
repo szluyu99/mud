@@ -92,6 +92,11 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const randNpc = await page.locator('main').innerText();
     check('wiki: an NPC picked at random by a room is described as a random spawn, not as a fixed location',
       /可能随机刷新的房间/.test(randNpc) && /大门/.test(randNpc) && /神龙教大厅/.test(randNpc) && /不能当成固定位置/.test(randNpc), randNpc.slice(0, 240));
+    await page.goto(base + 'wiki/?g=zjmud#/room/' + encodeURIComponent('/d/shenlong/damen'));
+    await page.waitForFunction(() => document.querySelector('main h2')?.textContent === '大门', null, {timeout: 12000});
+    const randRoom = await page.locator('main').innerText();
+    check('wiki: a random-spawn room lists its candidate NPCs instead of showing the sampled ones as residents',
+      /可能随机刷新的人物/.test(randRoom) && /年轻弟子/.test(randRoom) && /不是固定常驻/.test(randRoom), randRoom.slice(0, 240));
     await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/beijing/npc/liandan_dushe'));
     await page.waitForFunction(() => /毒蛇/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
     const npcGen = await page.locator('main').innerText();

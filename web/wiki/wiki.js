@@ -2708,7 +2708,7 @@
     const r = D.rooms[f];
     if (!r) return notFound();
     const ex = Object.entries(r.e);
-    const who = r.n.filter((o) => D.npcs[o]), what = r.n.filter((o) => D.items[o]);
+    const who = r.n.filter((o) => D.npcs[o] && !(D.npcs[o].randAt || []).includes(f)), what = r.n.filter((o) => D.items[o]);
     const rg = regionOf(f);
     const inAtlas = AT && AT.regions[rg] && AT.regions[rg].m.indexOf(f + '|') >= 0;
     const gt = (D.gated || {})[f] || [];
@@ -2751,6 +2751,7 @@
       }).join('<br>') + '</div>' : '') +
       section('特殊出入', (r.x || []).filter((x) => !goutOf(f).some((e) => e.to === x.t && e.d === x.d)).length ? '<div class="exits">' + r.x.filter((x) => !goutOf(f).some((e) => e.to === x.t && e.d === x.d)).map((x) => '<code>' + esc(x.c) + '</code>' + (x.d ? ' 后往' + esc(DIRS[x.d] || x.d) : '') + ' → ' + roomLink(x.t)).join('<br>') + '</div>' : '') +
       section('人物', who.length ? '<div class="tags">' + [...new Set(who)].map((o) => npcLink(o).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
+      section('可能随机刷新的人物', (r.rn || []).length ? '<div class="tags">' + (r.rn || []).filter((o) => D.npcs[o]).map((o) => npcLink(o).replace('<a ', '<a class="tag" ')).join('') + '</div><p class="muted">这间房每次加载会从这份名单里随机刷出部分人物，不是固定常驻。</p>' : '') +
       section('物品', what.length ? '<div class="tags">' + [...new Set(what)].map((o) => itemLink(o).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
       section('这里会随机得到', (r.rand || []).length ? '<div class="tags">' + r.rand.map((o) => itemLink(o).replace('<a ', '<a class="tag" ')).join('') + '</div><p class="muted">源码里按随机数从这批东西里取；触发条件和概率看上面的动作或对应文件。</p>' : '') +
       (() => { const un = unknownIn(r); return un.length ? '<p class="muted">这里还有 ' + un.length + ' 样东西没进物品库（多是坐骑、尸首或按次数刷出来的），上面没列。</p>' : ''; })();

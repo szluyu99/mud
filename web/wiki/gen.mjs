@@ -570,6 +570,7 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   for (const f of sobj.randAll) for (const o of rooms[f].n) if (npcAt[o]) npcAt[o] = npcAt[o].filter((x) => x !== f);
   const npcRandAt = {};
   for (const [f, list] of Object.entries(sobj.rand)) for (const o of list) (npcRandAt[o] ||= []).push(f);
+  for (const [f, list] of Object.entries(sobj.rand)) rooms[f].rn = list;
 
   // 特殊进出：房间源码里 add_action 的指令会开出口（knock gate → 开 east）或直接把人挪走（enter dong）
   const xe = actionEdges(mudlibDir, rooms);
