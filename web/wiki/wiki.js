@@ -1301,15 +1301,29 @@
         '<p class="muted"><a class="btn" href="#/item/' + enc(f) + '">看这件东西的完整页 →</a> <a class="btn" href="#/ask/' + enc(key) + '">看相关问话 →</a></p>';
     }
     const [sid, sk] = skills[0];
-    const teach = (sk.teach || []).map(([nf, lv]) => ({ nf, lv, n: D.npcs[nf] })).filter((x) => x.n && x.n.at[0]).sort((a, b) => b.lv - a.lv);
+    // 同名武功（辟邪剑法、玉女剑法）在源码里是两门，教的人和秘籍分开；规划页把同名的一起列，
+    // 否则「按步骤看怎么学」会随机落到其中一门。
+    const sameSkills = Object.entries(D.skills).filter(([, s2]) => s2.name === sk.name);
+    const teachMap = new Map();
+    for (const [, s2] of sameSkills) for (const [nf, lv] of (s2.teach || [])) {
+      const prev = teachMap.get(nf);
+      if (!prev || prev.lv < lv) teachMap.set(nf, { nf, lv });
+    }
+    const teach = [...teachMap.values()].map((x) => ({ ...x, n: D.npcs[x.nf] })).filter((x) => x.n && x.n.at[0]).sort((a, b) => b.lv - a.lv);
     const steps = [];
     for (const t2 of teach.slice(0, 4)) {
       const req = ((t2.n.rc && t2.n.rc.req) || []).map((r) => r.t).filter(Boolean);
       steps.push({ title: '拜' + t2.n.name + '（教到 ' + t2.lv + ' 级）', kindLabel: '拜师', where: roomLink(t2.n.at[0]),
         cmd: 'goto ' + t2.n.at[0], cmdBtn: goBtn(t2.n.at[0], '去'), need: req, note: '到地方发 apprentice ' + (t2.n.id || '') });
     }
-    for (const b of (sk.books || []).slice(0, 3)) steps.push({ title: '读「' + D.items[b].name + '」', kindLabel: '秘籍', where: D.items[b].sold[0] ? npcName(D.items[b].sold[0]) + ' 有卖' : D.items[b].found[0] ? roomLink(D.items[b].found[0]) : '', note: D.items[b].book ? D.items[b].book.min + ' → ' + D.items[b].book.max + ' 级' : '' });
-    for (const [nf, lv] of (sk.learn || []).slice(0, 4)) {
+    const sameBooks = [...new Set(sameSkills.flatMap(([, s2]) => s2.books || []))];
+    for (const b of sameBooks.slice(0, 3)) steps.push({ title: '读「' + D.items[b].name + '」', kindLabel: '秘籍', where: D.items[b].sold[0] ? npcName(D.items[b].sold[0]) + ' 有卖' : D.items[b].found[0] ? roomLink(D.items[b].found[0]) : '', note: D.items[b].book ? D.items[b].book.min + ' → ' + D.items[b].book.max + ' 级' : '' });
+    const learnMap = new Map();
+    for (const [, s2] of sameSkills) for (const [nf, lv] of (s2.learn || [])) {
+      const prev = learnMap.get(nf);
+      if (!prev || prev.lv < lv) learnMap.set(nf, { nf, lv });
+    }
+    for (const [nf, lv] of [...learnMap.values()].slice(0, 4)) {
       const ln = D.npcs[nf];
       if (!ln) continue;
       const lat = ln.at && ln.at[0];
@@ -1319,7 +1333,9 @@
     if (!steps.length && sk.questBonus) steps.push({ title: '做师门任务碰万分之一传功', kindLabel: '师门任务', where: '<a href="#/quest">任务页</a>',
       note: '按时完成师门任务时约有 0.01% 会把一门尚未学会的武功直接赋到 50 级；奖池共 ' + ((D.quests && D.quests.skillRewards || []).length) + ' 门，不是稳定学习途径。', hard: 1 });
     if (!steps.length) steps.push({ title: '没人教、也没秘籍', kindLabel: '缺口', note: (sk.orig && SK_WHY[sk.orig.why] ? SK_WHY[sk.orig.why][0] + '：' + SK_WHY[sk.orig.why][1] : '资料里没写怎么学。') });
-    return head + form + '<h3>' + esc(sk.name) + '</h3>' + kv([['类型', TYPE[sk.type] || sk.type], ['能当', (sk.enable || []).map(skName).join('、')]]) +
+    const sameNote = sameSkills.length > 1
+      ? '<p class="muted">源码里有 ' + sameSkills.length + ' 门武功都叫「' + esc(sk.name) + '」（' + sameSkills.map(([k2]) => '<code>' + esc(k2) + '</code>').join('、') + '），不是同一门；下面的拜师、秘籍和请教是合并列的。</p>' : '';
+    return head + form + '<h3>' + esc(sk.name) + '</h3>' + sameNote + kv([['类型', TYPE[sk.type] || sk.type], ['能当', (sk.enable || []).map(skName).join('、')]]) +
       '<ol class="plan">' + steps.map((x, n2) => planStepHtml(x, n2 + 1)).join('') + '</ol>' +
       '<p class="muted"><a class="btn" href="#/skill/' + enc(sid) + '">看这门武功的完整页 →</a></p>';
   }
