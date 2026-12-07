@@ -1523,8 +1523,8 @@ function stripC(src) {
     const refs = refIndex(mudlibDir);
     const plainSrc = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe);
     const pick = Object.fromEntries(Object.entries(items).filter(([, it]) => !plainSrc(it)));
-    // [类别, 引用者文件, 标题?]，前端按类别成句；空数组 = 全库没人引用（残留文件）
-    const pack = (o) => o.map((e) => (e.t ? [e.k, e.r, e.t] : [e.k, e.r]));
+    // [类别, 引用者文件, 标题?, 是否明确生成?]，前端按类别成句；空数组 = 全库没人引用（残留文件）
+    const pack = (o) => o.map((e) => (e.mk ? [e.k, e.r, e.t || '', 1] : e.t ? [e.k, e.r, e.t] : [e.k, e.r]));
     for (const [f, o] of Object.entries(itemOrigin(mudlibDir, refs, pick, () => false).origin)) items[f].orig = pack(o);
     // 来源没解析出来的物品再分两类：全库没人提到（多半是残留模板）vs 提到过但没识别出生成入口。
     for (const f of Object.keys(items)) if (!(items[f].orig || []).length && refs.has(f)) items[f].refAny = 1;

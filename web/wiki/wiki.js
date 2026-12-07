@@ -108,7 +108,9 @@
   const TYPE = { martial: '武功', knowledge: '知识', art: '技艺' };
   // 「出处」：源码里谁提到了这个文件（extra.mjs 的反查表）。[类别, 引用者, 标题?]
   const ORIG_KIND = { quest: '任务相关', story: '奇遇', event: '活动/系统发放', box: '宝箱礼包', fuben: '副本', npc: 'NPC 给/身上', sysnpc: '系统 NPC',
-    room: '房间里刷', item: '别的物品里出', spawn: '系统随机刷出', cmd: '指令里给', sys: '系统', base: '底层创建调用', other: '其它' };
+    room: '房间里刷', item: '别的物品里出', spawn: '系统随机刷出', cmd: '指令里给', sys: '系统', base: '底层创建调用', other: '其它',
+    'npc+mk': 'NPC 生成', 'room+mk': '房间生成', 'item+mk': '别的物品生成', 'sysnpc+mk': '系统 NPC 生成' };
+  const origLabel = (k, mk) => (mk ? (ORIG_KIND[k + '+mk'] || (ORIG_KIND[k] || k) + '（生成）') : (ORIG_KIND[k] || k));
   // 任务文件里的物品不都是奖励：questd 是师门任务奖池，quest/ 下多是任务目标或货物。
   const QUEST_REF = {
     '/adm/daemons/questd': ['师门任务奖励池', '师门任务每连续完成 50 轮从奖池随机发一件；连续 1000 轮必得九转金丹。'],
@@ -128,11 +130,11 @@
     if (!orig) return '';
     if (!orig.length) return '<div class="note">当前静态反查<b>未识别到生成／获取出处</b>。动态路径、底层逻辑或运行时创建可能没有被提取，不能据此断定游戏里拿不到。判定范围见<a href="#/gap">缺口说明</a>。</div>';
     const g = {};
-    for (const [k, r, t] of orig) { const h = origRef(r) + (t ? '<span class="muted">「' + esc(t) + '」</span>' : ''); const L = (g[k] = g[k] || []); if (!L.includes(h)) L.push(h); }
-    return '<table class="orig">' + Object.entries(g).map(([k, list]) => '<tr><td class="n">' + esc(ORIG_KIND[k] || k) + '</td><td>' + list.join('、') + '</td></tr>').join('') +
+    for (const [k, r, t, mk] of orig) { const key = mk ? k + '+mk' : k; const h = origRef(r) + (t ? '<span class="muted">「' + esc(t) + '」</span>' : ''); const L = (g[key] = g[key] || []); if (!L.includes(h)) L.push(h); }
+    return '<table class="orig">' + Object.entries(g).map(([k, list]) => '<tr><td class="n">' + esc(origLabel(k.replace(/\+mk$/, ''), k.endsWith('+mk'))) + '</td><td>' + list.join('、') + '</td></tr>').join('') +
       '</table><p class="muted">这些是源码里提到它的地方（全库反查），不代表一定掉/一定给，具体看对应文件的条件。</p>';
   }
-  const origWord = (orig) => (!orig ? '' : !orig.length ? '未反查到出处' : (ORIG_KIND[orig[0][0]] || '其它'));
+  const origWord = (orig) => (!orig ? '' : !orig.length ? '未反查到出处' : origLabel(orig[0][0], orig[0][3]));
   // 列表里的一行来源：优先写具体获取方式（比 orig 的类别更准），没有直接来源再退回代码反查
   const sourceBrief = (i) => {
     if ((i.sold || []).length) return npcName(i.sold[0]) + ' 卖';
@@ -1129,10 +1131,10 @@
     for (const [r, acts] of Object.entries(D.roomActs || {})) for (const a of acts || []) if ((a.give || []).includes(f)) push({ k: 'roomact', room: r, act: a.v });
     for (const [nf, n] of Object.entries(D.npcs || {})) if (Array.isArray(n.randGives) && n.randGives.includes(f)) push({ k: 'npcrand', npc: nf });
     for (const [f2, j] of Object.entries(D.items)) if (f2 !== f && (j.inner || []).includes(f)) push({ k: 'inner', container: f2 });
-    for (const [k, r, t] of i.orig || []) {
+    for (const [k, r, t, mk] of i.orig || []) {
       // 容器的 inner 已经会生成「先弄到…打开它」时，不再重复一条宝箱/物品来源。
       if ((k === 'box' || k === 'item') && D.items[r] && (D.items[r].inner || []).includes(f)) continue;
-      if (k === 'story' || k === 'box' || k === 'fuben' || k === 'npc' || k === 'event' || k === 'item') push({ k, ref: r, t });
+      if (k === 'story' || k === 'box' || k === 'fuben' || k === 'npc' || k === 'event' || k === 'item') push({ k, ref: r, t, mk });
       else if (k === 'room' && D.rooms[r] && !(i.found || []).includes(r)) push({ k: 'roomref', ref: r, t });
       // 师门奖池是真能拿到；其余 quest/ 文件里的多半是任务目标或货物，不能当成获取来源。
       else if (k === 'quest' && QUEST_REF[r]) push({ k: r === '/adm/daemons/questd' ? 'quest' : 'questobj', ref: r, t });
@@ -1232,7 +1234,8 @@
         if (s2.k === 'npc' && (askNpcs.has(s2.ref) || randNpcs.has(s2.ref))) continue;
         if (s2.k === 'roomref' && actRooms.has(s2.ref)) continue;
         if (s2.ref && D.npcs[s2.ref]) { const n2 = D.npcs[s2.ref], a2 = n2.at && n2.at[0];
-          steps.push({ title: (n2.name || s2.ref) + '：' + (PLAN_KIND[s2.k] || s2.k), kindLabel: PLAN_KIND[s2.k] || s2.k, where: a2 ? roomLink(a2) : '位置不固定',
+          const kl = s2.k === 'npc' && s2.mk ? 'NPC 生成' : (PLAN_KIND[s2.k] || s2.k);
+          steps.push({ title: (n2.name || s2.ref) + '：' + kl, kindLabel: kl, where: a2 ? roomLink(a2) : '位置不固定',
             cmd: a2 ? 'goto ' + a2 : '', cmdBtn: a2 ? goBtn(a2, '去') : '', hard: 1 }); idx++; continue; }
         if (s2.ref && D.rooms[s2.ref]) { steps.push({ title: '去' + roomName(s2.ref) + '看看', kindLabel: PLAN_KIND[s2.k] || s2.k, where: roomLink(s2.ref),
             cmd: 'goto ' + s2.ref, cmdBtn: goBtn(s2.ref, '去'), note: s2.k === 'roomref' ? '源码里这间房提到这件东西；具体触发（搜索、开容器等）看房间页。' : '', hard: 1 }); idx++; continue; }
@@ -1320,7 +1323,7 @@
       const uniq = steps.filter((x) => { const k = (x.title || '') + '|' + (x.cmd || '') + '|' + (x.where || ''); if (seenStep.has(k)) return false; seenStep.add(k); return true; });
       // 一键复制：只拼能直接 goto 的那些
       const seq = uniq.map((x) => x.cmd).filter(Boolean);
-      const from = [...new Set(srcs.filter((x) => !(x.k === 'npc' && (askNpcs.has(x.ref) || randNpcs.has(x.ref))) && !(x.k === 'roomref' && actRooms.has(x.ref))).map((x) => PLAN_KIND[x.k] || x.k))];
+      const from = [...new Set(srcs.filter((x) => !(x.k === 'npc' && (askNpcs.has(x.ref) || randNpcs.has(x.ref))) && !(x.k === 'roomref' && actRooms.has(x.ref))).map((x) => (x.k === 'npc' && x.mk ? 'NPC 生成' : (PLAN_KIND[x.k] || x.k))))];
       if (givers.length) from.push('问话／剧情给');
       if (mall && !mall.noShop) from.push('元宝商城');
       const sameNote = sameFiles.length > 1 ? '<p class="muted">资料里有 ' + sameFiles.length + ' 个同名文件，下面的来源合并展示；具体是哪一件、数值有没有差别，看物品页。</p>' : '';
@@ -5157,7 +5160,7 @@ function changesPage() {
 
     h += section('物品：别处提到过，但没生成入口（' + (I.list || []).length + '）',
       '<p><b>怎么判定的</b>：构建时没有识别到生成／获取线索，但其他源码文件里出现过这个路径。可能是动态拼接、继承或运行时创建，也可能只是注释／旧代码残留；动态路径、对象条件和入口仍需逐条核对。</p>' +
-      '<table class="verify"><thead><tr><th>物品</th><th>文件</th><th>备注</th></tr></thead><tbody>' + itemRows + '</tbody></table>' + more((I.list || []).length, '#/items?f=orphan', '在物品列表里看全部'));
+      (itemRows ? '<table class="verify"><thead><tr><th>物品</th><th>文件</th><th>备注</th></tr></thead><tbody>' + itemRows + '</tbody></table>' + more((I.list || []).length, '#/items?f=orphan', '在物品列表里看全部') : '<p class="muted">当前构建没有这类条目：所有非模板物品都已有直接来源或代码引用。</p>'));
     h += section('物品：全库零引用（' + (I.dead || []).length + '）',
       '<p><b>怎么判定的</b>：除了文件自身的名字声明，全库源码没有出现这个路径；也没有商店、商城、NPC 携带、地面摆放、掉落、容器产出或配方记录。</p>' +
       '<p><b>怎么理解</b>：这类文件多半是残留模板或旧版本文件，游戏里没有入口；但不能排除动态拼接路径恰好没被引用表覆盖。它们不再混在「待核对来源」里，避免把 ' + (I.dead || []).length + ' 个死文件看得像 ' + (I.dead || []).length + ' 个未解之谜。</p>' +

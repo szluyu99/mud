@@ -30,6 +30,27 @@ function expandMacros(s) {
   return s.replace(/"\/\//g, '"/').replace(/([a-z])\/\/([a-z])/g, '$1/$2');
 }
 
+// include/globals.h 这类头文件里的整条路径宏：MAILBOX_OB "/clone/misc/mailbox"
+// 只在 new(MAILBOX_OB) 里出现，光看字符串引用会把它当成没人用的文件。
+const PATH_DEF = /^[ \t]*#define[ \t]+([A-Za-z_]\w*)[ \t]+"(\/(?:clone|d|kungfu|obj|quest|inherit)\/[\w\/.-]+)"/gm;
+const _pathDefs = new Map();
+function pathDefines(mudlibDir) {
+  const key = path.resolve(mudlibDir);
+  if (_pathDefs.has(key)) return _pathDefs.get(key);
+  const out = new Map();
+  let names = [];
+  try { names = fs.readdirSync(path.join(mudlibDir, 'include')).filter((f) => /\.h$/.test(f)); } catch (e) { _pathDefs.set(key, out); return out; }
+  for (const n of names) for (const m of rd(path.join(mudlibDir, 'include', n)).matchAll(PATH_DEF)) out.set(m[1], m[2].replace(/\.c$/, ''));
+  _pathDefs.set(key, out);
+  return out;
+}
+// 文件自己顶部的 #define（比全局头文件里少，但优先级更高）
+function localDefines(src) {
+  const out = new Map();
+  for (const m of src.matchAll(PATH_DEF)) out.set(m[1], m[2].replace(/\.c$/, ''));
+  return out;
+}
+
 // ---------- 反查表 ----------
 export function refIndex(mudlibDir) {
   const files = [];
@@ -45,12 +66,18 @@ export function refIndex(mudlibDir) {
     if (!s) refs.set(t, (s = new Set()));
     s.add(r);
   };
+  const gdefs = pathDefines(mudlibDir);
   for (const p of files) {
     const rel = '/' + path.relative(mudlibDir, p).split(path.sep).join('/').replace(/\.[ch]$/, '');
     const dir = path.posix.dirname(rel) + '/';
     const s = expandMacros(stripCmt(rd(p)));
     for (const m of s.matchAll(/"(\/?(?:clone|d|kungfu|adm|quest|obj)\/[\w\/.-]+)"/g)) add(m[1].startsWith('/') ? m[1] : '/' + m[1], rel);
     for (const m of s.matchAll(/__DIR__\s*"([\w\/.-]+)"/g)) add(dir + m[1], rel);
+    // 文件里直接用了全局路径宏（new(MAILBOX_OB)）：把宏展开成它定义的路径
+    if (gdefs.size) {
+      const defs = new Map([...gdefs, ...localDefines(s)]);
+      for (const t of new Set([...s.matchAll(/\b([A-Z][A-Z0-9_]{2,})\b/g)].map((m) => m[1]))) if (defs.has(t)) add(defs.get(t), rel);
+    }
     // "/clone/book/" + books[random(..)]、CLASS_D("misc/") + name：同文件里的短字符串都当成这个目录下的候选文件名
     const pre = [...s.matchAll(/"(\/(?:clone|d|kungfu)\/[\w\/-]*\/)"\s*\+/g)].map((m) => m[1]);
     for (const m of s.matchAll(/__DIR__\s*"([\w\/-]*\/)"\s*\+/g)) pre.push(path.posix.normalize(dir + m[1]) + '/');
@@ -103,12 +130,18 @@ export function literalCreationTargets(mudlibDir, ref, cache = new Map()) {
   const targets = new Set(), normalize = (p) => path.posix.normalize(p.replace(/\.c$/, ''));
   for (const m of src.matchAll(/\b(?:new|clone_object)\s*\(\s*"(\/[^"\n]+)"\s*(?=[,)])/g)) targets.add(normalize(m[1]));
   for (const m of src.matchAll(/\b(?:new|clone_object)\s*\(\s*__DIR__\s*"([^"\n]+)"\s*(?=[,)])/g)) targets.add(normalize(path.posix.join(path.posix.dirname(ref), m[1])));
+  // new(MAILBOX_OB) 这种整条路径宏：展开成 MAILBOX_OB 在头文件或本文件里定义的路径
+  const defs = new Map([...pathDefines(mudlibDir), ...localDefines(src)]);
+  for (const m of src.matchAll(/\b(?:new|clone_object)\s*\(\s*([A-Z][A-Z0-9_]{2,})\s*(?=[,)])/g)) {
+    const target = defs.get(m[1]);
+    if (target) targets.add(normalize(target));
+  }
   cache.set(key, targets);
   return targets;
 }
 
-// 一个目标的出处：[{k: kind, r: 引用者, t?: 标题}]，按 KIND_ORDER 排，最多 8 条
-function originOf(refs, mudlibDir, f, skip, acceptBase) {
+// 一个目标的出处：[{k: kind, r: 引用者, t?: 标题, mk?: 1 明确 new/clone 生成}]，按 KIND_ORDER 排，最多 8 条
+function originOf(refs, mudlibDir, f, skip, acceptBase, created) {
   const set = refs.get(f);
   if (!set) return [];
   const out = [];
@@ -118,6 +151,8 @@ function originOf(refs, mudlibDir, f, skip, acceptBase) {
     if (k === 'base' && !(acceptBase && acceptBase(r))) continue;
     const e = { k, r };
     if (k === 'story') e.t = storyTitle(mudlibDir, r);
+    // 引用者里明确写了 new(...)／clone_object(...) 时才标生成；仅仅提到路径不标
+    if (created && created(r)) e.mk = 1;
     out.push(e);
   }
   out.sort((a, b) => KIND_ORDER.indexOf(a.k) - KIND_ORDER.indexOf(b.k) || a.r.localeCompare(b.r));
@@ -130,7 +165,8 @@ export function itemOrigin(mudlibDir, refs, items, hasPlainSource) {
   for (const [f, it] of Object.entries(items)) {
     if (hasPlainSource(it)) continue;
     // 自己目录下的同名文件（obj/xxx 被 npc/obj/xxx 引用）照样算；只排除自身
-    const o = originOf(refs, mudlibDir, f, undefined, (r) => literalCreationTargets(mudlibDir, r, creations).has(f));
+    const created = (r) => literalCreationTargets(mudlibDir, r, creations).has(f);
+    const o = originOf(refs, mudlibDir, f, undefined, created, created);
     if (o.length) { out[f] = o; traced++; } else { out[f] = []; orphan++; }
   }
   return { origin: out, traced, orphan };

@@ -56,7 +56,9 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const find = (label) => rows.find((r) => r.label === label);
     const itemRow = find('物品：来源／关联线索'), skillRow = find('武功：教学／赋值线索');
     const gapDeadN = ((meta.gap && meta.gap.items && meta.gap.items.dead) || []).length;
-    check('wiki: untraced items do not inflate coverage to 100 percent, and never-referenced templates are not counted in the denominator', itemRow?.pair[0] === knownItems && itemRow.pair[1] === Object.keys(items).length - gapDeadN && itemRow.pair[0] < itemRow.pair[1] && unknownItems.length > 0 && itemRow.percent < 100, {row: itemRow, knownItems, gapDeadN});
+    const unknownLive = unknownItems.filter(([, it]) => it.refAny);
+    check('wiki: item coverage counts only non-template items, and every remaining untraced item is a zero-reference template',
+      itemRow?.pair[0] === knownItems && itemRow.pair[1] === Object.keys(items).length - gapDeadN && unknownItems.length === gapDeadN && unknownLive.length === 0 && itemRow.percent === (itemRow.pair[1] ? Math.round(itemRow.pair[0] * 1000 / itemRow.pair[1]) / 10 : 0), {row: itemRow, knownItems, gapDeadN, unknownLive: unknownLive.length});
     check('wiki: skill coverage counts teaching, books or assignment clues, not inferred NPC-only status', skillRow?.pair[0] === knownSkills && skillRow.pair[1] === Object.keys(skills).length, skillRow);
     check('wiki: move and perform coverage require actual recorded fields', JSON.stringify(find('武学：静态招式表')?.pair) === JSON.stringify([moves, martial]) && JSON.stringify(find('绝招：门槛／内力记录')?.pair) === JSON.stringify([pfmRecords, pfms.length]));
     check('wiki: defensive zero thresholds are not shown as perform requirements', pfms.every((p) => !(p.req || []).some((r) => / ≥ 0$/.test(r))), pfms.flatMap((p) => p.req || []).filter((r) => / ≥ 0$/.test(r)).slice(0, 3));
@@ -96,6 +98,16 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const mentioned = unknownItems.length - noRef;
     check('wiki: untraced items are split into never-referenced templates and mentioned-but-unspawned files',
       gapTxt.includes('物品：全库零引用（' + noRef + '）') && gapTxt.includes('物品：别处提到过，但没生成入口（' + mentioned + '）'), {noRef, mentioned});
+    await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/misc/mailbox'));
+    await page.waitForFunction(() => /信箱/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
+    const mbTxt = await page.locator('main').innerText();
+    check('wiki: an item created through a global #define macro is attributed to its creator',
+      /NPC 生成/.test(mbTxt) && /杜宽/.test(mbTxt) && !/未识别到生成／获取出处/.test(mbTxt), mbTxt.slice(0, 220));
+    await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('信箱'));
+    await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+    const mbPlan = await page.locator('main').innerText();
+    check('wiki: the item plan names macro creation as NPC generation instead of a vague NPC source',
+      /杜宽：NPC 生成/.test(mbPlan) && !/杜宽：NPC 给/.test(mbPlan), mbPlan.slice(0, 240));
     await page.goto(base + 'wiki/?g=zjmud#/skills?f=noteach');
     await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '没人教没秘籍', null, {timeout: 12000});
     const noteachShown = Number((await page.locator('main').innerText()).match(/筛出 (\d+) 门/)?.[1]);
