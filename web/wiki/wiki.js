@@ -6466,8 +6466,10 @@ function changesPage() {
     const r = D.rooms[f];
     if (!p || !r) return;
     const region = f.split('/')[2];
+    // 随机刷新出来的样本不算这间房的常驻；问话和卖货也只看固定住户。
+    const residents = (r.n || []).filter((o) => D.npcs[o] && !(D.npcs[o].randAt || []).includes(f));
     p.innerHTML = '<h3>' + esc(r.s) + '</h3><div class="muted">' + esc(regionName(region)) + ' · ' + esc(f) + '</div>' +
-      (r.n && r.n.length ? '<div class="apn">' + r.n.filter((o) => D.npcs[o] && !(D.npcs[o].randAt || []).includes(f)).slice(0, 8).map((o) => npcLink(o)).join('、') + '</div>' : '') +
+      (residents.length ? '<div class="apn">' + residents.slice(0, 8).map((o) => npcLink(o)).join('、') + '</div>' : '') +
       ((r.rn || []).some((o) => D.npcs[o]) ? '<div class="apn"><b>可能随机刷新</b> ' + r.rn.filter((o) => D.npcs[o]).slice(0, 8).map((o) => npcLink(o)).join('、') + '</div>' : '') +
       ((r.rn || []).some((o) => D.items[o]) ? '<div class="apn"><b>可能随机刷出</b> ' + r.rn.filter((o) => D.items[o]).slice(0, 8).map((o) => itemLink(o)).join('、') + '</div>' : '') +
       ((r.rand || []).length ? '<div class="apn"><b>随机产出</b> ' + r.rand.slice(0, 8).map((o) => itemLink(o)).join('、') + '</div>' : '') +
@@ -6478,7 +6480,7 @@ function changesPage() {
       })() +
       (() => {
         const asks = new Set();
-        for (const o of (r.n || [])) {
+        for (const o of residents) {
           const nn = D.npcs[o];
           if (!nn) continue;
           for (const e of (nn.qa || [])) asks.add(e.k);
@@ -6489,7 +6491,7 @@ function changesPage() {
       })() +
       (() => {
         const goods = new Map();
-        for (const o of (r.n || [])) {
+        for (const o of residents) {
           const nn = D.npcs[o];
           if (!nn || !nn.sell || !nn.sell.length) continue;
           for (const it of nn.sell) if (!goods.has(it)) goods.set(it, D.items[it] ? D.items[it].name : it);
