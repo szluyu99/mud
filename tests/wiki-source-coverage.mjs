@@ -104,6 +104,49 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const randSpawnHrefs = await page.evaluate(() => [...document.querySelectorAll('main a[href^="#/room/"]')].map((a) => a.getAttribute('href')));
     check('wiki: an item spawned randomly by a room lists the room instead of claiming it lies on the ground',
       /在这些房间随机刷出/.test(randSpawn) && randSpawnHrefs.some((h) => h.includes('caomeide')) && !/地上能捡到/.test(randSpawn), randSpawn.slice(0, 240));
+    const sectionAt = (title) => page.evaluate((t) => {
+      const h = [...document.querySelectorAll('main h3')].find((e) => e.textContent === t);
+      if (!h) return null;
+      const nodes = [];
+      for (let e = h.nextElementSibling; e && e.tagName !== 'H3'; e = e.nextElementSibling) nodes.push(e);
+      return {text: nodes.map((e) => e.innerText || '').join('\n'), hrefs: nodes.flatMap((e) => [...e.querySelectorAll('a[href^="#/room/"]')].map((a) => a.getAttribute('href')))};
+    }, title);
+    // 没有固定房间、只在某些房间随机刷新的人物，物品页不能把位置留空。
+    const randCarrier = Object.entries(items).map(([k, i]) => [k, i, (i.carried || []).find((n) => npcs[n] && !(npcs[n].at || []).length && (npcs[n].randAt || []).length)]).find((x) => x[2]);
+    if (randCarrier) {
+      const [ik, it, nf] = randCarrier, room = npcs[nf].randAt[0];
+      const roomName = ((rooms.rooms || rooms)[room] || {}).s || room.split('/').pop();
+      await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent(ik));
+      await page.waitForFunction((n) => (document.querySelector('main h2')?.textContent || '').includes(n), it.name, {timeout: 15000});
+      const carried = await sectionAt('谁身上有');
+      check('wiki: an item carried by a random-refresh NPC shows a possible room instead of a blank place',
+        carried && carried.text.includes(npcs[nf].name) && carried.text.includes('随机刷新：') && carried.text.includes(roomName), {name: npcs[nf].name, room, roomName, carried});
+    }
+    const randDropper = Object.entries(items).map(([k, i]) => [k, i, (i.drop || []).find((n) => npcs[n] && !(npcs[n].at || []).length && (npcs[n].randAt || []).length)]).find((x) => x[2]);
+    if (randDropper) {
+      const [ik, it, nf] = randDropper, room = npcs[nf].randAt[0];
+      await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent(ik));
+      await page.waitForFunction((n) => (document.querySelector('main h2')?.textContent || '').includes(n), it.name, {timeout: 15000});
+      const drop = await sectionAt('谁倒下会掉');
+      check('wiki: an item dropped by a random-refresh NPC shows a possible room instead of a blank place',
+        drop && drop.text.includes(npcs[nf].name) && /随机刷新：/.test(drop.text) && drop.hrefs.some((h) => h.includes(room.split('/').pop())), {name: npcs[nf].name, room, drop});
+      await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent(it.name));
+      await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+      const planTxt = await page.locator('main').innerText();
+      const step = planTxt.split('\n').find((line) => line.includes(npcs[nf].name)) || '';
+      check('wiki: the plan page for such an item names the random room instead of only saying the place is unknown',
+        /随机刷新：/.test(planTxt) && new RegExp(npcs[nf].name).test(planTxt), {step, planTxt: planTxt.slice(0, 300)});
+    }
+    // 门派成员表同样不能把随机刷新的人写成「没有固定位置」。
+    const famRand = Object.entries(meta.fams || {}).map(([k, list]) => [k, (list || []).find((f) => npcs[f] && !(npcs[f].at || []).length && (npcs[f].randAt || []).length)]).find((x) => x[1]);
+    if (famRand) {
+      const [famName, nf] = famRand;
+      await page.goto(base + 'wiki/?g=zjmud#/fam/' + encodeURIComponent(famName));
+      await page.waitForFunction((n) => (document.querySelector('main')?.innerText || '').includes(n), npcs[nf].name, {timeout: 15000});
+      const famMembers = await sectionAt('人物（按辈分）');
+      check('wiki: a family member who only spawns randomly is listed with the random room, not as having no place',
+        famMembers && famMembers.text.includes(npcs[nf].name) && /随机刷新：/.test(famMembers.text), {famName, name: npcs[nf].name, famMembers});
+    }
     await page.goto(base + 'wiki/?g=zjmud#/room/' + encodeURIComponent('/d/baituo/caomeide'));
     await page.waitForFunction(() => document.querySelector('main h2')?.textContent === '草莓地', null, {timeout: 12000});
     const roomItems = await page.evaluate(() => {

@@ -94,6 +94,20 @@
     return w.join(' ');
   };
   const atOf = (f) => (D.npcs[f] && D.npcs[f].at[0]) || '';
+  const randAtOf = (f) => (D.npcs[f] && D.npcs[f].randAt) || [];
+  // 人物位置：固定房间优先；没有固定房间但有随机刷新名单时，给出一个可能刷出的房间，
+  // 不要显示成空白或「没有固定位置」，否则读者会以为资料里完全查不到。
+  const randWhereText = (f, labeler) => {
+    const rs = randAtOf(f);
+    return rs.length ? '随机刷新：' + (labeler || roomName)(rs[0]) + (rs.length > 1 ? ' 等 ' + rs.length + ' 间' : '') : '';
+  };
+  const whereText = (f, labeler) => atOf(f) ? (labeler || roomName)(atOf(f)) : randWhereText(f, labeler);
+  const randWhereHtml = (f) => {
+    const rs = randAtOf(f);
+    return rs.length ? '<span class="muted">随机刷新：</span>' + roomLink(rs[0]) + (rs.length > 1 ? ' 等 ' + rs.length + ' 间' : '') : '';
+  };
+  const whereHtml = (f) => atOf(f) ? roomLink(atOf(f)) : randWhereHtml(f);
+  const planWhere = (nf, at) => at ? roomLink(at) : (randWhereHtml(nf) || '位置不固定');
   const skLink = (id) => (D.skills[id] ? link('skill', id, skName(id)) : esc(id));
   // 生成时随机取的名字，列表里也要标一下：不然抓到的那一次会被当成固定名。
   const npcLink = (f) => (!D.npcs[f] ? esc(npcName(f))
@@ -319,7 +333,7 @@
         if (c === 'drop' && !matchList(n.drop, null, v)) return false;
         if (c === 'teach' && !(n.teachFn && (matchSkillMap(n.map, v) || matchSkillMap(n.sk, v)))) return false;
         if ((c === 'learn' || c === 'know' || c === 'master') && !(matchSkillMap(n.sk, v) || matchSkillMap(n.map, v))) return false;
-        if (c === 'region' && !((n.at || []).some((r) => hasW(regionName(regionOf(r)), v)) || hasW(n.fam && n.fam.n, v))) return false;
+        if (c === 'region' && !((n.at || []).some((r) => hasW(regionName(regionOf(r)), v)) || (n.randAt || []).some((r) => hasW(regionName(regionOf(r)), v)) || hasW(n.fam && n.fam.n, v))) return false;
         if (c === 'wt' && !Object.keys(n.map || {}).some((k) => hasW(skName(k), v))) return false;
       } else if (kind === 'item') {
         if (!i) return false;
@@ -327,7 +341,7 @@
         if (c === 'sell' && !(i.sold || []).length) return false;
         if (c === 'drop' && !(i.drop || []).length) return false;
         if (c === 'wt' && !hasW(skName(i.skt || ''), v)) return false;
-        if (c === 'region' && !(i.sold || []).some((x) => hasW(regionName(regionOf(atOf(x))), v))) return false;
+        if (c === 'region' && !(i.sold || []).some((x) => { const sn = D.npcs[x] || {}; return [...(sn.at || []), ...(sn.randAt || [])].some((r) => r && hasW(regionName(regionOf(r)), v)) || hasW(regionName(regionOf(atOf(x))), v); })) return false;
       }
     }
     return true;
@@ -351,7 +365,7 @@
     if (forNpc) {
       for (const [k, n] of Object.entries(D.npcs)) {
         if (!matchText(n.name)) continue;
-        if (condMatch('npc', k, conds)) out.push(['npc', k, n.name, (n.fam ? n.fam.n + ' ' : '') + (n.at[0] ? roomLabel(n.at[0]) : '')]);
+        if (condMatch('npc', k, conds)) out.push(['npc', k, n.name, (n.fam ? n.fam.n + ' ' : '') + whereText(k, roomLabel)]);
       }
     }
     if (forItem) {
@@ -1235,7 +1249,7 @@
       let idx = 1;
       for (const p2 of pre.slice(0, 4)) {
         const n = D.npcs[p2.who] || {};
-        steps.push({ title: '先拿到' + D.items[p2.f].name, kindLabel: '前置', where: n.at && n.at[0] ? roomLink(n.at[0]) : '',
+        steps.push({ title: '先拿到' + D.items[p2.f].name, kindLabel: '前置', where: planWhere(p2.who, n.at && n.at[0]),
           cmd: n.at && n.at[0] ? 'goto ' + n.at[0] : '', cmdBtn: n.at && n.at[0] ? goBtn(n.at[0], '去') : '',
           note: '带着它去找' + (n.name || p2.who) + '：' + String(p2.why).slice(0, 40), need: [] });
         idx++;
@@ -1244,7 +1258,7 @@
         const n = D.npcs[g.npc] || {};
         const at = n.at && n.at[0];
         steps.push({ title: g.via === 'ask' ? '问' + (n.name || g.npc) + '「' + g.topic + '」' : '找' + (n.name || g.npc) + '走这条剧情',
-          kindLabel: g.via === 'ask' ? '问话' : PLAN_KIND.story, where: at ? roomLink(at) : '位置不固定',
+          kindLabel: g.via === 'ask' ? '问话' : PLAN_KIND.story, where: planWhere(g.npc, at),
           cmd: at ? 'goto ' + at + (g.via === 'ask' ? '\nask ' + (n.id || '') + ' about ' + g.topic : '') : '', cmdBtn: at ? goBtn(at, '去') : '',
           need: (g.st.cond || []).slice(0, 5), note: g.via === 'ask' ? '把该带的带上，问完他会给你' : '完整线索见人物页的「剧情线」', hard: 1 });
         idx++;
@@ -1259,7 +1273,7 @@
         if (s2.k === 'roomref' && actRooms.has(s2.ref)) continue;
         if (s2.ref && D.npcs[s2.ref]) { const n2 = D.npcs[s2.ref], a2 = n2.at && n2.at[0];
           const kl = s2.k === 'npc' && s2.mk ? 'NPC 生成' : (PLAN_KIND[s2.k] || s2.k);
-          steps.push({ title: (n2.name || s2.ref) + '：' + kl, kindLabel: kl, where: a2 ? roomLink(a2) : '位置不固定',
+          steps.push({ title: (n2.name || s2.ref) + '：' + kl, kindLabel: kl, where: planWhere(s2.ref, a2),
             cmd: a2 ? 'goto ' + a2 : '', cmdBtn: a2 ? goBtn(a2, '去') : '', hard: 1 }); idx++; continue; }
         if (s2.ref && D.rooms[s2.ref]) { steps.push({ title: '去' + roomName(s2.ref) + '看看', kindLabel: PLAN_KIND[s2.k] || s2.k, where: roomLink(s2.ref),
             cmd: 'goto ' + s2.ref, cmdBtn: goBtn(s2.ref, '去'), note: s2.k === 'roomref' ? '源码里这间房提到这件东西；具体触发（搜索、开容器等）看房间页。' : '', hard: 1 }); idx++; continue; }
@@ -1314,13 +1328,13 @@
             where: roomLink(s2.room), cmd: rm ? 'goto ' + s2.room + '\n' + s2.act : '', cmdBtn: rm ? goBtn(s2.room, '去') : '',
             note: '源码里这间房执行这个动作会给出这件东西；前提和次数看房间页或对应文件', hard: 1 });
         } else if (s2.k === 'npcrand') {
-          steps.push({ title: (n ? n.name : s2.npc) + '：随机给', kindLabel: PLAN_KIND.npcrand, where: at ? roomLink(at) : '位置不固定',
+          steps.push({ title: (n ? n.name : s2.npc) + '：随机给', kindLabel: PLAN_KIND.npcrand, where: planWhere(s2.npc, at),
             cmd: at ? 'goto ' + at : '', cmdBtn: at ? goBtn(at, '去') : '',
             note: '源码里这个人会从一批东西里随机给一件；触发条件、次数和概率看人物页', hard: 1 });
         } else if (s2.k === 'carry' || s2.k === 'drop' || s2.k === 'kill' || s2.k === 'buy') {
           const verb = s2.k === 'buy' ? '买' : s2.k === 'carry' ? '身上带着，打倒他拿' : '倒下会掉';
           const sp = s2.k === 'buy' && n && n.sellPrice && n.sellPrice[f] != null ? n.sellPrice[f] : null;
-          steps.push({ title: (n ? n.name : s2.npc) + '：' + verb, kindLabel: PLAN_KIND[s2.k], where: at ? roomLink(at) : '位置不固定',
+          steps.push({ title: (n ? n.name : s2.npc) + '：' + verb, kindLabel: PLAN_KIND[s2.k], where: planWhere(s2.npc, at),
             cmd: at ? 'goto ' + at : '', cmdBtn: at ? goBtn(at, '去') : '', hard: s2.k !== 'buy',
             note: sp != null ? '标价 ' + money(sp) + (i.value && sp !== i.value ? '，物品底价 ' + money(i.value) : '') : '' });
         } else {
@@ -1334,7 +1348,7 @@
       for (const [nf, n] of Object.entries(D.npcs)) for (const e of n.qa || []) if (names.includes(e.k)) askers.push({ nf, n, e });
       for (const a2 of askers.slice(0, 4)) {
         const at = a2.n.at && a2.n.at[0];
-        steps.push({ title: '问' + a2.n.name + '「' + a2.e.k + '」', kindLabel: '问话线索', where: at ? roomLink(at) : '位置不固定',
+        steps.push({ title: '问' + a2.n.name + '「' + a2.e.k + '」', kindLabel: '问话线索', where: planWhere(a2.nf, at),
           cmd: at ? 'goto ' + at + '\nask ' + (a2.n.id || '') + ' about ' + a2.e.k : '', cmdBtn: at ? goBtn(at, '去') : '',
           need: (a2.e.cond || []).slice(0, 4), note: (a2.e.a || (a2.e.ans || [])[0] || '').replace(/\$[Nn]/g, '你').slice(0, 60), hard: 1 });
       }
@@ -1384,7 +1398,7 @@
       const ln = D.npcs[nf];
       if (!ln) continue;
       const lat = ln.at && ln.at[0];
-      steps.push({ title: '找' + ln.name + '请教（不拜师，教到 ' + lv + ' 级）', kindLabel: '请教', where: lat ? roomLink(lat) : '位置不固定',
+      steps.push({ title: '找' + ln.name + '请教（不拜师，教到 ' + lv + ' 级）', kindLabel: '请教', where: planWhere(nf, lat),
         cmd: lat ? 'goto ' + lat : '', cmdBtn: lat ? goBtn(lat, '去') : '', note: ln.learnGate ? '只传' + ln.learnGate : '源码 recognize_apprentice 放行' });
     }
     const ktMap = new Map();
@@ -1396,7 +1410,7 @@
       const kn = D.npcs[nf];
       if (!kn) continue;
       const kat = kn.at && kn.at[0];
-      steps.push({ title: '先做' + kn.name + '的任务，再请教（教到 ' + lv + ' 级）', kindLabel: '任务后请教', where: kat ? roomLink(kat) : '位置不固定',
+      steps.push({ title: '先做' + kn.name + '的任务，再请教（教到 ' + lv + ' 级）', kindLabel: '任务后请教', where: planWhere(nf, kat),
         cmd: kat ? 'goto ' + kat : '', cmdBtn: kat ? goBtn(kat, '去') : '', note: '源码用 can_learn 标记放行；没做过对应任务时会被拒绝' });
     }
     if (!steps.length && sk.questBonus) steps.push({ title: '做师门任务碰万分之一传功', kindLabel: '师门任务', where: '<a href="#/quest">任务页</a>',
@@ -1629,7 +1643,7 @@
       })() +
       section('谁在卖', i.sold.length ? (() => {
         const rows = i.sold.map((n) => ({ n, at: atOf(n), e: atOf(n) ? near(atOf(n)) : null })).sort(nearSort);
-        return '<table>' + rows.map(({ n, at, e }) => { const sp = D.npcs[n] && D.npcs[n].sellPrice; return '<tr><td>' + npcLink(n) + (sp && sp[f] != null ? ' <span class="muted">' + money(sp[f]) + '</span>' : '') + '</td><td class="n">' + (at ? nearText(e) : '') + '</td><td>' + (at ? roomLink(at) + goBtn(at, '去') : '') + '</td></tr>'; }).join('') + '</table>';
+        return '<table>' + rows.map(({ n, at, e }) => { const sp = D.npcs[n] && D.npcs[n].sellPrice; return '<tr><td>' + npcLink(n) + (sp && sp[f] != null ? ' <span class="muted">' + money(sp[f]) + '</span>' : '') + '</td><td class="n">' + (at ? nearText(e) : '') + '</td><td>' + (at ? roomLink(at) + goBtn(at, '去') : whereHtml(n)) + '</td></tr>'; }).join('') + '</table>';
       })() : '') +
       section('谁身上有', i.carried.length ? (() => {
         // 同名人物在几个房间各有一份，只靠名字看不出区别；按「名字 + 位置」去重并标出位置。
@@ -1640,12 +1654,12 @@
           seen.add(k); return true;
         });
         return '<div class="tags">' + list.slice(0, 30).map((n) => npcLink(n).replace('<a ', '<a class="tag" ') +
-          (atOf(n) ? ' <span class="muted">' + esc(roomName(atOf(n))) + '</span>' : '')).join('') + '</div>' +
+          (whereText(n) ? ' <span class="muted">' + esc(whereText(n)) + '</span>' : '')).join('') + '</div>' +
           (list.length > 30 ? '<p class="muted">另有 ' + (list.length - 30) + ' 位身上也有</p>' : '');
       })() : '') +
       section('谁倒下会掉', i.drop.length ? (() => {
         const rows = i.drop.map((n) => ({ n, at: atOf(n), e: atOf(n) ? near(atOf(n)) : null })).sort(nearSort);
-        return '<table>' + rows.map(({ n, at, e }) => '<tr><td>' + npcLink(n) + '</td><td class="n">' + (at ? nearText(e) : '') + '</td><td>' + (at ? roomLink(at) + goBtn(at, '去') : '') + '</td></tr>').join('') + '</table>';
+        return '<table>' + rows.map(({ n, at, e }) => '<tr><td>' + npcLink(n) + '</td><td class="n">' + (at ? nearText(e) : '') + '</td><td>' + (at ? roomLink(at) + goBtn(at, '去') : whereHtml(n)) + '</td></tr>').join('') + '</table>';
       })() : '') +
       section('同名的另一个文件', (() => {
         const sib = Object.entries(D.items).filter(([f2, j]) => f2 !== f && j.name === i.name);
@@ -1661,7 +1675,7 @@
         const ids = [i.name].concat(i.id || []).filter(Boolean);
         if (!ids.length) return '';
         const who = Object.entries(D.npcs).filter(([, n]) => (n.ask || []).some(([k]) => ids.indexOf(k) >= 0));
-        return who.length ? '<table>' + who.slice(0, 12).map(([f2, n]) => '<tr><td>' + npcLink(f2) + '</td><td class="n">' + esc(n.at[0] ? roomName(n.at[0]) : '') +
+        return who.length ? '<table>' + who.slice(0, 12).map(([f2, n]) => '<tr><td>' + npcLink(f2) + '</td><td class="n">' + esc(whereText(f2)) +
           '</td></tr>').join('') + '</table><p class="muted">他们会问起这件东西，通常意味着任务或奇遇的线索。</p>' : '';
       })()) +
       section('问话／剧情会给', (() => {
@@ -1680,7 +1694,7 @@
         });
         if (!uniqWho.length) return '';
         return '<table>' + uniqWho.slice(0, 12).map((x) => '<tr><td>' + npcLink(x.nf) + '</td><td>' +
-          (x.topic ? '问「' + esc(x.topic) + '」' : '剧情给') + '</td><td class="n">' + esc(x.n.at && x.n.at[0] ? roomName(x.n.at[0]) : '位置不固定') +
+          (x.topic ? '问「' + esc(x.topic) + '」' : '剧情给') + '</td><td class="n">' + esc(whereText(x.nf) || '位置不固定') +
           '</td></tr>').join('') + '</table><p class="muted">源码里这个问话或剧情会创建这件东西；触发条件、次数看人物页。</p>';
       })()) +
       section('活动发放', (() => {
@@ -1694,7 +1708,7 @@
         const who = Object.entries(D.npcs || {}).filter(([, n]) => Array.isArray(n.randGives) && n.randGives.indexOf(f) >= 0);
         if (!who.length) return '';
         return '<table>' + who.slice(0, 12).map(([nf, n]) => '<tr><td>' + npcLink(nf) + '</td><td class="n">' +
-          esc(n.at && n.at[0] ? roomName(n.at[0]) : '位置不固定') + '</td></tr>').join('') +
+          esc(whereText(nf) || '位置不固定') + '</td></tr>').join('') +
           '</table><p class="muted">源码里这个人会从一批东西里随机给一件；条件、次数和概率看人物页。</p>';
       })()) +
       section('哪里会随机产出', (() => {
@@ -1847,7 +1861,7 @@
     const cell = (v, k, note) => '<a href="' + (v) + '"><b>' + k + '</b><span>' + note + '</span></a>';
     const tbl = (rows, head) => '<table>' + (head ? '<tr>' + head.map((h) => '<th>' + esc(h) + '</th>').join('') + '</tr>' : '') + rows.join('') + '</table>';
     const num = (n) => (+n || 0).toLocaleString('zh-CN');
-    const npcRow = (f) => '<tr><td>' + npcLink(f) + '</td><td class="n">' + esc((mine(f).at || []).map(roomName).join('、') || '没有固定位置') + '</td><td class="r">' + statText(mine(f).qi, mine(f).qiRange) + '</td><td class="r">' + expText(mine(f)) + '</td></tr>';
+    const npcRow = (f) => '<tr><td>' + npcLink(f) + '</td><td class="n">' + esc((mine(f).at || []).map(roomName).join('、') || whereText(f) || '没有固定位置') + '</td><td class="r">' + statText(mine(f).qi, mine(f).qiRange) + '</td><td class="r">' + expText(mine(f)) + '</td></tr>';
     const topRange = [...qiTop, ...expTop].some((f) => varyR(N[f].qiRange) || varyR(N[f].expRange));
     // 完整度看板：每一类「该有的东西」有多少已经写清楚了；缺口可以点进去看是哪些
     const pct = (a, b) => (b ? Math.round(a * 1000 / b) / 10 : 0);
@@ -5792,7 +5806,7 @@ function changesPage() {
       section('游戏里的门派介绍', famArt || npcArt) +
       section('人物简介（游戏原文）', famArt && npcArt ? npcArt : '') +
       section('门派武功（师父会的特殊武功）', Object.keys(sks).length ? '<div class="tags">' + Object.keys(sks).sort((a, b) => sks[b] - sks[a]).map((s) => skLink(s).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
-      section('人物（按辈分）', rows(ns.map(([f, n]) => row('#/npc/' + enc(f), n.name, genLabel(n) + (nameN[n.name] > 1 && n.title ? ' · ' + esc(n.title) : '') + (n.rand ? ' · 名字随机' : '') + (n.teach ? ' · 收徒' : ''), n.at[0] ? roomLabel(n.at[0]) : '没有固定位置')))) +
+      section('人物（按辈分）', rows(ns.map(([f, n]) => row('#/npc/' + enc(f), n.name, genLabel(n) + (nameN[n.name] > 1 && n.title ? ' · ' + esc(n.title) : '') + (n.rand ? ' · 名字随机' : '') + (n.teach ? ' · 收徒' : ''), whereText(f, roomLabel) || '没有固定位置')))) +
       famProbe(k) +
       cmpLink +
       section('入门', '<div class="muted">点师父那一行进去，能看到拜师条件、「差的条件怎么补」和「去拜师」。' +
@@ -5953,36 +5967,40 @@ function changesPage() {
         const drop = new Set(); for (const b of g.books) for (const n of (D.items[b].drop || [])) drop.add(n);
         const tr = teachersFor(g.sk);
         const acts = [];
-        for (const [n] of [...sell].slice(0, 2)) acts.push(['卖', n, D.npcs[n] && D.npcs[n].at[0]]);
-        for (const e of tr.slice(0, 2)) acts.push(['教', e.f, e.n.at[0]]);
+        for (const [n] of [...sell].slice(0, 2)) acts.push(['卖', n, atOf(n) || randAtOf(n)[0], !atOf(n) && randAtOf(n).length > 0]);
+        for (const e of tr.slice(0, 2)) acts.push(['教', e.f, e.n.at[0], false]);
         return '<div class="bookrow"><div class="bh"><a href="#/skill/' + enc(g.sk) + '"><b>' + esc(skName(g.sk)) + '</b></a>' +
           '<span class="r">' + g.min + '→' + g.max + ' 级 · 共 ' + g.books.length + ' 本</span></div>' +
           (g.reqs.length ? '<div class="muted">要练到：' + g.reqs.map((r) => esc(r.t)).join(' · ') + '</div>' : '') +
           '<div class="muted">《' + g.books.map((b) => esc(itemName(b))).slice(0, 3).join('》《') + '》' + (g.books.length > 3 ? ' 等' : '') + '</div>' +
           '<div class="list">' +
-          acts.map(([what, who, at]) => '<div><span class="from">' + what + '</span><span class="n">' + npcLink(who) + ' <span class="from">' +
-            (at ? esc(roomLabel(at).split('·')[1] || roomLabel(at)) : '') + '</span></span><span class="acts">' + (at ? goBtn(at, '去') : '') + '</span></div>').join('') +
+          acts.map(([what, who, at, rand]) => '<div><span class="from">' + what + '</span><span class="n">' + npcLink(who) + ' <span class="from">' +
+            (at ? (rand ? '随机刷新：' : '') + esc(roomLabel(at).split('·')[1] || roomLabel(at)) : '') + '</span></span><span class="acts">' + (at ? goBtn(at, '去') : '') + '</span></div>').join('') +
           (found.size ? '<div><span class="from">地上</span><span class="n">' + [...found].slice(0, 2).map((f) => roomLink(f)).join('、') + '</span><span class="acts"></span></div>' : '') +
           (randFound.size ? '<div><span class="from">随机</span><span class="n">' + [...randFound].slice(0, 2).map((f) => roomLink(f)).join('、') + (randFound.size > 2 ? ' 等 ' + randFound.size + ' 间' : '') + ' 随机刷出</span><span class="acts"></span></div>' : '') +
           (randProd.size ? '<div><span class="from">随机</span><span class="n">' + [...randProd].slice(0, 2).map((f) => roomLink(f)).join('、') + (randProd.size > 2 ? ' 等 ' + randProd.size + ' 间' : '') + ' 随机产出</span><span class="acts"></span></div>' : '') +
           (randGive ? '<div><span class="from">随机</span><span class="n muted">有人会随机给，看物品页</span><span class="acts"></span></div>' : '') +
           (carry.size ? '<div><span class="from">身上</span><span class="n muted">' + carry.size + ' 个人带着</span><span class="acts"></span></div>' : '') +
-          (drop.size ? '<div><span class="from">掉</span><span class="n">' + [...drop].slice(0, 2).map((n) => npcLink(n)).join('、') + '</span><span class="acts">' +
-            (atOf([...drop][0]) ? goBtn(atOf([...drop][0]), '去') : '') + '</span></div>' : '') +
+          (drop.size ? (() => { const d0 = [...drop][0], dat = atOf(d0) || randAtOf(d0)[0]; return '<div><span class="from">掉</span><span class="n">' + [...drop].slice(0, 2).map((n) => npcLink(n)).join('、') + (atOf(d0) || !randAtOf(d0).length ? '' : '<span class="muted">（随机刷新）</span>') + '</span><span class="acts">' +
+            (dat ? goBtn(dat, '去') : '') + '</span></div>'; })() : '') +
           (!sell.size && !found.size && !carry.size && !tr.length && !randFound.size && !randProd.size && !randGive ? '<div><span class="from">—</span><span class="n muted">没找到固定途径</span><span class="acts"></span></div>' : '') +
           '</div></div>';
       }).join('') + '</div>' + more;
       return '<h2>寻物</h2>' + top + '<div class="muted">' + esc(title) + '（共 ' + list.length + ' 类）；点「去」直接带路。</div>' + body;
     }
     if (list && list[0] && list[0].npc) {
-      body = '<table class="find">' + list.slice(0, end).map((e) => '<tr><td>' + npcLink(e.npc) + '</td><td>' + (e.n.at[0] ? roomLink(e.n.at[0]) : '') + '</td><td class="n">' + e.n.sell.slice(0, 3).map(itemName).join('、') + ' 等 ' + e.n.sell.length + ' 样</td><td>' + (e.n.at[0] ? goBtn(e.n.at[0], '去') : '') + '</td></tr>').join('') + '</table>';
+      body = '<table class="find">' + list.slice(0, end).map((e) => {
+        const at = atOf(e.npc) || randAtOf(e.npc)[0], rand = !atOf(e.npc) && randAtOf(e.npc).length > 0;
+        return '<tr><td>' + npcLink(e.npc) + '</td><td>' + (at ? (rand ? '<span class="muted">随机刷新：</span>' : '') + roomLink(at) : '') + '</td><td class="n">' + e.n.sell.slice(0, 3).map(itemName).join('、') + ' 等 ' + e.n.sell.length + ' 样</td><td>' + (at ? goBtn(at, '去') : '') + '</td></tr>';
+      }).join('') + '</table>';
     } else {
       body = '<table class="find">' + pool.slice(0, end).map(([k, i]) => {
         const dropN = i.drop && i.drop.length ? i.drop[0] : '';
         const rnd = !i.sold.length && !dropN && !i.found.length ? itemRandomSource(k, i) : null;
-        const at = i.sold.length ? atOf(i.sold[0]) : dropN ? atOf(dropN) : i.found[0] || (rnd ? (rnd.npc ? atOf(rnd.npc) : rnd.room) : '');
-        const src = i.sold.length ? npcLink(i.sold[0]) + ' 卖'
-          : dropN ? npcLink(dropN) + ' 会掉'
+        const pickAt = (x) => atOf(x) || randAtOf(x)[0];
+        const at = i.sold.length ? pickAt(i.sold[0]) : dropN ? pickAt(dropN) : i.found[0] || (rnd ? (rnd.npc ? pickAt(rnd.npc) : rnd.room) : '');
+        const src = i.sold.length ? npcLink(i.sold[0]) + ' 卖' + (atOf(i.sold[0]) || !randAtOf(i.sold[0]).length ? '' : '（随机刷新）')
+          : dropN ? npcLink(dropN) + ' 会掉' + (atOf(dropN) || !randAtOf(dropN).length ? '' : '（随机刷新）')
           : i.found.length ? roomLink(i.found[0]) + ' 地上'
           : rnd && rnd.label === '随机给' && rnd.npc ? npcLink(rnd.npc) + ' 随机给'
           : rnd && rnd.room ? roomLink(rnd.room) + (rnd.n > 1 ? ' 等 ' + rnd.n + ' 间 ' : ' ') + rnd.label
@@ -7505,7 +7523,7 @@ function changesPage() {
   }
   function walkWhere(f) {
     const at = D.npcs[f] ? ((D.npcs[f].at || [])[0] || '') : f;
-    if (!at) return '<span class="muted">资料里没有固定位置</span>';
+    if (!at) return randAtOf(f).length ? '<span class="muted">' + esc(randWhereText(f)) + '</span>' : '<span class="muted">资料里没有固定位置</span>';
     const e = near(at);
     return roomLink(at) + ' <span class="muted">' + esc(nearText(e)) + '</span> ' + goBtn(at, '去');
   }
