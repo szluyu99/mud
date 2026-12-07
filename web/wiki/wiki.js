@@ -1036,6 +1036,8 @@
   // 一句话说清这个 NPC 为什么没有问话
   function noAskNote(n) {
     if ((n.story || []).length) return '';
+    if (n.deadAsk) return '<div class="noask"><p class="muted">源码里这段问话的键写成了 <code>' + esc(n.deadAsk) + '</code>，而游戏里的 <code>ask</code> 只读 <code>inquiry</code>，所以问了不会有反应。这里不把它算成能回答的话头。</p></div>';
+    if (n.dlg) return '<div class="noask"><p class="muted">这个人用 <code>accept_ask</code> 按当时情形动态回答，源码里没有固定的话题表；答什么取决于你的任务进度，所以这里列不出来。</p></div>';
     const sell = (n.sell || []).length, teach = !!n.teach, fam = n.fam && n.fam.n;
     const bits = [];
     if (fam) bits.push('门派「' + fam + '」');
@@ -1594,6 +1596,9 @@
           sib.map(([f2, j]) => '<a class="tag" href="#/item/' + enc(f2) + '" title="' + esc(f2) + '">' + esc(f2) + (j.value ? ' · ' + money(j.value) : '') + '</a>').join('') + '</div>';
       })()) +
       section('产出线索（源码）', inner.length ? '<div class="tags" data-item-outputs>' + inner.map((x) => itemLink(x).replace('<a ', '<a class="tag" ')).join('') + '</div><p class="muted">这些是该文件中的物品创建引用，不代表打开就能获取；还需核对触发动作和条件。</p>' : '') +
+      (!hasSource(i, f) && !(i.orig || []).length ? section('来源说明', '<p class="muted">' +
+        (i.refAny ? '源码别处提到过这个文件，但没识别出生成它的入口；可能是动态拼接路径、继承或未接上的代码。'
+          : '全库源码没有任何地方引用这个文件，多半是残留模板或旧版本文件，游戏里没有入口。') + '</p>') : '') +
       section('谁问起这件东西', (() => {
         const ids = [i.name].concat(i.id || []).filter(Boolean);
         if (!ids.length) return '';
@@ -1792,9 +1797,16 @@
     const sMissingTeaching = sf.filter((f) => !(S[f].teach || []).length && !(S[f].learn || []).length && !(S[f].books || []).length).length;
     const nNo = nf.filter((f) => !(N[f].at || []).length);
     const nOrig = nNo.filter((f) => N[f].orig && N[f].orig.length).length;
-    const sMoves = sf.filter((f) => S[f].type === 'martial' && (S[f].st?.act || []).length).length, sMartial = sf.filter((f) => S[f].type === 'martial').length;
+    // 内功、轻功、招架本来就没有静态 action 表，不该算进「招式表缺失」的分母；
+    // 分母只取能当攻击技能用的武功（enable 里有兵器／拳脚类），或已有招式表的。
+    const ATK_ENABLE = new Set(['sword', 'blade', 'unarmed', 'finger', 'cuff', 'strike', 'claw', 'hand', 'whip', 'staff', 'club', 'pole', 'axe', 'hammer', 'throwing', 'dagger', 'brush', 'fork', 'mace', 'spear', 'bow']);
+    const sAtk = sf.filter((f) => (S[f].enable || []).some((e) => ATK_ENABLE.has(e)));
+    const sAtkMoves = sAtk.filter((f) => (S[f].st && (S[f].st.act || []).length)).length;
     const pAll = sf.reduce((a, f) => a + (S[f].pfm || []).length, 0), pReq = sf.reduce((a, f) => a + (S[f].pfm || []).filter((p) => (p.req || []).length || p.neili != null).length, 0);
     const nAsk = nf.filter((f) => (N[f].qa || []).length || (N[f].ask || []).length).length;
+    // 分母只算「源码里真有问话入口」的人：路人型 NPC 没有对白，写错键的也问不出来，都不该算缺口。
+    const nDlg = nf.filter((f) => N[f].dlg).length, nDeadAsk = nf.filter((f) => N[f].deadAsk).length;
+    const nDynAsk = nf.filter((f) => N[f].dlg && !(N[f].qa || []).length && !(N[f].ask || []).length).length;
     const tNpc = nf.filter((f) => N[f].teach && N[f].fam), tRc = tNpc.filter((f) => N[f].rc).length;
     const ver = D.verify || null;
     const bar = (label, ok, total, gapHref, gapText, note) => {
@@ -1809,11 +1821,11 @@
       bar('物品：来源／关联线索', itCovered, itf.length, '#/items?f=orphan', '未反查到出处', num(itUnresolved) + ' 件待查；含商店、商城、问话/剧情、随机产出、房间机关、配方与引用') +
       bar('武功：教学／赋值线索', sCovered, sf.length, '#/gap', '核对获取方式', '按教学、请教、秘籍、赋值字段统计') +
       bar('人物：位置／引用记录', nReach + nOrig, nf.length, '#/npcs?f=noat', '核对动态位置') +
-      bar('房间：有路线线索', reach, rf.length, '#/check', '核对入口', '通行门槛仍待核对') +
-      bar('武学：静态招式表', sMoves, sMartial, '#/skills?f=martial', '', '仅计非空招式表') +
+      bar('房间：有路线线索', reach, rf.length, '#/check', '核对入口', '走不到的成片房间多为副本／活动场景；单独一间多为暗门，详见地图纠错') +
+      bar('武学：静态招式表', sAtkMoves, sAtk.length, '#/skills?f=martial', '', '只计可当攻击技能用的武功；内功／轻功本就没有招式表') +
       bar('绝招：门槛／内力记录', pReq, pAll, '#/pfm', '', '0 消耗也算有记录') +
       bar('师父：拜师解析记录', tRc, tNpc.length, '#/npcs?f=teach', '', '含无额外条件的解析结果') +
-      bar('人物：有问话记录', nAsk, nf.length, '', '', '无记录不等于无交互') +
+      bar('人物：有问话记录', nAsk, nDlg, '', '', '只计有 inquiry／accept_ask 入口的 NPC' + (nDynAsk ? '，其中 ' + num(nDynAsk) + ' 人动态回答' : '') + (nDeadAsk ? '；另有 ' + num(nDeadAsk) + ' 人把键写成 inqiry，问不出来' : '')) +
       (ver ? bar('实测：抽样通过率', ver.pass, ver.total, '#/verify', '看实测结果', '仅针对抽样，不代表全库') : '') +
       '</tbody></table>' + '<p class="muted">这些缺口为什么存在、每一类怎么判定的，都写在 <a href="#/gap">缺口说明</a> 里。</p>');
     return '<h2>统计</h2>' +
@@ -1973,7 +1985,7 @@
   }
   function skillMoves(s) {
     const a = (s.st && s.st.act) || [];
-    if (!a.length) return '';
+    if (!a.length) return s.type === 'martial' ? '<p class="muted">源码里没有静态 action 招式表：这一门要么是内功／轻功这类被动技能，要么招式由 <code>query_action()</code> 动态决定。百科不臆造招式名和数值。</p>' : '';
     const cols = ['damage', 'force', 'attack', 'dodge', 'parry'].filter((k) => a.some((x) => x[k] != null));
     const H = { damage: 'damage（%）', force: 'force（%）', attack: '命中（attack）', dodge: '躲闪（dodge）', parry: '招架（parry）' };
     const best = {};
@@ -5107,11 +5119,14 @@ function changesPage() {
       '<tr><td>物品：未识别来源线索</td><td>' + (I.list || []).length + ' / ' + (I.total || 0) + '</td><td>' + pc((I.list || []).length, I.total) + '</td></tr>' +
       '<tr><td>武功：未解析到教学、请教或秘籍</td><td>' + (S.list || []).length + ' / ' + (S.total || 0) + '</td><td>' + pc((S.list || []).length, S.total) + '</td></tr>' +
       '<tr><td>人物：没有固定位置</td><td>' + (N.noAt || []).length + ' / ' + (N.total || 0) + '</td><td>' + pc((N.noAt || []).length, N.total) + '</td></tr>' +
-      '<tr><td>人物：没有问话话题</td><td>' + (N.noAsk || 0) + ' / ' + (N.total || 0) + '</td><td>' + pc(N.noAsk || 0, N.total) + '</td></tr>' +
+      '<tr><td>人物：没有问话话题</td><td>' + (N.noAsk || 0) + ' / ' + (N.dlg || N.total || 0) + '</td><td>' + pc(N.noAsk || 0, N.dlg || N.total) + '</td></tr>' +
       '</tbody></table>';
 
+    const gapNoRef = (I.list || []).filter((x) => !((D.items[x.f] || {}).refAny)).length;
+    const gapSomeRef = (I.list || []).length - gapNoRef;
     h += section('物品：未识别来源线索（' + (I.list || []).length + '）',
       '<p><b>怎么判定的</b>：构建时没有识别到其他文件的来源引用，也没有聚合到商店、元宝商城、NPC 携带、地面摆放、掉落、容器产出或配方记录。</p>' +
+      (gapNoRef ? '<p>其中 <b>' + gapNoRef + '</b> 件在全库源码里没有任何引用，多半是残留模板／旧版本文件，游戏里没有入口；另 <b>' + gapSomeRef + '</b> 件在别处被提到过，但没识别出生成它的入口。</p>' : '') +
       '<p><b>这个数字不能证明什么</b>：它不能证明全库没有提到这件物品，更不能证明游戏里拿不到。动态拼接路径、继承或运行时生成可能未被提取器识别；确实废弃的文件也可能在这里，但要单独核对。详情页留空表示尚未确认来源。</p>' +
       '<table class="verify"><thead><tr><th>物品</th><th>文件</th><th>备注</th></tr></thead><tbody>' + itemRows + '</tbody></table>' + more((I.list || []).length, '#/items?f=orphan', '在物品列表里看全部'));
 
@@ -5129,7 +5144,9 @@ function changesPage() {
       '<table class="verify"><thead><tr><th>人物</th><th>文件</th></tr></thead><tbody>' + npcRows + '</tbody></table>' + more((N.noAt || []).length, '#/npcs?f=noat', '在人物列表里看全部'));
 
     h += section('人物：没有问话话题（' + (N.noAsk || 0) + '）',
-      '<p>当前导出的 <code>ask</code> 列表为空。已导出的 ' + (N.total || 0) + ' 个人物里，' + ((N.total || 0) - (N.noAsk || 0)) + ' 个有话题记录。这不是没有任何交互的证明：直接注册的动作、运行时增加的话题或未识别的分支，要继续看相关代码。</p>');
+      '<p>分母只算源码里真有问话入口的 ' + (N.dlg || 0) + ' 人（<code>inquiry</code> 或 <code>accept_ask</code>）；' + ((N.dlg || 0) - (N.noAsk || 0)) + ' 人有静态话题记录。剩下的多为 <code>accept_ask</code> 动态回答，答什么取决于任务进度，列不出来。' +
+      (N.deadAsk ? '另有 ' + N.deadAsk + ' 人把键写成 <code>inqiry</code>，游戏里问不出话，未计入。' : '') +
+      '没写问话的路人型 NPC 本来就没有对白，不计入这个缺口。</p>');
 
     h += '<p class="muted">出处：本次构建的引用表、教学／秘籍聚合和 <code>skillOrigin()</code> 分类。源码或提取规则变化后数量会重新计算；不能把静态解析缺口当成游戏功能不存在的结论。</p>';
     return h;

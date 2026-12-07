@@ -1168,6 +1168,8 @@ function stripC(src) {
     const skillCn = (k) => (skills[k] && skills[k].name) || k;
     const out = {};      // npcFile → [{k, a, path:[…]}]
     const stories = {};  // npcFile → [{fn, path:[…]}]
+    const dlg = {};      // 有可用问话入口的 NPC（inquiry 或 accept_ask）
+    const deadAsk = {};  // 问话键写错（inqiry），游戏里问不出东西
     const seen = new Set();
     const CLASSMAP = { bonze: '出家人', eunach: '太监', fighter: '武人', scholar: '书生', beggar: '乞丐', taoist: '道士' };
     const HUMAN = /[\u4e00-\u9fa5]/;
@@ -1270,43 +1272,85 @@ function stripC(src) {
       }
       return c;
     };
+    const srcCache = new Map();
+    const readSrc = (rel) => {
+      if (srcCache.has(rel)) return srcCache.get(rel);
+      let s = '';
+      try { s = stripC(fs.readFileSync(path.join(mudlibDir, rel + '.c'), 'utf8')).replace(/:\s*\(\s*[^:]\s*:/g, ''); } catch (e) {}
+      srcCache.set(rel, s);
+      return s;
+    };
+    // 问话常写在 inherit 的模板里（例如铁匠继承 /inherit/char/smith.c），
+    // 只读本文件会漏掉整段 inquiry 和 ask 函数；把继承链也读进来，自己的定义优先。
+    const inheritChain = (rel, src) => {
+      const out = [], seen = new Set([rel]);
+      const walk = (r0, s0) => {
+        for (const im of s0.matchAll(/^\s*inherit\s+(?:__DIR__\s*)?["']([^"']+)["']\s*;/gm)) {
+          let p2 = im[1];
+          if (!p2.startsWith('/')) p2 = path.posix.join(path.posix.dirname(r0), p2);
+          p2 = path.posix.normalize(p2).replace(/\.c$/, '');
+          if (seen.has(p2)) continue;
+          seen.add(p2);
+          const s2 = readSrc(p2);
+          if (!s2) continue;
+          walk(p2, s2);
+          out.push({ rel: p2, src: s2 });
+        }
+      };
+      walk(rel, src);
+      return out;
+    };
     for (const f of npcFiles) {
-      let src = '';
-      try { src = stripC(fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8')).replace(/:\s*\(\s*[^:]\s*:/g, ''); } catch (e) { continue; }
-      const m = /set\("inquiry"\s*,\s*\(\[([\s\S]*?)\]\)\s*\)/.exec(src);
-      if (!m) continue;
+      const src = readSrc(f);
+      if (!src) continue;
+      const chain = [{ rel: f, src }].concat(inheritChain(f, src));
       const list = [], st = [];
       const retLines = (b2) => [...b2.matchAll(/return\s+((?:"(?:[^"\\]|\\.)*"(?:\s*(?:\+\s*)?"(?:[^"\\]|\\.)*")*))/g)]
         .map((x) => [...x[1].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((y) => y[1]).join(''));
-      for (const e of m[1].matchAll(/"([^"]+)"\s*:\s*((?:"(?:[^"\\]|\\.)*"(?:\s*(?:\+\s*)?"(?:[^"\\]|\\.)*")*)|\(\s*:\s*(\w+)\s*:\)\s*(?:\n\s*|\s*)?\(\s*:\s*(\w+)?\s*:\)?|\(\s*:\s*(\w+)\s*:\))/g)) {
-        const k = e[1];
-        if (e[2] && e[2].startsWith('"')) {
-          const txt = [...e[2].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((x) => x[1]).join('').replace(/\\n/g, ' ').trim();
-          if (txt) list.push({ k, a: txt });
-          continue;
+      const seenK = new Set();
+      const addInquiry = (entriesText, c) => {
+        for (const e of entriesText.matchAll(/"([^"]+)"\s*:\s*((?:"(?:[^"\\]|\\.)*"(?:\s*(?:\+\s*)?"(?:[^"\\]|\\.)*")*)|\(\s*:\s*(\w+)\s*(?:\(\s*\))?\s*(?:,\s*"[^"]*"\s*)?:\s*\)\s*(?:\n\s*|\s*)?\(\s*:\s*(\w+)?\s*:\)?|\(\s*:\s*(\w+)\s*(?:\(\s*\))?\s*(?:,\s*"[^"]*"\s*)?:\s*\))/g)) {
+          const k = e[1];
+          if (seenK.has(k)) continue;
+          if (e[2] && e[2].startsWith('"')) {
+            const txt = [...e[2].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((x) => x[1]).join('').replace(/\\n/g, ' ').trim();
+            if (txt) list.push({ k, a: txt });
+            seenK.add(k);
+            continue;
+          }
+          const fn = e[3] || (e[4] ? e[4] : e[5]);
+          if (!fn) continue;
+          let body = '', defRel = '';
+          for (const c2 of chain) { const b = fnText(c2.src, fn); if (b) { body = b; defRel = c2.rel; break; } }
+          if (!body) continue;
+          const dir = path.posix.dirname(defRel || c.rel);
+          const say = retLines(body).filter(Boolean);
+          const mv = [...body.matchAll(/command\("say\s+([^"]+)"\)/g)].map((x) => x[1]);
+          const gives = [...body.matchAll(/set\("can_perform\/([\w-]+)\/(\w+)"/g)].map((x) => '学会「' + skillCn(x[1]) + '」里的「' + x[2] + '」');
+          // 问话里 new 出来的物品（给了什么／生成了什么），只留能对上物品文件的
+          const itemsGiven = [...body.matchAll(/\bnew\s*\((__DIR__\s*"[^"]+"|"\/[^"]+")\)/g)].map((x) => {
+            const p = /^__DIR__/.test(x[1])
+              ? path.posix.join(dir, x[1].replace(/__DIR__\s*"/, '').replace(/"/g, ''))
+              : x[1].replace(/"/g, '');
+            return path.posix.normalize(p).replace(/\.c$/, '');
+          }).filter((p) => itemSet[p]);
+          const cond = condOf(body);
+          const ans = [...new Set(say.concat(mv.map((x) => x.replace(/\$N|\$n/g, '你'))))]
+            .map((x) => x.replace(/\\n/g, ' ').trim()).filter(Boolean);
+          list.push({ k, a: ans[0] || '', fn, cond, ans, gives, items: [...new Set(itemsGiven)] });
+          seenK.add(k);
         }
-        const fn = e[3] || (e[4] ? e[4] : e[5]);
-        if (!fn) continue;
-        const body = fnText(src, fn);
-        if (!body) continue;
-        const say = retLines(body).filter(Boolean);
-        const mv = [...body.matchAll(/command\("say\s+([^"]+)"\)/g)].map((x) => x[1]);
-        const gives = [...body.matchAll(/set\("can_perform\/([\w-]+)\/(\w+)"/g)].map((x) => '学会「' + skillCn(x[1]) + '」里的「' + x[2] + '」');
-        // 问话里 new 出来的物品（给了什么／生成了什么），只留能对上物品文件的
-        const itemsGiven = [...body.matchAll(/\bnew\s*\((__DIR__\s*"[^"]+"|"\/[^"]+")\)/g)].map((x) => {
-          const p = /^__DIR__/.test(x[1])
-            ? path.posix.join(path.posix.dirname(f), x[1].replace(/__DIR__\s*"/, '').replace(/"/g, ''))
-            : x[1].replace(/"/g, '');
-          return path.posix.normalize(p).replace(/\.c$/, '');
-        }).filter((p) => itemSet[p]);
-        const cond = condOf(body);
-        const ans = [...new Set(say.concat(mv.map((x) => x.replace(/\$N|\$n/g, '你'))))]
-          .map((x) => x.replace(/\\n/g, ' ').trim()).filter(Boolean);
-        list.push({ k, a: ans[0] || '', fn, cond, ans, gives, items: [...new Set(itemsGiven)] });
+      };
+      for (const c of chain) {
+        for (const m of c.src.matchAll(/set\("inquiry"\s*,\s*\(\[([\s\S]*?)\]\)\s*\)/g)) addInquiry(m[1], c);
+        for (const m of c.src.matchAll(/set\("inquiry\/([^"]+)"\s*,\s*((?:"(?:[^"\\]|\\.)*"(?:\s*(?:\+\s*)?"(?:[^"\\]|\\.)*")*)|\(\s*:\s*(\w+)\s*(?:\(\s*\))?\s*(?:,\s*"[^"]*"\s*)?:\s*\))/g))
+          addInquiry('"' + m[1] + '" : ' + (m[2] || '') + ',', c);
       }
       if (list.length) out[f] = list;
+      if (chain.some((c) => /set\("inquiry/.test(c.src)) || chain.some((c) => /\baccept_ask\s*\(/.test(c.src))) dlg[f] = 1;
+      else if (chain.some((c) => /set\("inqiry/.test(c.src))) deadAsk[f] = 'inqiry';
       // 剧情：函数里既改玩家状态又给东西/称号的
-      for (const fm of src.matchAll(/\n(?:mixed|int|void|string|object|varargs\s+\w+)\s+(\w+)\s*\([^)]*\)\s*\{/g)) {
+      if (/set\("inquiry"/.test(src)) for (const fm of src.matchAll(/\n(?:mixed|int|void|string|object|varargs\s+\w+)\s+(\w+)\s*\([^)]*\)\s*\{/g)) {
         const fn = fm[1];
         if (QUESTSKIP.test(fn)) continue;
         const body = fnText(src, fn);
@@ -1341,7 +1385,7 @@ function stripC(src) {
       }
       if (st.length) stories[f] = st;
     }
-    return { ask: out, stories };
+    return { ask: out, stories, dlg, deadAsk };
   }
   // 游戏里的 help 文本（mudlib/help 下按主题分文件，含 $HIG$ 这类颜色标记）
   // 标记的来龙去脉：谁 set 了 "job/step" 这类 query_temp 标记（隐藏剧情的暗线）
@@ -1442,6 +1486,8 @@ function stripC(src) {
   const qlogic = askLogic(mudlibDir, Object.keys(npcs), items);
   for (const [f, list] of Object.entries(qlogic.ask)) if (npcs[f]) npcs[f].qa = list.map((e) => ({ k: e.k, a: e.a || '', fn: e.fn || '', ans: e.ans || [], cond: e.cond || [], give: e.gives || [], items: e.items || [] }));
   for (const [f, list] of Object.entries(qlogic.stories)) if (npcs[f]) npcs[f].story = list;
+  for (const f of Object.keys(qlogic.dlg || {})) if (npcs[f]) npcs[f].dlg = 1;
+  for (const [f, k] of Object.entries(qlogic.deadAsk || {})) if (npcs[f]) npcs[f].deadAsk = k;
   // 问话/剧情里确实 new 出来的东西，也算已识别的来源；否则会出现「页面上写着谁给，列表里却说是来源不明」。
   for (const list of Object.values(qlogic.ask)) for (const e of list) for (const f of e.items || []) if (items[f]) items[f].askGive = 1;
   for (const list of Object.values(qlogic.stories)) for (const st of list) for (const f of st.gifts || []) if (items[f]) items[f].storyGive = 1;
@@ -1466,6 +1512,8 @@ function stripC(src) {
     // [类别, 引用者文件, 标题?]，前端按类别成句；空数组 = 全库没人引用（残留文件）
     const pack = (o) => o.map((e) => (e.t ? [e.k, e.r, e.t] : [e.k, e.r]));
     for (const [f, o] of Object.entries(itemOrigin(mudlibDir, refs, pick, () => false).origin)) items[f].orig = pack(o);
+    // 来源没解析出来的物品再分两类：全库没人提到（多半是残留模板）vs 提到过但没识别出生成入口。
+    for (const f of Object.keys(items)) if (!(items[f].orig || []).length && refs.has(f)) items[f].refAny = 1;
     for (const [f, o] of Object.entries(npcOrigin(mudlibDir, refs, npcs))) npcs[f].orig = pack(o);
     const skName2 = (k) => (skills[k] && skills[k].name) || k;
     const ss = skillStats(mudlibDir, Object.keys(skills), skName2);
@@ -1611,11 +1659,13 @@ function stripC(src) {
   const gapNpcAt = [];
   for (const [f, n] of Object.entries(npcs)) if (!(n.at && n.at.length)) gapNpcAt.push({ f, name: n.name });
   let gapNpcAsk = 0;
-  for (const n of Object.values(npcs)) if (!(n.ask && n.ask.length)) gapNpcAsk++;
+  const dlgNpcs = Object.values(npcs).filter((n) => n.dlg);
+  for (const n of dlgNpcs) if (!(n.ask && n.ask.length) && !(n.qa && n.qa.length)) gapNpcAsk++;
+  const gapDeadAsk = Object.values(npcs).filter((n) => n.deadAsk).length;
   const gap = {
     items: { total: Object.keys(items).length, list: gapItems },
     skills: { total: Object.keys(skills).length, list: gapSkills, learnOnly: gapLearnOnly },
-    npcs: { total: Object.keys(npcs).length, noAt: gapNpcAt, noAsk: gapNpcAsk },
+    npcs: { total: Object.keys(npcs).length, dlg: dlgNpcs.length, noAt: gapNpcAt, noAsk: gapNpcAsk, deadAsk: gapDeadAsk },
   };
   const gift = giftTable(mudlibDir);
   for (const g of gift.gifts || []) for (const f of g.items || []) if (items[f]) items[f].eventGift = 1;

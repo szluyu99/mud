@@ -14,8 +14,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
   const questN = Object.values(items).filter((i) => i.quest).length;
   const knownSkills = Object.values(skills).filter((s) => (s.teach || []).length || (s.learn || []).length || (s.books || []).length || ['story', 'item', 'gift'].includes(s.orig?.why)).length;
   const noTeaching = Object.values(skills).filter((s) => !(s.teach || []).length && !(s.learn || []).length && !(s.books || []).length).length;
-  const moves = Object.values(skills).filter((s) => s.type === 'martial' && (s.st?.act || []).length).length;
-  const martial = Object.values(skills).filter((s) => s.type === 'martial').length;
+  const ATK_ENABLE = new Set(['sword', 'blade', 'unarmed', 'finger', 'cuff', 'strike', 'claw', 'hand', 'whip', 'staff', 'club', 'pole', 'axe', 'hammer', 'throwing', 'dagger', 'brush', 'fork', 'mace', 'spear', 'bow']);
+  const atkSkills = Object.values(skills).filter((s) => (s.enable || []).some((e) => ATK_ENABLE.has(e)));
+  const moves = atkSkills.filter((s) => (s.st?.act || []).length).length;
+  const martial = atkSkills.length;
   const pfms = Object.values(skills).flatMap((s) => s.pfm || []);
   const pfmRecords = pfms.filter((p) => (p.req || []).length || p.neili != null).length;
   const ctx = await browser.newContext({viewport: {width: 390, height: 844}, serviceWorkers: 'block'}), page = await ctx.newPage();
@@ -61,11 +63,21 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const missing = await page.evaluate(() => [...document.querySelectorAll('main tr')].filter((r) => r.cells[0]?.textContent === '未解析到教学、请教和秘籍的武功').map((r) => Number(r.cells[1].textContent.replace(/,/g, '')))[0]);
     check('wiki: missing-teaching count uses teaching, learn and books records', missing === noTeaching, {expected: noTeaching, actual: missing});
     check('wiki: coverage explains static evidence instead of guaranteed acquisition', /不是获取或学习成功率/.test(await page.locator('main').innerText()));
+    await page.goto(base + 'wiki/?g=zjmud#/skill/dodge');
+    await page.waitForFunction(() => /基本轻功/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
+    check('wiki: a skill without a static action table says so instead of showing an empty section', /没有静态 action 招式表/.test(await page.locator('main').innerText()));
     await page.goto(base + 'wiki/?g=zjmud#/items?f=orphan');
     await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '未反查到出处', null, {timeout: 12000});
     const actualItems = await page.evaluate(() => [...document.querySelectorAll('main a.row[href^="#/item/"]')].map((a) => decodeURIComponent(a.getAttribute('href').slice('#/item/'.length))));
     const expected = new Set(unknownItems.map(([id]) => id));
     check('wiki: old orphan URLs still list untraced items without claiming they are unobtainable', actualItems.length > 20 && actualItems.every((id) => expected.has(id)) && !/残留·拿不到|全库没有任何文件会产生/.test(await page.locator('main').innerText()));
+    await page.goto(base + 'wiki/?g=zjmud#/gap');
+    await page.waitForFunction(() => /物品：未识别来源线索/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+    const gapTxt = await page.locator('main').innerText();
+    const noRef = unknownItems.filter(([, it]) => !it.refAny).length;
+    const gm = gapTxt.match(/其中 (\d+) 件在全库源码里没有任何引用/);
+    check('wiki: untraced items are split into never-referenced templates and mentioned-but-unspawned files',
+      !!gm && Number(gm[1]) === noRef && /另 \d+ 件在别处被提到过/.test(gapTxt), {shown: gm && gm[1], noRef});
     await page.goto(base + 'wiki/?g=zjmud#/skills?f=noteach');
     await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '没人教没秘籍', null, {timeout: 12000});
     const noteachShown = Number((await page.locator('main').innerText()).match(/筛出 (\d+) 门/)?.[1]);
@@ -491,7 +503,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /商人/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const sysPlan = await page.locator('main').innerText();
     check('wiki: a system-NPC-only item names the NPC and location instead of a dead end',
-      /商人/.test(sysPlan) && /NPC 给/.test(sysPlan) && !/获取方式待查/.test(sysPlan), sysPlan.slice(0, 260));
+      (/NPC 给/.test(sysPlan) || /问话／剧情给/.test(sysPlan)) && /商人/.test(sysPlan) && /市集/.test(sysPlan) && !/获取方式待查/.test(sysPlan), sysPlan.slice(0, 260));
     await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('建设令牌'));
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /建设令牌/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const questPlan = await page.locator('main').innerText();

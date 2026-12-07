@@ -224,8 +224,9 @@ export async function wikiFubenChecks(browser, base, check) {
       await page.goto(base + 'wiki/?g=zjmud#/learn');
       await page.waitForSelector('main h2');
       const learnOverview = await page.locator('main').innerText();
+      const noCond = Object.values(ALL_NPC).filter((n) => n.teach && n.fam && !(n.rc && (n.rc.req || []).length)).length;
       check('wiki: the 收徒 overview includes families whose conditions were not parsed at ' + width,
-        /162 位师父愿意收徒（其中 33 位源码里没解析到明确门槛）/.test(learnOverview) && /关外胡家/.test(learnOverview), learnOverview.slice(0, 200));
+        learnOverview.includes('162 位师父愿意收徒（其中 ' + noCond + ' 位源码里没解析到明确门槛）') && /关外胡家/.test(learnOverview), learnOverview.slice(0, 200));
       await page.goto(base + 'wiki/?g=zjmud#/npc//d/heimuya/npc/xiang');
       await page.waitForSelector('main h2');
       const xiangText = await page.locator('main').innerText();
@@ -295,6 +296,28 @@ export async function wikiFubenChecks(browser, base, check) {
       const linRows = await page.evaluate(() => [...document.querySelectorAll('main a.row')].map((a) => a.innerText).filter((t) => t.includes('城西后林')));
       check('wiki: same-name rooms in one region carry their file path so the rows can be told apart at ' + width,
         linRows.length >= 2 && new Set(linRows).size === linRows.length && linRows.filter((t) => /beijing\/liandan_lin\d/.test(t)).length >= 6, linRows);
+      await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/baituo/npc/smith'));
+      await page.waitForFunction(() => /铁匠/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
+      const smithText = await page.locator('main').innerText();
+      check('wiki: a dialogue table inherited from a template is shown on the npc page at ' + width,
+        /工作/.test(smithText) && /修理/.test(smithText) && /你先把手头儿的事儿忙完再说吧/.test(smithText), smithText.slice(0, 260));
+      await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/mingjiao/npc/chengchaofeng'));
+      await page.waitForFunction(() => /程嘲风/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
+      const typoText = await page.locator('main').innerText();
+      check('wiki: an inquiry key typo is explained instead of pretending the npc answers at ' + width,
+        /inqiry/.test(typoText) && /问了不会有反应/.test(typoText), typoText.slice(0, 300));
+      await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/city/npc/xiaoer'));
+      await page.waitForFunction(() => /店小二/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
+      const dynText = await page.locator('main').innerText();
+      check('wiki: an accept_ask npc says the answers are dynamic at ' + width,
+        /accept_ask/.test(dynText) && /动态回答/.test(dynText), dynText.slice(0, 260));
+      const qaN = Object.values(ALL_NPC).filter((n) => (n.qa || []).length).length;
+      const dlgN = Object.values(ALL_NPC).filter((n) => n.dlg).length;
+      await page.goto(base + 'wiki/?g=zjmud#/stats');
+      await page.waitForFunction(() => /完整度/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+      const statsText = await page.locator('main').innerText();
+      check('wiki: dialogue coverage counts only npcs that actually have an ask entry at ' + width,
+        statsText.includes(qaN.toLocaleString('zh-CN') + ' / ' + dlgN.toLocaleString('zh-CN')) && dlgN < Object.keys(ALL_NPC).length, {qaN, dlgN});
       await page.goto(base + 'wiki/?g=zjmud#/fam/' + encodeURIComponent('日月神教'));
       await page.waitForFunction(() => /日月神教/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
       const sunText = await page.locator('main').innerText();

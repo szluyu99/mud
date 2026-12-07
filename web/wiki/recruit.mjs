@@ -236,7 +236,7 @@ export function recruitInfo(mudlibDir, npcFile, skName) {
   for (let i = 0; i < fns.length && i < 4; i++) {
     for (const m of fns[i].body.matchAll(/(?:call_out\s*\(\s*"(\w+)"|\b(\w+)\s*\(\s*\w+\s*\)\s*[;)])/g)) {
       const n = m[1] || m[2];
-      if (!n || seen.has(n) || /^(command|query|set|add|tell_object|write|message_vision|return|if|while|permit_recruit|recruit_apprentice|destruct)$/.test(n)) continue;
+      if (!n || seen.has(n) || /^(command|query|set|add|tell_object|write|message_vision|return|if|while|recruit_apprentice|destruct)$/.test(n)) continue;
       seen.add(n);
       const f = funcBody(src, n);
       if (f) fns.push(f);
