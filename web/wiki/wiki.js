@@ -5609,7 +5609,10 @@ function changesPage() {
     const npcArt = helpFamArts(k, true);
     const famArt = helpFamArts(k, false);
     const famTypo = /第$/.test(k) ? '<p class="muted">源码里 create_family 的门派名字末尾多写了一个「第」，这里照原文列出，没有自动改掉。</p>' : '';
-    return '<h2>' + esc(k) + '</h2>' + famTypo +
+    // 源码里还有「武当」这种和主门派「武当派」差一个字的写法，单列但给出交叉提示。
+    const famNear = famTypo ? '' : Object.keys(D.fams).find((x) => x !== k && x.startsWith(k) && k.length >= 2);
+    const famNote = famTypo || (famNear ? '<p class="muted">源码里这家写成「' + esc(k) + '」，和「<a href="#/fam/' + enc(famNear) + '">' + esc(famNear) + '</a>」是不同的 create_family 名字，这里照原文单列。</p>' : '');
+    return '<h2>' + esc(k) + '</h2>' + famNote +
       section('游戏里的门派介绍', famArt || npcArt) +
       section('人物简介（游戏原文）', famArt && npcArt ? npcArt : '') +
       section('门派武功（师父会的特殊武功）', Object.keys(sks).length ? '<div class="tags">' + Object.keys(sks).sort((a, b) => sks[b] - sks[a]).map((s) => skLink(s).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +

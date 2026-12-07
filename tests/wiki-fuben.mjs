@@ -307,6 +307,11 @@ export async function wikiFubenChecks(browser, base, check) {
       const typoFam = await page.locator('main').innerText();
       check('wiki: a family name typo from the game source is kept as-is and explained at ' + width,
         /多写了一个「第」/.test(typoFam) && /任盈盈/.test(typoFam), typoFam.slice(0, 260));
+      await page.goto(base + 'wiki/?g=zjmud#/fam/' + encodeURIComponent('武当'));
+      await page.waitForFunction(() => /武当/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
+      const wudangVariant = await page.locator('main').innerText();
+      check('wiki: a one-character variant of a big family lists its member and points at the main family at ' + width,
+        /陆菲青/.test(wudangVariant) && /和「武当派」是不同的 create_family 名字/.test(wudangVariant), wudangVariant.slice(0, 260));
       await page.goto(base + 'wiki/?g=zjmud#/fams');
       await page.waitForSelector('main .famgrid');
       const sunCard = await page.locator('main .famcard[href="#/fam/' + encodeURIComponent('日月神教') + '"]').innerText();
