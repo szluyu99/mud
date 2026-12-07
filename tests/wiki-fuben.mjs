@@ -312,6 +312,12 @@ export async function wikiFubenChecks(browser, base, check) {
       const fengNpc = await page.locator('main').innerText();
       check('wiki: the npc page reads the generation from the title instead of writing generation zero at ' + width,
         /第 12 代/.test(fengNpc) && !/第 0 代/.test(fengNpc), fengNpc.slice(0, 260));
+      await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/heimuya/npc/ren'));
+      await page.waitForFunction(() => /任盈盈/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
+      const renText = await page.locator('main').innerText();
+      const renSibs = await page.locator('main a.tag[href^="#/npc/"]').count();
+      check('wiki: a npc with several same-name files links the other copies at ' + width,
+        /同名的另一个人/.test(renText) && /资料里有 3 个同名 NPC/.test(renText) && renSibs >= 3, renText.slice(0, 300));
       await page.goto(base + 'wiki/?g=zjmud#/fam/' + encodeURIComponent('武当派'));
       await page.waitForFunction(() => /武当派/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
       const wudangFam = await page.locator('main').innerText();

@@ -1354,6 +1354,13 @@
     return '<h2>' + esc(n.name) + (n.nick ? ' <span class="muted">「' + esc(n.nick) + '」</span>' : '') + '</h2>' +
       '<div class="muted">' + esc(n.title) + (n.id ? ' · ' + esc(n.id) : '') +
         (n.rand ? ' · 名字每次进游戏随机（这类 NPC 的 name 由 NPC_D->generate_cn_name 生成）' : '') + '</div>' +
+      (() => {
+        const sibs = Object.entries(D.npcs).filter(([f2, n2]) => f2 !== f && n2.name === n.name);
+        if (!sibs.length) return '';
+        return section('同名的另一个人', '<p class="muted">资料里有 ' + sibs.length + ' 个同名 NPC，身份和位置可能不同：</p><div class="tags">' +
+          sibs.map(([f2, n2]) => npcLink(f2).replace('<a ', '<a class="tag" ') + ' <span class="muted">' +
+            (n2.title ? esc(n2.title) + ' · ' : '') + (n2.at[0] ? esc(roomName(n2.at[0])) : esc(f2.split('/').filter(Boolean).slice(-2).join('/'))) + '</span>').join('') + '</div>');
+      })() +
       kv([['门派', famVal],
         ['收徒', n.teach && n.fam ? '可以拜师（apprentice ' + esc(n.id) + '）' : n.appNo ? '不收徒（源码里只写了拒绝）' : ''],
         ['不拜师能学', !n.teach && n.learnSk && n.learnSk.length ? n.learnSk.map((s) => skLink(s)).join('、') + ' <span class="muted">（recognize_apprentice 放行' + (n.learnGate ? '，只传' + esc(n.learnGate === '同门' ? '同门' : n.learnGate) : '') + '）</span>' : ''], ['性别', esc(n.gender)], ['年龄', statNote(n.age, n.ageRange)],
