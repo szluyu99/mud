@@ -87,7 +87,9 @@
     const w = [];
     if (i.sold.length) w.push('卖'); if (i.carried.length) w.push('身上');
     if (i.drop && i.drop.length) w.push('掉'); if (i.inner && i.inner.length) w.push('开');
-    if ((i.randFound || []).length) w.push('随机');
+    if ((i.randFound || []).length) w.push('随机刷出');
+    if (i.randRoom) w.push('随机产出');
+    if (i.randNpc) w.push('随机给');
     if (f && mallBuyable(f)) w.push('商城');
     return w.join(' ');
   };
@@ -5830,6 +5832,17 @@ function changesPage() {
     return '<div class="who">' + npcLink(e.f) + ' <span class="muted">卖</span> ' + esc(e.n.sell && e.n.sell.length ? e.n.sell.length + ' 样' : '') +
       '<br><span class="muted">' + (e.n.at[0] ? roomLabel(e.n.at[0]) : '不知在哪') + '</span></div>';
   }
+  // 找不到固定来源时，把随机来源也算上；只写「—」会让人以为游戏里拿不到。
+  const itemRandomSource = (k, i) => {
+    if ((i.randFound || []).length) return { label: '随机刷出', room: i.randFound[0], n: i.randFound.length };
+    const rr = randRoomsOf(k);
+    if (rr.length) return { label: '随机产出', room: rr[0], n: rr.length };
+    if (i.randNpc) {
+      const g = Object.entries(D.npcs).find(([, n]) => (n.randGives || []).includes(k));
+      return { label: '随机给', npc: g ? g[0] : '', room: g && g[1].at[0] ? g[1].at[0] : '', n: 1 };
+    }
+    return null;
+  };
   function supplier(f, kind, page) {
     let pool = Object.entries(D.items);
     let title = '', list = null, more = null;
@@ -5858,6 +5871,8 @@ function changesPage() {
       pool.sort((a, b) => b[1].drop.length - a[1].drop.length || b[1].value - a[1].value);
     } else if (kind === 'ground') {
       const es = Object.entries(D.items).filter(([, i]) => i.found.length).sort((a, b) => b[1].found.length - a[1].found.length);
+      const esR = Object.entries(D.items).filter(([, i]) => !i.found.length && (i.randFound || []).length)
+        .sort((a, b) => b[1].randFound.length - a[1].randFound.length || a[1].name.localeCompare(b[1].name, 'zh'));
       const byReg = new Map();
       for (const e of es) {
         const rg = regionOf(e[1].found[0]);
@@ -5865,11 +5880,17 @@ function changesPage() {
         byReg.get(rg).push(e);
       }
       const groups = [...byReg].sort((a, b) => b[1].length - a[1].length);
-      return '<h2>寻物</h2>' + top + '<div class="muted">' + es.length + ' 样东西是直接丢在地上的，按所在地分。</div>' +
+      const randTable = esR.length ? '<h3>随机刷出 <span class="muted">' + esR.length + ' 样</span></h3>' +
+        '<div class="muted">这些物品在特定房间每次加载时从名单里随机取，不保证每次都有；完整名单见物品页的「在这些房间随机刷出」。</div>' +
+        '<table class="find">' + esR.map(([f, i]) => '<tr><td>' + itemLink(f) + '</td><td>' + roomLink(i.randFound[0]) +
+          (i.randFound.length > 1 ? ' 等 ' + i.randFound.length + ' 间' : '') + '</td><td class="n">' + (i.value ? i.value : '—') + '</td><td>' +
+          nearText(near(i.randFound[0])) + '</td><td>' + goBtn(i.randFound[0], '去') + '</td></tr>').join('') + '</table>' : '';
+      return '<h2>寻物</h2>' + top + '<div class="muted">' + es.length + ' 样东西是固定丢在地上的，按所在地分' +
+        (esR.length ? '；另有 ' + esR.length + ' 样只在某些房间随机刷出，见下表' : '') + '。</div>' +
         groups.map(([rg, arr]) => '<h3>' + esc(regionName(rg)) + ' <span class="muted">' + arr.length + ' 样</span></h3>' +
           '<table class="find">' + arr.map(([f, i]) => '<tr><td>' + itemLink(f) + '</td><td>' + roomLink(i.found[0]) + '</td>' +
             '<td class="n">' + (i.value ? i.value : '—') + '</td><td>' + nearText(near(i.found[0])) + '</td>' +
-            '<td>' + goBtn(i.found[0], '去') + '</td></tr>').join('') + '</table>').join('');
+            '<td>' + goBtn(i.found[0], '去') + '</td></tr>').join('') + '</table>').join('') + randTable;
     } else if (kind === 'seller') {
       const es = Object.entries(D.npcs).filter(([, n]) => n.sell.length && n.at.length);
       es.sort((a, b) => b[1].sell.length - a[1].sell.length);
@@ -5900,6 +5921,9 @@ function changesPage() {
         const sell = new Map();
         for (const b of g.books) for (const n of D.items[b].sold) sell.set(n, (sell.get(n) || 0) + 1);
         const found = new Set(); for (const b of g.books) for (const r of D.items[b].found) found.add(r);
+        const randFound = new Set(); for (const b of g.books) for (const r of (D.items[b].randFound || [])) randFound.add(r);
+        const randProd = new Set(); for (const b of g.books) for (const r of randRoomsOf(b)) randProd.add(r);
+        const randGive = g.books.some((b) => D.items[b].randNpc);
         const carry = new Set(); for (const b of g.books) for (const n of D.items[b].carried) carry.add(n);
         const drop = new Set(); for (const b of g.books) for (const n of (D.items[b].drop || [])) drop.add(n);
         const tr = teachersFor(g.sk);
@@ -5914,10 +5938,13 @@ function changesPage() {
           acts.map(([what, who, at]) => '<div><span class="from">' + what + '</span><span class="n">' + npcLink(who) + ' <span class="from">' +
             (at ? esc(roomLabel(at).split('·')[1] || roomLabel(at)) : '') + '</span></span><span class="acts">' + (at ? goBtn(at, '去') : '') + '</span></div>').join('') +
           (found.size ? '<div><span class="from">地上</span><span class="n">' + [...found].slice(0, 2).map((f) => roomLink(f)).join('、') + '</span><span class="acts"></span></div>' : '') +
+          (randFound.size ? '<div><span class="from">随机</span><span class="n">' + [...randFound].slice(0, 2).map((f) => roomLink(f)).join('、') + (randFound.size > 2 ? ' 等 ' + randFound.size + ' 间' : '') + ' 随机刷出</span><span class="acts"></span></div>' : '') +
+          (randProd.size ? '<div><span class="from">随机</span><span class="n">' + [...randProd].slice(0, 2).map((f) => roomLink(f)).join('、') + (randProd.size > 2 ? ' 等 ' + randProd.size + ' 间' : '') + ' 随机产出</span><span class="acts"></span></div>' : '') +
+          (randGive ? '<div><span class="from">随机</span><span class="n muted">有人会随机给，看物品页</span><span class="acts"></span></div>' : '') +
           (carry.size ? '<div><span class="from">身上</span><span class="n muted">' + carry.size + ' 个人带着</span><span class="acts"></span></div>' : '') +
           (drop.size ? '<div><span class="from">掉</span><span class="n">' + [...drop].slice(0, 2).map((n) => npcLink(n)).join('、') + '</span><span class="acts">' +
             (atOf([...drop][0]) ? goBtn(atOf([...drop][0]), '去') : '') + '</span></div>' : '') +
-          (!sell.size && !found.size && !carry.size && !tr.length ? '<div><span class="from">—</span><span class="n muted">没找到固定途径</span><span class="acts"></span></div>' : '') +
+          (!sell.size && !found.size && !carry.size && !tr.length && !randFound.size && !randProd.size && !randGive ? '<div><span class="from">—</span><span class="n muted">没找到固定途径</span><span class="acts"></span></div>' : '') +
           '</div></div>';
       }).join('') + '</div>' + more;
       return '<h2>寻物</h2>' + top + '<div class="muted">' + esc(title) + '（共 ' + list.length + ' 类）；点「去」直接带路。</div>' + body;
@@ -5927,9 +5954,17 @@ function changesPage() {
     } else {
       body = '<table class="find">' + pool.slice(0, end).map(([k, i]) => {
         const dropN = i.drop && i.drop.length ? i.drop[0] : '';
-        const at = i.sold.length ? atOf(i.sold[0]) : dropN ? atOf(dropN) : i.found[0] || '';
+        const rnd = !i.sold.length && !dropN && !i.found.length ? itemRandomSource(k, i) : null;
+        const at = i.sold.length ? atOf(i.sold[0]) : dropN ? atOf(dropN) : i.found[0] || (rnd ? (rnd.npc ? atOf(rnd.npc) : rnd.room) : '');
+        const src = i.sold.length ? npcLink(i.sold[0]) + ' 卖'
+          : dropN ? npcLink(dropN) + ' 会掉'
+          : i.found.length ? roomLink(i.found[0]) + ' 地上'
+          : rnd && rnd.label === '随机给' && rnd.npc ? npcLink(rnd.npc) + ' 随机给'
+          : rnd && rnd.room ? roomLink(rnd.room) + (rnd.n > 1 ? ' 等 ' + rnd.n + ' 间 ' : ' ') + rnd.label
+          : rnd ? '<span class="muted">' + rnd.label + '</span>'
+          : '<span class="muted">—</span>';
         return '<tr><td>' + itemLink(k) + '</td><td class="n">' + esc(itemStat(i)) + '</td>' +
-          '<td>' + (i.sold.length ? npcLink(i.sold[0]) + ' 卖' : dropN ? npcLink(dropN) + ' 会掉' : i.found.length ? roomLink(i.found[0]) + ' 地上' : '<span class="muted">—</span>') + '</td>' +
+          '<td>' + src + '</td>' +
           '<td>' + (at ? goBtn(at, '去') : '') + '</td></tr>';
       }).join('') + '</table>' + (end < pool.length ? '<a class="more" href="#/find/' + enc(kind) + '?p=' + (page + 1) + '">更多…</a>' : '');
     }

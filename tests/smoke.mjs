@@ -469,7 +469,7 @@ async function zjmudExtras(page, ctx) {
 
   // 地上能捡到：寻物入口 + 房间页
   await p2.evaluate(() => { location.hash = '#/find/ground'; });
-  const grOk = await until(p2, () => /直接丢在地上/.test(document.querySelector('main')?.innerText || ''), 8000);
+  const grOk = await until(p2, () => /固定丢在地上/.test(document.querySelector('main')?.innerText || ''), 8000);
   check('zjmud: wiki 寻物 has a ground-pickup list', grOk && (await p2.evaluate(() => document.querySelectorAll('table.find tr').length)) > 20, '');
   await p2.evaluate(() => { location.hash = '#/room/%2Fd%2Fmeizhuang%2Fxiaowu'; });
   const rmOk = await until(p2, () => /没进物品库/.test(document.querySelector('main')?.innerText || ''), 8000);

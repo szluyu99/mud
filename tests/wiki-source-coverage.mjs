@@ -228,6 +228,24 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/clone/npc/xunbu'));
     await page.waitForFunction(() => /generate_cn_name/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
     check('wiki: a generate_cn_name NPC names the real mechanism instead of a generic note', /名字由 generate_cn_name 在生成时取/.test(await page.locator('main').innerText()));
+    // 寻物页不能把「只有随机来源」的物品写成「—」或「没找到固定途径」。
+    check('wiki: find data keeps random-only items with their random source',
+      Object.values(items).some((i) => !(i.sold || []).length && !(i.drop || []).length && !(i.found || []).length && (i.randFound || []).length) &&
+      Object.values(items).some((i) => i.randNpc && !(i.sold || []).length && !(i.drop || []).length && !(i.found || []).length));
+    await page.goto(base + 'wiki/?g=zjmud#/find/ground');
+    await page.waitForFunction(() => /随机刷出/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const groundText = await page.locator('main').innerText();
+    const groundHrefs = await page.evaluate(() => [...document.querySelectorAll('main a[href^="#/room/"]')].map((a) => a.getAttribute('href')));
+    check('wiki: the ground page separates random room spawns from fixed floor items and points at the room',
+      /另有 \d+ 样只在某些房间随机刷出/.test(groundText) && /不保证每次都有/.test(groundText) && /「河图」/.test(groundText) && groundHrefs.some((h) => h.includes('taohua')), groundText.slice(0, 220));
+    await page.goto(base + 'wiki/?g=zjmud#/find/armor');
+    await page.waitForFunction(() => /随机给/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const armorFindText = await page.locator('main').innerText();
+    check('wiki: an item only handed out by a random NPC is linked to that NPC instead of a dash',
+      /军服[^\n]*随机给/.test(armorFindText) && /万圭/.test(armorFindText), armorFindText.slice(0, 260));
+    await page.goto(base + 'wiki/?g=zjmud#/find/book');
+    await page.waitForFunction(() => /随机刷出/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    check('wiki: the book finder also shows random room sources', /随机刷出/.test(await page.locator('main').innerText()));
     await page.goto(base + 'wiki/?g=zjmud#/skill/xiuluo-zhi');
     await page.waitForFunction(() => document.querySelector('main h2')?.textContent === '修罗指', null, {timeout: 12000});
     const xiuluoText = await page.locator('main').innerText();
