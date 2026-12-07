@@ -1112,7 +1112,7 @@
     const cand = [];
     for (const [f, n] of Object.entries(D.npcs || {})) {
       const sect = (n.fam && n.fam.n) || '';
-      const place = n.at && n.at[0] ? roomName(n.at[0]) : '';
+      const place = atOf(f) ? roomName(atOf(f)) : randWhereText(f);
       for (const e of (n.qa || []).filter((x) => x && x.k)) {
         const hay = [n.name, sect, place, e.k, e.a, ...(e.ans || []), ...(e.cond || []), ...(e.give || []), ...(e.items || []), ...(e.items || []).map(iname)].join(' ').toLowerCase();
         cand.push({ f, n, e, kind: 'ask', hay });
@@ -1139,7 +1139,7 @@
       const cond = (e.cond || []).slice(0, 4).map((x) => condHtml(x)).join('、');
       const give = [...(e.give || e.gifts || []), ...(e.items || [])].slice(0, 4).map((x) => D.items[x] ? itemLink(x) : '<span class="tag">' + esc(String(x).split('/').pop()) + '</span>').join('、');
       const learn = (e.learn || []).slice(0, 3).map((x) => D.skills[x] ? skLink(x) : esc(x)).join('、');
-      return '<tr><td>' + npcLink(f) + '<br><span class="muted">' + (n.at[0] ? roomLink(n.at[0]) : '不固定位置') + '</span></td><td><code>' + esc(topic) + '</code><br>' + (ans ? '「' + esc(ans) + '」' : '<span class="muted">源码函数回答，取决于当前进度</span>') + '</td><td>' +
+      return '<tr><td>' + npcLink(f) + '<br><span class="muted">' + (whereHtml(f) || '不固定位置') + '</span></td><td><code>' + esc(topic) + '</code><br>' + (ans ? '「' + esc(ans) + '」' : '<span class="muted">源码函数回答，取决于当前进度</span>') + '</td><td>' +
         (cond ? '<div class="need">前提：' + cond + '</div>' : '<span class="muted">无静态前提</span>') + (give ? '<div>得到：' + give + '</div>' : '') + (learn ? '<div>学到：' + learn + '</div>' : '') +
         '</td><td><a class="mini" href="#/npc/' + enc(f) + '">看人物</a></td></tr>';
     }).join('');
@@ -2137,7 +2137,7 @@
     }
     const list = (buckets[bi] || []).sort((x, y) => y[1].exp - x[1].exp);
     return head + '<h3>' + esc(T.desc[bi] || '') + '（' + list.length + ' 人）</h3><table><thead><tr><th>人物</th><th>门派</th><th class="n">经验</th><th class="n">气血</th><th class="n">内力</th><th>在哪</th></tr></thead><tbody>' +
-      list.slice(0, 200).map(([f, n]) => '<tr><td>' + npcLink(f) + '</td><td>' + (n.fam ? esc(n.fam.n) : '') + '</td><td class="n">' + expText(n) + '</td><td class="n">' + statText(n.qi, n.qiRange) + '</td><td class="n">' + statText(n.neili, n.neiliRange) + '</td><td>' + (n.at[0] ? roomLink(n.at[0]) : '<span class="muted">不固定</span>') + '</td></tr>').join('') +
+      list.slice(0, 200).map(([f, n]) => '<tr><td>' + npcLink(f) + '</td><td>' + (n.fam ? esc(n.fam.n) : '') + '</td><td class="n">' + expText(n) + '</td><td class="n">' + statText(n.qi, n.qiRange) + '</td><td class="n">' + statText(n.neili, n.neiliRange) + '</td><td>' + (whereHtml(f) || '<span class="muted">不固定</span>') + '</td></tr>').join('') +
       '</tbody></table>' + (list.length > 200 ? '<p class="muted">这张表只列经验最高的 200 位，另有 ' + (list.length - 200) + ' 位没列出。</p>' : '') +
       '<p><a class="btn" href="#/power">← 全部分档</a></p>';
   }
@@ -5876,7 +5876,7 @@ function changesPage() {
     if (rr.length) return { label: '随机产出', room: rr[0], n: rr.length };
     if (i.randNpc) {
       const g = Object.entries(D.npcs).find(([, n]) => (n.randGives || []).includes(k));
-      return { label: '随机给', npc: g ? g[0] : '', room: g && g[1].at[0] ? g[1].at[0] : '', n: 1 };
+      return { label: '随机给', npc: g ? g[0] : '', room: g ? (atOf(g[0]) || randAtOf(g[0])[0] || '') : '', n: 1 };
     }
     return null;
   };

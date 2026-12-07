@@ -134,8 +134,9 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
       const planTxt = await page.locator('main').innerText();
       const step = planTxt.split('\n').find((line) => line.includes(npcs[nf].name)) || '';
+      const planRoomName = ((rooms.rooms || rooms)[room] || {}).s || room.split('/').pop();
       check('wiki: the plan page for such an item names the random room instead of only saying the place is unknown',
-        /随机刷新：/.test(planTxt) && new RegExp(npcs[nf].name).test(planTxt), {step, planTxt: planTxt.slice(0, 300)});
+        /随机刷新：/.test(planTxt) && new RegExp(npcs[nf].name).test(planTxt) && planTxt.includes(planRoomName), {step, planRoomName, planTxt: planTxt.slice(0, 300)});
     }
     // 门派成员表同样不能把随机刷新的人写成「没有固定位置」。
     const famRand = Object.entries(meta.fams || {}).map(([k, list]) => [k, (list || []).find((f) => npcs[f] && !(npcs[f].at || []).length && (npcs[f].randAt || []).length)]).find((x) => x[1]);
@@ -208,6 +209,16 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const powerText = await page.locator('main').innerText();
     check('wiki: a power bucket with random NPCs notes the sampled bucketing and shows ranges',
       /分档和排序按本次抓到的数值/.test(powerText) && /带「–」的经验是源码里用 random\(\) 生成/.test(powerText) && powerText.includes(randExpNpc[1].expRange[0].toLocaleString()), powerText.slice(0, 200));
+    const powerRand = Object.entries(npcs).find(([, n]) => !(n.at || []).length && (n.randAt || []).length);
+    if (powerRand) {
+      const [pf, pn] = powerRand, pbi = bucketOf(pn.exp), proom = pn.randAt[0];
+      const pRoomName = ((rooms.rooms || rooms)[proom] || {}).s || proom.split('/').pop();
+      await page.goto(base + 'wiki/?g=zjmud#/power?b=' + pbi);
+      await page.waitForFunction(() => /（\d+ 人）/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+      const pRow = await page.evaluate((name) => [...document.querySelectorAll('main tbody tr')].find((r) => (r.cells[0]?.innerText || '').includes(name))?.innerText || '', pn.name);
+      check('wiki: the power table gives a random-refresh NPC a possible room instead of saying the place is unknown',
+        /随机刷新：/.test(pRow) && pRow.includes(pRoomName), {name: pn.name, pRoomName, pRow});
+    }
     await page.goto(base + 'wiki/?g=zjmud#/fams');
     await page.waitForFunction(() => /门派势力/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
     check('wiki: the faction power table says random members are counted with the sampled experience',
