@@ -567,9 +567,12 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     }
   }
   // 纯随机房间：dump 抓到的只是这次抽中的样本，从固定位置里拿掉，改记「可能在这里随机刷新」。
-  for (const f of sobj.randAll) for (const o of rooms[f].n) if (npcAt[o]) npcAt[o] = npcAt[o].filter((x) => x !== f);
-  const npcRandAt = {};
-  for (const [f, list] of Object.entries(sobj.rand)) for (const o of list) (npcRandAt[o] ||= []).push(f);
+  for (const f of sobj.randAll) for (const o of rooms[f].n) {
+    if (npcAt[o]) npcAt[o] = npcAt[o].filter((x) => x !== f);
+    if (itemAt[o]) itemAt[o] = itemAt[o].filter((x) => x !== f);
+  }
+  const npcRandAt = {}, itemRandAt = {};
+  for (const [f, list] of Object.entries(sobj.rand)) for (const o of list) (npcRandAt[o] ||= []).push(f), (itemRandAt[o] ||= []).push(f);
   for (const [f, list] of Object.entries(sobj.rand)) rooms[f].rn = list;
 
   // 特殊进出：房间源码里 add_action 的指令会开出口（knock gate → 开 east）或直接把人挪走（enter dong）
@@ -837,7 +840,7 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
       arm: it.ap && typeof it.ap === 'object' ? num(it.ap.armor) : null,
       skt: typeof it.skt === 'string' ? it.skt : '', at: typeof it.at === 'string' ? it.at : '',
       food: num(it.food), water: it.water && typeof it.water === 'object' ? 1 : 0,
-      sold: [], carried: [], found: itemAt[f] || [], drop: [],
+      sold: [], carried: [], found: itemAt[f] || [], randFound: itemRandAt[f] || [], drop: [],
     };
   }
   // 房间／人物里的随机产出池：new(DAN_DIR + NORMAL_LIST[random(...)]) / new(SM_LIST[random(...)])
@@ -1574,7 +1577,7 @@ function stripC(src) {
   let tough = null, rules = null, verify = null;
   {
     const refs = refIndex(mudlibDir);
-    const plainSrc = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe);
+    const plainSrc = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.randFound || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe);
     const pick = Object.fromEntries(Object.entries(items).filter(([, it]) => !plainSrc(it)));
     // [类别, 引用者文件, 标题?, 是否明确生成?]，前端按类别成句；空数组 = 全库没人引用（残留文件）
     const pack = (o) => o.map((e) => (e.mk ? [e.k, e.r, e.t || '', 1] : e.t ? [e.k, e.r, e.t] : [e.k, e.r]));
@@ -1710,7 +1713,7 @@ function stripC(src) {
 
 
   // ---- 数据缺口：只写「静态反查能看到的事实」，不猜价值 ----
-  const gapPlain = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe || it.quest || it.askGive || it.storyGive || it.randRoom || it.randNpc || it.roomAct || it.eventGift);
+  const gapPlain = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.randFound || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe || it.quest || it.askGive || it.storyGive || it.randRoom || it.randNpc || it.roomAct || it.eventGift);
   // 元宝商城摆出来卖的也算来源；标了 no_shop（不摆出来）的不算
   const mallBuyable = new Set((mall.items || []).filter((x) => !x.noShop).map((x) => x.id.replace(/\.c$/, '')));
   const gapItems = [];

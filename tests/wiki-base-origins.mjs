@@ -33,7 +33,7 @@ HELP
   const response = await fetch(base + 'wiki/zjmud.items.json');
   if (!response.ok) throw new Error('item fixture HTTP ' + response.status);
   const {items} = await response.json();
-  const hasPlain = (i) => ['sold', 'carried', 'found', 'drop', 'inner'].some((k) => (i[k] || []).length) || !!i.recipe;
+  const hasPlain = (i) => ['sold', 'carried', 'found', 'randFound', 'drop', 'inner'].some((k) => (i[k] || []).length) || !!i.recipe;
   const fixtures = [['/clone/gift/menshen', '/inherit/room/chatroom'], ['/clone/misc/bandage', '/inherit/armor/cloth'], ['/clone/misc/trans_cart', '/inherit/room/trans']];
   for (const [f, ref] of fixtures) check('wiki: ' + f + ' has its actual generation evidence', hasPlain(items[f]) || (items[f].orig || []).some(([kind, r]) => kind === 'base' && r === ref));
   check('wiki: mailbox path declaration alone is not shown as a base creation', !(items['/clone/misc/mailbox'].orig || []).some(([kind]) => kind === 'base'));

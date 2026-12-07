@@ -141,6 +141,7 @@
     if ((i.drop || []).length) return npcName(i.drop[0]) + ' 掉';
     if ((i.carried || []).length) return npcName(i.carried[0]) + ' 身上';
     if ((i.found || []).length) return '地上能捡';
+    if ((i.randFound || []).length) return '房间随机刷出';
     if (i.askGive) return '问话给';
     if (i.storyGive) return '剧情给';
     if (i.roomAct) return '房间机关';
@@ -1128,6 +1129,7 @@
     for (const n of i.carried || []) push({ k: 'carry', npc: n });
     for (const n of i.drop || []) push({ k: 'kill', npc: n });
     for (const r of i.found || []) push({ k: 'room', room: r });
+    for (const r of i.randFound || []) push({ k: 'rand', room: r });
     for (const r of randRoomsOf(f)) push({ k: 'rand', room: r });
     for (const [r, acts] of Object.entries(D.roomActs || {})) for (const a of acts || []) if ((a.give || []).includes(f)) push({ k: 'roomact', room: r, act: a.v });
     for (const [nf, n] of Object.entries(D.npcs || {})) if (Array.isArray(n.randGives) && n.randGives.includes(f)) push({ k: 'npcrand', npc: nf });
@@ -1451,7 +1453,7 @@
   const itemKindText = (i) => { const k = itemKind(i) || '物品'; return k + (i.book && k !== '秘籍' ? ' · 秘籍' : ''); };
   const mallOf = (f) => ((D.mall && (D.mall.items || []).find((x) => x.id === f + '.c')) || null);
   const mallBuyable = (f) => { const m = mallOf(f); return !!(m && !m.noShop); };
-  const hasSource = (i, f) => !!(mallBuyable(f) || (i.sold || []).length || (i.carried || []).length || (i.found || []).length ||
+  const hasSource = (i, f) => !!(mallBuyable(f) || (i.sold || []).length || (i.carried || []).length || (i.found || []).length || (i.randFound || []).length ||
     (i.drop || []).length || (i.inner || []).length || i.recipe || i.quest || i.askGive || i.storyGive || i.randRoom || i.randNpc || i.roomAct || i.eventGift);
   function items(f, page, sort) {
     const opts = [['', '全部'], ['秘籍', '秘籍'], ['武器', '武器'], ['防具', '防具'], ['食物', '食物'], ['材料', '药材'], ['quest', '师门奖励'], ['sold', '有卖'], ['nosrc', '无直接来源'], ['traced', '反查到出处'], ['orphan', '未反查到出处'], ['dead', '残留模板']];
@@ -1687,6 +1689,7 @@
         return row('#/item/' + enc(mf), m ? m.name : mf, r ? r.herbs.length + ' 味药材' : '', r ? reqText(r) : '');
       })) : '') +
       showWhere(i.found, '地上能捡到') +
+      ((i.randFound || []).length ? section('在这些房间随机刷出', '<table>' + i.randFound.map((r) => '<tr><td>' + roomLink(r) + '</td><td>' + goBtn(r, '去') + '</td></tr>').join('') + '</table><p class="muted">房间每次加载会从一份名单里随机刷出，不是固定摆在地上。</p>') : '') +
       ((i.orig && (i.orig.length || !mallItem)) ? section('从哪来（源码反查）', origHtml(i.orig) + (i.quest ? '<p class="muted">' + (i.questRare ? '这件在师门任务奖池的稀有档：第 50 轮约 3% 会发到这一档。' : '这件在师门任务奖池的常见档：第 50 轮约 97% 会从这一档里抽。') + '</p>' : '')) : '') +
       itemProbe(f) +
       (merOfItem(f) ? section('用处：冲奇经八脉', merOfItem(f)) : '') +

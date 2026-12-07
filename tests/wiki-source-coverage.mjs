@@ -5,7 +5,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
   const json = async (file) => { const r = await fetch(base + 'wiki/' + file); if (!r.ok) throw new Error(file + ' HTTP ' + r.status); return r.json(); };
   const [{items}, {skills}, {npcs}, meta, rooms] = await Promise.all([json('zjmud.items.json'), json('zjmud.skills.json'), json('zjmud.npcs.json'), json('zjmud.meta.json'), json('zjmud.rooms.json')]);
   const mallBuy = new Set(((meta.mall && meta.mall.items) || []).filter((x) => !x.noShop).map((x) => x.id.replace(/\.c$/, '')));
-  const related = (i, id) => ['sold', 'carried', 'found', 'drop', 'inner'].some((k) => (i[k] || []).length) || !!i.recipe || !!i.quest || !!i.askGive || !!i.storyGive || !!i.randRoom || !!i.randNpc || !!i.roomAct || !!i.eventGift || mallBuy.has(id);
+  const related = (i, id) => ['sold', 'carried', 'found', 'randFound', 'drop', 'inner'].some((k) => (i[k] || []).length) || !!i.recipe || !!i.quest || !!i.askGive || !!i.storyGive || !!i.randRoom || !!i.randNpc || !!i.roomAct || !!i.eventGift || mallBuy.has(id);
   const knownItems = Object.entries(items).filter(([id, i]) => related(i, id) || (i.orig || []).length).length;
   const unknownItems = Object.entries(items).filter(([id, i]) => !related(i, id) && !(i.orig || []).length);
   const noDirect = Object.entries(items).filter(([id, i]) => !related(i, id)).length;
@@ -97,6 +97,12 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const randRoom = await page.locator('main').innerText();
     check('wiki: a random-spawn room lists its candidate NPCs instead of showing the sampled ones as residents',
       /可能随机刷新的人物/.test(randRoom) && /年轻弟子/.test(randRoom) && /不是固定常驻/.test(randRoom), randRoom.slice(0, 240));
+    await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/d/baituo/obj/caomei'));
+    await page.waitForFunction(() => /草莓/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
+    const randSpawn = await page.locator('main').innerText();
+    const randSpawnHrefs = await page.evaluate(() => [...document.querySelectorAll('main a[href^="#/room/"]')].map((a) => a.getAttribute('href')));
+    check('wiki: an item spawned randomly by a room lists the room instead of claiming it lies on the ground',
+      /在这些房间随机刷出/.test(randSpawn) && randSpawnHrefs.some((h) => h.includes('caomeide')) && !/地上能捡到/.test(randSpawn), randSpawn.slice(0, 240));
     await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/beijing/npc/liandan_dushe'));
     await page.waitForFunction(() => /毒蛇/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
     const npcGen = await page.locator('main').innerText();
