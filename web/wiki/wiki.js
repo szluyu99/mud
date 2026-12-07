@@ -1303,10 +1303,15 @@
     const n = D.npcs[f];
     if (!n) return notFound();
     const stance = n.shen > 0 ? '正派' : n.shen < 0 ? '邪派' : '中立';
+    // 生成路人的门派是每次随机分到的，不进门派名单；没有对应的门派页就不要给死链。
+    const knownFam = n.fam && !n.rand && D.fams[n.fam.n];
+    const famVal = n.fam ? (knownFam ? link('fam', n.fam.n, n.fam.n) : esc(n.fam.n)) +
+      (n.fam.g ? ' 第 ' + n.fam.g + ' 代' : ' · 没标辈分') + (n.fam.t ? ' ' + esc(n.fam.t) : '') +
+      (n.rand ? ' <span class="muted">（生成人物，不计入门派）</span>' : !knownFam && D.fams[n.fam.n] === undefined ? ' <span class="muted">（不在门派名单里）</span>' : '') : '';
     return '<h2>' + esc(n.name) + (n.nick ? ' <span class="muted">「' + esc(n.nick) + '」</span>' : '') + '</h2>' +
       '<div class="muted">' + esc(n.title) + (n.id ? ' · ' + esc(n.id) : '') +
         (n.rand ? ' · 名字每次进游戏随机（这类 NPC 的 name 由 NPC_D->generate_cn_name 生成）' : '') + '</div>' +
-      kv([['门派', n.fam ? link('fam', n.fam.n, n.fam.n) + ' 第 ' + n.fam.g + ' 代' + (n.fam.t ? ' ' + esc(n.fam.t) : '') : ''],
+      kv([['门派', famVal],
         ['收徒', n.teach && n.fam ? '可以拜师（apprentice ' + esc(n.id) + '）' : n.appNo ? '不收徒（源码里只写了拒绝）' : ''],
         ['不拜师能学', !n.teach && n.learnSk && n.learnSk.length ? n.learnSk.map((s) => skLink(s)).join('、') + ' <span class="muted">（recognize_apprentice 放行' + (n.learnGate ? '，只传' + esc(n.learnGate === '同门' ? '同门' : n.learnGate) : '') + '）</span>' : ''], ['性别', esc(n.gender)], ['年龄', statNote(n.age, n.ageRange)],
         ['经验', expText(n) + (n.expRange ? ' <span class="muted">（每次生成随机）</span>' : '')], ['气血', statNote(n.qi, n.qiRange)], ['精', statNote(n.jing, n.jingRange)], ['内力', statNote(n.neili, n.neiliRange)], ['立场', stance]]) +

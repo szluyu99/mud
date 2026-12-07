@@ -276,6 +276,12 @@ export async function wikiFubenChecks(browser, base, check) {
         const randFamText = await page.locator('main').innerText();
         check('wiki: a generated npc stays out of the family roster instead of showing up as generation zero at ' + width,
           !randFamText.includes(randNpc.name) && !/第 0 代/.test(randFamText), randFamText.slice(0, 300));
+        await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent(randFamHolder[0]));
+        await page.waitForFunction((nm) => new RegExp(nm).test(document.querySelector('main h2')?.textContent || ''), randNpc.name, {timeout: 12000});
+        const randNpcText = await page.locator('main').innerText();
+        const randNpcFamLinks = await page.locator('main a[href^="#/fam/"]').count();
+        check('wiki: a generated npc page does not link to a family roster it is not part of at ' + width,
+          randNpcFamLinks === 0 && /生成人物，不计入门派/.test(randNpcText) && !/第 0 代/.test(randNpcText), randNpcText.slice(0, 300));
       }
       await page.goto(base + 'wiki/?g=zjmud#/fam/' + encodeURIComponent('华山前辈'));
       await page.waitForFunction(() => /华山前辈/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
