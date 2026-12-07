@@ -333,14 +333,16 @@ export async function wikiFubenChecks(browser, base, check) {
         allFamMembers.length > 0 && allFamMembers.every((f) => ALL_NPC[f] && !ALL_NPC[f].rand && !ALL_NPC[f].randFam), allFamMembers.filter((f) => !ALL_NPC[f] || ALL_NPC[f].rand || ALL_NPC[f].randFam).slice(0, 5));
       check('wiki: a name picked from the generator through query("name") is still marked random',
         ALL_NPC['/d/room/roomnpc/shouwei']?.rand === 1 && ALL_NPC['/d/room/roomnpc/shouwei']?.randFam === 1, ALL_NPC['/d/room/roomnpc/shouwei']);
+      check('wiki: the random-name flag stays a boolean after random gift pools moved to their own field',
+        Object.values(ALL_NPC).every((n) => n.rand === 0 || n.rand === 1), Object.values(ALL_NPC).filter((n) => n.rand !== 0 && n.rand !== 1).slice(0, 3));
       const sceneFams = [...new Set(Object.values(ALL_SCENES || {}).flatMap((s) => Object.keys(s.fams || {})))];
       check('wiki: place pages only count fixed members when listing the families of an area',
         sceneFams.length > 0 && sceneFams.every((f) => (ALL_FAM[f] || []).length), sceneFams.filter((f) => !(ALL_FAM[f] || []).length));
       const famsAll = await page.locator('main').innerText();
       const powerTable = famsAll.slice(famsAll.indexOf('门派势力'));
-      check('wiki: the power table marks a randomly generated top member instead of passing him off as a named figure at ' + width,
-        /门派势力/.test(powerTable) && /头号人物/.test(powerTable) && /（名字随机）/.test(powerTable) &&
-        /不是源码里写死的角色/.test(powerTable), powerTable.slice(0, 260));
+      check('wiki: no randomly generated namesake is used as a top member of the power table at ' + width,
+        /门派势力/.test(powerTable) && /头号人物/.test(powerTable) && /跑龙套不计入门派名单/.test(powerTable) &&
+        !/[\d,]+（名字随机）/.test(powerTable), powerTable.slice(0, 260));
       await page.goto(base + 'wiki/?g=zjmud#/tree/' + encodeURIComponent('华山前辈'));
       await page.waitForFunction(() => /华山前辈/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
       const fengCard = await page.locator('main a.gcard[href="#/npc/' + encodeURIComponent('/kungfu/class/huashan/feng') + '"]').innerText();
