@@ -617,9 +617,9 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
       const src = fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8');
       v = /generate_cn_name\s*\(/.test(src) ||
           /set_name\(\s*[a-zA-Z_][\w]*\s*,/.test(src) ||
+          /set_name\(\s*[a-zA-Z_][\w]*\s*\[/.test(src) ||
           /set_name\(\s*query\(/.test(src) ||
           /set_name\([^;]{0,160}random\s*\(/.test(src) ||
-          /random\s*\([\s\S]{0,600}?set_name\s*\(/.test(src) ||
           !/set_name\s*\(/.test(src) ? 1 : 0;
     } catch (e) { v = 0; }
     randCache.set(f, v);
@@ -823,7 +823,7 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     let src;
     try { src = fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8'); } catch (e) { continue; }
     const list = randomItemPool(src, f);
-    if (list.length) { npcs[f].rand = list; for (const p of list) if (items[p]) items[p].randNpc = 1; }
+    if (list.length) { npcs[f].randGives = list; for (const p of list) if (items[p]) items[p].randNpc = 1; }
   }
   // 商人源码里的货名有些已经过时（多写了一层 obj/，或物品文件被挪走）。
   // 游戏自己碰到找不到的货会跳过，百科也只把能对上物品文件的算作「出售」。

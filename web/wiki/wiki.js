@@ -1073,7 +1073,7 @@
     for (const r of i.found || []) push({ k: 'room', room: r });
     for (const r of randRoomsOf(f)) push({ k: 'rand', room: r });
     for (const [r, acts] of Object.entries(D.roomActs || {})) for (const a of acts || []) if ((a.give || []).includes(f)) push({ k: 'roomact', room: r, act: a.v });
-    for (const [nf, n] of Object.entries(D.npcs || {})) if (Array.isArray(n.rand) && n.rand.includes(f)) push({ k: 'npcrand', npc: nf });
+    for (const [nf, n] of Object.entries(D.npcs || {})) if (Array.isArray(n.randGives) && n.randGives.includes(f)) push({ k: 'npcrand', npc: nf });
     for (const [f2, j] of Object.entries(D.items)) if (f2 !== f && (j.inner || []).includes(f)) push({ k: 'inner', container: f2 });
     for (const [k, r, t] of i.orig || []) {
       // 容器的 inner 已经会生成「先弄到…打开它」时，不再重复一条宝箱/物品来源。
@@ -1334,7 +1334,7 @@
       section('出售', (n.sell.length || n.sellMissing) ? ((n.sell.length ? '<table>' + n.sell.map((i) => '<tr><td>' + itemLink(i) + '</td><td class="n">' + money(n.sellPrice && n.sellPrice[i] != null ? n.sellPrice[i] : (D.items[i] ? D.items[i].value : 0)) + '</td></tr>').join('') + '</table>' : '') + (n.sellMissing ? '<p class="muted">源码里还登记了 ' + n.sellMissing + ' 样货，但物品文件已经找不到；游戏里的伙计也会跳过这些，实际买不到。</p>' : '')) : '') +
       section('身上带着', (n.inv.length || n.invMissing || (n.invNpc || []).length) ? ((n.inv.length ? '<div class="tags">' + [...new Set(n.inv)].map((i) => itemLink(i).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') + ((n.invNpc || []).length ? '<div class="tags"><span class="muted">随身还带着：</span>' + n.invNpc.map((i) => npcLink(i).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') + (n.invMissing ? '<p class="muted">另有 ' + n.invMissing + ' 件随身物品对不上资料。</p>' : '')) : '') +
       section('倒下会掉', n.drop.length ? '<div class="tags">' + n.drop.map((i) => itemLink(i).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
-      section('他会随机给的东西', (n.rand || []).length ? '<div class="tags">' + n.rand.map((o) => itemLink(o).replace('<a ', '<a class="tag" ')).join('') + '</div><p class="muted">源码里这个人会从这批物品中随机取一件；触发条件、次数和概率看问话／剧情或对应文件。</p>' : '') +
+      section('他会随机给的东西', (n.randGives || []).length ? '<div class="tags">' + n.randGives.map((o) => itemLink(o).replace('<a ', '<a class="tag" ')).join('') + '</div><p class="muted">源码里这个人会从这批物品中随机取一件；触发条件、次数和概率看问话／剧情或对应文件。</p>' : '') +
       ((n.story || []).length ? section('他的剧情线', '<p><a class="btn" href="#/line/' + enc(f) + '">把问话、交物、给的东西串成一条线 →</a></p>') : '') +
       (mentionsOf(f).length ? section('谁的话里提到他（' + mentionsOf(f).length + '）', '<div class="tags">' + mentionsOf(f).slice(0, 20).map((x) =>
         '<a class="tag" href="#/npc/' + enc(x.from) + '">' + esc((D.npcs[x.from] || {}).name || x.from) + '</a>').join('') + '</div>' +
@@ -1565,7 +1565,7 @@
           '</table><p class="muted">节日期间按日期发给在线玩家；以活动页和服务器公告为准。</p>';
       })()) +
       section('谁会随机给', (() => {
-        const who = Object.entries(D.npcs || {}).filter(([, n]) => Array.isArray(n.rand) && n.rand.indexOf(f) >= 0);
+        const who = Object.entries(D.npcs || {}).filter(([, n]) => Array.isArray(n.randGives) && n.randGives.indexOf(f) >= 0);
         if (!who.length) return '';
         return '<table>' + who.slice(0, 12).map(([nf, n]) => '<tr><td>' + npcLink(nf) + '</td><td class="n">' +
           esc(n.at && n.at[0] ? roomName(n.at[0]) : '位置不固定') + '</td></tr>').join('') +

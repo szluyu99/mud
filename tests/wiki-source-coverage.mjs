@@ -158,12 +158,13 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     check('wiki: the alchemy room page lists what it can randomly produce',
       /这里会随机得到/.test(alchemyText) && /碧泉丹/.test(alchemyText) && /冲脉丹\[极品\]/.test(alchemyText) && /触发条件和概率/.test(alchemyText), alchemyText.slice(-200));
     check('wiki: NPC random gift pools are extracted with __DIR__ entries too',
-      (npcs['/d/city/wuguan/npc/dizi3']?.rand || []).length === 3 && (npcs['/d/shaolin/npc/datie-seng']?.rand || []).length === 2,
-      {wan: npcs['/d/city/wuguan/npc/dizi3']?.rand, seng: npcs['/d/shaolin/npc/datie-seng']?.rand});
+      (npcs['/d/city/wuguan/npc/dizi3']?.randGives || []).length === 3 && (npcs['/d/shaolin/npc/datie-seng']?.randGives || []).length === 2 &&
+      npcs['/d/city/wuguan/npc/dizi3']?.rand === 0,
+      {wan: npcs['/d/city/wuguan/npc/dizi3']?.randGives, seng: npcs['/d/shaolin/npc/datie-seng']?.randGives});
     await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/city/wuguan/npc/dizi3'));
     await page.waitForFunction(() => /万圭/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
     const wanText = await page.locator('main').innerText();
-    check('wiki: an NPC page lists what he can hand out randomly', /他会随机给的东西/.test(wanText) && /军服/.test(wanText) && /随机取一件/.test(wanText), wanText.slice(-180));
+    check('wiki: an NPC page lists what he can hand out randomly', /他会随机给的东西/.test(wanText) && /军服/.test(wanText) && /随机取一件/.test(wanText) && !/名字每次进游戏随机/.test(wanText), wanText.slice(-180));
     const xiaozhao = npcs['/kungfu/class/mingjiao/xiaozhao'], xingzhe = npcs['/kungfu/class/shaolin/xingzhe'];
     check('wiki: NPC random chat keeps every line, not the first eight',
       (xiaozhao?.chat || []).length === 20 && /不识张郎是张郎/.test(xiaozhao.chat[xiaozhao.chat.length - 1] || '') && (xingzhe?.chat || []).length === 11,
