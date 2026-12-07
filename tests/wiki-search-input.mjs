@@ -31,6 +31,11 @@ export async function wikiSearchInputChecks(browser, base, check) {
       await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('打坐'));
       await page.waitForFunction(() => document.querySelector('main h2')?.textContent === '搜索「打坐」', null, {timeout: 12000});
       check('wiki: a search result page has a heading naming the query', true);
+      await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('玛瑙残片'));
+      await page.waitForSelector('main a.row', {timeout: 12000});
+      const gemRows = await page.evaluate(() => [...document.querySelectorAll('main a.row')].map((a) => a.innerText).filter((t) => t.includes('玛瑙残片')));
+      check('wiki: same-named items are told apart by seller, drop or quest info instead of looking identical',
+        gemRows.length >= 3 && new Set(gemRows).size === gemRows.length && gemRows.some((t) => /卖|掉落/.test(t)), gemRows);
       await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('全部页面'));
       await page.waitForSelector('main a.c2[href="#/all"]', {timeout: 12000});
       const allCard = await page.evaluate(() => document.querySelector('main a.c2[href="#/all"]')?.innerText || '');
