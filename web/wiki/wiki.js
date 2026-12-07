@@ -2716,7 +2716,7 @@
     const r = D.rooms[f];
     if (!r) return notFound();
     const ex = Object.entries(r.e);
-    const who = r.n.filter((o) => D.npcs[o] && !(D.npcs[o].randAt || []).includes(f)), what = r.n.filter((o) => D.items[o]);
+    const who = r.n.filter((o) => D.npcs[o] && !(D.npcs[o].randAt || []).includes(f)), what = r.n.filter((o) => D.items[o] && !(D.items[o].randFound || []).includes(f));
     const rg = regionOf(f);
     const inAtlas = AT && AT.regions[rg] && AT.regions[rg].m.indexOf(f + '|') >= 0;
     const gt = (D.gated || {})[f] || [];
@@ -2759,8 +2759,9 @@
       }).join('<br>') + '</div>' : '') +
       section('特殊出入', (r.x || []).filter((x) => !goutOf(f).some((e) => e.to === x.t && e.d === x.d)).length ? '<div class="exits">' + r.x.filter((x) => !goutOf(f).some((e) => e.to === x.t && e.d === x.d)).map((x) => '<code>' + esc(x.c) + '</code>' + (x.d ? ' 后往' + esc(DIRS[x.d] || x.d) : '') + ' → ' + roomLink(x.t)).join('<br>') + '</div>' : '') +
       section('人物', who.length ? '<div class="tags">' + [...new Set(who)].map((o) => npcLink(o).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
-      section('可能随机刷新的人物', (r.rn || []).length ? '<div class="tags">' + (r.rn || []).filter((o) => D.npcs[o]).map((o) => npcLink(o).replace('<a ', '<a class="tag" ')).join('') + '</div><p class="muted">这间房每次加载会从这份名单里随机刷出部分人物，不是固定常驻。</p>' : '') +
+      section('可能随机刷新的人物', (r.rn || []).some((o) => D.npcs[o]) ? '<div class="tags">' + (r.rn || []).filter((o) => D.npcs[o]).map((o) => npcLink(o).replace('<a ', '<a class="tag" ')).join('') + '</div><p class="muted">这间房每次加载会从这份名单里随机刷出部分人物，不是固定常驻。</p>' : '') +
       section('物品', what.length ? '<div class="tags">' + [...new Set(what)].map((o) => itemLink(o).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
+      section('可能随机刷出的物品', (r.rn || []).some((o) => D.items[o]) ? '<div class="tags">' + (r.rn || []).filter((o) => D.items[o]).map((o) => itemLink(o).replace('<a ', '<a class="tag" ')).join('') + '</div><p class="muted">这间房每次加载会从这份名单里随机刷出部分物品，不是固定摆在地上。</p>' : '') +
       section('这里会随机得到', (r.rand || []).length ? '<div class="tags">' + r.rand.map((o) => itemLink(o).replace('<a ', '<a class="tag" ')).join('') + '</div><p class="muted">源码里按随机数从这批东西里取；触发条件和概率看上面的动作或对应文件。</p>' : '') +
       (() => { const un = unknownIn(r); return un.length ? '<p class="muted">这里还有 ' + un.length + ' 样东西没进物品库（多是坐骑、尸首或按次数刷出来的），上面没列。</p>' : ''; })();
   }
@@ -6837,7 +6838,7 @@ function changesPage() {
     return helpTextLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'learnskill', 'start', 'npc', 'item', 'npcs', 'items', 'skills', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings', 'exp', 'nature', 'gift', 'steal', 'breakup', 'derive', 'beg', 'poison', 'combine', 'fuben' ];
+  const DETAIL_KINDS = ['skill', 'learnskill', 'start', 'npc', 'item', 'room', 'npcs', 'items', 'skills', 'rooms', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings', 'exp', 'nature', 'gift', 'steal', 'breakup', 'derive', 'beg', 'poison', 'combine', 'fuben' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -7713,7 +7714,7 @@ function changesPage() {
       Object.entries(D.skills).map(([k, v]) => [v.name, k, v.type || '', (v.enable || []).join('/'), (v.pfm || []).length, (v.teach || []).length]))));
     const rm = $('#dl-rooms');
     if (rm) rm.onclick = () => download('rooms.csv', csvOf([['名称', '文件', '区域', '出口数', '户外', '有商店']].concat(
-      Object.entries(D.rooms).map(([f, r]) => [r.s, f, (D.regions[f.split('/')[2]] || {}).name || '', Object.keys(r.e || {}).length, r.o ? '是' : '', (r.n || []).length ? '有' : '']))));
+      Object.entries(D.rooms).map(([f, r]) => [r.s, f, (D.regions[f.split('/')[2]] || {}).name || '', Object.keys(r.e || {}).length, r.o ? '是' : '', (r.n || []).some((o) => D.npcs[o] ? !(D.npcs[o].randAt || []).includes(f) : D.items[o] ? !(D.items[o].randFound || []).includes(f) : false) ? '有' : '']))));
   }
 
   // ---------- 游戏自带的帮助文本 ----------

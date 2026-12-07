@@ -103,6 +103,29 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const randSpawnHrefs = await page.evaluate(() => [...document.querySelectorAll('main a[href^="#/room/"]')].map((a) => a.getAttribute('href')));
     check('wiki: an item spawned randomly by a room lists the room instead of claiming it lies on the ground',
       /在这些房间随机刷出/.test(randSpawn) && randSpawnHrefs.some((h) => h.includes('caomeide')) && !/地上能捡到/.test(randSpawn), randSpawn.slice(0, 240));
+    await page.goto(base + 'wiki/?g=zjmud#/room/' + encodeURIComponent('/d/baituo/caomeide'));
+    await page.waitForFunction(() => document.querySelector('main h2')?.textContent === '草莓地', null, {timeout: 12000});
+    const roomItems = await page.evaluate(() => {
+      const h = [...document.querySelectorAll('main h3')];
+      const sec = (t) => { const x = h.find((e) => e.textContent === t); return x ? x.nextElementSibling?.innerText || '' : null; };
+      return { fixed: sec('物品'), rand: sec('可能随机刷出的物品') };
+    });
+    check('wiki: a random-spawn room moves sampled items out of the fixed item list',
+      (roomItems.fixed === null || !/草莓/.test(roomItems.fixed)) && /草莓/.test(roomItems.rand || ''), roomItems);
+    {
+      const fresh = await browser.newContext({viewport: {width: 390, height: 844}, serviceWorkers: 'block'}), fp = await fresh.newPage();
+      try {
+        await fp.goto(base + 'wiki/?g=zjmud#/room/' + encodeURIComponent('/d/baituo/caomeide'));
+        await fp.waitForFunction(() => document.querySelector('main h2')?.textContent === '草莓地', null, {timeout: 15000});
+        const freshItems = await fp.evaluate(() => {
+          const h = [...document.querySelectorAll('main h3')];
+          const sec = (t) => { const x = h.find((e) => e.textContent === t); return x ? x.nextElementSibling?.innerText || '' : null; };
+          return { fixed: sec('物品'), rand: sec('可能随机刷出的物品') };
+        });
+        check('wiki: opening a room directly loads item details before deciding what is fixed on the ground',
+          freshItems.fixed === null && /草莓/.test(freshItems.rand || ''), freshItems);
+      } finally { await fresh.close(); }
+    }
     const randExpNpc = Object.entries(npcs).find(([, n]) => n.at && n.at.length && n.expRange && n.expRange[0] !== n.expRange[1]);
     await page.goto(base + 'wiki/?g=zjmud#/npcs?sort=exp');
     await page.waitForFunction(() => /筛出 \d+ 个/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
