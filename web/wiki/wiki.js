@@ -87,6 +87,7 @@
     const w = [];
     if (i.sold.length) w.push('卖'); if (i.carried.length) w.push('身上');
     if (i.drop && i.drop.length) w.push('掉'); if (i.inner && i.inner.length) w.push('开');
+    if ((i.randFound || []).length) w.push('随机');
     if (f && mallBuyable(f)) w.push('商城');
     return w.join(' ');
   };
@@ -5178,7 +5179,7 @@ function changesPage() {
     h += section('武功：未解析到师父、请教或秘籍（' + (S.list || []).length + '）',
       '<p><b>怎么判定的</b>：提取结果中 <code>teach</code>、<code>learn</code>（recognize_apprentice 放行）、<code>kt</code>（做完任务后才会教）和 <code>books</code> 都为空。这只说明没有常规教学、请教、任务后教学或秘籍记录，不说明玩家一定学不到。</p>' +
       (S.learnOnly ? '<p>另有 ' + S.learnOnly + ' 门<b>不拜师也能请教</b>（源码 recognize_apprentice 放行），已有师父记录，不计入这里；在武功页和「收徒」里能查到。</p>' : '') +
-      (S.condTeach ? '<p>另有 ' + S.condTeach + ' 门<b>做完特定任务后才会教</b>（源码用 <code>can_learn</code> 标记放行），已算作学习途径，不计入这里；在武功页的「做完任务后才会教」能看到是谁。</p>' : '') +
+      (S.condTeach ? '<p>另有 ' + S.condTeach + ' 门<b>做完特定任务后才会教</b>（源码用 <code>can_learn</code> 标记放行，全库共 ' + Object.values(D.skills).filter((s) => (s.kt || []).length).length + ' 门），已算作学习途径，不计入这里；在武功页的「做完任务后才会教」能看到是谁。</p>' : '') +
       '<p>其中 ' + counts.source + ' 门已找到赋值／提升代码，' + counts.reference + ' 门仅有其他代码引用，' + counts.npc + ' 门仅有 NPC 使用记录，' + counts.unknown + ' 门暂未识别明确线索。下表可按证据类型筛选；数量始终来自当前构建数据。</p>' +
       (questSkillN ? '<p>其中 ' + questSkillN + ' 门有师门任务约 0.01% 的随机传功记录（直接赋到 50 级），这不是常规学习途径。</p>' : '') +
       '<p><b>如何读线索</b>：赋值代码仍需核对调用对象、触发条件和可达入口，不能直接当成玩家获取途径；其他武功文件提到它，也不等于它就是可学习的子招。NPC 会这门功夫，不等于玩家能向该 NPC 学，也不能反过来断言它必定是 NPC 专用。</p>' + filters +
