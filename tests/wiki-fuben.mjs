@@ -3,7 +3,7 @@ import fs from 'node:fs';
 export async function wikiFubenChecks(browser, base, check) {
   const read = file => fs.readFileSync(new URL('../games/zjmud/mudlib/' + file, import.meta.url), 'utf8');
   const {npcs: ALL_NPC} = await (await fetch(base + 'wiki/zjmud.npcs.json')).json();
-  const {fams: ALL_FAM} = await (await fetch(base + 'wiki/zjmud.json')).json();
+  const {fams: ALL_FAM, scenes: ALL_SCENES} = await (await fetch(base + 'wiki/zjmud.json')).json();
   const evilN = Object.values(ALL_NPC).filter((n) => n.shen < 0).length;
   const goodN = Object.values(ALL_NPC).filter((n) => n.shen > 0).length;
   const fdb = read('adm/daemons/fubend.c');
@@ -299,6 +299,9 @@ export async function wikiFubenChecks(browser, base, check) {
       const allFamMembers = Object.values(ALL_FAM).flat();
       check('wiki: generated npcs stay out of the family rosters so the counts do not drift per build',
         allFamMembers.length > 0 && allFamMembers.every((f) => ALL_NPC[f] && !ALL_NPC[f].rand), allFamMembers.filter((f) => !ALL_NPC[f] || ALL_NPC[f].rand).slice(0, 5));
+      const sceneFams = [...new Set(Object.values(ALL_SCENES || {}).flatMap((s) => Object.keys(s.fams || {})))];
+      check('wiki: place pages only count fixed members when listing the families of an area',
+        sceneFams.length > 0 && sceneFams.every((f) => (ALL_FAM[f] || []).length), sceneFams.filter((f) => !(ALL_FAM[f] || []).length));
       const famsAll = await page.locator('main').innerText();
       const powerTable = famsAll.slice(famsAll.indexOf('门派势力'));
       check('wiki: the power table marks a randomly generated top member instead of passing him off as a named figure at ' + width,

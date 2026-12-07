@@ -1466,7 +1466,7 @@ function stripC(src) {
     const sn = roomScene((npcs[f].at || [])[0] || '');
     (scenes[sn] = scenes[sn] || { rooms: 0, fams: {}, npcs: 0, feuds: [] });
     scenes[sn].npcs++;
-    if (npcs[f].fam) scenes[sn].fams[npcs[f].fam.n] = (scenes[sn].fams[npcs[f].fam.n] || 0) + 1;
+    if (npcs[f].fam && !npcs[f].rand) scenes[sn].fams[npcs[f].fam.n] = (scenes[sn].fams[npcs[f].fam.n] || 0) + 1;
   }
   for (const f of Object.keys(roomOut)) { const sn = roomScene(f); (scenes[sn] = scenes[sn] || { rooms: 0, fams: {}, npcs: 0, feuds: [] }); scenes[sn].rooms++; }
   const helpEnd = 0;
