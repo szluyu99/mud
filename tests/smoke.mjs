@@ -1351,6 +1351,10 @@ async function zjmudExtras(page, ctx) {
     const badLines = wantLines.filter((s) => !aTxt.includes(s));
     check('zjmud: 全部页面的商城、自创武功、指令简介数字都从数据来',
       !badLines.length, 'missing=' + JSON.stringify(badLines));
+    const mustRoutes = ['all', 'rank', 'deep', 'learn', 'shops', 'cmp', 'plan', 'events', 'fuben', 'labels', 'school', 'exp', 'nature', 'steal', 'beg', 'poison', 'breakup', 'derive', 'fame', 'gift', 'news', 'chat', 'settings'];
+    const noRoute = mustRoutes.filter((k) => !aLinks.includes('#/' + k));
+    check('zjmud: 全部页面不会漏掉导航里的系统页',
+      !noRoute.length, 'missing=' + JSON.stringify(noRoute));
     await ctxA.close();
   }
 
