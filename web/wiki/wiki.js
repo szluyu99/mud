@@ -2598,8 +2598,15 @@
     const r = D.regions[k];
     if (!r) return notFound();
     const es = r.rooms.map((f) => [f, D.rooms[f]]).sort((a, b) => a[1].s.localeCompare(b[1].s, 'zh'));
-    return '<h2>' + esc(r.name) + '</h2>' + listPage(es, '#/region/' + enc(k), page, ([f, rm]) =>
-      row('#/room/' + enc(f), rm.s, rm.go ? rm.go.steps.length + ' 步' : '', rm.n.filter((o) => D.npcs[o]).map(npcName).join('、')));
+    // 同一片里同名、同远近、同 NPC 的房间（街段、林子）在列表里会一模一样；只有这种撞车的才补文件路径。
+    const sigOf = (f, rm) => rm.s + '\u0000' + (rm.go ? rm.go.steps.length : '') + '\u0000' + rm.n.filter((o) => D.npcs[o]).map(npcName).join('、');
+    const sigN = {};
+    for (const f of r.rooms) if (D.rooms[f]) { const sig = sigOf(f, D.rooms[f]); sigN[sig] = (sigN[sig] || 0) + 1; }
+    return '<h2>' + esc(r.name) + '</h2>' + listPage(es, '#/region/' + enc(k), page, ([f, rm]) => {
+      const sub = rm.n.filter((o) => D.npcs[o]).map(npcName).join('、');
+      const dup = sigN[sigOf(f, rm)] > 1;
+      return row('#/room/' + enc(f), rm.s, rm.go ? rm.go.steps.length + ' 步' : '', sub + (dup ? (sub ? ' · ' : '') + f.split('/').filter(Boolean).slice(-2).join('/') : ''));
+    });
   }
   // 某个房间要是有对应的全景图，就给一句跳过去的链接（AT 还没载入时不给）
   function atlasHint(f) {

@@ -290,6 +290,11 @@ export async function wikiFubenChecks(browser, base, check) {
       const renRows = await page.evaluate(() => [...document.querySelectorAll('main a.row')].map((a) => a.innerText).filter((t) => t.includes('任盈盈')));
       check('wiki: same-name npcs in one place carry their file path so the rows can be told apart at ' + width,
         renRows.length >= 2 && renRows.some((t) => /obj\/ren/.test(t)) && renRows.some((t) => /npc\/ren-yingying/.test(t)) && new Set(renRows).size === renRows.length, renRows);
+      await page.goto(base + 'wiki/?g=zjmud#/region/beijing?p=3');
+      await page.waitForSelector('main a.row');
+      const linRows = await page.evaluate(() => [...document.querySelectorAll('main a.row')].map((a) => a.innerText).filter((t) => t.includes('城西后林')));
+      check('wiki: same-name rooms in one region carry their file path so the rows can be told apart at ' + width,
+        linRows.length >= 2 && new Set(linRows).size === linRows.length && linRows.filter((t) => /beijing\/liandan_lin\d/.test(t)).length >= 6, linRows);
       await page.goto(base + 'wiki/?g=zjmud#/fam/' + encodeURIComponent('日月神教'));
       await page.waitForFunction(() => /日月神教/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
       const sunText = await page.locator('main').innerText();
