@@ -263,6 +263,11 @@ export async function wikiFubenChecks(browser, base, check) {
       const pixieText = await page.locator('main').innerText();
       check('wiki: two skills that share a name point at each other instead of pretending to be one at ' + width,
         /同名的另一门武功/.test(pixieText) && /pixie-sword/.test(pixieText), pixieText.slice(0, 260));
+      await page.goto(base + 'wiki/?g=zjmud#/skill/pixie-sword');
+      await page.waitForFunction(() => /辟邪剑法/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
+      const pixieSwordPlan = await page.locator('main a.btn[href^="#/plan/"]').first().getAttribute('href');
+      check('wiki: a skill with a same-name twin opens its own learning plan, not the twin at ' + width,
+        !!pixieSwordPlan && pixieSwordPlan.includes('pixie-sword'), pixieSwordPlan);
       await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('辟邪剑法'));
       await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
       const pixiePlan = await page.locator('main').innerText();

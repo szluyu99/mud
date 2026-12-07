@@ -688,8 +688,10 @@
     for (const [f] of s.teach) { const n = D.npcs[f]; if (n && n.fam) fams[n.fam.n] = 1; }
     // 源码里有成对的同名武功（辟邪剑法、玉女剑法），教的人和秘籍各算各的，不能混成一门。
     const sameName = Object.entries(D.skills).filter(([k2, s2]) => k2 !== id && s2.name === s.name);
+    // 同名武功按名字进规划会落到另一门；带 id 进去，规划页合并两门，完整页链接也回得来。
+    const planKey = sameName.length ? id : s.name;
     return '<h2>' + esc(s.name) + '</h2><div class="muted">' + esc(id) + ' · ' + esc(TYPE[s.type] || s.type) + '</div>' +
-      '<p class="muted"><a class="btn" href="#/plan/' + enc(s.name) + '">按步骤看怎么学 →</a></p>' +
+      '<p class="muted"><a class="btn" href="#/plan/' + enc(planKey) + '">按步骤看怎么学 →</a></p>' +
       section('游戏里的说法', helpSkillArts(id, s)) +
       (sameName.length ? section('同名的另一门武功', '<p class="muted">源码里还有 ' + sameName.length + ' 门武功同样叫「' + esc(s.name) + '」，但 id、会教的人和秘籍是分开的，不是同一门：</p><div class="tags">' + sameName.map(([k2]) => skLink(k2).replace('<a ', '<a class="tag" ') + ' <code>' + esc(k2) + '</code>').join('') + '</div>') : '') +
       section('门派', Object.keys(fams).length ? '<div class="tags">' + Object.keys(fams).map((n) => link('fam', n, n).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
