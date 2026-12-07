@@ -1,6 +1,7 @@
 import {textContrast} from './text-contrast.mjs';
 
 export async function wikiSearchInputChecks(browser, base, check) {
+  const W = await (await fetch(base + 'wiki/zjmud.json')).json();
   const context = (width = 390) => browser.newContext({viewport: {width, height: 844}, serviceWorkers: 'block'});
   {
     const ctx = await context(), page = await ctx.newPage();
@@ -55,6 +56,10 @@ export async function wikiSearchInputChecks(browser, base, check) {
       await page.waitForSelector('main a.c2[href="#/all"]', {timeout: 12000});
       const allCard = await page.evaluate(() => document.querySelector('main a.c2[href="#/all"]')?.innerText || '');
       check('wiki: the all-pages card does not carry a stale route count', /按用途分组列全/.test(allCard) && !/七十多/.test(allCard), allCard);
+      await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('简写'));
+      await page.waitForSelector('main a.c2[href="#/cmd"]', {timeout: 12000});
+      const cmdCard = await page.evaluate(() => document.querySelector('main a.c2[href="#/cmd"]')?.innerText || '');
+      check('wiki: the command manual card count comes from the data', cmdCard.includes(W.cmd.length + ' 条玩家命令的用法'), cmdCard);
       await page.goto(base + 'wiki/?g=zjmud#/all');
       await page.waitForFunction(() => /共 \d+ 条路由/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
       const allText = await page.locator('main').innerText();

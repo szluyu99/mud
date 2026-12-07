@@ -666,8 +666,8 @@ async function zjmudExtras(page, ctx) {
     const gmOk = await until(pgm, () => /宝石与神器/.test(document.querySelector('main')?.innerText || ''), 12000);
     const gmTxt = await pgm.evaluate(() => document.querySelector('main')?.innerText || '');
     const gmRows = await pgm.evaluate(() => document.querySelectorAll('main table tbody tr').length);
-    check('zjmud: wiki 宝石页列出五档宝石链',
-      gmOk && gmRows >= 25 && /上帝之眼/.test(gmTxt) && /钻石碎粒/.test(gmTxt) && /神之钻石/.test(gmTxt) && /永恒之钻石/.test(gmTxt) && !gmErr.length, gmErr[0] || 'rows=' + gmRows);
+    check('zjmud: wiki 宝石页列出四色宝石链与上帝之眼',
+      gmOk && gmRows >= 25 && /四色宝石，逐档看威力/.test(gmTxt) && !/五档品级/.test(gmTxt) && /上帝之眼/.test(gmTxt) && /钻石碎粒/.test(gmTxt) && /神之钻石/.test(gmTxt) && /永恒之钻石/.test(gmTxt) && !gmErr.length, gmErr[0] || 'rows=' + gmRows);
     check('zjmud: wiki 宝石页写清浸入机率与镶嵌门槛',
       /random\(n\) ≥ 80/.test(gmTxt) && /92 次/.test(gmTxt) && /certosina ≥ 30/.test(gmTxt) && /5,000/.test(gmTxt) && /化作粉末/.test(gmTxt) && /全库 0 处引用/.test(gmTxt), '');
     await ctxG.close();
@@ -1342,6 +1342,15 @@ async function zjmudExtras(page, ctx) {
     check('zjmud: wiki 全部页面把系统和资料页都列出来了',
       aOk && aRows >= 55 && aLinks.includes('#/fight') && aLinks.includes('#/today') && aLinks.includes('#/gap') && /共 \d+ 条路由/.test(aTxt) && !aErr.length,
       'rows=' + aRows + (aErr[0] ? ' ' + aErr[0] : ''));
+    const wdata = JSON.parse(fs.readFileSync(path.join(site, 'wiki', 'zjmud.json'), 'utf8'));
+    const wantLines = [
+      wdata.mall.listed + ' 件能买、' + wdata.mall.hidden + ' 件不摆',
+      '招式公式、' + wdata.invent.types.length + ' 种',
+      wdata.cmd.length + ' 条玩家命令',
+    ];
+    const badLines = wantLines.filter((s) => !aTxt.includes(s));
+    check('zjmud: 全部页面的商城、自创武功、指令简介数字都从数据来',
+      !badLines.length, 'missing=' + JSON.stringify(badLines));
     await ctxA.close();
   }
 
@@ -1752,6 +1761,9 @@ async function zjmudExtras(page, ctx) {
     check('zjmud: wiki 自创武功页写清门槛、种类与招式公式',
       iOk && iRows >= 25 && /10,000/.test(iTxt) && /600/.test(iTxt) && /1\/50/.test(iTxt) &&
       /N \* 10/.test(iTxt) && /自创武功/.test(iTxt) && !iErr.length, 'rows=' + iRows);
+    const iw = JSON.parse(fs.readFileSync(path.join(site, 'wiki', 'zjmud.json'), 'utf8')).invent;
+    check('zjmud: 自创武功页的种类和档数跟着数据走',
+      iTxt.includes('能自创的 ' + iw.types.length + ' 种') && iTxt.includes('spe_skill_level ' + iw.levels.length + ' 档') && iTxt.includes('看能自创哪 ' + iw.types.length + ' 种'), 'types=' + iw.types.length + ' levels=' + iw.levels.length);
     await ctxI.close();
   }
 

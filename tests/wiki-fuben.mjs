@@ -4,6 +4,7 @@ export async function wikiFubenChecks(browser, base, check) {
   const read = file => fs.readFileSync(new URL('../games/zjmud/mudlib/' + file, import.meta.url), 'utf8');
   const {npcs: ALL_NPC} = await (await fetch(base + 'wiki/zjmud.npcs.json')).json();
   const {fams: ALL_FAM, scenes: ALL_SCENES} = await (await fetch(base + 'wiki/zjmud.json')).json();
+  const {skills: ALL_SKILLS} = await (await fetch(base + 'wiki/zjmud.skills.json')).json();
   const evilN = Object.values(ALL_NPC).filter((n) => n.shen < 0).length;
   const goodN = Object.values(ALL_NPC).filter((n) => n.shen > 0).length;
   const fdb = read('adm/daemons/fubend.c');
@@ -278,6 +279,17 @@ export async function wikiFubenChecks(browser, base, check) {
       const skillsText = await page.locator('main').innerText();
       check('wiki: the skills list marks recognize-only teaching instead of NPC use at ' + width,
         /不拜师可请教 1 位/.test(skillsText) && /不拜师可请教/.test(skillsText), skillsText.slice(0, 220));
+      await page.goto(base + 'wiki/?g=zjmud#/skills?p=7');
+      await page.waitForSelector('main a.row');
+      const dupName = Object.entries(ALL_SKILLS).filter(([, s2]) => s2.name === '辟邪剑法').map(([k]) => k).sort();
+      const dupRows = await page.evaluate(() => [...document.querySelectorAll('main a.row')].map((a) => a.innerText).filter((t) => t.includes('辟邪剑法')));
+      check('wiki: same-name skills carry their id in the list so the rows can be told apart at ' + width,
+        dupName.length > 1 && dupName.every((k) => dupRows.some((t) => t.includes(k))) && new Set(dupRows).size === dupRows.length, {dupName, dupRows});
+      await page.goto(base + 'wiki/?g=zjmud#/npcs?p=8');
+      await page.waitForSelector('main a.row');
+      const renRows = await page.evaluate(() => [...document.querySelectorAll('main a.row')].map((a) => a.innerText).filter((t) => t.includes('任盈盈')));
+      check('wiki: same-name npcs in one place carry their file path so the rows can be told apart at ' + width,
+        renRows.length >= 2 && renRows.some((t) => /obj\/ren/.test(t)) && renRows.some((t) => /npc\/ren-yingying/.test(t)) && new Set(renRows).size === renRows.length, renRows);
       await page.goto(base + 'wiki/?g=zjmud#/fam/' + encodeURIComponent('日月神教'));
       await page.waitForFunction(() => /日月神教/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
       const sunText = await page.locator('main').innerText();

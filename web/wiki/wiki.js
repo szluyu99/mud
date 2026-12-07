@@ -677,9 +677,12 @@
     else es.sort(byName);
     const pfmN = es.filter(([, s]) => s.pfm.length).length, teachN = es.filter(([, s]) => s.teach.length).length;
     const learnN = es.filter(([, s]) => !s.teach.length && (s.learn || []).length).length;
+    // 同名武功（辟邪剑法、玉女剑法）在列表里长得一样；把 id 附在后面，点进去前就能分清。
+    const nameN = {};
+    for (const s2 of Object.values(D.skills)) nameN[s2.name] = (nameN[s2.name] || 0) + 1;
     return '<div class="phead"><h2>武功</h2><div class="muted">武功、知识、基本功夫都在这里；能当兵器技能用的会标出来。</div></div>' +
       chips(types, f, '#/skills', sort) + sortLinks('#/skills', f, [['count', '师父数'], ['pfm', '绝招数']], sort) + pline('筛出 <b>' + es.length + '</b> 门（有师父教 <b>' + teachN + '</b> · 不拜师可请教 <b>' + learnN + '</b> · 有绝招 <b>' + pfmN + '</b>），' + (SORT_NAME[sort] || '按名字排') + '。') + listPage(es, listBase('#/skills', f, sort), page, ([k, s]) =>
-      row('#/skill/' + enc(k), s.name, s.teach.length ? s.teach.length + ' 位师父' : (s.learn || []).length ? '不拜师可请教 ' + s.learn.length + ' 位' : s.questBonus ? '师门极小概率传功' : s.orig ? (SK_WHY[s.orig.why] || [''])[0] : '', (TYPE[s.type] || s.type) + (s.enable.length ? ' · 可当 ' + s.enable.map(skName).join('、') : '')));
+      row('#/skill/' + enc(k), s.name, s.teach.length ? s.teach.length + ' 位师父' : (s.learn || []).length ? '不拜师可请教 ' + s.learn.length + ' 位' : s.questBonus ? '师门极小概率传功' : s.orig ? (SK_WHY[s.orig.why] || [''])[0] : '', (TYPE[s.type] || s.type) + (s.enable.length ? ' · 可当 ' + s.enable.map(skName).join('、') : '') + (nameN[s.name] > 1 ? ' · ' + k : '')));
   }
   function skill(id) {
     const s = D.skills[id];
@@ -754,9 +757,19 @@
     else if (sort === 'neili') es.sort((a, b) => b[1].neili - a[1].neili || b[1].exp - a[1].exp);
     else es.sort((a, b) => b[1].exp - a[1].exp);
     const teachN = es.filter(([, n]) => n.teach && n.fam).length, sellN = es.filter(([, n]) => n.sell.length).length;
+    // 同名、同门派、同位置（或都没位置）的 NPC 在列表里会一模一样；只有这种撞车的才补文件路径。
+    const subOf = (n) => n.at[0] ? roomLabel(n.at[0]) : n.orig ? (n.orig.length ? '由「' + (ORIG_KIND[n.orig[0][0]] || '其它') + '」叫出来' : '查不到怎么出现') : n.title;
+    const rightOf = (n) => n.fam ? n.fam.n : '';
+    const sigN = {};
+    for (const [, n] of Object.entries(D.npcs)) {
+      const sig = n.name + '\u0000' + (n.nick || '') + '\u0000' + rightOf(n) + '\u0000' + subOf(n);
+      sigN[sig] = (sigN[sig] || 0) + 1;
+    }
     return '<div class="phead"><h2>人物</h2><div class="muted">资料里的大多数 NPC 能查到固定位置；只会随机刷新、在剧情里出现或由系统叫出来的，位置可能查不到，点「没有固定位置」看这些。「正派／邪派」按 NPC 的 <code>shen_type</code> 分，师门任务要求你和掌门立场相容。也可以直接搜「正派」「邪派」。</div></div>' +
-      chips(opts, f, '#/npcs', sort) + sortLinks('#/npcs', f, [['exp', '经验'], ['qi', '气血'], ['neili', '内力']], sort) + pline('筛出 <b>' + es.length + '</b> 个（可拜师 <b>' + teachN + '</b> · 卖东西 <b>' + sellN + '</b>），' + (SORT_NAME[sort] || '按经验从高到低') + '。') + listPage(es, listBase('#/npcs', f, sort), page, ([k, n]) =>
-      row('#/npc/' + enc(k), n.name + (n.nick ? '「' + n.nick + '」' : ''), n.fam ? n.fam.n : '', n.at[0] ? roomLabel(n.at[0]) : n.orig ? (n.orig.length ? '由「' + (ORIG_KIND[n.orig[0][0]] || '其它') + '」叫出来' : '查不到怎么出现') : n.title));
+      chips(opts, f, '#/npcs', sort) + sortLinks('#/npcs', f, [['exp', '经验'], ['qi', '气血'], ['neili', '内力']], sort) + pline('筛出 <b>' + es.length + '</b> 个（可拜师 <b>' + teachN + '</b> · 卖东西 <b>' + sellN + '</b>），' + (SORT_NAME[sort] || '按经验从高到低') + '。') + listPage(es, listBase('#/npcs', f, sort), page, ([k, n]) => {
+        const sub = subOf(n), sig = n.name + '\u0000' + (n.nick || '') + '\u0000' + rightOf(n) + '\u0000' + sub;
+        return row('#/npc/' + enc(k), n.name + (n.nick ? '「' + n.nick + '」' : ''), rightOf(n), sub + (sigN[sig] > 1 ? ' · ' + k.split('/').filter(Boolean).slice(-2).join('/') : ''));
+      });
   }
   // 拜师条件逐条比对。c = [键, 运算, 值]，含义是「玩家的这项 运算 值 时师父拒绝」。
   function statOf(st, k) {
@@ -4542,7 +4555,7 @@ function changesPage() {
         '<tr><td>状态</td><td>不能正忙着（<code>is_busy</code>）</td></tr>' +
         '</tbody></table></div>' +
         '<p class="muted">武器规则：拳脚/指法/掌法要<b>空手</b>；剑法/刀法这类要<b>拿着对应武器</b>，拿错武器会回「你所使用的武器不对」。</p>') +
-      section('能自创的 13 种', '<div class="tw"><table class="verify"><thead><tr><th>种类</th><th>英文键</th><th>中文名后缀</th><th>武器</th></tr></thead><tbody>' + typeRows + '</tbody></table></div>') +
+      section('能自创的 ' + I.types.length + ' 种', '<div class="tw"><table class="verify"><thead><tr><th>种类</th><th>英文键</th><th>中文名后缀</th><th>武器</th></tr></thead><tbody>' + typeRows + '</tbody></table></div>') +
       section('闭关里发生什么', '<ul class="plainlist">' +
         '<li>每跳一次（1 秒）扣 <b>' + I.learnPerTick[0] + '–' + I.learnPerTick[1] + ' 点潜能</b>（扣到 0 就「潜能耗尽，一无所获」收场）。</li>' +
         '<li>每次只有 <b>' + I.moveChance + '</b> 的概率真的悟出东西：把你会的同类武功（都得到 ' + I.need + ' 级以上）合成一招，或者悟出一整套新武功。</li>' +
@@ -4557,13 +4570,13 @@ function changesPage() {
         '<p class="muted">伤害类型按种类定：' + Object.keys(I.dmg).map((k) => esc(k) + '→' + esc(I.dmg[k])).join('、') + '，其余默认 ' + esc(I.dmgDefault) + '。</p>') +
       section('指令', '<div class="tw"><table class="verify"><thead><tr><th>输入</th><th>作用</th></tr></thead><tbody>' +
         '<tr><td><code>invent</code></td><td>看自己已自创的武功</td></tr>' +
-        '<tr><td><code>invent ?</code></td><td>看能自创哪 13 种</td></tr>' +
+        '<tr><td><code>invent ?</code></td><td>看能自创哪 ' + I.types.length + ' 种</td></tr>' +
         '<tr><td><code>invent &lt;基本武功&gt;</code></td><td>开始自创一套</td></tr>' +
         '<tr><td><code>invent &lt;已创武功&gt;</code></td><td>给已有武功加新招式</td></tr>' +
         '<tr><td><code>invent &lt;名&gt; ?</code></td><td>看这套武功每招的数值</td></tr>' +
         '<tr><td><code>invent &lt;名&gt; d</code></td><td>删掉这套自创武功</td></tr>' +
         '</tbody></table></div>') +
-      section('出处', '<p class="muted"><code>' + esc(I.files.cmd) + '</code>（<code>valid_types</code> 13 种、<code>NEED_LVL ' + I.need + '</code>、<code>spe_skill_level</code> 九档、公式与写文件）、<code>' +
+      section('出处', '<p class="muted"><code>' + esc(I.files.cmd) + '</code>（<code>valid_types</code> ' + I.types.length + ' 种、<code>NEED_LVL ' + I.need + '</code>、<code>spe_skill_level</code> ' + I.levels.length + ' 档、公式与写文件）、<code>' +
         esc(I.files.globals) + '</code>（<code>SKILL_D</code> 指向 <code>' + esc(I.files.skillDir) + '</code>、三个模板 <code>' + esc(I.files.model.join(' ')) + '</code>）。</p>');
   }
 
@@ -5248,7 +5261,7 @@ function changesPage() {
       '下面的数字都从 <code>clone/gift/*.c</code>、<code>adm/daemons/itemd.c</code>、<code>cmds/skill/combine.c</code> 里读。</div>';
 
     // ---- 四级宝石 + 上帝之眼 ----
-    h += section('五种属性，五档品级', '<table class="verify"><thead><tr><th>品级</th><th>宝石</th><th>属性</th><th class="n">威力</th><th>合成</th><th>现在谁给</th><th class="n">元宝</th></tr></thead><tbody>' +
+    h += section('四色宝石，逐档看威力', '<table class="verify"><thead><tr><th>品级</th><th>宝石</th><th>属性</th><th class="n">威力</th><th>合成</th><th>现在谁给</th><th class="n">元宝</th></tr></thead><tbody>' +
       ['lighting', 'fire', 'magic', 'cold'].map((t) => byColor(t).map((g, i) => '<tr>' +
         '<td>' + (i === 0 ? '<b>' + TYPE_CN[t] + '</b>' : '') + '</td>' +
         '<td><b>' + gemLink(g) + '</b><br><span class="muted">' + esc(g.alias.split(' / ')[0] || '') + '</span></td>' +
@@ -6543,7 +6556,8 @@ function changesPage() {
   }
 
   // 系统页索引：搜索时先给出一排「这些页讲的就是这个」，避免在实体结果里翻半天。
-  const PAGE_INDEX = [
+  // 指令条数来自数据，所以整张表等资料载入后再生成。
+  const pageIndex = () => [
     ['all', '全部页面', '全部页面 目录 索引 导航 所有页面 找页面 sitemap', '站内页面按用途分组列全，找不到东西时从这里翻'],
     ['fight', '打斗规则', '打斗 命中 躲闪 招架 忙乱 伤害 加力 怒气 死亡 死一次 死亡惩罚 替身傀儡 逃跑 脱身 烟雾弹 麝香粉 鬼门关 武庙 死亡保护 pvp 新手保护', '一招先判躲闪、再判招架，伤害、逃跑和死亡代价都在这'],
     ['train', '修炼', '修炼 请教 学习 读书 打坐 练习 武功上限 潜能 内力上限 瓶颈 内力不涨 打坐不动 精不够', '请教、读书、打坐三条路，条款、前提与内力上限逐条写'],
@@ -6552,7 +6566,7 @@ function changesPage() {
     ['school', '师徒', '拜师 师父 收徒 判师 逐出师门 辈分', '拜师门槛、判师代价、被逐出门掉几级'],
     ['level', '等级与经验', '等级 升等级 经验 技能点 天赋点 等级上限', '十三段经验门槛、升级不扣经验、技能点怎么花'],
     ['meridian', '奇经八脉', '经脉 穴位 冲脉 带脉 阴跷 阳跷 阴维 阳维 手三阳 手三阴 打通', '八条经脉 174 穴，每穴加多少、要什么丹'],
-    ['gem', '宝石与神器', '宝石 神器 镶嵌 强化 圣化 浸入 金砂 上帝之眼', '五档宝石、圣化浸入镶嵌强化、神器伤害'],
+    ['gem', '宝石与神器', '宝石 神器 镶嵌 强化 圣化 浸入 金砂 上帝之眼', '四色宝石、圣化浸入镶嵌强化、神器伤害'],
     ['forge', '铸造', '铸造 打造 武器 命名 干将 莫邪 开光 胚子', '从胚子到成品：原料、类型、起名、开光'],
     ['suit', '套装', '套装 部件 整套 属性加成', '四套套装、件数档位，以及没人读的属性键'],
     ['mount', '车马与坐骑', '坐骑 马 车 车马 赶路 驿站 骑马', '车马、坐骑、驿站与赶路时间'],
@@ -6578,7 +6592,7 @@ function changesPage() {
     ['casino', '赌场', '赌场 赌 押注 骰子 大小 赔率 抽水', '两处赌局的赔率、命中率与庄家抽水'],
     ['escort', '护镖', '护镖 镖局 镖车 押送 组队 劫匪 林震南', '2–4 人押镖车：门槛、押金、劫匪与真实奖励'],
     ['auto', '挂机与自动师门', '挂机 自动修炼 自动师门 autotrain autoquest', '自动修炼与自动师门怎么开、什么会停下'],
-    ['cmd', '指令手册', '指令 命令 用法 简写', '188 条玩家命令的用法'],
+    ['cmd', '指令手册', '指令 命令 用法 简写', (D && D.cmd ? D.cmd.length : 0) + ' 条玩家命令的用法'],
     ['help', '游戏帮助原文', '帮助 help 游戏说明 原文 help主题', '游戏里 help 这套说明的原文，按主题重排'],
     ['quest', '任务', '任务 跑腿 师门 货单', '游戏里的任务分几种、各自怎么接'],
     ['fuben', '副本', '副本 闯关 关卡', '副本关卡与掉落'],
@@ -6610,7 +6624,7 @@ function changesPage() {
   function pageHits(cq) {
     const k = t2s(String(cq || '')).trim().toLowerCase();
     if (k.length < 1) return [];
-    return PAGE_INDEX.filter((r) => (r[1] + ' ' + r[2]).toLowerCase().includes(k)).slice(0, 8);
+    return pageIndex().filter((r) => (r[1] + ' ' + r[2]).toLowerCase().includes(k)).slice(0, 8);
   }
 
   function searchPage(q, page) {
@@ -7425,7 +7439,8 @@ function changesPage() {
   }
 
   // 全部页面：百科现在有七十多条路由，靠导航栏翻很容易漏；这一页按「你来干什么」分组列全。
-  const ALLPAGES = [
+  // 页面简介里有几处数字（商城几件能买、自创几类、多少条指令），等资料载入后再算，不能在模块初始化时读 D。
+  const allPagesList = () => [
     ['查资料', [
       ['find', '寻物', '按用途找东西、找教你的人、找卖货的人'],
       ['npcs', '人物', '一千多个人物，按门派、会不会收徒、在哪个房间筛'],
@@ -7457,7 +7472,7 @@ function changesPage() {
       ['attr', '属性', '面板值怎么被武功垫高、天赋点和容貌怎么变'],
       ['level', '等级', '十三段经验门槛、升级不扣经验、技能点'],
       ['meridian', '经脉', '八条脉一百七十四穴，每穴加多少'],
-      ['gem', '宝石', '五档宝石链、浸入概率、镶嵌门槛'],
+      ['gem', '宝石', '四色宝石链、浸入概率、镶嵌门槛'],
       ['forge', '铸造', '干将莫邪、胚子、十八种类型、九级'],
       ['suit', '套装', '四套部件、阶梯规则、哪些属性真生效'],
       ['gear', '装备', '按身体部位看能穿什么'],
@@ -7466,9 +7481,9 @@ function changesPage() {
       ['mount', '车马坐骑', '车马行路线、坐骑从哪来'],
       ['trade', '买卖', '商店、当铺、货币与存款'],
       ['sale', '寄售', '黑市托管、抽成、超时返还'],
-      ['mall', '元宝商城', '六十四件标价、每月头三天八折'],
+      ['mall', '元宝商城', (D.mall ? D.mall.listed + ' 件能买、' + D.mall.hidden + ' 件不摆、每月头三天八折' : '元宝能买什么、哪几天打折')],
       ['vip', 'VIP 与会员', '等级门槛、成就奖励、会员特权'],
-      ['invent', '自创武功', '闭关门槛、招式公式、13 种'],
+      ['invent', '自创武功', '闭关门槛、招式公式、' + (D.invent && D.invent.types ? D.invent.types.length + ' 种' : '种类')],
       ['combine', '组合拳术', 'prepare/bei 配对、单向组合与连击'],
       ['league', '结义同盟', '建盟条件、声望公式、仇人'],
       ['org', '帮会', '建帮、同盟、帮会任务'],
@@ -7486,7 +7501,7 @@ function changesPage() {
       ['daily', '每日', '两套签到、在线奖励、节日礼包'],
       ['today', '今天', '每天、每周、每月固定时刻能做的事'],
       ['tops', '排行', '六个榜、上榜门槛'],
-      ['cmd', '指令', '一百多条玩家命令']
+      ['cmd', '指令', (Array.isArray(D.cmd) && D.cmd.length ? D.cmd.length + ' 条玩家命令' : '玩家命令速查')]
     ]],
     ['进度与维护', [
       ['start', '新手指引', '第一次进游戏先做什么'],
@@ -7503,6 +7518,7 @@ function changesPage() {
   ];
 
   function allPages() {
+    const ALLPAGES = allPagesList();
     const secs = ALLPAGES.map(([g, list]) => section(g,
       '<table class="verify"><thead><tr><th>页面</th><th>干什么的</th></tr></thead><tbody>' +
       list.map(([k, n, d]) => '<tr><td><a href="#/' + k + '">' + esc(n) + '</a></td><td class="muted">' + esc(d) + '</td></tr>').join('') +
