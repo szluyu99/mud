@@ -103,6 +103,28 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const randSpawnHrefs = await page.evaluate(() => [...document.querySelectorAll('main a[href^="#/room/"]')].map((a) => a.getAttribute('href')));
     check('wiki: an item spawned randomly by a room lists the room instead of claiming it lies on the ground',
       /在这些房间随机刷出/.test(randSpawn) && randSpawnHrefs.some((h) => h.includes('caomeide')) && !/地上能捡到/.test(randSpawn), randSpawn.slice(0, 240));
+    const randExpNpc = Object.entries(npcs).find(([, n]) => n.at && n.at.length && n.expRange && n.expRange[0] !== n.expRange[1]);
+    await page.goto(base + 'wiki/?g=zjmud#/npcs?sort=exp');
+    await page.waitForFunction(() => /筛出 \d+ 个/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+    check('wiki: the NPC list says random-statted people are sorted by the sampled value and shown as ranges',
+      /有随机范围的人物按本次抓取值排序，行内数值是区间/.test(await page.locator('main').innerText()));
+    await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent(randExpNpc[0]));
+    await page.waitForFunction((name) => new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(document.querySelector('main h2')?.textContent || ''), randExpNpc[1].name, {timeout: 12000});
+    const randNpcText = await page.locator('main').innerText();
+    check('wiki: a random-exp NPC shows its experience as a range with a per-generation note',
+      randNpcText.includes(randExpNpc[1].expRange[0].toLocaleString()) && randNpcText.includes(randExpNpc[1].expRange[1].toLocaleString()) && /每次生成随机/.test(randNpcText), randExpNpc[0]);
+    const tough = (meta.tough || { exp: [] }).exp;
+    let bi = 0;
+    for (let i = 0; i < tough.length; i++) if (randExpNpc[1].exp >= tough[i]) bi = i;
+    await page.goto(base + 'wiki/?g=zjmud#/power?b=' + bi);
+    await page.waitForFunction(() => /（\d+ 人）/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+    const powerText = await page.locator('main').innerText();
+    check('wiki: a power bucket with random NPCs notes the sampled bucketing and shows ranges',
+      /分档和排序按本次抓到的数值/.test(powerText) && /带「–」的经验是源码里用 random\(\) 生成/.test(powerText) && powerText.includes(randExpNpc[1].expRange[0].toLocaleString()), powerText.slice(0, 200));
+    await page.goto(base + 'wiki/?g=zjmud#/fams');
+    await page.waitForFunction(() => /门派势力/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+    check('wiki: the faction power table says random members are counted with the sampled experience',
+      /随机生成的按本次抓取值算/.test(await page.locator('main').innerText()));
     await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/beijing/npc/liandan_dushe'));
     await page.waitForFunction(() => /毒蛇/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
     const npcGen = await page.locator('main').innerText();

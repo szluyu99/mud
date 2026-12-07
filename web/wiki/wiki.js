@@ -104,6 +104,7 @@
   // 源码里 random() 出来的属性：显示区间，别把抓取时的那个数当成固定值。
   const rangeText = (r) => r[0].toLocaleString() + '–' + r[1].toLocaleString();
   const expText = (n) => (n && n.expRange ? rangeText(n.expRange) : ((n && n.exp) || 0).toLocaleString());
+  const varyR = (r) => !!r && r[0] !== r[1];
   const statText = (v, r) => (r ? rangeText(r) : (v == null ? '' : Number(v).toLocaleString()));
   const statNote = (v, r) => r ? rangeText(r) + ' <span class="muted">（每次生成随机）</span>' : statText(v, r);
   const TYPE = { martial: '武功', knowledge: '知识', art: '技艺' };
@@ -782,8 +783,9 @@
     const noatOrig = f === 'noat' ? es.filter(([, n]) => (n.orig || []).length).length : 0;
     const noatRand = f === 'noat' ? es.filter(([, n]) => !(n.orig || []).length && (n.randAt || []).length).length : 0;
     const noatNote = f === 'noat' ? '<p class="muted">这 ' + es.length + ' 人里，<b>' + noatOrig + '</b> 人有系统／剧情／副本等生成引用，<b>' + noatRand + '</b> 人只可能在某些房间随机刷新，<b>' + (es.length - noatOrig - noatRand) + '</b> 人连引用也查不到；有引用的会写在行末的出处里。</p>' : '';
+    const anyStatRange = es.some(([, n]) => varyR(n.expRange) || varyR(n.qiRange) || varyR(n.neiliRange));
     return '<div class="phead"><h2>人物</h2><div class="muted">资料里的大多数 NPC 能查到固定位置；只会随机刷新、在剧情里出现或由系统叫出来的，位置可能查不到，点「没有固定位置」看这些。「正派／邪派」按 NPC 的 <code>shen_type</code> 分，师门任务要求你和掌门立场相容。也可以直接搜「正派」「邪派」。</div></div>' +
-      chips(opts, f, '#/npcs', sort) + sortLinks('#/npcs', f, [['exp', '经验'], ['qi', '气血'], ['neili', '内力']], sort) + pline('筛出 <b>' + es.length + '</b> 个（可拜师 <b>' + teachN + '</b> · 卖东西 <b>' + sellN + '</b>），' + (SORT_NAME[sort] || '按经验从高到低') + '。') + noatNote + listPage(es, listBase('#/npcs', f, sort), page, ([k, n]) => {
+      chips(opts, f, '#/npcs', sort) + sortLinks('#/npcs', f, [['exp', '经验'], ['qi', '气血'], ['neili', '内力']], sort) + pline('筛出 <b>' + es.length + '</b> 个（可拜师 <b>' + teachN + '</b> · 卖东西 <b>' + sellN + '</b>），' + (SORT_NAME[sort] || '按经验从高到低') + '。' + (anyStatRange ? '<span class="muted">有随机范围的人物按本次抓取值排序，行内数值是区间。</span>' : '')) + noatNote + listPage(es, listBase('#/npcs', f, sort), page, ([k, n]) => {
         const sub = subOf(n), sig = n.name + '\u0000' + (n.nick || '') + '\u0000' + rightOf(n) + '\u0000' + sub;
         return row('#/npc/' + enc(k), n.name + (n.nick ? '「' + n.nick + '」' : ''), rightOf(n), sub + (sigN[sig] > 1 ? ' · ' + k.split('/').filter(Boolean).slice(-2).join('/') : ''));
       });
@@ -1826,7 +1828,8 @@
     const cell = (v, k, note) => '<a href="' + (v) + '"><b>' + k + '</b><span>' + note + '</span></a>';
     const tbl = (rows, head) => '<table>' + (head ? '<tr>' + head.map((h) => '<th>' + esc(h) + '</th>').join('') + '</tr>' : '') + rows.join('') + '</table>';
     const num = (n) => (+n || 0).toLocaleString('zh-CN');
-    const npcRow = (f) => '<tr><td>' + npcLink(f) + '</td><td class="n">' + esc((mine(f).at || []).map(roomName).join('、') || '没有固定位置') + '</td><td class="r">' + num(mine(f).qi) + '</td><td class="r">' + num(mine(f).exp) + '</td></tr>';
+    const npcRow = (f) => '<tr><td>' + npcLink(f) + '</td><td class="n">' + esc((mine(f).at || []).map(roomName).join('、') || '没有固定位置') + '</td><td class="r">' + statText(mine(f).qi, mine(f).qiRange) + '</td><td class="r">' + expText(mine(f)) + '</td></tr>';
+    const topRange = [...qiTop, ...expTop].some((f) => varyR(N[f].qiRange) || varyR(N[f].expRange));
     // 完整度看板：每一类「该有的东西」有多少已经写清楚了；缺口可以点进去看是哪些
     const pct = (a, b) => (b ? Math.round(a * 1000 / b) / 10 : 0);
     const itCovered = itf.filter((f) => hasSource(I[f], f) || (I[f].orig || []).length).length;
@@ -1892,14 +1895,14 @@
       ])) +
       section('人物最多的地方', tbl(regs.slice(0, 12).map((g) => {
         const rooms = g.rooms || [];
-        const ppl = rooms.reduce((a, f) => a + ((R[f] && R[f].n) || []).filter((p) => N[p]).length, 0);
+        const ppl = rooms.reduce((a, f) => a + ((R[f] && R[f].n) || []).filter((p) => N[p] && !((N[p].randAt || []).includes(f))).length, 0);
         const shop = rooms.filter((f) => ((R[f] && R[f].n) || []).some((p) => N[p] && (N[p].sell || []).length)).length;
         return '<tr><td><a href="#/atlas/' + enc(g.k) + '">' + esc(g.name || g.k) + '</a></td><td class="r">' + num(rooms.length) + '</td><td class="r">' + num(ppl) + '</td><td class="r">' + num(shop) + '</td></tr>';
       }), ['区域', '房间', '人物', '有商店'])) +
       '<div class="twocol">' +
       '<div><h3>气最厚的十个</h3>' + tbl(qiTop.map(npcRow), ['人物', '在哪', '气', '经验']) + '</div>' +
       '<div><h3>经验最高的十个</h3>' + tbl(expTop.map(npcRow), ['人物', '在哪', '气', '经验']) + '</div>' +
-      '</div>' +
+      '</div>' + (topRange ? '<p class="muted">有随机范围的 NPC 按本次抓到的数值排名，表里列的是区间；实际生成时高低可能互换。</p>' : '') +
       section('最值钱的十件东西', tbl(valTop.map((f) => '<tr><td>' + itemLink(f) + '</td><td class="n">' + esc((I[f].sold || []).length ? '有卖' : (I[f].drop || []).length ? '有人掉' : (I[f].found || []).length ? '地上有' : hasSource(I[f], f) ? '其他线索' : '来源不明') + '</td><td class="r">' + num(I[f].value) + '</td></tr>'), ['物品', '怎么来', '价值']));
   }
 
@@ -2406,14 +2409,15 @@
       '<div class="cards2">' + keys.map((f) => {
         const list = fams[f];
         const low = list.map(([, n]) => n).sort((a, b) => a.exp - b.exp)[0];
-        return card('#/learn/' + enc(f), f + ' ' + list.length + ' 位', '最好进门的：' + low.name + '（' + expText(low) + ' 经验）');
+        return card('#/learn/' + enc(f), f + ' ' + list.length + ' 位', '最好进门的：' + low.name + '（' + expText(low) + ' 经验' + (low.expRange ? '，按本次抓取' : '') + '）');
       }).join('') + '</div>' +
       '<h3>想学某门功夫？</h3><p class="muted">武功页每一门都有「我想学这门：谁教、差什么条件」的链接，也可以从 <a href="#/skills?f=pfm">绝招索引</a> 反着找。</p>';
   }
   function learnFam(famName, page) {
     const list = Object.entries(D.npcs).filter(([, n]) => n.teach && n.fam && n.fam.n === famName)
       .map(([k, n]) => ({ k, n, e: n.at[0] ? near(n.at[0]) : null })).sort((a, b) => (a.n.exp || 0) - (b.n.exp || 0));
-    return '<h2>' + esc(famName) + '：谁收徒</h2><div class="muted">' + list.length + ' 位，按入门门槛（经验）从低到高排。</div>' +
+    const anyExpRange = list.some(({ n }) => varyR(n.expRange));
+    return '<h2>' + esc(famName) + '：谁收徒</h2><div class="muted">' + list.length + ' 位，按入门门槛（经验）从低到高排' + (anyExpRange ? '；随机生成的按本次抓取经验排，表里列区间' : '') + '。</div>' +
       '<table><thead><tr><th>师父</th><th>身份</th><th class="n">经验</th><th>在哪</th><th>收徒条件</th><th></th></tr></thead><tbody>' +
       list.map(({ k, n, e }) => {
         const req = ((n.rc && n.rc.req) || []).map((r) => r.t).filter(Boolean);
@@ -6061,7 +6065,7 @@ function changesPage() {
         return '<a class="famcard" href="#/fam/' + enc(f.k) + '"><b>' + esc(f.k) + '</b>' +
           '<span class="s">' + f.n + ' 人 · ' + f.teach + ' 位收徒 · ' + f.skills.size + ' 门武功</span>' +
           '<span class="bar"><i style="width:' + Math.max(4, pct) + '%"></i></span>' +
-          '<span class="s">掌门/核心 ' + (f.top ? esc(f.top.name) : '—') + (f.top ? ' · ' + f.top.exp.toLocaleString() : '') + (f.top && f.top.rand ? '（名字随机）' : '') + '</span></a>';
+          '<span class="s">掌门/核心 ' + (f.top ? esc(f.top.name) : '—') + (f.top ? ' · ' + expText(f.top) : '') + (f.top && f.top.rand ? '（名字随机）' : '') + '</span></a>';
       }).join('') + '</div>' +
       '<h3>门派势力</h3>' + famPower() +
       '<h3>门派对比（同名武功：哪个门派的师父教得最高）</h3>' + famCompare() +
@@ -6076,9 +6080,9 @@ function changesPage() {
       return '<tr><td>' + link('fam', f.k, f.k) + '</td><td class="n">' + tone + '</td>' +
         '<td class="n">' + f.n + ' 人 · ' + f.teach + ' 收徒</td>' +
         '<td style="width:45%"><span class="bar"><i style="width:' + Math.max(3, Math.round(f.power * 100 / maxP)) + '%"></i></span></td>' +
-        '<td class="n">' + (f.byExp[0] ? esc(f.byExp[0].name) + ' ' + f.byExp[0].exp.toLocaleString() + (f.byExp[0].rand ? '（名字随机）' : '') : '—') + '</td></tr>';
+        '<td class="n">' + (f.byExp[0] ? esc(f.byExp[0].name) + ' ' + expText(f.byExp[0]) + (f.byExp[0].rand ? '（名字随机）' : '') : '—') + '</td></tr>';
     }).join('');
-    return '<p class="muted">战力 = 门下经验最高的三位加起来；正邪按门人的立场（<code>shen_type</code>）投票，看不出倾向的算中立。</p>' +
+    return '<p class="muted">战力 = 门下经验最高的三位加起来（随机生成的按本次抓取值算）；正邪按门人的立场（<code>shen_type</code>）投票，看不出倾向的算中立。</p>' +
       '<p class="muted">头号人物按经验取。名字每次进游戏随机生成的跑龙套不计入门派名单，所以不会出现在这里。</p>' +
       '<table><tr><td>门派</td><td class="n">立场</td><td class="n">规模</td><td></td><td class="n">头号人物</td></tr>' + rows + '</table>';
   }
