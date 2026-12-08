@@ -15,7 +15,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
   const weaponN = Object.values(items).filter((i) => i.dmg && (i.dmg[0] || i.dmg[1])).length;
   const questN = Object.values(items).filter((i) => i.quest).length;
   const knownSkills = Object.values(skills).filter((s) => (s.teach || []).length || (s.learn || []).length || (s.kt || []).length || (s.books || []).length || ['story', 'item', 'gift'].includes(s.orig?.why)).length;
-  const noTeaching = Object.values(skills).filter((s) => !(s.teach || []).length && !(s.learn || []).length && !(s.kt || []).length && !(s.books || []).length).length;
+  const noTeaching = Object.values(skills).filter((s) => !s.dead && !(s.teach || []).length && !(s.learn || []).length && !(s.kt || []).length && !(s.books || []).length).length;
   const ATK_ENABLE = new Set(['sword', 'blade', 'unarmed', 'finger', 'cuff', 'strike', 'claw', 'hand', 'whip', 'staff', 'club', 'pole', 'axe', 'hammer', 'throwing', 'dagger', 'brush', 'fork', 'mace', 'spear', 'bow']);
   const atkSkills = Object.values(skills).filter((s) => (s.enable || []).some((e) => ATK_ENABLE.has(e)));
   const moves = atkSkills.filter((s) => (s.st?.act || []).length).length;
@@ -58,6 +58,8 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const find = (label) => rows.find((r) => r.label === label);
     const itemRow = find('物品：直接来源／产出'), skillRow = find('武功：教学／赋值线索');
     const gapDeadN = ((meta.gap && meta.gap.items && meta.gap.items.dead) || []).length;
+    const deadSkills = Object.entries(skills).filter(([, s]) => s.dead);
+    const deadSkillIds = new Set(deadSkills.map(([k]) => k));
     const unknownLive = unknownItems.filter(([, it]) => it.refAny);
     check('wiki: item coverage counts only direct sources, not code references, and every remaining untraced item is a zero-reference template',
       itemRow?.pair[0] === knownItems && itemRow.pair[1] === Object.keys(items).length - gapDeadN && unknownItems.length === gapDeadN && unknownLive.length === 0 && itemRow.percent === (itemRow.pair[1] ? Math.round(itemRow.pair[0] * 1000 / itemRow.pair[1]) / 10 : 0), {row: itemRow, knownItems, gapDeadN, unknownLive: unknownLive.length});
@@ -65,7 +67,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const tracedLink = await page.evaluate(() => [...document.querySelectorAll('#coverage-table tbody tr')].find((r) => r.cells[0].textContent.trim() === '物品：直接来源／产出')?.querySelector('a.mini')?.getAttribute('href') || '');
     check('wiki: item coverage explains that code-only references are excluded from the percentage',
       itemNote.includes(tracedItems.length.toLocaleString('zh-CN') + ' 件只反查到代码引用') && /不计入覆盖率/.test(itemNote) && /源码生成/.test(itemNote) && (!tracedItems.length || tracedLink === '#/items?f=traced'), {itemNote, tracedLink});
-    check('wiki: skill coverage counts teaching, books or assignment clues, not inferred NPC-only status', skillRow?.pair[0] === knownSkills && skillRow.pair[1] === Object.keys(skills).length, skillRow);
+    check('wiki: skill coverage counts teaching, books or assignment clues, not inferred NPC-only status, and leaves zero-reference templates out of the denominator', skillRow?.pair[0] === knownSkills && skillRow.pair[1] === Object.keys(skills).length - deadSkills.length, skillRow);
     check('wiki: move and perform coverage require actual recorded fields', JSON.stringify(find('武学：静态招式表')?.pair) === JSON.stringify([moves, martial]) && JSON.stringify(find('绝招：门槛／内力记录')?.pair) === JSON.stringify([pfmRecords, pfms.length]));
     check('wiki: defensive zero thresholds are not shown as perform requirements', pfms.every((p) => !(p.req || []).some((r) => / ≥ 0$/.test(r))), pfms.flatMap((p) => p.req || []).filter((r) => / ≥ 0$/.test(r)).slice(0, 3));
     check('wiki: every meter matches its displayed numerator, denominator and percentage', rows.every((r) => r.pair.length === 2 && r.pair[0] >= 0 && r.pair[0] <= r.pair[1] && r.percent === (r.pair[1] ? Math.round(r.pair[0]*1000/r.pair[1])/10 : 0) && r.width === r.percent && r.decorative && r.title.includes(r.percent + '%')));
@@ -408,6 +410,8 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       gapTxt.includes('物品：全库零引用（' + noRef + '）') && gapTxt.includes('物品：别处提到过，但没生成入口（' + mentioned + '）'), {noRef, mentioned});
     check('wiki: the gap page lists zero-reference NPC templates separately and says why they are not proof of absence',
       gapTxt.includes('人物：全库零引用（' + deadNpcIds.size + '）') && /零引用不等于绝对见不到/.test(gapTxt), {npcDead: deadNpcIds.size});
+    check('wiki: the gap page lists zero-reference skill templates separately instead of counting them as unresolved teaching',
+      gapTxt.includes('武功：全库零引用（' + deadSkillIds.size + '）') && /零引用不等于绝对学不到/.test(gapTxt), {skillDead: deadSkillIds.size});
     await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/misc/mailbox'));
     await page.waitForFunction(() => /信箱/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
     const mbTxt = await page.locator('main').innerText();
@@ -422,6 +426,12 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '没人教没秘籍', null, {timeout: 12000});
     const noteachShown = Number((await page.locator('main').innerText()).match(/筛出 (\d+) 门/)?.[1]);
     check('wiki: the no-teaching filter lists every skill without teaching, learn or books records', noteachShown === noTeaching, {shown: noteachShown, expected: noTeaching});
+    await page.goto(base + 'wiki/?g=zjmud#/skills?f=dead');
+    await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '残留模板', null, {timeout: 12000});
+    const deadSkillRows = await page.evaluate(() => [...document.querySelectorAll('main a.row[href^="#/skill/"]')].map((a) => decodeURIComponent(a.getAttribute('href').slice('#/skill/'.length))));
+    const deadSkillTxt = await page.locator('main').innerText();
+    check('wiki: the skill template filter lists only zero-reference skills and says zero references is not proof they are unlearnable',
+      deadSkillIds.size > 10 && deadSkillRows.length === deadSkillIds.size && deadSkillRows.every((id) => deadSkillIds.has(id)) && deadSkillTxt.includes('筛出 ' + deadSkillIds.size + ' 门') && /零引用不等于绝对学不到/.test(deadSkillTxt), {shown: deadSkillRows.length, expected: deadSkillIds.size});
     let mallSeen = false;
     for (let p = 0; p < 40; p++) {
       await page.goto(base + 'wiki/?g=zjmud#/items?p=' + p);
@@ -1255,7 +1265,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       const eqRow = await page.evaluate((n) => [...document.querySelectorAll('main tbody tr')].some((r) => r.innerText.includes(n) && r.innerText.includes('NPC 随机给')), randEquip.name);
       check('wiki: equipment rows name a random NPC giver instead of a generic code-reference category', eqRow, randEquip.name);
     }
-    for (const [kind, label] of [['npc', '仅有 NPC 使用记录'], ['none', '获取方式待查'], ['part', '被其他武功引用'], ['gift', '其他文件中的赋值线索'], ['item', 'clone／obj 文件中的赋值线索']]) {
+    for (const [kind, label] of [['npc', '仅有 NPC 使用记录'], ['dead', '全库零引用（残留模板）'], ['part', '被其他武功引用'], ['gift', '其他文件中的赋值线索'], ['item', 'clone／obj 文件中的赋值线索']]) {
       const fixture = Object.entries(skills).find(([,s]) => s.orig?.why === kind);
       if (!fixture) continue;
       await page.goto(base + 'wiki/?g=zjmud#/skill/' + encodeURIComponent(fixture[0]));

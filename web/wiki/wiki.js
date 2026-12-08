@@ -768,9 +768,10 @@
   }
   const SORT_NAME = { count: '按师父数从多到少', pfm: '按绝招数从多到少', exp: '按经验从高到低', qi: '按气血从高到低', neili: '按内力从高到低', value: '按价值从高到低', weight: '按重量从轻到重', damage: '按最大伤害从高到低', armor: '按防御从高到低' };
   function skills(f, page, sort) {
-    const types = [['', '全部'], ['martial', '武功'], ['knowledge', '知识'], ['basic', '基本功夫'], ['pfm', '有绝招'], ['noteach', '没人教没秘籍']];
+    const types = [['', '全部'], ['martial', '武功'], ['knowledge', '知识'], ['basic', '基本功夫'], ['pfm', '有绝招'], ['noteach', '没人教没秘籍'], ['dead', '残留模板']];
     let es = Object.entries(D.skills);
-    if (f === 'noteach') es = es.filter(([, s]) => !s.teach.length && !(s.learn || []).length && !(s.kt || []).length && !s.books.length);
+    if (f === 'noteach') es = es.filter(([, s]) => !s.dead && !s.teach.length && !(s.learn || []).length && !(s.kt || []).length && !s.books.length);
+    else if (f === 'dead') es = es.filter(([, s]) => s.dead);
     else if (f === 'basic') es = es.filter(([, s]) => !s.enable.length && s.type === 'martial');
     else if (f === 'pfm') es = es.filter(([, s]) => s.pfm.length);
     else if (f) es = es.filter(([, s]) => s.type === f);
@@ -782,9 +783,12 @@
     // 同名武功（辟邪剑法、玉女剑法）在列表里长得一样；把 id 附在后面，点进去前就能分清。
     const nameN = {};
     for (const s2 of Object.values(D.skills)) nameN[s2.name] = (nameN[s2.name] || 0) + 1;
+    const deadN = Object.values(D.skills).filter((s2) => s2.dead).length;
+    const skillNote = f === 'noteach' ? '<p class="muted">这里只列有文件、但还没解析到教学或秘籍的武功；另有 <a href="#/skills?f=dead">' + deadN + ' 门全库零引用</a>（多半是残留模板），连 NPC 会或别的源码提到都没有，单独列出。</p>'
+      : f === 'dead' ? '<p class="muted">除文件自身外，源码里没有创建或引用这些技能文件（注释除外），也没有师父、秘籍或 NPC 会它；多半是残留模板或旧版本文件，也不排除动态拼接路径。零引用不等于绝对学不到，但没有静态入口可核。</p>' : '';
     return '<div class="phead"><h2>武功</h2><div class="muted">武功、知识、基本功夫都在这里；能当兵器技能用的会标出来。</div></div>' +
-      chips(types, f, '#/skills', sort) + sortLinks('#/skills', f, [['count', '师父数'], ['pfm', '绝招数']], sort) + pline('筛出 <b>' + es.length + '</b> 门（有师父教 <b>' + teachN + '</b> · 不拜师可请教 <b>' + learnN + '</b> · 有绝招 <b>' + pfmN + '</b>），' + (SORT_NAME[sort] || '按名字排') + '。') + listPage(es, listBase('#/skills', f, sort), page, ([k, s]) =>
-      row('#/skill/' + enc(k), s.name, s.teach.length ? s.teach.length + ' 位师父' : (s.learn || []).length ? '不拜师可请教 ' + s.learn.length + ' 位' : s.questBonus ? '师门极小概率传功' : s.orig ? (SK_WHY[s.orig.why] || [''])[0] : '', (TYPE[s.type] || s.type) + (s.enable.length ? ' · 可当 ' + s.enable.map(skName).join('、') : '') + (sort === 'pfm' ? ' · 绝招 ' + (s.pfm || []).length : '') + (nameN[s.name] > 1 ? ' · ' + k : '')));
+      chips(types, f, '#/skills', sort) + sortLinks('#/skills', f, [['count', '师父数'], ['pfm', '绝招数']], sort) + pline('筛出 <b>' + es.length + '</b> 门（有师父教 <b>' + teachN + '</b> · 不拜师可请教 <b>' + learnN + '</b> · 有绝招 <b>' + pfmN + '</b>），' + (SORT_NAME[sort] || '按名字排') + '。') + skillNote + listPage(es, listBase('#/skills', f, sort), page, ([k, s]) =>
+      row('#/skill/' + enc(k), s.name, s.dead ? '残留模板' : s.teach.length ? s.teach.length + ' 位师父' : (s.learn || []).length ? '不拜师可请教 ' + s.learn.length + ' 位' : s.questBonus ? '师门极小概率传功' : s.orig ? (SK_WHY[s.orig.why] || [''])[0] : '', (TYPE[s.type] || s.type) + (s.enable.length ? ' · 可当 ' + s.enable.map(skName).join('、') : '') + (sort === 'pfm' ? ' · 绝招 ' + (s.pfm || []).length : '') + (nameN[s.name] > 1 ? ' · ' + k : '')));
   }
   function skill(id) {
     const s = D.skills[id];
@@ -1965,7 +1969,9 @@
     const itTraced = itf.filter((f) => !hasSource(I[f], f) && (I[f].orig || []).length).length;
     const itUnresolved = itBase - itCovered - itTraced;
     const sCovered = sf.filter((f) => (S[f].teach || []).length || (S[f].learn || []).length || (S[f].kt || []).length || (S[f].books || []).length || ['story', 'item', 'gift'].includes(S[f].orig?.why)).length;
-    const sMissingTeaching = sf.filter((f) => !(S[f].teach || []).length && !(S[f].learn || []).length && !(S[f].kt || []).length && !(S[f].books || []).length).length;
+    const sDeadN = sf.filter((f) => S[f].dead).length;
+    const sBase = sf.length - sDeadN;
+    const sMissingTeaching = sf.filter((f) => !S[f].dead && !(S[f].teach || []).length && !(S[f].learn || []).length && !(S[f].kt || []).length && !(S[f].books || []).length).length;
     const sCondTeach = sf.filter((f) => (S[f].kt || []).length).length;
     const nNo = nf.filter((f) => !(N[f].at || []).length);
     const nOrig = nNo.filter((f) => N[f].orig && N[f].orig.length).length;
@@ -1994,7 +2000,7 @@
     const board = section('完整度', '<div class="muted">这里统计静态记录／线索覆盖率，不是获取或学习成功率。暂无记录的条目不算已覆盖；只有代码引用的条目也不算来源已确认，只作为继续核对的线索。</div>' +
       '<table id="coverage-table" class="board"><thead><tr><th scope="col">哪一类</th><th scope="col">示意</th><th scope="col" class="r">覆盖</th><th scope="col" class="r">条数</th><th scope="col">待核对</th></tr></thead><tbody>' +
       bar('物品：直接来源／产出', itCovered, itBase, itUnresolved ? '#/items?f=nosrc' : '#/items?f=traced', itUnresolved ? '看待核对' : '看只有引用的', num(itTraced) + ' 件只反查到代码引用，不计入覆盖率' + (itUnresolved ? '；另有 ' + num(itUnresolved) + ' 件没有任何线索' : '') + '；分子含商店、商城、问话/剧情、随机产出、房间机关、配方、源码生成' + (itDeadN ? '；另 ' + num(itDeadN) + ' 件全库零引用（残留模板）已单列' : '')) +
-      bar('武功：教学／赋值线索', sCovered, sf.length, '#/gap', '核对获取方式', '按教学、请教、秘籍、赋值字段统计' + (sCondTeach ? '；' + num(sCondTeach) + ' 门要完成任务后才教' : '')) +
+      bar('武功：教学／赋值线索', sCovered, sBase, '#/gap', '核对获取方式', '按教学、请教、秘籍、赋值字段统计' + (sCondTeach ? '；' + num(sCondTeach) + ' 门要完成任务后才教' : '') + (sDeadN ? '；另 ' + num(sDeadN) + ' 门全库零引用（残留模板）<a href="#/skills?f=dead">单独列出</a>' : '')) +
       bar('人物：位置／引用记录', nReach + nOrig + nRand, nf.length - nZero, '#/npcs?f=noat', '核对动态位置', nNo.length + ' 人没固定位置：' + num(nOrig) + ' 人有系统／剧情／副本引用，' + num(nRand) + ' 人只在随机房间刷新，' + num(nNo.length - nOrig - nRand - nZero) + ' 人有别处引用但没识别出生成方式' + (nZero ? '；另 ' + num(nZero) + ' 人全库零引用（残留模板）<a href="#/npcs?f=dead">单独列出</a>' : '')) +
       bar('房间：有路线线索', reach, rf.length, '#/check', '核对入口', '走不到的成片房间多为副本／活动场景；单独一间多为暗门，详见地图纠错') +
       bar('武学：静态招式表', sAtkMoves, sAtk.length, '#/skills?f=martial', '', '只计可当攻击技能用的武功；内功／轻功本就没有招式表') +
@@ -2123,6 +2129,7 @@
     know: ['知识类，获取方式待查', '类型被标为知识，但尚未解析到师父或秘籍，不能据此确定要怎样学习。'],
     npc: ['仅有 NPC 使用记录', '尚未解析到常规教学或秘籍记录。NPC 会这门功夫，不等于它必定是 NPC 专用或玩家学不到。'],
     none: ['获取方式待查', '当前没有提取到明确赋值或学习线索，不代表游戏里一定拿不到；动态代码或其他入口仍需核对。'],
+    dead: ['全库零引用（残留模板）', '除文件自身外，源码里没有创建或引用这个技能文件（注释除外），也没有师父、秘籍或 NPC 会它；多半是残留模板或旧版本文件，也不排除动态拼接路径。零引用不等于绝对学不到，但没有静态入口可核。'],
   };
   function skillOrigHtml(id, s) {
     const o = s.orig;
@@ -5309,13 +5316,16 @@ function changesPage() {
     const npcRows = (N.noAt || []).slice(0, CAP).map((x) => '<tr><td><a href="#/npc/' + enc(x.f) + '">' + esc(x.name) + '</a></td><td><code>' + esc(x.f) + '</code></td></tr>').join('');
     const deadNpcs = N.dead || [];
     const deadNpcRows = deadNpcs.slice(0, CAP).map((x) => '<tr><td><a href="#/npc/' + enc(x.f) + '">' + esc(x.name) + '</a></td><td><code>' + esc(x.f) + '</code></td><td class="muted">全库零引用</td></tr>').join('');
+    const deadSkills = S.dead || [];
+    const deadSkillRows = deadSkills.slice(0, CAP).map((x) => '<tr><td><a href="#/skill/' + enc(x.id) + '">' + esc(x.name) + '</a></td><td><code>' + esc(x.id) + '</code></td><td class="muted">全库零引用</td></tr>').join('');
 
     let h = '<h2>缺口说明：未解析到的资料与已有线索</h2>' +
       '<div class="muted">下面的数量反映当前静态提取结果，不代表游戏里一定没有。动态路径、继承、运行时生成和没有识别出的代码分支都可能留下缺口。每类附判定规则；没有依据就保持未确认，不把未知写成不存在。</div>' +
       '<table class="board"><thead><tr><th>这一类</th><th>数量</th><th>占全部</th></tr></thead><tbody>' +
       '<tr><td>物品：提到过但没生成入口</td><td>' + (I.list || []).length + ' / ' + ((I.total || 0) - (I.dead || []).length) + '</td><td>' + pc((I.list || []).length, (I.total || 0) - (I.dead || []).length) + '</td></tr>' +
       '<tr><td>物品：全库零引用（残留模板）</td><td>' + (I.dead || []).length + ' / ' + (I.total || 0) + '</td><td>' + pc((I.dead || []).length, I.total) + '</td></tr>' +
-      '<tr><td>武功：未解析到教学、请教或秘籍</td><td>' + (S.list || []).length + ' / ' + (S.total || 0) + '</td><td>' + pc((S.list || []).length, S.total) + '</td></tr>' +
+      '<tr><td>武功：未解析到教学、请教或秘籍</td><td>' + (S.list || []).length + ' / ' + ((S.total || 0) - deadSkills.length) + '</td><td>' + pc((S.list || []).length, (S.total || 0) - deadSkills.length) + '</td></tr>' +
+      '<tr><td>武功：全库零引用（残留模板）</td><td>' + deadSkills.length + ' / ' + (S.total || 0) + '</td><td>' + pc(deadSkills.length, S.total) + '</td></tr>' +
       '<tr><td>人物：没有固定位置</td><td>' + (N.noAt || []).length + ' / ' + (N.total || 0) + '</td><td>' + pc((N.noAt || []).length, N.total) + '</td></tr>' +
       '<tr><td>人物：全库零引用（残留模板）</td><td>' + deadNpcs.length + ' / ' + (N.total || 0) + '</td><td>' + pc(deadNpcs.length, N.total) + '</td></tr>' +
       '<tr><td>人物：没有问话话题</td><td>' + (N.noAsk || 0) + ' / ' + (N.dlg || N.total || 0) + '</td><td>' + pc(N.noAsk || 0, N.dlg || N.total) + '</td></tr>' +
@@ -5335,8 +5345,13 @@ function changesPage() {
       (S.condTeach ? '<p>另有 ' + S.condTeach + ' 门<b>做完特定任务后才会教</b>（源码用 <code>can_learn</code> 标记放行，全库共 ' + Object.values(D.skills).filter((s) => (s.kt || []).length).length + ' 门），已算作学习途径，不计入这里；在武功页的「做完任务后才会教」能看到是谁。</p>' : '') +
       '<p>其中 ' + counts.source + ' 门已找到赋值／提升代码，' + counts.reference + ' 门仅有其他代码引用，' + counts.npc + ' 门仅有 NPC 使用记录，' + counts.unknown + ' 门暂未识别明确线索。下表可按证据类型筛选；数量始终来自当前构建数据。</p>' +
       (questSkillN ? '<p>其中 ' + questSkillN + ' 门有师门任务约 0.01% 的随机传功记录（直接赋到 50 级），这不是常规学习途径。</p>' : '') +
-      '<p><b>如何读线索</b>：赋值代码仍需核对调用对象、触发条件和可达入口，不能直接当成玩家获取途径；其他武功文件提到它，也不等于它就是可学习的子招。NPC 会这门功夫，不等于玩家能向该 NPC 学，也不能反过来断言它必定是 NPC 专用。</p>' + filters +
+      '<p><b>如何读线索</b>：赋值代码仍需核对调用对象、触发条件和可达入口，不能直接当成玩家获取途径；其他武功文件提到它，也不等于它就是可学习的子招。NPC 会这门功夫，不等于玩家能向该 NPC 学，也不能反过来断言它必定是 NPC 专用。</p><p class="muted">完整列表：<a href="#/skills?f=noteach">没人教没秘籍（' + (S.list || []).length + ' 门）</a>。</p>' + filters +
       '<table id="gap-skills" class="verify"><thead><tr><th scope="col">武功</th><th scope="col">id</th><th scope="col">类型</th><th scope="col">当前线索</th></tr></thead><tbody>' + skillRows + '</tbody></table>' + more(visibleSkills.length, '#/skills?f=noteach', '在武功列表里看全部'));
+
+    h += section('武功：全库零引用（' + deadSkills.length + '）',
+      '<p><b>怎么判定的</b>：除了文件自身的名字声明，源码里没有创建或引用这个技能文件（注释掉的代码不算）；也没有师父会、秘籍能读、NPC 用过或别的文件提到它。</p>' +
+      '<p><b>怎么理解</b>：这类文件多半是测试、残留模板或旧版本文件，可能没有游戏内学习入口；但不能排除动态拼接路径恰好没被引用表覆盖。零引用不等于绝对学不到，只是没有任何静态入口可核。它们不再混在「没人教没秘籍」里，避免把死文件看得像未解的武功。</p>' +
+      '<table class="verify"><thead><tr><th>武功</th><th>id</th><th>备注</th></tr></thead><tbody>' + deadSkillRows + '</tbody></table>' + more(deadSkills.length, '#/skills?f=dead', '在武功列表里看全部'));
 
     const noAtOrig = (N.noAt || []).filter((x) => ((D.npcs[x.f] || {}).orig || []).length).length;
     const noAtRand = (N.noAt || []).filter((x) => { const n = D.npcs[x.f] || {}; return !((n.orig || []).length) && ((n.randAt || []).length); }).length;
@@ -6838,7 +6853,7 @@ function changesPage() {
   // 指令条数来自数据，所以整张表等资料载入后再生成。
   const pageIndex = () => [
     ['all', '全部页面', '全部页面 目录 索引 导航 所有页面 找页面 sitemap', '站内页面按用途分组列全，找不到东西时从这里翻'],
-    ['skills', '武功', '武功 全部武功 门派武功 基本功夫 知识 任务后教学 做完任务', '三百多门武功：等级、招式、谁能教、哪本书能读'],
+    ['skills', '武功', '武功 全部武功 门派武功 基本功夫 知识 任务后教学 做完任务 残留模板 零引用', '三百多门武功：等级、招式、谁能教、哪本书能读'],
     ['pfm', '绝招', '绝招 perform 招式 特技', '哪些武功有绝招、要多少级才能用'],
     ['power', '武功强弱', '强弱 伤害 攻击 防御 damage force', '同类武功的数值大小'],
     ['cmp', '武功对比', '对比 比较 谁更强 同类武功', '同类武功按伤害、附加力量与招式排一排'],
@@ -7786,7 +7801,7 @@ function changesPage() {
       ['items', '物品', '残留模板 零引用 随机刷出 兵器、护甲、丹药、秘籍，标出处和同类里排第几'],
       ['shops', '补给', '按城市看商人卖什么、怎么走过去'],
       ['rooms', '地点', '随机刷新 三千多间房，出口、能不能动武、进门要不要条件'],
-      ['skills', '武功', '武功 任务后教学 做完任务 三百多门武功，等级、招式、谁能教、哪本书能读'],
+      ['skills', '武功', '武功 任务后教学 做完任务 残留模板 零引用 三百多门武功，等级、招式、谁能教、哪本书能读'],
       ['pfm', '绝招', '哪些武功有绝招、要多少级才能用'],
       ['cmp', '武功对比', '同类武功按伤害、附加力量与招式排一排'],
       ['fams', '门派', '各家的收徒师父、本门武功、专属称号'],

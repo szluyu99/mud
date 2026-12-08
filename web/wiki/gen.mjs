@@ -1768,6 +1768,8 @@ function stripC(src) {
     const ss = skillStats(mudlibDir, Object.keys(skills), skName2);
     for (const [id, e] of Object.entries(ss)) skills[id].st = e;
     for (const [id, e] of Object.entries(skillOrigin(mudlibDir, skills, skillsSrc, npcs, ss))) skills[id].orig = e;
+    // 连 NPC 会、别的源码提到都没有，且全库零引用的技能文件：和物品／人物的残留模板一样单列。
+    for (const [id, s] of Object.entries(skills)) if (s.orig && s.orig.why === 'none' && !refs.has('/kungfu/skill/' + id)) { s.orig.why = 'dead'; s.dead = 1; }
     const ps = pfmStats(mudlibDir, skills, skName2);
     for (const [id, s] of Object.entries(skills)) for (const p of s.pfm) { const e = ps[id + '/' + p.id]; if (e) Object.assign(p, e); }
     tough = toughTable(mudlibDir);
@@ -1939,9 +1941,11 @@ function stripC(src) {
   const gapItemsDead = [];
   for (const [f, x] of Object.entries(items)) if (!(x.orig && x.orig.length) && !gapPlain(x) && !mallBuyable.has(f)) (x.refAny ? gapItems : gapItemsDead).push({ f, name: x.name });
   const gapSkills = [];
+  const gapSkillsDead = [];
   let gapLearnOnly = 0, gapCondTeach = 0;
   for (const [id, s] of Object.entries(skills)) {
     if ((s.teach && s.teach.length) || (s.books && s.books.length)) continue;
+    if (s.dead) { gapSkillsDead.push({ id, name: s.name, type: s.type }); continue; }
     // recognize_apprentice 已解析到师父（不收徒但能请教）的，不算「没师父也没秘籍」
     if (s.learn && s.learn.length) { gapLearnOnly++; continue; }
     // 做完任务才教的（can_learn 标记）也是明确的学习途径
@@ -1963,7 +1967,7 @@ function stripC(src) {
   const gapDeadAsk = Object.values(npcs).filter((n) => n.deadAsk).length;
   const gap = {
     items: { total: Object.keys(items).length, list: gapItems, dead: gapItemsDead },
-    skills: { total: Object.keys(skills).length, list: gapSkills, learnOnly: gapLearnOnly, condTeach: gapCondTeach },
+    skills: { total: Object.keys(skills).length, list: gapSkills, dead: gapSkillsDead, learnOnly: gapLearnOnly, condTeach: gapCondTeach },
     npcs: { total: Object.keys(npcs).length, dlg: dlgNpcs.length, noAt: gapNpcAt, noAsk: gapNpcAsk, deadAsk: gapDeadAsk, dead: gapNpcDead },
   };
   const gift = giftTable(mudlibDir);

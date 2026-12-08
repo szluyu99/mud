@@ -3,7 +3,7 @@ export async function wikiGapChecks(browser, base, check) {
   const response = await fetch(base + 'wiki/zjmud.skills.json');
   if (!response.ok) throw new Error('gap fixture HTTP ' + response.status);
   const {skills} = await response.json();
-  const missing = Object.entries(skills).filter(([,s]) => !(s.teach || []).length && !(s.books || []).length && !(s.learn || []).length && !(s.kt || []).length);
+  const missing = Object.entries(skills).filter(([,s]) => !s.dead && !(s.teach || []).length && !(s.books || []).length && !(s.learn || []).length && !(s.kt || []).length);
   const learnOnly = Object.entries(skills).filter(([,s]) => !(s.teach || []).length && !(s.books || []).length && (s.learn || []).length);
   const group = (s) => ['story', 'item', 'gift'].includes(s.orig?.why) ? 'source' : ['part', 'base'].includes(s.orig?.why) ? 'reference' : s.orig?.why === 'npc' ? 'npc' : 'unknown';
   const ctx = await browser.newContext({viewport: {width: 390, height: 844}, serviceWorkers: 'block'}), page = await ctx.newPage();
