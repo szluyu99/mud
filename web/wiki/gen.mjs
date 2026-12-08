@@ -1517,17 +1517,31 @@ function stripC(src) {
           const say = retLines(body).filter(Boolean);
           const mv = [...body.matchAll(/command\("say\s+([^"]+)"\)/g)].map((x) => x[1]);
           const gives = [...body.matchAll(/set\("can_perform\/([\w-]+)\/(\w+)"/g)].map((x) => '学会「' + skillCn(x[1]) + '」里的「' + x[2] + '」');
-          // 问话里 new 出来的物品（给了什么／生成了什么），只留能对上物品文件的
-          const itemsGiven = [...body.matchAll(/\bnew\s*\((__DIR__\s*"[^"]+"|"\/[^"]+")\)/g)].map((x) => {
-            const p = /^__DIR__/.test(x[1])
-              ? path.posix.join(dir, x[1].replace(/__DIR__\s*"/, '').replace(/"/g, ''))
-              : x[1].replace(/"/g, '');
-            return path.posix.normalize(p).replace(/\.c$/, '');
-          }).filter((p) => itemSet[p]);
+          // 问话里 new/load_object 出来的物品（给了什么／生成了什么），只留能对上物品文件的。
+          // 路径可能是字面量、#define 宏，或 "/d/shaolin/obj/" + name 这种参数拼接；
+          // 后者的 name 来自 inquiry 里 (: ask_me_1, "zhitao" :) 的第二个参数。
+          const defs = new Map();
+          for (const c2 of chain) for (const m of c2.src.matchAll(/#define\s+(\w+)\s+"(\/[^"]+)"/g)) if (!defs.has(m[1])) defs.set(m[1], m[2]);
+          const sig = chain.map((c2) => new RegExp('\\b(?:mixed|string|object|int|void|varargs\\s+\\w+)\\s+' + fn + '\\s*\\(([^)]*)\\)').exec(c2.src)).find(Boolean);
+          const param = sig && sig[1].trim() ? sig[1].split(',')[0].trim().split(/\s+/).pop() : '';
+          const argM = new RegExp('\\(\\s*:\\s*' + fn + '\\s*(?:\\(\\s*\\))?\\s*,\\s*"([^"]*)"\\s*:').exec(e[0]);
+          const arg = argM ? argM[1] : '';
+          const given = new Set();
+          const addGiven = (p) => { const k = path.posix.normalize(p).replace(/\.c$/, ''); if (itemSet[k]) given.add(k); };
+          for (const m of body.matchAll(/\bnew\s*\((__DIR__\s*"[^"]+"|"\/[^"]+")\)/g)) {
+            addGiven(/^__DIR__/.test(m[1])
+              ? path.posix.join(dir, m[1].replace(/__DIR__\s*"/, '').replace(/"/g, ''))
+              : m[1].replace(/"/g, ''));
+          }
+          for (const m of body.matchAll(/\b(?:new|load_object|find_object)\s*\(\s*([A-Z][A-Z0-9_]{2,})\s*\)/g)) if (defs.has(m[1])) addGiven(defs.get(m[1]));
+          for (const m of body.matchAll(/\bnew\s*\(\s*(?:"([^"]*\/)"|__DIR__\s*"([^"]*\/)")\s*\+\s*(\w+)\s*\)/g)) {
+            if (!arg || !param || m[3] !== param) continue;
+            addGiven(m[1] ? m[1] + arg : path.posix.join(dir, m[2] + arg));
+          }
           const cond = condOf(body);
           const ans = [...new Set(say.concat(mv.map((x) => x.replace(/\$N|\$n/g, '你'))))]
             .map((x) => x.replace(/\\n/g, ' ').trim()).filter(Boolean);
-          found.set(k, { k, a: ans[0] || '', fn, cond, ans, gives, items: [...new Set(itemsGiven)] });
+          found.set(k, { k, a: ans[0] || '', fn, cond, ans, gives, items: [...given] });
         }
         for (const ent of found.values()) { if (seenK.has(ent.k)) continue; list.push(ent); seenK.add(ent.k); }
       };

@@ -137,6 +137,14 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
         check('wiki: a fish item says which rooms it can be caught in', /在哪能钓到/.test(fishTxt) && /钓鱼/.test(fishTxt), {fishItem, fishTxt: fishTxt.slice(0, 220)});
       }
     }
+    const paramGive = items['/d/shaolin/obj/sengxie'];
+    if (paramGive && paramGive.askGive) {
+      await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/d/shaolin/obj/sengxie'));
+      await page.waitForFunction(() => /僧鞋/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+      const paramTxt = await page.locator('main').innerText();
+      check('wiki: an ask that builds the item from a parameter names the giver and the question',
+        /从哪来[\s\S]{0,20}问话给/.test(paramTxt) && /问话／剧情会给/.test(paramTxt) && /道相/.test(paramTxt), paramTxt.slice(0, 260));
+    }
     await page.goto(base + 'wiki/?g=zjmud#/skill/dodge');
     await page.waitForFunction(() => /基本轻功/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
     check('wiki: a skill without a static action table says so instead of showing an empty section', /没有静态 action 招式表/.test(await page.locator('main').innerText()));
