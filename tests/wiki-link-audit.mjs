@@ -41,6 +41,22 @@ export async function wikiLinkAuditChecks(browser, base, check) {
     }
     check('wiki: sampled internal links point at existing items, people, rooms, skills, families and marks',
       broken.size === 0, [...broken.entries()].slice(0, 6));
+    // 商店总览卡片自己就是链接，里面的货单预览不能是链接，否则浏览器会把卡片拆成几块。
+    await page.goto(base + 'wiki/?g=zjmud#/shops');
+    await page.waitForSelector('main .cards2 a');
+    const shopCards = await page.evaluate(() => {
+      const box = document.querySelector('main .cards2');
+      const kids = [...box.children];
+      return {
+        kids: kids.length,
+        anchors: kids.filter((e) => e.tagName === 'A').length,
+        nested: box.querySelectorAll('a a').length,
+        separators: kids.filter((e) => e.tagName !== 'A').length,
+        first: (kids[0]?.textContent || '').trim(),
+      };
+    });
+    check('wiki: shop region cards keep their goods preview inside one link',
+      shopCards.kids > 5 && shopCards.anchors === shopCards.kids && shopCards.nested === 0 && shopCards.separators === 0 && /家/.test(shopCards.first), shopCards);
     check('wiki: the sampled link pages have no page errors', errors.length === 0, errors.slice(0, 2));
   } finally { await ctx.close(); }
 }

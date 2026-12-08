@@ -2547,7 +2547,8 @@
       return head + '<div class="cards2">' + rows0.map(([rg, list]) => {
         const goods = new Set();
         for (const [, n] of list) for (const g of n.sell) goods.add(g);
-        const sample = [...goods].slice(0, 3).map((g) => itemLink(g)).join('、');
+        // 卡片本身是链接，预览只能放纯文字；再嵌 <a> 会把卡片拆成好几块
+        const sample = [...goods].slice(0, 3).map((g) => esc(itemName(g))).join('、');
         return card('#/shops/' + enc(rg), (regionName(rg) || rg) + ' ' + list.length + ' 家', sample || '');
       }).join('') + '</div>' + nowhereTable;
     }
