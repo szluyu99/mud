@@ -784,7 +784,8 @@
     const nameN = {};
     for (const s2 of Object.values(D.skills)) nameN[s2.name] = (nameN[s2.name] || 0) + 1;
     const deadN = Object.values(D.skills).filter((s2) => s2.dead).length;
-    const skillNote = f === 'noteach' ? '<p class="muted">这里只列有文件、但还没解析到教学或秘籍的武功；另有 <a href="#/skills?f=dead">' + deadN + ' 门全库零引用</a>（多半是残留模板），连 NPC 会或别的源码提到都没有，单独列出。</p>'
+    const moveN = Object.values(D.skills).filter((s2) => s2.orig?.why === 'move').length;
+    const skillNote = f === 'noteach' ? '<p class="muted">这里只列有文件、但还没解析到单独教学或秘籍的武功；其中 <b>' + moveN + '</b> 门是主武功的招式，主武功的招式表里已经包含，随主武功习得即可。另有 <a href="#/skills?f=dead">' + deadN + ' 门全库零引用</a>（多半是残留模板），连 NPC 会或别的源码提到都没有，单独列出。</p>'
       : f === 'dead' ? '<p class="muted">除文件自身外，源码里没有创建或引用这些技能文件（注释除外），也没有师父、秘籍或 NPC 会它；多半是残留模板或旧版本文件，也不排除动态拼接路径。零引用不等于绝对学不到，但没有静态入口可核。</p>' : '';
     return '<div class="phead"><h2>武功</h2><div class="muted">武功、知识、基本功夫都在这里；能当兵器技能用的会标出来。</div></div>' +
       chips(types, f, '#/skills', sort) + sortLinks('#/skills', f, [['count', '师父数'], ['pfm', '绝招数']], sort) + pline('筛出 <b>' + es.length + '</b> 门（有师父教 <b>' + teachN + '</b> · 不拜师可请教 <b>' + learnN + '</b> · 有绝招 <b>' + pfmN + '</b>），' + (SORT_NAME[sort] || '按名字排') + '。') + skillNote + listPage(es, listBase('#/skills', f, sort), page, ([k, s]) =>
@@ -1489,6 +1490,11 @@
     }
     if (!steps.length && sk.questBonus) steps.push({ title: '做师门任务碰万分之一传功', kindLabel: '师门任务', where: '<a href="#/quest">任务页</a>',
       note: '按时完成师门任务时约有 0.01% 会把一门尚未学会的武功直接赋到 50 级；奖池共 ' + ((D.quests && D.quests.skillRewards || []).length) + ' 门，不是稳定学习途径。', hard: 1 });
+    if (!steps.length && sk.orig && sk.orig.main && D.skills[sk.orig.main]) {
+      const ms = D.skills[sk.orig.main];
+      steps.push({ title: '随主武功「' + ms.name + '」习得', kindLabel: '主武功', where: '<a href="#/skill/' + enc(sk.orig.main) + '">看主武功页</a>',
+        note: '这是主武功的招式之一；主武功的招式表／动作里包含这一招，学会主武功后不必再单独学这一招。' });
+    }
     if (!steps.length) steps.push({ title: '没人教、也没秘籍', kindLabel: '缺口', note: (sk.orig && SK_WHY[sk.orig.why] ? SK_WHY[sk.orig.why][0] + '：' + SK_WHY[sk.orig.why][1] : '资料里没写怎么学。') });
     const sameNote = sameSkills.length > 1
       ? '<p class="muted">源码里有 ' + sameSkills.length + ' 门武功都叫「' + esc(sk.name) + '」（' + sameSkills.map(([k2]) => '<code>' + esc(k2) + '</code>').join('、') + '），不是同一门；下面的拜师、秘籍和请教是合并列的。</p>' : '';
@@ -1968,7 +1974,7 @@
     const itBase = itf.length - itDeadN;
     const itTraced = itf.filter((f) => !hasSource(I[f], f) && (I[f].orig || []).length).length;
     const itUnresolved = itBase - itCovered - itTraced;
-    const sCovered = sf.filter((f) => (S[f].teach || []).length || (S[f].learn || []).length || (S[f].kt || []).length || (S[f].books || []).length || ['story', 'item', 'gift'].includes(S[f].orig?.why)).length;
+    const sCovered = sf.filter((f) => (S[f].teach || []).length || (S[f].learn || []).length || (S[f].kt || []).length || (S[f].books || []).length || ['story', 'item', 'gift', 'move'].includes(S[f].orig?.why)).length;
     const sDeadN = sf.filter((f) => S[f].dead).length;
     const sBase = sf.length - sDeadN;
     const sMissingTeaching = sf.filter((f) => !S[f].dead && !(S[f].teach || []).length && !(S[f].learn || []).length && !(S[f].kt || []).length && !(S[f].books || []).length).length;
@@ -2125,6 +2131,7 @@
     item: ['clone／obj 文件中的赋值线索', '相关文件中有技能赋值或提升调用；可能作用于物品、NPC 或玩家，需要继续核对代码对象和触发方式。'],
     gift: ['其他文件中的赋值线索', '以下文件提到技能赋值，尚不能直接当成玩家领取途径；请核对条件、对象和入口。'],
     part: ['被其他武功引用', '其他武功代码提到这门技能，可能用于门槛、组合或其他逻辑；引用不等于子招，也不等于练另一门就能获得。'],
+    move: ['主武功的招式', '这是另一门主武功里的招式，主武功的招式表/动作里包含它；学会主武功后不必再单独学这一招。'],
     base: ['创建命令中的类型引用', 'create/invent 代码引用了这个基本类型；这条记录不说明它唯一或完整的学习方式。'],
     know: ['知识类，获取方式待查', '类型被标为知识，但尚未解析到师父或秘籍，不能据此确定要怎样学习。'],
     npc: ['仅有 NPC 使用记录', '尚未解析到常规教学或秘籍记录。NPC 会这门功夫，不等于它必定是 NPC 专用或玩家学不到。'],
@@ -2138,6 +2145,7 @@
     const [, txt] = SK_WHY[o.why] || ['', ''];
     let body = '<div class="note"><b>' + esc((SK_WHY[o.why] || [''])[0]) + '</b>：' + esc(txt) + '</div>';
     if (o.from && o.from.length) body += '<table class="orig">' + o.from.map((x) => '<tr><td>' + origRef(x.r) + (x.t ? ' <span class="muted">「' + esc(x.t) + '」</span>' : '') + '</td></tr>').join('') + '</table>';
+    if (o.main && D.skills[o.main]) body += '<p>属于主武功「' + skLink(o.main) + '」的招式：主武功的招式表里包含这一招，学会主武功后不必再单独学（learn.c 会拦下单独请教）。</p>';
     if (o.par && o.par.length) body += '<p>相关武功引用：' + o.par.map((x) => skLink(x)).join('、') + '</p>';
     if (o.npc && o.npc.length) {
       // 同名 NPC 在两个地方各有一份时，只写名字会像重复条目；带上所在地区分开来
@@ -5343,6 +5351,7 @@ function changesPage() {
       '<p><b>怎么判定的</b>：提取结果中 <code>teach</code>、<code>learn</code>（recognize_apprentice 放行）、<code>kt</code>（做完任务后才会教）和 <code>books</code> 都为空。这只说明没有常规教学、请教、任务后教学或秘籍记录，不说明玩家一定学不到。</p>' +
       (S.learnOnly ? '<p>另有 ' + S.learnOnly + ' 门<b>不拜师也能请教</b>（源码 recognize_apprentice 放行），已有师父记录，不计入这里；在武功页和「收徒」里能查到。</p>' : '') +
       (S.condTeach ? '<p>另有 ' + S.condTeach + ' 门<b>做完特定任务后才会教</b>（源码用 <code>can_learn</code> 标记放行，全库共 ' + Object.values(D.skills).filter((s) => (s.kt || []).length).length + ' 门），已算作学习途径，不计入这里；在武功页的「做完任务后才会教」能看到是谁。</p>' : '') +
+      ((S.moves || []).length ? '<p>另有 <b>' + S.moves.length + '</b> 门是主武功的招式（源码 <code>main_skill()</code> 指回主武功，主武功的招式表里也写着这一招），学会主武功后不必单独学，已算作随主武功习得，不计入下表。</p>' : '') +
       '<p>其中 ' + counts.source + ' 门已找到赋值／提升代码，' + counts.reference + ' 门仅有其他代码引用，' + counts.npc + ' 门仅有 NPC 使用记录，' + counts.unknown + ' 门暂未识别明确线索。下表可按证据类型筛选；数量始终来自当前构建数据。</p>' +
       (questSkillN ? '<p>其中 ' + questSkillN + ' 门有师门任务约 0.01% 的随机传功记录（直接赋到 50 级），这不是常规学习途径。</p>' : '') +
       '<p><b>如何读线索</b>：赋值代码仍需核对调用对象、触发条件和可达入口，不能直接当成玩家获取途径；其他武功文件提到它，也不等于它就是可学习的子招。NPC 会这门功夫，不等于玩家能向该 NPC 学，也不能反过来断言它必定是 NPC 专用。</p><p class="muted">完整列表：<a href="#/skills?f=noteach">没人教没秘籍（' + (S.list || []).length + ' 门）</a>。</p>' + filters +
@@ -6853,7 +6862,7 @@ function changesPage() {
   // 指令条数来自数据，所以整张表等资料载入后再生成。
   const pageIndex = () => [
     ['all', '全部页面', '全部页面 目录 索引 导航 所有页面 找页面 sitemap', '站内页面按用途分组列全，找不到东西时从这里翻'],
-    ['skills', '武功', '武功 全部武功 门派武功 基本功夫 知识 任务后教学 做完任务 残留模板 零引用', '三百多门武功：等级、招式、谁能教、哪本书能读'],
+    ['skills', '武功', '武功 全部武功 门派武功 基本功夫 知识 任务后教学 做完任务 主武功 招式 残留模板 零引用', '三百多门武功：等级、招式、谁能教、哪本书能读'],
     ['pfm', '绝招', '绝招 perform 招式 特技', '哪些武功有绝招、要多少级才能用'],
     ['power', '武功强弱', '强弱 伤害 攻击 防御 damage force', '同类武功的数值大小'],
     ['cmp', '武功对比', '对比 比较 谁更强 同类武功', '同类武功按伤害、附加力量与招式排一排'],
@@ -7801,7 +7810,7 @@ function changesPage() {
       ['items', '物品', '残留模板 零引用 随机刷出 兵器、护甲、丹药、秘籍，标出处和同类里排第几'],
       ['shops', '补给', '按城市看商人卖什么、怎么走过去'],
       ['rooms', '地点', '随机刷新 三千多间房，出口、能不能动武、进门要不要条件'],
-      ['skills', '武功', '武功 任务后教学 做完任务 残留模板 零引用 三百多门武功，等级、招式、谁能教、哪本书能读'],
+      ['skills', '武功', '武功 任务后教学 做完任务 主武功 招式 残留模板 零引用 三百多门武功，等级、招式、谁能教、哪本书能读'],
       ['pfm', '绝招', '哪些武功有绝招、要多少级才能用'],
       ['cmp', '武功对比', '同类武功按伤害、附加力量与招式排一排'],
       ['fams', '门派', '各家的收徒师父、本门武功、专属称号'],

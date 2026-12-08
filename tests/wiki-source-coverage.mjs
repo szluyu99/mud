@@ -14,7 +14,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
   const bookN = Object.values(items).filter((i) => i.book).length;
   const weaponN = Object.values(items).filter((i) => i.dmg && (i.dmg[0] || i.dmg[1])).length;
   const questN = Object.values(items).filter((i) => i.quest).length;
-  const knownSkills = Object.values(skills).filter((s) => (s.teach || []).length || (s.learn || []).length || (s.kt || []).length || (s.books || []).length || ['story', 'item', 'gift'].includes(s.orig?.why)).length;
+  const knownSkills = Object.values(skills).filter((s) => (s.teach || []).length || (s.learn || []).length || (s.kt || []).length || (s.books || []).length || ['story', 'item', 'gift', 'move'].includes(s.orig?.why)).length;
   const noTeaching = Object.values(skills).filter((s) => !s.dead && !(s.teach || []).length && !(s.learn || []).length && !(s.kt || []).length && !(s.books || []).length).length;
   const ATK_ENABLE = new Set(['sword', 'blade', 'unarmed', 'finger', 'cuff', 'strike', 'claw', 'hand', 'whip', 'staff', 'club', 'pole', 'axe', 'hammer', 'throwing', 'dagger', 'brush', 'fork', 'mace', 'spear', 'bow']);
   const atkSkills = Object.values(skills).filter((s) => (s.enable || []).some((e) => ATK_ENABLE.has(e)));
@@ -60,6 +60,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const gapDeadN = ((meta.gap && meta.gap.items && meta.gap.items.dead) || []).length;
     const deadSkills = Object.entries(skills).filter(([, s]) => s.dead);
     const deadSkillIds = new Set(deadSkills.map(([k]) => k));
+    const moveSkills = Object.entries(skills).filter(([, s]) => s.orig?.why === 'move');
     const unknownLive = unknownItems.filter(([, it]) => it.refAny);
     check('wiki: item coverage counts only direct sources, not code references, and every remaining untraced item is a zero-reference template',
       itemRow?.pair[0] === knownItems && itemRow.pair[1] === Object.keys(items).length - gapDeadN && unknownItems.length === gapDeadN && unknownLive.length === 0 && itemRow.percent === (itemRow.pair[1] ? Math.round(itemRow.pair[0] * 1000 / itemRow.pair[1]) / 10 : 0), {row: itemRow, knownItems, gapDeadN, unknownLive: unknownLive.length});
@@ -412,6 +413,8 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       gapTxt.includes('人物：全库零引用（' + deadNpcIds.size + '）') && /零引用不等于绝对见不到/.test(gapTxt), {npcDead: deadNpcIds.size});
     check('wiki: the gap page lists zero-reference skill templates separately instead of counting them as unresolved teaching',
       gapTxt.includes('武功：全库零引用（' + deadSkillIds.size + '）') && /零引用不等于绝对学不到/.test(gapTxt), {skillDead: deadSkillIds.size});
+    check('wiki: the gap page explains that main-skill moves are learned with their parent instead of listing them as gaps',
+      moveSkills.length > 10 && gapTxt.includes('另有 ' + moveSkills.length + ' 门是主武功的招式') && /随主武功习得/.test(gapTxt), {moves: moveSkills.length});
     await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/misc/mailbox'));
     await page.waitForFunction(() => /信箱/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
     const mbTxt = await page.locator('main').innerText();
@@ -432,6 +435,20 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const deadSkillTxt = await page.locator('main').innerText();
     check('wiki: the skill template filter lists only zero-reference skills and says zero references is not proof they are unlearnable',
       deadSkillIds.size > 10 && deadSkillRows.length === deadSkillIds.size && deadSkillRows.every((id) => deadSkillIds.has(id)) && deadSkillTxt.includes('筛出 ' + deadSkillIds.size + ' 门') && /零引用不等于绝对学不到/.test(deadSkillTxt), {shown: deadSkillRows.length, expected: deadSkillIds.size});
+    const moveFixture = moveSkills.find(([, s]) => skills[s.orig.main] && skills[s.orig.main].name);
+    if (moveFixture) {
+      const [mid, ms] = moveFixture, par = skills[ms.orig.main];
+      await page.goto(base + 'wiki/?g=zjmud#/skill/' + encodeURIComponent(mid));
+      await page.waitForFunction((n) => document.querySelector('main h2')?.textContent.includes(n), ms.name, {timeout: 12000});
+      const moveTxt = await page.locator('main').innerText();
+      check('wiki: a main-skill move page names its parent and says it is learned with the main skill, not separately',
+        moveTxt.includes(par.name) && /主武功/.test(moveTxt) && /不必再单独学/.test(moveTxt), moveTxt.slice(0, 260));
+      await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent(ms.name));
+      await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+      const movePlan = await page.locator('main').innerText();
+      check('wiki: the plan for a main-skill move says to learn the main skill instead of claiming there is no teacher',
+        /随主武功/.test(movePlan) && movePlan.includes(par.name) && !/没人教、也没秘籍/.test(movePlan), movePlan.slice(0, 260));
+    }
     let mallSeen = false;
     for (let p = 0; p < 40; p++) {
       await page.goto(base + 'wiki/?g=zjmud#/items?p=' + p);
