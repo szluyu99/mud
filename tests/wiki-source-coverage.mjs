@@ -6,7 +6,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
   const json = async (file) => { const r = await fetch(base + 'wiki/' + file); if (!r.ok) throw new Error(file + ' HTTP ' + r.status); return r.json(); };
   const [{items}, {skills}, {npcs}, meta, rooms] = await Promise.all([json('zjmud.items.json'), json('zjmud.skills.json'), json('zjmud.npcs.json'), json('zjmud.meta.json'), json('zjmud.rooms.json')]);
   const mallBuy = new Set(((meta.mall && meta.mall.items) || []).filter((x) => !x.noShop).map((x) => x.id.replace(/\.c$/, '')));
-  const related = (i, id) => ['sold', 'carried', 'found', 'randFound', 'drop', 'inner'].some((k) => (i[k] || []).length) || !!i.recipe || !!i.quest || !!i.askGive || !!i.storyGive || !!i.randRoom || !!i.randNpc || !!i.roomAct || !!i.eventGift || !!i.made || !!i.boxGive || !!i.gemMake || !!i.gemFrom || (i.fishAt || []).length || !!i.partOf || !!i.pointsShop || !!i.questSpawn || !!i.dailyGift || mallBuy.has(id);
+  const related = (i, id) => ['sold', 'carried', 'found', 'randFound', 'drop', 'inner'].some((k) => (i[k] || []).length) || !!i.recipe || !!i.quest || !!i.askGive || !!i.storyGive || !!i.randRoom || !!i.randNpc || !!i.roomAct || !!i.eventGift || !!i.made || !!i.boxGive || !!i.gemMake || !!i.gemFrom || (i.fishAt || []).length || !!i.partOf || !!i.pointsShop || !!i.questSpawn || !!i.dailyGift || !!i.planBuy || mallBuy.has(id);
   const knownItems = Object.entries(items).filter(([id, i]) => related(i, id)).length;
   const tracedItems = Object.entries(items).filter(([id, i]) => !related(i, id) && (i.orig || []).length);
   const unknownItems = Object.entries(items).filter(([id, i]) => !related(i, id) && !(i.orig || []).length);
@@ -244,6 +244,14 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const dailyItemTxt = await page.locator('main').innerText();
     check('wiki: a sign-in reward item links the daily page and does not look like an admin-only item',
       /从哪来[\s\S]{0,20}连续签到/.test(dailyItemTxt) && /每日签到页/.test(dailyItemTxt) && !/未识别到生成／获取出处/.test(dailyItemTxt), dailyItemTxt.slice(0, 240));
+    check('wiki: an item sold through the plan-mode purchase command counts as a known source',
+      items['/clone/weapon/tielianzi']?.planBuy === 'throwing' && related(items['/clone/weapon/tielianzi'], '/clone/weapon/tielianzi'),
+      {planBuy: items['/clone/weapon/tielianzi']?.planBuy});
+    await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/weapon/tielianzi'));
+    await page.waitForFunction(() => /铁莲子/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const planBuyTxt = await page.locator('main').innerText();
+    check('wiki: a plan-mode purchase item explains the command and does not fall back to unknown',
+      /从哪来[\s\S]{0,20}计划购买/.test(planBuyTxt) && /计划期间能买/.test(planBuyTxt) && /purchase throwing/.test(planBuyTxt) && !/来源不明/.test(planBuyTxt), planBuyTxt.slice(0, 260));
     const selfItem = Object.entries(items).find(([, i]) => (i.found || []).includes('/d/beijing/aofu_mishi'));
     if (selfItem) {
       await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent(selfItem[0]));

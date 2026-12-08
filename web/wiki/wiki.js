@@ -120,6 +120,7 @@
     if (i.pointsShop) w.push('积分兑换');
     if (i.questSpawn) w.push('任务生成');
     if (i.dailyGift) w.push('连续签到');
+    if (i.planBuy) w.push('计划购买');
     if (i.made) w.push('源码生成');
     if (f && mallBuyable(f)) w.push('商城');
     return w.join(' ');
@@ -208,6 +209,7 @@
     if (i.storyGive) return '剧情给';
     if (i.questSpawn) return questSpawnText(i.questSpawn) + '生成';
     if (i.dailyGift) return '连续签到奖励';
+    if (i.planBuy) return '计划期间能买';
     if (i.roomAct) return '房间机关';
     if (i.randNpc) return 'NPC 随机给';
     if (i.randRoom) return '随机产出';
@@ -251,7 +253,7 @@
         ? [longHint, longHint && srcHint ? srcHint : ''].filter(Boolean).join(' · ') || srcHint || '同名 ' + itemNames[i.name] + ' 件'
         : '';
       // 问话、剧情、房间机关和活动发放也是来源，但搜索行里以前只写了卖/掉落，读者会以为没来源。
-      const softSrc = i.askGive ? '问话给' : i.storyGive ? '剧情给' : i.roomAct ? '房间机关' : i.eventGift ? '活动发放' : i.boxGive ? '宝箱开出' : i.made ? '源码生成' : i.gemMake ? '宝石合成' : i.gemFrom ? '宝石产出' : i.partOf ? '分割获得' : i.pointsShop ? '积分兑换' : i.questSpawn ? '任务生成' : i.dailyGift ? '连续签到' : '';
+      const softSrc = i.askGive ? '问话给' : i.storyGive ? '剧情给' : i.roomAct ? '房间机关' : i.eventGift ? '活动发放' : i.boxGive ? '宝箱开出' : i.made ? '源码生成' : i.gemMake ? '宝石合成' : i.gemFrom ? '宝石产出' : i.partOf ? '分割获得' : i.pointsShop ? '积分兑换' : i.questSpawn ? '任务生成' : i.dailyGift ? '连续签到' : i.planBuy ? '计划购买' : '';
       const mallSrc = mallBuyable(k) ? '商城' : '';
       const fm = fubenItem[k + '.c'];
       // 旧版和新版副本道具同名，搜索结果里先说清能不能开、地点是不是固定。
@@ -263,7 +265,7 @@
         (i.randFound || []).length ? '随机刷出' : '', i.randRoom ? '随机产出' : '', i.randNpc ? '随机给' : '',
         (i.fishAt || []).length ? '钓鱼 钓点' : '', i.partOf ? '分割 砍下 剁下' : '', i.pointsShop ? '积分兑换 兑换' : '',
         i.askGive ? '问话给' : '', i.storyGive ? '剧情给' : '', i.roomAct ? '房间机关' : '', i.eventGift ? '活动发放' : '',
-        i.boxGive ? '宝箱开出' : '', i.made ? '源码生成' : '', i.gemMake ? '宝石合成' : '', i.gemFrom ? '宝石产出' : '', i.questSpawn ? '任务生成 寻找任务 送货任务 探索任务' : '', i.dailyGift ? '连续签到 签到' : '',
+        i.boxGive ? '宝箱开出' : '', i.made ? '源码生成' : '', i.gemMake ? '宝石合成' : '', i.gemFrom ? '宝石产出' : '', i.questSpawn ? '任务生成 寻找任务 送货任务 探索任务' : '', i.dailyGift ? '连续签到 签到' : '', i.planBuy ? '计划购买 托人买' : '',
         fm ? '副本' : '', mallBuyable(k) ? '商城 元宝' : ''].filter(Boolean).join(' ');
       IDX.push(['item', k, i.name, [i.vRange ? i.vRange[0] + '–' + i.vRange[1] + '文' : i.value ? money(i.value) : '', fstat, i.quest ? (i.questRare ? '师门稀有' : '师门奖励') : '', hint, randHint, softSrc, mallSrc].filter(Boolean).join(' · '), i.name + ' ' + k.split('/').pop() + alias + ' ' + srcWords + (i.book ? ' 秘籍 武功书' : '') + (i.quest ? ' 师门任务 任务奖励' + (i.questRare ? ' 稀有' : '') : '') + (fstat ? ' ' + fstat : '')]);
     }
@@ -439,7 +441,7 @@
         if (condMatch('item', k, conds)) {
           // 条件筛出来的物品也要说清为什么算在这里：地上、身上、随机刷出都是有效来源。
           const srcW = (i.sold || []).length ? '有卖' : (i.drop || []).length ? '掉落' : (i.carried || []).length ? '身上' : (i.found || []).length ? '地上'
-            : (i.randFound || []).length ? '随机刷出' : (i.fishAt || []).length ? '钓鱼' : i.randRoom ? '随机产出' : i.randNpc ? '随机给' : i.askGive ? '问话给' : i.storyGive ? '剧情给' : i.roomAct ? '房间机关' : i.eventGift ? '活动发放' : '';
+            : (i.randFound || []).length ? '随机刷出' : (i.fishAt || []).length ? '钓鱼' : i.randRoom ? '随机产出' : i.randNpc ? '随机给' : i.askGive ? '问话给' : i.storyGive ? '剧情给' : i.roomAct ? '房间机关' : i.eventGift ? '活动发放' : i.planBuy ? '计划购买' : '';
           const hitPlace = regionVals.length ? itemPlaces(k, i).find((r) => r && regionVals.some((v) => hasW(regionName(regionOf(r)), v))) : '';
           out.push(['item', k, i.name, (hitPlace ? roomLabel(hitPlace) + ' · ' : '') + srcW + (i.value ? ' ' + money(i.value) : '') + (i.dmg ? ' 伤害' + Math.max(i.dmg[0] || 0, i.dmg[1] || 0) : '') + (i.arm ? ' 防御' + i.arm : '')]);
         }
@@ -1242,6 +1244,7 @@
     const push = (o) => { if (o.npc && o.k !== 'npcrand' && !(D.npcs[o.npc] || {}).at) return; out.push(o); };
     if (i.questSpawn) push({ k: 'questspawn', quest: i.questSpawn });
     if (i.dailyGift) push({ k: 'daily' });
+    if (i.planBuy) push({ k: 'planbuy', key: i.planBuy });
     for (const n of i.sold || []) push({ k: 'buy', npc: n });
     for (const n of i.carried || []) push({ k: 'carry', npc: n });
     for (const n of i.drop || []) push({ k: 'kill', npc: n });
@@ -1275,7 +1278,7 @@
     }
     return out;
   }
-  const PLAN_KIND = { buy: '买', carry: '身上有', kill: '打倒他掉', room: '地上捡', roomref: '房间线索', inner: '装在别的东西里', item: '别的物品里出', rand: '随机产出', npcrand: '随机给', roomact: '房间机关', story: '剧情给', quest: '任务奖励', questobj: '任务相关', questspawn: '任务生成', daily: '连续签到', box: '宝箱里开', fuben: '副本掉落', npc: 'NPC 给', event: '活动发放', sysref: '系统线索' };
+  const PLAN_KIND = { buy: '买', carry: '身上有', kill: '打倒他掉', room: '地上捡', roomref: '房间线索', inner: '装在别的东西里', item: '别的物品里出', rand: '随机产出', npcrand: '随机给', roomact: '房间机关', story: '剧情给', quest: '任务奖励', questobj: '任务相关', questspawn: '任务生成', daily: '连续签到', planbuy: '计划购买', box: '宝箱里开', fuben: '副本掉落', npc: 'NPC 给', event: '活动发放', sysref: '系统线索' };
   function planStepHtml(step, idx) {
     return '<li class="pstep"><div class="ph"><b>' + idx + '. ' + esc(step.title) + '</b><span class="conf ' + (step.hard ? 'mid' : 'ok') + '">' + esc(step.kindLabel || '') + '</span></div>' +
       (step.where ? '<div class="pw">在哪：' + step.where + '</div>' : '') +
@@ -1377,6 +1380,9 @@
         } else if (s2.k === 'daily') {
           steps.push({ title: '连续签到领', kindLabel: PLAN_KIND.daily, where: '<a href="#/daily">每日签到页</a>',
             note: '连续签到奖励池里有这件东西；连签天数、发放间隔和概率看每日签到页。', hard: 1 });
+        } else if (s2.k === 'planbuy') {
+          steps.push({ title: '进计划后托人买「' + (i.name || f) + '」', kindLabel: PLAN_KIND.planbuy, where: '<a href="#/cmd/purchase">指令手册 · purchase</a>',
+            cmd: 'purchase ' + s2.key, note: '只有处于计划（scheme）状态时才能用；固定收 10000 文加物品底价，买完忙 20 回合。', hard: 1 });
         } else if (s2.k === 'questspawn') {
           const qn = questSpawnText(s2.quest);
           steps.push({ title: '等一个' + qn + '把它生成出来', kindLabel: PLAN_KIND.questspawn, where: '<a href="#/quest">任务页</a>',
@@ -1588,7 +1594,7 @@
   const mallOf = (f) => ((D.mall && (D.mall.items || []).find((x) => x.id === f + '.c')) || null);
   const mallBuyable = (f) => { const m = mallOf(f); return !!(m && !m.noShop); };
   const hasSource = (i, f) => !!(mallBuyable(f) || (i.sold || []).length || (i.carried || []).length || (i.found || []).length || (i.randFound || []).length ||
-    (i.drop || []).length || (i.inner || []).length || i.recipe || i.quest || i.askGive || i.storyGive || i.randRoom || i.randNpc || i.roomAct || i.eventGift || i.made || i.boxGive || i.gemMake || i.gemFrom || (i.fishAt || []).length || i.partOf || i.pointsShop || i.questSpawn || i.dailyGift);
+    (i.drop || []).length || (i.inner || []).length || i.recipe || i.quest || i.askGive || i.storyGive || i.randRoom || i.randNpc || i.roomAct || i.eventGift || i.made || i.boxGive || i.gemMake || i.gemFrom || (i.fishAt || []).length || i.partOf || i.pointsShop || i.questSpawn || i.dailyGift || i.planBuy);
   // 只剩代码引用的物品，按引用者类型分组：让「为什么还没算来源」一眼能看懂。
   const TRACE_KIND_TEXT = { admin: '管理员命令', cmd: '玩家命令', sys: '系统文件', quest: '任务货物', npc: 'NPC 条件给', other: '其他引用' };
   const traceKind = (i) => {
@@ -1684,6 +1690,7 @@
       (i.wRange ? '<p class="muted">重量每次生成在 ' + i.wRange[0] + '–' + i.wRange[1] + ' 之间随机，价值按重量 ÷ ' + i.valueDiv + ' 取整；页面其他地方显示的数值是本次抓到的这一次。</p>' : '') +
       '<p class="muted"><a class="btn" href="#/plan/' + enc(i.name) + '">按步骤看怎么拿 →</a></p>' +
       (i.dailyGift ? section('连续签到', '<p>连续签到奖励池里会发这件东西；连签天数、发放间隔和概率见<a href="#/daily">每日签到页</a>。</p>') : '') +
+      (i.planBuy ? section('计划期间能买', '<p class="muted">处于计划（scheme）状态时，敲 <code>purchase ' + esc(i.planBuy) + '</code> 就能托打杂的买一件；固定收 10000 文加物品底价，买完忙 20 回合。源码：<code>cmds/std/purchase.c</code>。</p>') : '') +
       (i.questSpawn ? section('任务生成', '<p>' + esc(questSpawnText(i.questSpawn)) + '的守护进程会创建这件任务物品：' +
         (i.questSpawn === 'explore' ? '生成后放进随机房间的搜索对象里，到任务指定区域搜索。' : '生成后放在任务 NPC 身上，按任务提示去取。') +
         '它是任务物品，不是固定商店货；任务类型和流程见<a href="#/quest">任务页</a>。</p><p class="muted">源码：<code>adm/daemons/quest/' + esc(i.questSpawn) + '.c</code></p>') : '') +
@@ -2045,7 +2052,7 @@
     };
     const board = section('完整度', '<div class="muted">这里统计静态记录／线索覆盖率，不是获取或学习成功率。暂无记录的条目不算已覆盖；只有代码引用的条目也不算来源已确认，只作为继续核对的线索。</div>' +
       '<table id="coverage-table" class="board"><thead><tr><th scope="col">哪一类</th><th scope="col">示意</th><th scope="col" class="r">覆盖</th><th scope="col" class="r">条数</th><th scope="col">待核对</th></tr></thead><tbody>' +
-      bar('物品：直接来源／产出', itCovered, itBase, itUnresolved ? '#/items?f=nosrc' : '#/items?f=traced', itUnresolved ? '看待核对' : '看只有引用的', num(itTraced) + ' 件只反查到代码引用，不计入覆盖率' + (itTraceNote ? '（' + itTraceNote + '）' : '') + (itUnresolved ? '；另有 ' + num(itUnresolved) + ' 件没有任何线索' : '') + '；分子含商店、商城、问话/剧情、随机产出、房间机关、配方、源码生成、任务生成、连续签到' + (itDeadN ? '；另 ' + num(itDeadN) + ' 件全库零引用（残留模板）已单列' : '')) +
+      bar('物品：直接来源／产出', itCovered, itBase, itUnresolved ? '#/items?f=nosrc' : '#/items?f=traced', itUnresolved ? '看待核对' : '看只有引用的', num(itTraced) + ' 件只反查到代码引用，不计入覆盖率' + (itTraceNote ? '（' + itTraceNote + '）' : '') + (itUnresolved ? '；另有 ' + num(itUnresolved) + ' 件没有任何线索' : '') + '；分子含商店、商城、问话/剧情、随机产出、房间机关、配方、源码生成、任务生成、连续签到、计划购买' + (itDeadN ? '；另 ' + num(itDeadN) + ' 件全库零引用（残留模板）已单列' : '')) +
       bar('武功：教学／赋值线索', sCovered, sBase, '#/gap', '核对获取方式', '按教学、请教、秘籍、赋值字段统计' + (sCondTeach ? '；' + num(sCondTeach) + ' 门要完成任务后才教' : '') + (sDeadN ? '；另 ' + num(sDeadN) + ' 门全库零引用（残留模板）<a href="#/skills?f=dead">单独列出</a>' : '')) +
       bar('人物：位置／引用记录', nReach + nOrig + nRand, nf.length - nZero, '#/npcs?f=noat', '核对动态位置', nNo.length + ' 人没固定位置：' + num(nOrig) + ' 人有系统／剧情／副本引用，' + num(nRand) + ' 人只在随机房间刷新，' + num(nNo.length - nOrig - nRand - nZero) + ' 人有别处引用但没识别出生成方式' + (nZero ? '；另 ' + num(nZero) + ' 人全库零引用（残留模板）<a href="#/npcs?f=dead">单独列出</a>' : '')) +
       bar('房间：有路线线索', reach, rf.length, '#/check', '核对入口', '走不到的成片房间多为副本／活动场景；单独一间多为暗门，详见地图纠错') +

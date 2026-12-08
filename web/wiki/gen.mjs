@@ -1987,8 +1987,20 @@ function stripC(src) {
     it.vRange = [Math.floor(fishHead.base / fishHead.div), Math.floor(hi / fishHead.div)];
   }
 
+  // 计划期间能托打杂的买道具：cmds/std/purchase.c 的 mapping 写死了「关键字 → 物品路径」。
+  // 这类东西不摆商店、也没人掉，但确实是玩家在计划里花钱能拿到的一条路。
+  {
+    let src = '';
+    try { src = fs.readFileSync(path.join(mudlibDir, 'cmds/std/purchase.c'), 'utf8'); } catch (e) {}
+    const block = /mapping\s+items\s*=\s*\(\[([\s\S]*?)\]\)/.exec(src);
+    if (block) for (const m of block[1].matchAll(/"([a-z]+)"\s*:\s*"(\/clone\/[^"]+)"/g)) {
+      const it = items[m[2]];
+      if (it && !it.planBuy) it.planBuy = m[1];
+    }
+  }
+
   // ---- 数据缺口：只写「静态反查能看到的事实」，不猜价值 ----
-  const gapPlain = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.randFound || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe || it.quest || it.askGive || it.storyGive || it.randRoom || it.randNpc || it.roomAct || it.eventGift || it.made || it.boxGive || it.gemMake || it.gemFrom || (it.fishAt || []).length || it.partOf || it.pointsShop || it.questSpawn || it.dailyGift);
+  const gapPlain = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.randFound || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe || it.quest || it.askGive || it.storyGive || it.randRoom || it.randNpc || it.roomAct || it.eventGift || it.made || it.boxGive || it.gemMake || it.gemFrom || (it.fishAt || []).length || it.partOf || it.pointsShop || it.questSpawn || it.dailyGift || it.planBuy);
   // 元宝商城摆出来卖的也算来源；标了 no_shop（不摆出来）的不算
   const mallBuyable = new Set((mall.items || []).filter((x) => !x.noShop).map((x) => x.id.replace(/\.c$/, '')));
   const gapItems = [];
