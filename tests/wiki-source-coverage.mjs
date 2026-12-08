@@ -1403,6 +1403,22 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const colors = await page.evaluate(() => ({background: getComputedStyle(document.body).backgroundColor, labels: [document.querySelector('main h2'), document.querySelector('#coverage-table tbody tr td'), document.querySelector('main .muted')].map((e) => getComputedStyle(e).color)}));
     const contrast = colors.labels.map((color) => textContrast(color, colors.background));
     check('wiki: light coverage heading, first row and notes meet text contrast', contrast.every((n) => n >= 4.5), {contrast: contrast.map((n) => Math.round(n * 100) / 100)});
+    const mobileBoard = await page.evaluate(() => {
+      const row = document.querySelector('#coverage-table tbody tr');
+      const [label, bar, , , note] = row.cells;
+      return {
+        block: getComputedStyle(row).display,
+        labelTop: label.getBoundingClientRect().top,
+        barTop: bar.getBoundingClientRect().top,
+        noteWidth: note.getBoundingClientRect().width,
+        cardWidth: row.getBoundingClientRect().width,
+        barWidth: bar.getBoundingClientRect().width,
+        scrolls: row.closest('.tw').scrollWidth - row.closest('.tw').clientWidth,
+      };
+    });
+    check('wiki: mobile coverage rows stack into readable cards',
+      mobileBoard.block === 'block' && mobileBoard.barTop > mobileBoard.labelTop && mobileBoard.barWidth > mobileBoard.cardWidth * 0.8 &&
+      mobileBoard.noteWidth > mobileBoard.cardWidth * 0.8 && mobileBoard.scrolls <= 1, mobileBoard);
     check('wiki: source evidence pages fit phones and have no page errors', errors.length === 0 && await page.evaluate(() => document.documentElement.scrollWidth-document.documentElement.clientWidth <= 1), errors);
   } finally { await ctx.close(); }
 }

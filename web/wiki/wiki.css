@@ -422,6 +422,22 @@ div.safe span.sf.near { color:var(--fg-dim) }
 /* 长路径别把手机版撑破 */
 table td code { word-break: break-all; }
 @media (max-width: 560px) { table { font-size: 12px; } table td code { font-size: 11px; } }
+/* 完整度表在手机上改成一张张卡片：横条单独一行，说明不再被挤成一条缝 */
+@media (max-width: 560px) {
+  #coverage-table thead { display: none; }
+  #coverage-table, #coverage-table tbody, #coverage-table tr { display: block; }
+  #coverage-table tr { margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--line2); border-radius: var(--r-sm); background: var(--bg-card); }
+  #coverage-table td { display: block; padding: 0; border: 0; }
+  #coverage-table tbody tr:hover td { background: transparent; }
+  #coverage-table td:nth-child(1) { margin-bottom: 2px; color: var(--fg-strong); font-weight: 600; }
+  #coverage-table td.bar { width: auto; min-width: 0; margin: 7px 0 5px; }
+  #coverage-table td.bar span { height: 7px; }
+  #coverage-table td:nth-child(3), #coverage-table td:nth-child(4) { display: inline; }
+  #coverage-table td:nth-child(3) { font-weight: 600; }
+  #coverage-table td:nth-child(3)::before { content: "覆盖 "; color: var(--fg-dim); font-weight: 400; }
+  #coverage-table td:nth-child(4)::before { content: " · "; color: var(--fg-dim); }
+  #coverage-table td:nth-child(5) { margin-top: 5px; line-height: 1.65; }
+}
 
 /* 房间描述与可查看的东西 */
 div.roomlong { margin: 10px 0 4px; padding: 12px 14px; background: var(--bg-card); border-left: 2px solid #3f6c96; border-radius: var(--r-sm); line-height: 1.75; color: var(--fg-soft) }
