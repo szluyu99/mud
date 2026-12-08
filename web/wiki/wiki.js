@@ -2556,7 +2556,7 @@
     for (const [, n] of cur) for (const g of n.sell) goods.add(g);
     return '<h2>' + esc(regionName(f) || f) + '的商店</h2>' +
       '<div class="muted">' + cur.length + ' 家，共卖 ' + goods.size + ' 种东西。' + (D.flyOf[f] ? '飞到 ' + esc(D.flyOf[f].fly) + ' 再走 ' + (D.flyOf[f].steps || []).length + ' 步到落脚点。' : '') + '</div>' +
-      '<table><thead><tr><th>谁在卖</th><th>在哪</th><th>卖什么</th><th></th></tr></thead><tbody>' +
+      '<table class="shop-list"><thead><tr><th>谁在卖</th><th>在哪</th><th>卖什么</th><th></th></tr></thead><tbody>' +
       cur.slice().sort((a, b) => b[1].sell.length - a[1].sell.length).map(([k, n]) => '<tr><td>' + npcLink(k) + '</td>' +
         '<td>' + (n.at[0] ? roomLink(n.at[0]) : '') + '</td>' +
         '<td>' + n.sell.slice(0, 10).map((g) => itemLink(g)).join('、') + (n.sell.length > 10 ? ' <span class="muted">等 ' + n.sell.length + ' 种</span>' : '') + '</td>' +

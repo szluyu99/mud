@@ -57,6 +57,22 @@ export async function wikiLinkAuditChecks(browser, base, check) {
     });
     check('wiki: shop region cards keep their goods preview inside one link',
       shopCards.kids > 5 && shopCards.anchors === shopCards.kids && shopCards.nested === 0 && shopCards.separators === 0 && /家/.test(shopCards.first), shopCards);
+    await page.goto(base + 'wiki/?g=zjmud#/shops/city');
+    await page.waitForSelector('table.shop-list tbody tr:nth-child(2)', {state: 'attached', timeout: 15000});
+    const shopRow = await page.evaluate(() => {
+      const row = document.querySelector('table.shop-list tbody tr:nth-child(2)');
+      const [name, , goods] = row.cells;
+      const r = row.getBoundingClientRect();
+      return {
+        block: getComputedStyle(row).display,
+        nameHeight: name.getBoundingClientRect().height,
+        goodsRatio: goods.getBoundingClientRect().width / r.width,
+        inside: [...row.cells].every((c) => c.getBoundingClientRect().right <= r.right + 0.5),
+        scroll: row.closest('.tw').scrollWidth - row.closest('.tw').clientWidth,
+      };
+    });
+    check('wiki: mobile city shop rows stack instead of squeezing merchant names',
+      shopRow.block === 'block' && shopRow.nameHeight < 30 && shopRow.goodsRatio > 0.8 && shopRow.inside && shopRow.scroll <= 1, shopRow);
     check('wiki: the sampled link pages have no page errors', errors.length === 0, errors.slice(0, 2));
   } finally { await ctx.close(); }
 }

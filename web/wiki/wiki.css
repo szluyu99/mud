@@ -458,6 +458,18 @@ table td code { word-break: break-all; }
   table.npc-top td:nth-child(3)::before { content: "气 "; color: var(--fg-dim); font-weight: 400; }
   table.npc-top td:nth-child(4)::before { content: " · 经验 "; color: var(--fg-dim); }
 }
+/* 城市商店列表在手机上改成卡片：商人名不再竖排，货单占满一行 */
+@media (max-width: 560px) {
+  table.shop-list tr:first-child { display: none; }
+  table.shop-list, table.shop-list tbody, table.shop-list tr { display: block; }
+  table.shop-list tr { margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--line2); border-radius: var(--r-sm); background: var(--bg-card); }
+  table.shop-list td { display: block; padding: 0; border: 0; }
+  table.shop-list tbody tr:hover td { background: transparent; }
+  table.shop-list td:nth-child(1) { margin-bottom: 2px; color: var(--fg-strong); font-weight: 600; }
+  table.shop-list td:nth-child(2) { color: var(--fg-dim); }
+  table.shop-list td:nth-child(3) { margin-top: 4px; line-height: 1.65; }
+  table.shop-list td:nth-child(4) { margin-top: 6px; }
+}
 
 /* 房间描述与可查看的东西 */
 div.roomlong { margin: 10px 0 4px; padding: 12px 14px; background: var(--bg-card); border-left: 2px solid #3f6c96; border-radius: var(--r-sm); line-height: 1.75; color: var(--fg-soft) }
