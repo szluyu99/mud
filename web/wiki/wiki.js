@@ -392,13 +392,15 @@
       }
     }
     if (forItem) {
+      const regionVals = conds.filter(([c]) => c === 'region').map(([, v]) => v);
       for (const [k, i] of Object.entries(D.items)) {
         if (!matchText(i.name)) continue;
         if (condMatch('item', k, conds)) {
           // 条件筛出来的物品也要说清为什么算在这里：地上、身上、随机刷出都是有效来源。
           const srcW = (i.sold || []).length ? '有卖' : (i.drop || []).length ? '掉落' : (i.carried || []).length ? '身上' : (i.found || []).length ? '地上'
             : (i.randFound || []).length ? '随机刷出' : i.randRoom ? '随机产出' : i.randNpc ? '随机给' : i.askGive ? '问话给' : i.storyGive ? '剧情给' : i.roomAct ? '房间机关' : i.eventGift ? '活动发放' : '';
-          out.push(['item', k, i.name, srcW + (i.value ? ' ' + money(i.value) : '') + (i.dmg ? ' 伤害' + Math.max(i.dmg[0] || 0, i.dmg[1] || 0) : '') + (i.arm ? ' 防御' + i.arm : '')]);
+          const hitPlace = regionVals.length ? itemPlaces(k, i).find((r) => r && regionVals.some((v) => hasW(regionName(regionOf(r)), v))) : '';
+          out.push(['item', k, i.name, (hitPlace ? roomLabel(hitPlace) + ' · ' : '') + srcW + (i.value ? ' ' + money(i.value) : '') + (i.dmg ? ' 伤害' + Math.max(i.dmg[0] || 0, i.dmg[1] || 0) : '') + (i.arm ? ' 防御' + i.arm : '')]);
         }
       }
     }
