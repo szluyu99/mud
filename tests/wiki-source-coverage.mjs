@@ -148,6 +148,16 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       check('wiki: a family member who only spawns randomly is listed with the random room, not as having no place',
         famMembers && famMembers.text.includes(npcs[nf].name) && /随机刷新：/.test(famMembers.text), {famName, name: npcs[nf].name, famMembers});
     }
+    // 哪一带有什么：只在当地房间随机刷新的人也要单列，不能只算固定住户。
+    const randScene = Object.entries(meta.scenes || {}).map(([k]) => [k, Object.entries(npcs).find(([, n]) => !(n.at || []).length && (n.randAt || []).some((r) => r.split('/')[2] === k))]).find((x) => x[1]);
+    if (randScene) {
+      const [sceneKey, entry] = randScene;
+      await page.goto(base + 'wiki/?g=zjmud#/place/' + encodeURIComponent(sceneKey));
+      await page.waitForFunction((n) => (document.querySelector('main')?.innerText || '').includes(n), entry[1].name, {timeout: 15000});
+      const placeTxt = await page.locator('main').innerText();
+      check('wiki: an area page lists people who only spawn randomly in its rooms, separate from fixed residents',
+        /可能随机刷新的人/.test(placeTxt) && placeTxt.includes(entry[1].name) && /随机刷新：/.test(placeTxt) && /另有 \d+ 人随机刷新/.test(placeTxt), {sceneKey, name: entry[1].name, placeTxt: placeTxt.slice(0, 260)});
+    }
     await page.goto(base + 'wiki/?g=zjmud#/room/' + encodeURIComponent('/d/baituo/caomeide'));
     await page.waitForFunction(() => document.querySelector('main h2')?.textContent === '草莓地', null, {timeout: 12000});
     const roomItems = await page.evaluate(() => {

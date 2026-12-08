@@ -7432,10 +7432,19 @@ function changesPage() {
     if (!v) return notFound();
     const nm = (D.regions[key] || {}).name || key;
     const fams = Object.entries(v.fams).sort((a, b) => b[1] - a[1]);
-    const ppl = Object.entries(D.npcs || {}).filter(([, n]) => ((n.at || [])[0] || '').split('/')[2] === key);
-    return '<h2>' + esc(nm) + '</h2><div class="muted">' + v.rooms + ' 间房 · ' + ppl.length + ' 个人</div>' +
+    const inKey = (r) => (r || '').split('/')[2] === key;
+    const ppl = Object.entries(D.npcs || {}).filter(([, n]) => inKey((n.at || [])[0]));
+    // 只在某些房间随机刷新的人不会出现在固定住户里；这一带如果正好是他们的刷新点，要单列，不能当没有。
+    const randPpl = Object.entries(D.npcs || {}).filter(([, n]) => !(n.at || []).length && (n.randAt || []).some(inKey));
+    return '<h2>' + esc(nm) + '</h2><div class="muted">' + v.rooms + ' 间房 · ' + ppl.length + ' 个人' + (randPpl.length ? ' · 另有 ' + randPpl.length + ' 人随机刷新' : '') + '</div>' +
       (fams.length ? section('出没的门派', '<table>' + fams.map(([f, n]) => '<tr><td><a href="#/fams">' + esc(f) + '</a></td><td>' + n + ' 人</td></tr>').join('') + '</table>') : '') +
       section('这里有谁', ppl.length ? '<table>' + ppl.slice(0, 200).map(([f, n]) => '<tr><td>' + npcLink(f) + '</td><td class="n">' + esc(n.fam ? n.fam.n : '') + '</td><td>' + esc(n.title || '') + '</td><td>' + roomLink((n.at || [])[0] || '') + '</td></tr>').join('') + '</table>' + (ppl.length > 200 ? '<p class="muted">另有 ' + (ppl.length - 200) + ' 人</p>' : '') : '') +
+      (randPpl.length ? section('可能随机刷新的人', '<table>' + randPpl.slice(0, 200).map(([f, n]) => {
+        const rs = (n.randAt || []).filter(inKey);
+        return '<tr><td>' + npcLink(f) + '</td><td class="n">' + esc(n.fam ? n.fam.n : '') + '</td><td>' + esc(n.title || '') + '</td><td>' +
+          '<span class="muted">随机刷新：</span>' + rs.slice(0, 2).map((r) => roomLink(r)).join('、') + (rs.length > 2 ? ' 等 ' + rs.length + ' 间' : '') + '</td></tr>';
+      }).join('') + '</table>' + (randPpl.length > 200 ? '<p class="muted">另有 ' + (randPpl.length - 200) + ' 人</p>' : '') +
+        '<p class="muted">这些房间每次加载会从名单里随机刷出，不能当成固定住户；门派人数也没有把他们算进去。</p>') : '') +
       (section('图上看看', '<p><a class="btn" href="#/atlas/' + enc((D.fly || []).find((x) => (x.room || '').split('/')[2] === key) ? key : key) + '">在交互全景图上打开「' + esc(nm) + '」→</a></p>'));
   }
 
