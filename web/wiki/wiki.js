@@ -6707,7 +6707,7 @@ function changesPage() {
     else if (STATS && STATS.room && window.__atlas.cells.some((q2) => q2.f === STATS.room)) atlasSelect(STATS.room);
   }
 
-  const SEARCH_EG = ['门派 少林', '教 独孤九剑', '卖 刀', '掉 秘籍', '身上有 药', '经验>=500000 教 内功', '伤害>=150 剑', '防御>=20 头', '价钱<1000 刀', '存世>=3 内功'];
+  const SEARCH_EG = ['门派 少林', '地方 扬州', '教 独孤九剑', '卖 刀', '掉 秘籍', '身上有 药', '经验>=500000 教 内功', '伤害>=150 剑', '防御>=20 头', '价钱<1000 刀', '存世>=3 内功'];
   // 不引入大词库：常见中文名的拼音首字母，覆盖搜索框最常用的短名；全拼仍用原文/别名查。
   const PY = { '少林':'sl', '武当':'wd', '华山':'hs', '华山剑法':'hsjf', '峨眉':'em', '丐帮':'gb', '古墓':'gm', '明教':'mj', '日月神教':'ry',
     '桃花岛':'thd', '白驼山':'bts', '张三丰':'zsf', '独孤求败':'dgqb', '东方不败':'dfbb', '令狐冲':'lhc', '杨过':'yg', '小龙女':'xln', '郭靖':'gj', '黄蓉':'hr',
@@ -7320,16 +7320,20 @@ function changesPage() {
     if (!n) return notFound();
     const steps = lineSteps(n, f);
     const places = (n.at || []).filter(Boolean);
+    const rplaces = (n.randAt || []).filter(Boolean);
     const given = Object.keys(D.markSrc || {}).filter((k) => (D.markSrc[k] || []).indexOf(f) >= 0);
     const read = Object.keys(D.markUse || {}).filter((k) => (D.markUse[k] || []).indexOf(f) >= 0);
     return '<h2>' + esc(n.name) + (n.nick ? ' <span class="muted">' + esc(n.nick) + '</span>' : '') + '</h2>' +
       '<div class="muted">' + (n.title ? esc(n.title) + ' · ' : '') + (n.fam ? esc(n.fam.n) + ' · ' : '') +
-      esc(n.gender || '') + (n.lv ? ' · ' + n.lv + ' 级' : '') + ' · 在 ' + places.map((p) => esc(roomName(p))).join('、') + '</div>' +
+      esc(n.gender || '') + (n.lv ? ' · ' + n.lv + ' 级' : '') +
+      (places.length ? ' · 在 ' + places.map((p) => esc(roomName(p))).join('、') : rplaces.length ? ' · 随机刷新：' + esc(roomName(rplaces[0])) + (rplaces.length > 1 ? ' 等 ' + rplaces.length + ' 间' : '') : '') + '</div>' +
       section('一条线走下来', steps.length ? '<ol class="chain">' + steps.map((st, i) => '<li>' + lineStepHtml(st, i) + '</li>').join('') + '</ol>' +
         '<div class="note">顺序是从源码里读出来的先后（他打记号的次序 + 问话/交物的分类），不是任务日志；同一条线里可能有几个分支，要按你身上有什么来。</div>'
         : '<p class="muted">这个人身上没有单独的剧情动作，可能只是普通 NPC 或只有买卖。</p>') +
-      (section('在哪找他', places.length ? '<table>' + places.map((p) => '<tr><td>' + roomLink(p) + '</td><td class="n">' + (near(p) ? near(p).n + ' 步' : '走不到') +
-        '</td><td>' + goBtn(p, '去') + '</td></tr>').join('') + '</table>' : '')) +
+      (places.length ? section('在哪找他', '<table>' + places.map((p) => '<tr><td>' + roomLink(p) + '</td><td class="n">' + (near(p) ? near(p).n + ' 步' : '走不到') +
+        '</td><td>' + goBtn(p, '去') + '</td></tr>').join('') + '</table>') :
+        rplaces.length ? section('可能随机刷新的房间', '<table>' + rplaces.map((p) => '<tr><td>' + roomLink(p) + '</td><td class="n">随机刷新</td><td>' + goBtn(p, '去') + '</td></tr>').join('') +
+          '</table><p class="muted">这些房间每次加载会从名单里随机刷出，不是固定位置。</p>') : '') +
       (given.length ? section('他打上的记号（' + given.length + '）', '<div class="tags">' + given.map((k) => '<a class="tag" href="#/mark/' + enc(k) + '">' + esc(k) + '</a>').join('') + '</div>') : '') +
       (read.length ? section('他要看的记号（' + read.length + '）', '<div class="tags">' + read.map((k) => '<a class="tag" href="#/mark/' + enc(k) + '">' + esc(k) + '</a>').join('') + '</div>') : '') +
       section('他的线索递给谁', (() => {

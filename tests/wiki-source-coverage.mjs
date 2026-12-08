@@ -172,6 +172,14 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       check('wiki: an area page lists people who only spawn randomly in its rooms, separate from fixed residents',
         /可能随机刷新的人/.test(placeTxt) && placeTxt.includes(entry[1].name) && /随机刷新：/.test(placeTxt) && /另有 \d+ 人随机刷新/.test(placeTxt), {sceneKey, name: entry[1].name, placeTxt: placeTxt.slice(0, 260)});
     }
+    const randLineNpc = Object.entries(npcs).find(([, n]) => !(n.at || []).length && (n.randAt || []).length);
+    if (randLineNpc) {
+      await page.goto(base + 'wiki/?g=zjmud#/line/' + encodeURIComponent(randLineNpc[0]));
+      await page.waitForFunction((n) => (document.querySelector('main h2')?.textContent || '').includes(n), randLineNpc[1].name, {timeout: 15000});
+      const lineTxt = await page.locator('main').innerText();
+      check('wiki: a story-line page for a random-refresh person shows the random rooms instead of a blank place',
+        /随机刷新：/.test(lineTxt) && /可能随机刷新的房间/.test(lineTxt), {name: randLineNpc[1].name, lineTxt: lineTxt.slice(0, 220)});
+    }
     await page.goto(base + 'wiki/?g=zjmud#/room/' + encodeURIComponent('/d/baituo/caomeide'));
     await page.waitForFunction(() => document.querySelector('main h2')?.textContent === '草莓地', null, {timeout: 12000});
     const roomItems = await page.evaluate(() => {
