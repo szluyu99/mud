@@ -61,6 +61,12 @@ export async function wikiSearchInputChecks(browser, base, check) {
         check('wiki: an item that only comes from an ask says 问话给 in search results',
           askRows.some((t) => t.includes(askItem[1].name) && /问话给/.test(t)), askRows.slice(0, 3));
       }
+      const askWordRows = await rowsFor('问话给');
+      check('wiki: searching the source word 问话给 lists items obtained that way',
+        askWordRows.some((t) => /问话给/.test(t)), askWordRows.slice(0, 3));
+      const randWordRows = await rowsFor('随机刷出');
+      check('wiki: searching the source word 随机刷出 lists randomly spawned items',
+        randWordRows.some((t) => /随机刷出/.test(t)), randWordRows.slice(0, 3));
       const biaoRows = await rowsFor('镖');
       check('wiki: a sampled random name is marked 名字随机 in search results',
         biaoRows.some((t) => /镖师|镖头/.test(t) && /名字随机/.test(t)), biaoRows.filter((t) => /镖/.test(t)).slice(0, 4));
