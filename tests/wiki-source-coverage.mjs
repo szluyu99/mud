@@ -1398,7 +1398,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       {head: roomHead, liandan: rLiandan});
     await page.goto(base + 'wiki/?g=zjmud#/stats');
     await page.waitForSelector('#coverage-table');
-    await page.click('#theme');
+    await page.selectOption('#theme', 'paper');
     await page.waitForFunction(() => document.documentElement.dataset.theme === 'light' && getComputedStyle(document.querySelector('main h2')).color === getComputedStyle(document.body).color, null, {timeout: 5000});
     const colors = await page.evaluate(() => ({background: getComputedStyle(document.body).backgroundColor, labels: [document.querySelector('main h2'), document.querySelector('#coverage-table tbody tr td'), document.querySelector('main .muted')].map((e) => getComputedStyle(e).color)}));
     const contrast = colors.labels.map((color) => textContrast(color, colors.background));

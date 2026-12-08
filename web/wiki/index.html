@@ -16,7 +16,23 @@
 <meta name="twitter:title" content="书剑江湖 · 百科">
 <meta name="twitter:description" content="3354 个房间、1365 个 NPC、1508 件物品、383 门武功的完整资料库。">
 <meta name="twitter:image" content="og.png">
-<meta name="theme-color" content="#111111">
+<meta name="theme-color" id="themecolor" content="#111111">
+<script>
+// 首屏前应用保存的配色，避免先闪一下默认墨色；没有保存过时跟随系统深浅。
+(function () {
+  var t = null;
+  try { t = localStorage.getItem('wiki-theme'); } catch (e) {}
+  if (t === 'light') t = 'paper';
+  if (t === 'dark') t = 'ink';
+  if (t !== 'ink' && t !== 'paper' && t !== 'bamboo' && t !== 'night') {
+    t = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'paper' : 'ink';
+  }
+  var mode = t === 'paper' || t === 'bamboo' ? 'light' : t === 'night' ? 'dark' : '';
+  if (mode) document.documentElement.dataset.theme = mode;
+  if (t !== 'ink') document.documentElement.dataset.palette = t;
+  document.documentElement.dataset.themeChoice = t;
+})();
+</script>
 <link rel="stylesheet" href="wiki.css">
 <!--__HEAD__-->
 </head>
@@ -28,7 +44,12 @@
     <input id="q" name="q" type="search" aria-label="搜武功、人物、物品、地点、帮助" placeholder="搜武功、人物、物品、地点、帮助" autocomplete="off" enterkeyhint="search" autocapitalize="off" autocorrect="off" spellcheck="false">
     <button id="navtoggle" class="mini navtoggle" aria-controls="nav" aria-expanded="false" aria-label="打开目录">目录</button>
     <a id="play" href="../">进游戏</a>
-    <button id="theme" class="mini" title="切换深色/浅色">浅色</button>
+    <select id="theme" aria-label="配色主题" title="配色主题">
+      <option value="ink">墨色</option>
+      <option value="paper">宣纸</option>
+      <option value="bamboo">青竹</option>
+      <option value="night">夜行</option>
+    </select>
   </div>
   <nav id="nav"></nav>
   <script>document.documentElement.className += ' hasdrawer';</script>

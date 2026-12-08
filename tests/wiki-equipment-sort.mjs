@@ -59,7 +59,7 @@ export async function wikiEquipmentSortChecks(browser, base, check) {
       const robe = '/d/changan/npc/obj/sengpao';
       const dodge = await page.evaluate((robe) => { const row = [...document.querySelectorAll('#equipment-compare tbody tr')].find((r) => r.dataset.item === robe); const th = document.querySelector('button[data-equipment-sort="p:dodge"]').closest('th'); return row?.cells[th.cellIndex].textContent.trim(); }, robe);
       check('wiki: armor properties are not overwritten by a conflicting weapon map', dodge === '+' + items[robe].ap.dodge, dodge);
-      await page.click('#theme');
+      await page.selectOption('#theme', 'paper');
       await page.waitForFunction(() => document.documentElement.dataset.theme === 'light', null, {timeout: 5000});
       const colors = await page.evaluate(() => [...document.querySelectorAll('#equipment-compare tbody td.n')].map((e) => ({fg: getComputedStyle(e).color, bg: getComputedStyle(e).backgroundColor, under: getComputedStyle(document.body).backgroundColor})));
       check('wiki: light equipment numbers remain readable beyond the first row', colors.every((c) => textContrast(c.fg, c.bg, c.under) >= 4.5));

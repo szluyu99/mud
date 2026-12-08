@@ -2090,9 +2090,9 @@ async function zjmudExtras(page, ctx) {
   const sibOk = await until(p2, () => /同名的另一个文件/.test(document.querySelector('main')?.innerText || ''), 8000);
   check('zjmud: wiki 物品 points at same-named files', sibOk, '');
 
-  const themeOn = await p2.evaluate(async () => { document.getElementById('theme').click(); return document.documentElement.dataset.theme; });
+  const themeOn = await p2.evaluate(async () => { const s = document.getElementById('theme'); s.value = 'paper'; s.dispatchEvent(new Event('change')); return document.documentElement.dataset.theme; });
   check('zjmud: wiki has a light theme', themeOn === 'light', themeOn);
-  await p2.evaluate(() => { document.getElementById('theme').click(); });
+  await p2.evaluate(() => { const s = document.getElementById('theme'); s.value = 'ink'; s.dispatchEvent(new Event('change')); });
 
   // 顶栏：分类行，所有入口始终可见，不需要悬停或再点一层
   await p2.evaluate(() => { location.hash = '#/'; });

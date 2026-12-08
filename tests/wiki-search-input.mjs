@@ -253,7 +253,7 @@ export async function wikiSearchInputChecks(browser, base, check) {
     try {
       await page.goto(base + 'wiki/?g=zjmud#/'); await page.waitForSelector('main .homebar');
       const dimensions = await page.locator('#q').boundingBox();
-      await page.click('#theme');
+      await page.selectOption('#theme', 'paper');
       await page.waitForFunction(() => document.documentElement.dataset.theme === 'light', null, {timeout: 3000});
       await page.fill('#q', '独孤');
       await page.waitForFunction(() => decodeURIComponent(location.hash) === '#/search/独孤' && document.querySelectorAll('main a.row').length > 0, null, {timeout: 12000});

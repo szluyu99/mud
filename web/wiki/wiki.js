@@ -6723,6 +6723,7 @@ function changesPage() {
     if (sel) sel.onchange = () => { location.hash = '#/atlas/' + enc(sel.value); };
     if (!cv) return;
     const box = document.querySelector('#atlascanvas');
+    window.__atlasDraw = atlasDraw;   // 换配色时把地图重画一遍，不用离开页面
     const zoomAt = (f, mx, my) => {
       const v = ACV.view, ns = Math.max(2, Math.min(60, v.s * f));
       v.x = mx - (mx - v.x) * (ns / v.s); v.y = my - (my - v.y) * (ns / v.s); v.s = ns;
@@ -8496,18 +8497,47 @@ function changesPage() {
     addEventListener('hashchange', () => setNav(false));
     const play = $('#play');
     if (play) play.href = '../' + enc(game) + '/';
-    // 深色 / 浅色
+    // 配色主题：墨色（默认暗）/ 宣纸（暖白）/ 青竹（竹青白）/ 夜行（高对比暗）
     const root = document.documentElement;
-    const saved = (() => { try { return localStorage.getItem('wiki-theme') } catch (e) { return null } })();
-    if (saved === 'light') root.dataset.theme = 'light';
-    const tb = $('#theme');
-    const syncTheme = () => { if (tb) tb.textContent = root.dataset.theme === 'light' ? '深色' : '浅色'; };
-    syncTheme();
-    if (tb) tb.onclick = () => {
-      if (root.dataset.theme === 'light') delete root.dataset.theme; else root.dataset.theme = 'light';
-      try { localStorage.setItem('wiki-theme', root.dataset.theme === 'light' ? 'light' : 'dark') } catch (e) {}
-      syncTheme();
+    const THEMES = {
+      ink:    { mode: 'dark',  color: '#111111' },
+      paper:  { mode: 'light', color: '#f6f4ef' },
+      bamboo: { mode: 'light', color: '#f1f5ec' },
+      night:  { mode: 'dark',  color: '#080a0d' },
     };
+    const readTheme = () => {
+      try {
+        const v = localStorage.getItem('wiki-theme');
+        return v === 'light' ? 'paper' : v === 'dark' ? 'ink' : v;
+      } catch (e) { return null; }
+    };
+    const tb = $('#theme');
+    const themeMeta = document.getElementById('themecolor');
+    let themeId = root.dataset.themeChoice;
+    if (!THEMES[themeId]) themeId = root.dataset.palette && THEMES[root.dataset.palette] ? root.dataset.palette : (root.dataset.theme === 'light' ? 'paper' : 'ink');
+    const applyTheme = (id, persist, redraw) => {
+      const th = THEMES[id] ? id : 'ink', mode = THEMES[th].mode;
+      themeId = th;
+      root.dataset.themeChoice = th;
+      if (mode === 'light') root.dataset.theme = 'light'; else delete root.dataset.theme;
+      if (th === 'ink') delete root.dataset.palette; else root.dataset.palette = th;
+      if (themeMeta) themeMeta.content = THEMES[th].color;
+      if (tb && tb.value !== th) tb.value = th;
+      if (persist) { try { localStorage.setItem('wiki-theme', th) } catch (e) {} }
+      if (!redraw) return;
+      // 地图和关系网的 canvas 是画上去的，换配色后要重画一遍
+      if (window.__atlasDraw) { try { window.__atlasDraw() } catch (e) {} }
+      if (/^#\/net(\/|$)/.test(location.hash)) { try { route().catch(() => {}) } catch (e) {} }
+    };
+    applyTheme(themeId, false);
+    if (tb) tb.onchange = () => applyTheme(tb.value, true, true);
+    // 没手动选过配色时跟随系统深浅；选过就尊重用户的选择
+    try {
+      matchMedia('(prefers-color-scheme: light)').addEventListener('change', (e) => {
+        if (readTheme()) return;
+        applyTheme(e.matches ? 'paper' : 'ink', false, true);
+      });
+    } catch (e) {}
     let t = 0;
     document.addEventListener('keydown', (e) => {
       const tag = (e.target && e.target.tagName) || '';
