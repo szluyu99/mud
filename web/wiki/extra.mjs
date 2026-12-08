@@ -128,11 +128,11 @@ export function literalCreationTargets(mudlibDir, ref, cache = new Map()) {
   const withoutDocs = raw.replace(/@([A-Za-z_]\w*)\r?\n[\s\S]*?\r?\n[ \t]*\1\b/g, '');
   const src = expandMacros(stripCmt(withoutDocs));
   const targets = new Set(), normalize = (p) => path.posix.normalize(p.replace(/\.c$/, ''));
-  for (const m of src.matchAll(/\b(?:new|clone_object|load_object)\s*\(\s*"(\/[^"\n]+)"\s*(?=[,)])/g)) targets.add(normalize(m[1]));
-  for (const m of src.matchAll(/\b(?:new|clone_object|load_object)\s*\(\s*__DIR__\s*"([^"\n]+)"\s*(?=[,)])/g)) targets.add(normalize(path.posix.join(path.posix.dirname(ref), m[1])));
+  for (const m of src.matchAll(/\b(?:new|clone_object|load_object|get_object)\s*\(\s*"(\/[^"\n]+)"\s*(?=[,)])/g)) targets.add(normalize(m[1]));
+  for (const m of src.matchAll(/\b(?:new|clone_object|load_object|get_object)\s*\(\s*__DIR__\s*"([^"\n]+)"\s*(?=[,)])/g)) targets.add(normalize(path.posix.join(path.posix.dirname(ref), m[1])));
   // new(MAILBOX_OB) 这种整条路径宏：展开成 MAILBOX_OB 在头文件或本文件里定义的路径
   const defs = new Map([...pathDefines(mudlibDir), ...localDefines(src)]);
-  for (const m of src.matchAll(/\b(?:new|clone_object|load_object)\s*\(\s*([A-Z][A-Z0-9_]{2,})\s*(?=[,)])/g)) {
+  for (const m of src.matchAll(/\b(?:new|clone_object|load_object|get_object)\s*\(\s*([A-Z][A-Z0-9_]{2,})\s*(?=[,)])/g)) {
     const target = defs.get(m[1]);
     if (target) targets.add(normalize(target));
   }

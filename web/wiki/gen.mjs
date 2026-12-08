@@ -1533,7 +1533,7 @@ function stripC(src) {
               ? path.posix.join(dir, m[1].replace(/__DIR__\s*"/, '').replace(/"/g, ''))
               : m[1].replace(/"/g, ''));
           }
-          for (const m of body.matchAll(/\b(?:new|load_object|find_object)\s*\(\s*([A-Z][A-Z0-9_]{2,})\s*\)/g)) if (defs.has(m[1])) addGiven(defs.get(m[1]));
+          for (const m of body.matchAll(/\b(?:new|load_object|find_object|get_object)\s*\(\s*([A-Z][A-Z0-9_]{2,})\s*\)/g)) if (defs.has(m[1])) addGiven(defs.get(m[1]));
           for (const m of body.matchAll(/\bnew\s*\(\s*(?:"([^"]*\/)"|__DIR__\s*"([^"]*\/)")\s*\+\s*(\w+)\s*\)/g)) {
             if (!arg || !param || m[3] !== param) continue;
             addGiven(m[1] ? m[1] + arg : path.posix.join(dir, m[2] + arg));
