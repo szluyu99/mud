@@ -7,7 +7,7 @@
 //   const data = await genWiki({ driverDir, mudlibDir, config: 'config.zj' });
 import fs from 'node:fs';
 import { recruitInfo, apprenticeAccepts, learnSkills, learnFamily } from './recruit.mjs';
-import { refIndex, itemOrigin, literalCreationTargets, npcOrigin, skillStats, pfmStats, skillOrigin, toughTable, helpIndex, itemStems, rankTable, arenaTable, meridianTable, orgTable, tradeTable, gemTable, cmdTable, forgeTable, mountTable, penaltyTable, autoTable, topsTable, saleTable, swearTable, marryTable, titleTable, levelTable, dailyTable, suitTable, fightTable, trainTable, healTable, schoolTable, attrTable, mallTable, fubenTable, pkTable, shimenTable, casinoTable, escortTable, rebornTable, vipTable, inventTable, leagueTable, deepTable, fameTable, newsTable, chatTable, settingsTable, expTable, natureTable, giftTable, stealTable, breakupTable, deriveTable, begTable, poisonTable, combineTable } from './extra.mjs';
+import { refIndex, itemOrigin, literalCreationTargets, npcOrigin, carryTargets, skillStats, pfmStats, skillOrigin, toughTable, helpIndex, itemStems, rankTable, arenaTable, meridianTable, orgTable, tradeTable, gemTable, cmdTable, forgeTable, mountTable, penaltyTable, autoTable, topsTable, saleTable, swearTable, marryTable, titleTable, levelTable, dailyTable, suitTable, fightTable, trainTable, healTable, schoolTable, attrTable, mallTable, fubenTable, pkTable, shimenTable, casinoTable, escortTable, rebornTable, vipTable, inventTable, leagueTable, deepTable, fameTable, newsTable, chatTable, settingsTable, expTable, natureTable, giftTable, stealTable, breakupTable, deriveTable, begTable, poisonTable, combineTable } from './extra.mjs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
@@ -1030,7 +1030,8 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     const fixed = p.replace(/\/obj\/obj\//g, '/obj/');
     return items[fixed] ? fixed : '';
   };
-  for (const n of Object.values(npcs)) {
+  const staticCarry = carryTargets(mudlibDir, Object.keys(npcs));
+  for (const [nf, n] of Object.entries(npcs)) {
     const sell = [], sellMissing = [], price = {};
     for (const s of n.sell) {
       const r = resolveRef(s);
@@ -1053,9 +1054,16 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
         else invMissing++;
       }
     }
-    n.inv = [...new Set(inv)];
-    if (invNpc.length) n.invNpc = [...new Set(invNpc)];
-    n.invMissing = invMissing;
+    // generate/* 是运行时克隆的模板，一次抓取只会采样到其中几个实例（capturenpc1/2、killed、receiver…），
+    // 它们随机的随身武器不该成为某个具体克隆的固定记录；这里改用源码静态展开（含父类），结果稳定。
+    const isGen = /^\/kungfu\/class\/generate\//.test(nf);
+    n.inv = isGen ? [] : [...new Set(inv)];
+    for (const s of staticCarry.get(nf) || []) {
+      const r = resolveRef(s);
+      if (r && !n.inv.includes(r)) n.inv.push(r);
+    }
+    if (invNpc.length && !isGen) n.invNpc = [...new Set(invNpc)];
+    n.invMissing = isGen ? 0 : invMissing;
   }
   for (const [nf, n] of Object.entries(npcs)) {
     for (const s of n.sell) if (items[s]) items[s].sold.push(nf);

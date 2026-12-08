@@ -859,6 +859,19 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       items['/kungfu/class/gaibang/yuzhu_zhang']?.name === '玉竹杖' &&
       (npcs['/kungfu/class/gaibang/hong']?.inv || []).includes('/kungfu/class/gaibang/yuzhu_zhang') &&
       Object.values(npcs).every((n) => !n.invMissing));
+    const girl = '/kungfu/class/generate/girl';
+    const girlCloths = Array.from({length: 8}, (_, k) => '/clone/cloth/female' + (k + 1) + '-cloth');
+    check('wiki: a random carry branch (random(8)) lists every possible cloth instead of whichever instance one dump sampled',
+      girlCloths.every((id) => items[id] && (items[id].carried || []).includes(girl)), {carried: girlCloths.map((id) => (items[id]?.carried || []).length)});
+    check('wiki: a carry branch chosen by a variable and an inherited base class are both expanded statically',
+      (items['/d/changan/npc/obj/changbian']?.carried || []).includes('/d/changan/npc/fujiang') &&
+      (items['/d/xueshan/obj/yinlun']?.carried || []).includes('/kungfu/class/generate/chinese') &&
+      (items['/clone/money/silver']?.carried || []).includes('/d/huanggon/npc/shiwei'), {
+        changbian: items['/d/changan/npc/obj/changbian']?.carried, yinlun: items['/d/xueshan/obj/yinlun']?.carried});
+    await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/cloth/female5-cloth'));
+    await page.waitForFunction(() => /粉红绫罗裙|长裙|夹袄|小袖|小袂|夹衫/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const girlCarry = await sectionAt('谁身上有');
+    check('wiki: the item page shows the random-branch carrier instead of dropping the source', girlCarry && girlCarry.text.includes(npcs[girl].name), girlCarry && girlCarry.text.slice(0, 160));
     await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('碧泉丹'));
     await page.waitForFunction(() => /炼丹房/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const danPlan = await page.locator('main').innerText();

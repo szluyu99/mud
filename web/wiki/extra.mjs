@@ -140,6 +140,91 @@ export function literalCreationTargets(mudlibDir, ref, cache = new Map()) {
   return targets;
 }
 
+// NPC 创建时随身带的东西：carry_object() 的参数静态展开（字面量、__DIR__、变量、random 分支）。
+// 运行一次抓到的实例只包含随机分支里的一个；把源码里可能的分支都并进来，避免每次构建的「谁身上有」漂移。
+export function carryTargets(mudlibDir, npcFiles) {
+  const normalize = (p) => path.posix.normalize(p.replace(/\.c$/, ''));
+  const splitPlus = (expr) => {
+    const parts = []; let d = 0, q = false, cur = '';
+    for (let i = 0; i < expr.length; i++) {
+      const c = expr[i];
+      if (q) { cur += c; if (c === '"' && expr[i - 1] !== '\\') q = false; continue; }
+      if (c === '"') { q = true; cur += c; continue; }
+      if (c === '(') d++;
+      else if (c === ')') d--;
+      if (c === '+' && d === 0) { parts.push(cur); cur = ''; continue; }
+      cur += c;
+    }
+    parts.push(cur);
+    return parts;
+  };
+  const argAt = (src, open) => {
+    let d = 0, q = false;
+    for (let i = open; i < src.length; i++) {
+      const c = src[i];
+      if (q) { if (c === '"' && src[i - 1] !== '\\') q = false; continue; }
+      if (c === '"') q = true;
+      else if (c === '(') d++;
+      else if (c === ')') { d--; if (!d) return src.slice(open + 1, i); }
+    }
+    return '';
+  };
+  // 一个文件自己的随身物品 + 它 inherit 的父类里的（generate/* 这些运行时克隆都从 chinese 等父类拿装备）
+  const fileTargets = (f, seen, out) => {
+    if (!f || seen.has(f)) return;
+    seen.add(f);
+    const raw = rd(path.join(mudlibDir, f.slice(1) + '.c'));
+    if (!raw) return;
+    const src = expandMacros(stripCmt(raw));
+    const dir = path.posix.dirname(f) + '/';
+    const vars = new Map();
+    for (const m of src.matchAll(/\b([A-Za-z_]\w*)\s*=\s*"([^"\n]*)"/g)) {
+      let s = vars.get(m[1]); if (!s) vars.set(m[1], (s = new Set())); s.add(m[2]);
+    }
+    const add = (p) => { p = normalize(p.trim()); if (/^\//.test(p) && p.includes('/')) out.add(p); };
+    // add_money("silver", random(15))：数量随机甚至可能为 0，但源码明确会给这种钱；
+    // 只认 NPC 自己调用，不认 who->add_money() 这类给玩家的奖励。
+    for (const m of src.matchAll(/(?<![.>])\badd_money\s*\(\s*"([a-z_]+)"/g)) add('/clone/money/' + m[1]);
+    for (const m of src.matchAll(/\bcarry_object\s*\(/g)) {
+      const arg = argAt(src, m.index + m[0].length - 1);
+      if (!arg) continue;
+      const segs = splitPlus(arg).map((x) => x.trim());
+      const opts = [];
+      let ok = true;
+      for (const seg of segs) {
+        let mm;
+        if ((mm = /^__DIR__\s*"([^"]*)"$/.exec(seg))) { opts.push([dir + mm[1]]); continue; }
+        if ((mm = /^"([^"]*)"$/.exec(seg))) { opts.push([mm[1]]); continue; }
+        if ((mm = /^\(?\s*random\s*\(\s*(\d+)\s*\)\s*(?:\+\s*(\d+)\s*)?\)?$/.exec(seg))) {
+          const n = +mm[1], off = +(mm[2] || 0), a = [];
+          for (let k = 0; k < n; k++) a.push(String(k + off));
+          opts.push(a); continue;
+        }
+        if ((mm = /^([A-Za-z_]\w*)$/.exec(seg)) && vars.has(mm[1])) { opts.push([...vars.get(mm[1])]); continue; }
+        ok = false; break;
+      }
+      if (!ok) continue;
+      let combo = [''];
+      for (const o of opts) combo = combo.flatMap((a) => o.map((b) => a + b));
+      for (const c of combo) add(c);
+    }
+    for (const m of src.matchAll(/\binherit\s+([^;]+);/g)) {
+      for (const part of m[1].split(',')) {
+        let mm;
+        if ((mm = /__DIR__\s*"([^"]+)"/.exec(part))) fileTargets(path.posix.normalize(dir + mm[1]), seen, out);
+        else if ((mm = /"([^"]+)"/.exec(part))) fileTargets(mm[1].startsWith('/') ? mm[1] : '/' + mm[1], seen, out);
+      }
+    }
+  };
+  const out = new Map();
+  for (const f of npcFiles) {
+    const set = new Set();
+    fileTargets(f, new Set(), set);
+    if (set.size) out.set(f, set);
+  }
+  return out;
+}
+
 // 一个目标的出处：[{k: kind, r: 引用者, t?: 标题, mk?: 1 明确 new/clone 生成}]，按 KIND_ORDER 排，最多 8 条
 function originOf(refs, mudlibDir, f, skip, acceptBase, created) {
   const set = refs.get(f);
