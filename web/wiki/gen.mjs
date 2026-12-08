@@ -1824,8 +1824,18 @@ function stripC(src) {
   const reborn = rebornTable(mudlibDir);
 
 
+  // 宝石页已经算清三合一链和谁给；同步到物品的来源字段，列表、搜索和看板口径一致。
+  const gemById = new Map((gem.gems || []).map((g) => [g.id, g]));
+  const gemUp = new Set((gem.gems || []).map((g) => g.nextId).filter(Boolean));
+  for (const [f, it] of Object.entries(items)) {
+    const g = gemById.get(f.split('/').pop());
+    if (!g) continue;
+    if (gemUp.has(g.id)) it.gemMake = 1;
+    else if ((g.sources || []).length) it.gemFrom = 1;
+  }
+
   // ---- 数据缺口：只写「静态反查能看到的事实」，不猜价值 ----
-  const gapPlain = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.randFound || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe || it.quest || it.askGive || it.storyGive || it.randRoom || it.randNpc || it.roomAct || it.eventGift || it.made || it.boxGive);
+  const gapPlain = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.randFound || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe || it.quest || it.askGive || it.storyGive || it.randRoom || it.randNpc || it.roomAct || it.eventGift || it.made || it.boxGive || it.gemMake || it.gemFrom);
   // 元宝商城摆出来卖的也算来源；标了 no_shop（不摆出来）的不算
   const mallBuyable = new Set((mall.items || []).filter((x) => !x.noShop).map((x) => x.id.replace(/\.c$/, '')));
   const gapItems = [];

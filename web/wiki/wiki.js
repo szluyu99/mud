@@ -113,6 +113,8 @@
     if (i.roomAct) w.push('房间机关');
     if (i.eventGift) w.push('活动发放');
     if (i.boxGive) w.push('宝箱开出');
+    if (i.gemMake) w.push('宝石合成');
+    else if (i.gemFrom) w.push('宝石产出');
     if (i.made) w.push('源码生成');
     if (f && mallBuyable(f)) w.push('商城');
     return w.join(' ');
@@ -237,7 +239,7 @@
         ? [longHint, longHint && srcHint ? srcHint : ''].filter(Boolean).join(' · ') || srcHint || '同名 ' + itemNames[i.name] + ' 件'
         : '';
       // 问话、剧情、房间机关和活动发放也是来源，但搜索行里以前只写了卖/掉落，读者会以为没来源。
-      const softSrc = i.askGive ? '问话给' : i.storyGive ? '剧情给' : i.roomAct ? '房间机关' : i.eventGift ? '活动发放' : i.boxGive ? '宝箱开出' : i.made ? '源码生成' : '';
+      const softSrc = i.askGive ? '问话给' : i.storyGive ? '剧情给' : i.roomAct ? '房间机关' : i.eventGift ? '活动发放' : i.boxGive ? '宝箱开出' : i.made ? '源码生成' : i.gemMake ? '宝石合成' : i.gemFrom ? '宝石产出' : '';
       const mallSrc = mallBuyable(k) ? '商城' : '';
       const fm = fubenItem[k + '.c'];
       // 旧版和新版副本道具同名，搜索结果里先说清能不能开、地点是不是固定。
@@ -248,7 +250,7 @@
       const srcWords = [(i.drop || []).length ? '掉落' : '', (i.carried || []).length ? '身上有' : '', (i.found || []).length ? '地上' : '',
         (i.randFound || []).length ? '随机刷出' : '', i.randRoom ? '随机产出' : '', i.randNpc ? '随机给' : '',
         i.askGive ? '问话给' : '', i.storyGive ? '剧情给' : '', i.roomAct ? '房间机关' : '', i.eventGift ? '活动发放' : '',
-        i.boxGive ? '宝箱开出' : '', i.made ? '源码生成' : '',
+        i.boxGive ? '宝箱开出' : '', i.made ? '源码生成' : '', i.gemMake ? '宝石合成' : '', i.gemFrom ? '宝石产出' : '',
         fm ? '副本' : '', mallBuyable(k) ? '商城 元宝' : ''].filter(Boolean).join(' ');
       IDX.push(['item', k, i.name, [i.value ? money(i.value) : '', fstat, i.quest ? (i.questRare ? '师门稀有' : '师门奖励') : '', hint, randHint, softSrc, mallSrc].filter(Boolean).join(' · '), i.name + ' ' + k.split('/').pop() + alias + ' ' + srcWords + (i.book ? ' 秘籍 武功书' : '') + (i.quest ? ' 师门任务 任务奖励' + (i.questRare ? ' 稀有' : '') : '') + (fstat ? ' ' + fstat : '')]);
     }
@@ -262,7 +264,7 @@
     for (const h of (D.help || [])) if (h && h.k && h.t) IDX.push(['help', h.k, h.t, 'help/' + h.k, h.t + ' ' + h.k]);
     // 同名 NPC 在搜索结果里可能只写门派和房间，看不出区别；先补头衔。
     // 「名字随机」「随机刷出」这类附注不算区分信息，去重时先忽略它们。
-    const baseMeta = (t) => String(t || '').replace(/(?: · (?:随机刷出|随机产出|随机给|名字随机|宝箱开出|源码生成|问话给|剧情给|房间机关|活动发放|商城))+$/, '');
+    const baseMeta = (t) => String(t || '').replace(/(?: · (?:随机刷出|随机产出|随机给|名字随机|宝箱开出|源码生成|宝石合成|宝石产出|问话给|剧情给|房间机关|活动发放|商城))+$/, '');
     const npcMeta = {};
     for (const e of IDX) if (e[0] === 'npc') (npcMeta[e[2] + '\u0000' + baseMeta(e[3])] = npcMeta[e[2] + '\u0000' + baseMeta(e[3])] || []).push(e);
     for (const list of Object.values(npcMeta)) {
@@ -1548,7 +1550,7 @@
   const mallOf = (f) => ((D.mall && (D.mall.items || []).find((x) => x.id === f + '.c')) || null);
   const mallBuyable = (f) => { const m = mallOf(f); return !!(m && !m.noShop); };
   const hasSource = (i, f) => !!(mallBuyable(f) || (i.sold || []).length || (i.carried || []).length || (i.found || []).length || (i.randFound || []).length ||
-    (i.drop || []).length || (i.inner || []).length || i.recipe || i.quest || i.askGive || i.storyGive || i.randRoom || i.randNpc || i.roomAct || i.eventGift || i.made || i.boxGive);
+    (i.drop || []).length || (i.inner || []).length || i.recipe || i.quest || i.askGive || i.storyGive || i.randRoom || i.randNpc || i.roomAct || i.eventGift || i.made || i.boxGive || i.gemMake || i.gemFrom);
   function items(f, page, sort) {
     const opts = [['', '全部'], ['秘籍', '秘籍'], ['武器', '武器'], ['防具', '防具'], ['食物', '食物'], ['材料', '药材'], ['quest', '师门奖励'], ['sold', '有卖'], ['nosrc', '无直接来源'], ['traced', '反查到出处'], ['orphan', '未反查到出处'], ['dead', '残留模板']];
     let es = Object.entries(D.items);
@@ -1667,7 +1669,12 @@
         const how = !g.nextName ? '' : (g.needList && g.needList.length
           ? g.needList.map((x) => esc(x.name)).join(' + ') + ' 各一颗可合成「' + esc(g.nextName) + '」'
           : (g.need || 3) + ' 颗可合成「' + esc(g.nextName) + '」');
+        const prev = ((D.gem && D.gem.gems) || []).find((x) => x.nextId === g.id);
+        const from = !prev ? '' : ((prev.needList && prev.needList.length
+          ? prev.needList.map((x) => esc(x.name)).join(' + ') + ' 各一颗'
+          : (prev.need || 3) + ' 颗「' + esc(prev.name) + '」') + '可合成这一颗');
         return section('宝石获取与合成', '<p class="muted">宝石的掉落／礼品盒来源、三合一升级、圣化与镶嵌规则，统一见 <a href="#/gem">宝石与神器</a>。' +
+          (from ? '这一颗由 ' + from + '。' : '') +
           (how ? '当前这一档 ' + how + '。' : '') +
           '本页下方的「从哪来」只反查这一个文件，没查到不代表宝石拿不到。</p>');
       })() +

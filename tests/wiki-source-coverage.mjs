@@ -6,7 +6,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
   const json = async (file) => { const r = await fetch(base + 'wiki/' + file); if (!r.ok) throw new Error(file + ' HTTP ' + r.status); return r.json(); };
   const [{items}, {skills}, {npcs}, meta, rooms] = await Promise.all([json('zjmud.items.json'), json('zjmud.skills.json'), json('zjmud.npcs.json'), json('zjmud.meta.json'), json('zjmud.rooms.json')]);
   const mallBuy = new Set(((meta.mall && meta.mall.items) || []).filter((x) => !x.noShop).map((x) => x.id.replace(/\.c$/, '')));
-  const related = (i, id) => ['sold', 'carried', 'found', 'randFound', 'drop', 'inner'].some((k) => (i[k] || []).length) || !!i.recipe || !!i.quest || !!i.askGive || !!i.storyGive || !!i.randRoom || !!i.randNpc || !!i.roomAct || !!i.eventGift || !!i.made || !!i.boxGive || mallBuy.has(id);
+  const related = (i, id) => ['sold', 'carried', 'found', 'randFound', 'drop', 'inner'].some((k) => (i[k] || []).length) || !!i.recipe || !!i.quest || !!i.askGive || !!i.storyGive || !!i.randRoom || !!i.randNpc || !!i.roomAct || !!i.eventGift || !!i.made || !!i.boxGive || !!i.gemMake || !!i.gemFrom || mallBuy.has(id);
   const knownItems = Object.entries(items).filter(([id, i]) => related(i, id)).length;
   const tracedItems = Object.entries(items).filter(([id, i]) => !related(i, id) && (i.orig || []).length);
   const unknownItems = Object.entries(items).filter(([id, i]) => !related(i, id) && !(i.orig || []).length);
@@ -104,6 +104,22 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       await page.waitForFunction((n) => (document.querySelector('main h2')?.textContent || '').includes(n), boxItem[1].name, {timeout: 15000});
       const boxTxt = await page.locator('main').innerText();
       check('wiki: an item listed in a treasure-box prize pool says it can be opened from a box', /从哪来/.test(boxTxt) && /宝箱开出/.test(boxTxt), {id: boxItem[0], boxTxt: boxTxt.slice(0, 220)});
+    }
+    const bareOther = (i) => ['sold', 'carried', 'found', 'randFound', 'drop', 'inner'].some((k) => (i[k] || []).length) ||
+      i.recipe || i.quest || i.askGive || i.storyGive || i.randRoom || i.randNpc || i.roomAct || i.eventGift || i.made || i.boxGive || mallBuy.has(i.__id || '');
+    const gemMakeItem = Object.entries(items).find(([id, i]) => i.gemMake && !bareOther(i));
+    if (gemMakeItem) {
+      await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent(gemMakeItem[0]));
+      await page.waitForFunction((n) => (document.querySelector('main h2')?.textContent || '').includes(n), gemMakeItem[1].name, {timeout: 15000});
+      const gemTxt = await page.locator('main').innerText();
+      check('wiki: a gem built from fragments names the lower gem that combines into it', /从哪来/.test(gemTxt) && /宝石合成/.test(gemTxt) && /可合成这一颗/.test(gemTxt), {id: gemMakeItem[0], gemTxt: gemTxt.slice(0, 260)});
+    }
+    const gemFromItem = Object.entries(items).find(([id, i]) => i.gemFrom && !bareOther({...i, gemMake: 0}));
+    if (gemFromItem) {
+      await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent(gemFromItem[0]));
+      await page.waitForFunction((n) => (document.querySelector('main h2')?.textContent || '').includes(n), gemFromItem[1].name, {timeout: 15000});
+      const gemSrcTxt = await page.locator('main').innerText();
+      check('wiki: a gem fragment with a recorded giver says 宝石产出 instead of looking sourceless', /宝石产出/.test(gemSrcTxt), {id: gemFromItem[0], gemSrcTxt: gemSrcTxt.slice(0, 200)});
     }
     await page.goto(base + 'wiki/?g=zjmud#/skill/dodge');
     await page.waitForFunction(() => /基本轻功/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
