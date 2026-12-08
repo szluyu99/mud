@@ -1584,9 +1584,10 @@
   const hasSource = (i, f) => !!(mallBuyable(f) || (i.sold || []).length || (i.carried || []).length || (i.found || []).length || (i.randFound || []).length ||
     (i.drop || []).length || (i.inner || []).length || i.recipe || i.quest || i.askGive || i.storyGive || i.randRoom || i.randNpc || i.roomAct || i.eventGift || i.made || i.boxGive || i.gemMake || i.gemFrom || (i.fishAt || []).length || i.partOf || i.pointsShop || i.questSpawn);
   function items(f, page, sort) {
-    const opts = [['', '全部'], ['秘籍', '秘籍'], ['武器', '武器'], ['防具', '防具'], ['食物', '食物'], ['材料', '药材'], ['quest', '师门奖励'], ['sold', '有卖'], ['nosrc', '无直接来源'], ['traced', '反查到出处'], ['orphan', '未反查到出处'], ['dead', '残留模板']];
+    const opts = [['', '全部'], ['秘籍', '秘籍'], ['武器', '武器'], ['防具', '防具'], ['食物', '食物'], ['材料', '药材'], ['quest', '师门奖励'], ['questspawn', '任务生成'], ['sold', '有卖'], ['nosrc', '无直接来源'], ['traced', '反查到出处'], ['orphan', '未反查到出处'], ['dead', '残留模板']];
     let es = Object.entries(D.items);
-    if (f === 'sold') es = es.filter(([, i]) => (i.sold || []).length);
+    if (f === 'questspawn') es = es.filter(([, i]) => i.questSpawn);
+    else if (f === 'sold') es = es.filter(([, i]) => (i.sold || []).length);
     else if (f === '材料') es = es.filter(([, i]) => i.use && i.use.length);
     else if (f === 'quest') es = es.filter(([, i]) => !!i.quest);
     else if (f === 'nosrc') es = es.filter(([k, i]) => !hasSource(i, k));
@@ -1607,6 +1608,7 @@
       : f === 'traced' ? '<p class="muted">这些条目有静态代码引用；引用不等于一定会给玩家，还需核对调用对象、条件和入口。</p>'
       : f === 'orphan' ? '<p class="muted">' + (es.length ? '这些条目在别处被提到过（源码里出现过这个路径），但当前提取结果没有生成／获取线索；不代表源码里不存在或玩家一定拿不到。' : '当前没有「提到过但生成入口没识别出来」的条目。') + '全库零引用的 ' + oDead + ' 件残留模板另列在 <a href="#/items?f=dead">残留模板</a>。判定范围见<a href="#/gap">缺口说明</a>。</p>'
       : f === 'dead' ? '<p class="muted">除文件自身外，源码里没有创建或引用这些文件（注释除外），多半是残留模板或旧版本文件；也有可能是动态拼接路径尚未覆盖。零引用不等于绝对拿不到，但没有任何静态入口可核。</p>'
+      : f === 'questspawn' ? '<p class="muted">这些是寻找物品、送货或探索任务生成的任务物品：守护进程创建后放在任务 NPC 身上或随机房间里，不是固定商店货。任务流程见<a href="#/quest">任务页</a>。</p>'
       : '';
     const dup = {};
     for (const [, i] of Object.entries(D.items)) dup[i.name] = (dup[i.name] || 0) + 1;
@@ -2785,6 +2787,18 @@
       '<div class="cards2"><a class="c2" href="#qq-fam"><b>师门任务 ' + Q.families.length + ' 个门派</b><span>去掌门那儿领，做完给潜能和门派贡献</span></a>' +
       '<a class="c2" href="#qq-run"><b>跑腿任务 ' + Q.supplies.rcv.length + ' 个收货人</b><span>照着货单买齐 ' + Q.supplies.objs.length + ' 种货，送到指定的人手上</span></a>' +
       '<a class="c2" href="#/pk"><b>屠人赛</b><span>每天两场自由混战，剩一个人就拿积分换丹药</span></a></div>';
+    const pools = { search: [], deliver: [], explore: [] };
+    for (const [f2, it] of Object.entries(D.items)) if (it.questSpawn && pools[it.questSpawn]) pools[it.questSpawn].push(f2);
+    // 这三类任务会临时创建任务物品；和「跑腿任务」的货单不是一回事，单独写清物品池和生成位置。
+    const POOL_INFO = {
+      search: ['寻找物品任务', '任务 NPC 会带着目标物，按提示找到并取回；物品由 <code>quest/search</code> 守护进程创建。'],
+      deliver: ['送货任务', '货物由 <code>quest/deliver</code> 生成在任务 NPC 处，取货后按货单送到收货人手上。'],
+      explore: ['探索任务', '物品由 <code>quest/explore</code> 放进随机房间的搜索对象，到任务指定区域搜索。'],
+    };
+    const poolHtml = Object.entries(POOL_INFO).filter(([k]) => pools[k].length).map(([k, [title, desc]]) =>
+      '<h3 id="qq-' + k + '">' + esc(title) + '（' + pools[k].length + ' 件）</h3><p class="muted">' + desc + '</p>' +
+      '<div class="tags">' + pools[k].map((f2) => itemLink(f2).replace('<a ', '<a class="tag" ')).join('') + '</div>').join('');
+    if (poolHtml) h += section('寻找／送货／探索任务', '<p class="muted">这几类任务每次会生成任务物品；物品不是固定商店货，拿到后按任务要求处理。也可以直接看 <a href="#/items?f=questspawn">全部任务生成物品</a>。</p>' + poolHtml);
     h += section('师门任务可能考你什么', '<table>' + QKIND.map((k) => '<tr><td><b>' + esc(k[0]) + '</b></td><td>' + esc(k[1]) + '</td></tr>').join('') + '</table>');
     const qCommon = (Q.rewards || Object.keys(D.items).filter((f) => (D.items[f].orig || []).some(([k, r]) => k === 'quest' && r === '/adm/daemons/questd'))).filter((f) => D.items[f]);
     const qRare = (Q.rare || []).filter((f) => D.items[f]);

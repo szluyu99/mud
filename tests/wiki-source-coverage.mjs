@@ -187,6 +187,19 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const questPlanTxt = await page.locator('main').innerText();
     check('wiki: the plan for a quest-spawned item gives a quest-generation step, not only a task-reference hint',
       /任务生成/.test(questPlanTxt) && /守护进程/.test(questPlanTxt) && !/任务相关/.test(questPlanTxt), questPlanTxt.slice(0, 260));
+    const spawnN = Object.values(items).filter((x) => x.questSpawn).length;
+    const spawnCounts = ['search', 'deliver', 'explore'].map((k) => Object.values(items).filter((x) => x.questSpawn === k).length);
+    await page.goto(base + 'wiki/?g=zjmud#/quest');
+    await page.waitForFunction(() => /寻找／送货／探索任务/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const questPageTxt = await page.locator('main').innerText();
+    check('wiki: the quest page lists the search, deliver and explore item pools with their generation places',
+      /寻找物品任务（\d+ 件）/.test(questPageTxt) && /送货任务（\d+ 件）/.test(questPageTxt) && /探索任务（\d+ 件）/.test(questPageTxt) &&
+      spawnCounts.every((n) => questPageTxt.includes('（' + n + ' 件）')) && /quest\/search|quest\/deliver|quest\/explore/.test(questPageTxt), {spawnN, spawnCounts});
+    await page.goto(base + 'wiki/?g=zjmud#/items?f=questspawn');
+    await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '任务生成', null, {timeout: 12000});
+    const spawnListTxt = await page.locator('main').innerText();
+    check('wiki: the quest-spawned item filter lists every task object and explains it is not shop stock',
+      spawnListTxt.includes('筛出 ' + spawnN + ' 件') && /不是固定商店货/.test(spawnListTxt), {spawnN});
     const selfItem = Object.entries(items).find(([, i]) => (i.found || []).includes('/d/beijing/aofu_mishi'));
     if (selfItem) {
       await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent(selfItem[0]));
