@@ -8199,10 +8199,10 @@ function changesPage() {
           x.id = id;
           const label = (x.textContent || '').trim().replace(/（\d+）$/, '');
           const sub = (x.textContent || '').match(/（(\d+)）$/);
-          return '<a href="#' + id + '"' + (sub ? ' class="s"' : '') + ' onclick="event.preventDefault();var e=document.getElementById(\'' + id + '\');if(e)window.scrollTo({top:e.getBoundingClientRect().top+scrollY-78,behavior:\'smooth\'})">' +
+          return '<a href="#' + id + '"' + (sub ? ' class="s"' : '') + '>' +
             esc(label) + '</a>';
         });
-        const inner = list.join('') + '<a class="backtop" href="#" onclick="event.preventDefault();window.scrollTo({top:0,behavior:\'smooth\'})">回到顶部 ↑</a>';
+        const inner = list.join('') + '<a class="backtop" href="#">回到顶部 ↑</a>';
         side = window.innerWidth >= 1100
           ? '<div class="colside"><b class="t">本页目录</b>' + inner + '</div>'
           : '<details class="colsidetoc"><summary>本页目录 · ' + hs.length + ' 节</summary>' + inner + '</details>';
@@ -8561,6 +8561,18 @@ function changesPage() {
       const y = m.getBoundingClientRect().top + scrollY - (hd ? hd.offsetHeight : 0) - 8;
       scrollTo({ top: Math.max(0, y), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     };
+    // 本页目录：按吸顶导航的实际高度留位置，别让标题藏到导航下面
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest && e.target.closest('.colside a[href^="#sec"], .colsidetoc a[href^="#sec"], a.backtop');
+      if (!a) return;
+      e.preventDefault();
+      const id = a.classList.contains('backtop') ? '' : (a.getAttribute('href') || '').slice(1);
+      const el = id ? document.getElementById(id) : null;
+      if (id && !el) return;
+      const hd = document.querySelector('header');
+      const y = el ? el.getBoundingClientRect().top + scrollY - (hd ? hd.offsetHeight : 0) - 8 : 0;
+      scrollTo({ top: Math.max(0, y), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    });
     let t = 0;
     document.addEventListener('keydown', (e) => {
       const tag = (e.target && e.target.tagName) || '';
