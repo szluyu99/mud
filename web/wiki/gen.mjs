@@ -1096,8 +1096,11 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   // skills
   const skills = {};
   for (const s of raw.skill) {
+    // 源码里不少轻功的 valid_enable 同时接受 dodge 和 move；玩家指令只有「轻功」一种，
+    // move 没有对应的 enable 种类，展示时并回 dodge，别把代码里的槽位名漏给玩家。
+    const enable = [...new Set((s.enable || []).map((e) => (e === 'move' ? 'dodge' : e)))];
     skills[s.id] = {
-      name: plain(s.name) || s.id, type: s.type, enable: s.enable || [],
+      name: plain(s.name) || s.id, type: s.type, enable,
       pfm: (s.pfm || []).map((p) => { const w = p.split(/[\t ]/); return { id: w[0], name: plain(w.slice(1, -1).join('')), k: w[w.length - 1] }; }),
       teach: [], learn: [], kt: [], know: 0, books: [],
     };

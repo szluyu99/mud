@@ -18,6 +18,8 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
   const noTeaching = Object.values(skills).filter((s) => !s.dead && !(s.teach || []).length && !(s.learn || []).length && !(s.kt || []).length && !(s.books || []).length).length;
   const ATK_ENABLE = new Set(['sword', 'blade', 'unarmed', 'finger', 'cuff', 'strike', 'claw', 'hand', 'whip', 'staff', 'club', 'pole', 'axe', 'hammer', 'throwing', 'dagger', 'brush', 'fork', 'mace', 'spear', 'bow']);
   const atkSkills = Object.values(skills).filter((s) => (s.enable || []).some((e) => ATK_ENABLE.has(e)));
+  const badEnable = Object.entries(skills).filter(([, s]) => (s.enable || []).includes('move'));
+  const dodgeSkill = skills['anying-fuxiang'];
   const moves = atkSkills.filter((s) => (s.st?.act || []).length).length;
   const martial = atkSkills.length;
   const pfms = Object.values(skills).flatMap((s) => s.pfm || []);
@@ -28,6 +30,9 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
   try {
     const idx = await json('zjmud.index.json');
     check('wiki: the index carries the named-perform total for the home page', (idx.counts?.pfm || 0) > 0, idx.counts?.pfm);
+    check('wiki: the code-only move enable slot is folded into 轻功',
+      badEnable.length === 0 && (dodgeSkill?.enable || []).includes('dodge') && !(dodgeSkill?.enable || []).includes('move'),
+      {bad: badEnable.map(([f]) => f).slice(0, 5), anying: dodgeSkill?.enable});
     const homePage = await ctx.newPage();
     try {
       await homePage.goto(base + 'wiki/?g=zjmud#/');
@@ -1370,6 +1375,11 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       const text = await page.locator('main').innerText();
       check('wiki: ' + kind + ' skill evidence does not become a guaranteed learning claim', text.includes(label) && !/只有 NPC 身上有，源码里没有给玩家的地方|读\/吃下某样东西就会|练那门功夫就有/.test(text));
     }
+    // 对比索引里的分组名也要是玩家能看懂的激发位，不出现源码里的 move。
+    await page.goto(base + 'wiki/?g=zjmud#/cmp');
+    await page.waitForSelector('main a.c2');
+    const cmpGroups = await page.evaluate(() => [...document.querySelectorAll('main a.c2 b')].map((b) => b.textContent.trim()));
+    check('wiki: the skill comparison index has no raw move group', cmpGroups.length > 5 && !cmpGroups.includes('move') && cmpGroups.includes('基本轻功'), cmpGroups);
     // 导出表也要带随机口径：只有随机来源的物品不能看起来没来源。
     await page.goto(base + 'wiki/?g=zjmud#/about');
     await page.waitForSelector('#dl-items', {timeout: 15000});
