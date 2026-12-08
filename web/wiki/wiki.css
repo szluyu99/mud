@@ -498,6 +498,25 @@ table td code { word-break: break-all; }
   table.net-list td:nth-child(3) { margin-top: 3px; color: var(--fg-soft); line-height: 1.65; overflow-wrap: anywhere; }
   table.net-list td:nth-child(3)::before { content: "记号 "; color: var(--fg-dim); }
 }
+/* 拦路的六列表在手机上改成一条一张卡 */
+@media (max-width: 560px) {
+  table.gate-list tr:first-child { display: none; }
+  table.gate-list, table.gate-list tbody, table.gate-list tr { display: block; }
+  table.gate-list tr { margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--line2); border-radius: var(--r-sm); background: var(--bg-card); }
+  table.gate-list td { display: block; padding: 0; border: 0; text-align: left; }
+  table.gate-list tbody tr:hover td { background: transparent; }
+  table.gate-list td:nth-child(1) { margin-bottom: 2px; color: var(--fg-strong); font-weight: 600; }
+  table.gate-list td:nth-child(2) { display: inline; color: var(--fg-soft); }
+  table.gate-list td:nth-child(2)::before { content: "谁在拦 "; color: var(--fg-dim); }
+  table.gate-list td:nth-child(3) { margin-top: 3px; color: var(--fg-soft); line-height: 1.65; overflow-wrap: anywhere; }
+  table.gate-list td:nth-child(3)::before { content: "说什么 "; color: var(--fg-dim); }
+  table.gate-list td:nth-child(4) { margin-top: 3px; color: var(--fg-soft); }
+  table.gate-list td:nth-child(4)::before { content: "需要 "; color: var(--fg-dim); }
+  table.gate-list td:nth-child(5), table.gate-list td:nth-child(6) { display: inline; margin-top: 3px; color: var(--fg-dim); }
+  table.gate-list td:nth-child(5)::before { content: "卡住 "; }
+  table.gate-list td:nth-child(5)::after { content: " · "; }
+  table.gate-list td:nth-child(6)::before { content: "波及 "; }
+}
 
 /* 房间描述与可查看的东西 */
 div.roomlong { margin: 10px 0 4px; padding: 12px 14px; background: var(--bg-card); border-left: 2px solid #3f6c96; border-radius: var(--r-sm); line-height: 1.75; color: var(--fg-soft) }

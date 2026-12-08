@@ -2127,7 +2127,7 @@
     }
     const cards = '<div class="stats">' + Object.entries(stat).sort((a, b) => b[1] - a[1])
       .map(([k, v]) => '<a href="#/gates"><b>' + v + '</b><span>' + esc(k) + '</span><i>间房卡在这类条件上</i></a>').join('') + '</div>';
-    const table = '<table><tr><th>拦人的地方</th><th>谁在拦</th><th>说的什么</th><th>需要</th><th>卡住</th><th>波及</th></tr>' +
+    const table = '<table class="gate-list"><tr><th>拦人的地方</th><th>谁在拦</th><th>说的什么</th><th>需要</th><th>卡住</th><th>波及</th></tr>' +
       list.slice(0, 40).map((g) => '<tr><td>' + roomLink(g.at) + '</td><td>' +
         (g.who ? esc(g.who) : '<span class="muted">—</span>') + '</td><td>' + esc(g.msg) + '</td><td>' +
         ([...g.need].join('、') || '<span class="muted">' + kindOf({ k: g.k, r: [] }) + '</span>') + '</td><td class="n">' + g.rooms.length + ' 间</td><td>' +

@@ -120,6 +120,22 @@ export async function wikiLinkAuditChecks(browser, base, check) {
     });
     check('wiki: mobile relation rows put both names on one line and marks below',
       netRow.block === 'block' && netRow.sameLine && netRow.markRatio > 0.8 && netRow.markInside && netRow.scroll <= 1, netRow);
+    await page.goto(base + 'wiki/?g=zjmud#/gates');
+    await page.waitForSelector('table.gate-list tbody tr:nth-child(2)', {state: 'attached', timeout: 15000});
+    const gateRow = await page.evaluate(() => {
+      const row = document.querySelector('table.gate-list tbody tr:nth-child(2)');
+      const [room, , msg] = row.cells;
+      const rr = row.getBoundingClientRect();
+      return {
+        block: getComputedStyle(row).display,
+        roomHeight: room.getBoundingClientRect().height,
+        msgRatio: msg.getBoundingClientRect().width / rr.width,
+        inside: [...row.cells].every((c) => c.getBoundingClientRect().right <= rr.right + 0.5),
+        scroll: row.closest('.tw').scrollWidth - row.closest('.tw').clientWidth,
+      };
+    });
+    check('wiki: mobile gate rows stack into cards with the full message',
+      gateRow.block === 'block' && gateRow.roomHeight < 30 && gateRow.msgRatio > 0.8 && gateRow.inside && gateRow.scroll <= 1, gateRow);
     check('wiki: the sampled link pages have no page errors', errors.length === 0, errors.slice(0, 2));
   } finally { await ctx.close(); }
 }
