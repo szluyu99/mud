@@ -67,6 +67,20 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const missing = await page.evaluate(() => [...document.querySelectorAll('main tr')].filter((r) => r.cells[0]?.textContent === '未解析到教学、请教和秘籍的武功').map((r) => Number(r.cells[1].textContent.replace(/,/g, '')))[0]);
     check('wiki: missing-teaching count uses teaching, learn and books records', missing === noTeaching, {expected: noTeaching, actual: missing});
     check('wiki: coverage explains static evidence instead of guaranteed acquisition', /不是获取或学习成功率/.test(await page.locator('main').innerText()));
+    const sceneRandStat = Object.entries(meta.regions || {}).sort((a, b) => (b[1].rooms || []).length - (a[1].rooms || []).length).map(([k, r]) => {
+      const roomSet = new Set(r.rooms || []);
+      const n = Object.values(npcs).filter((x) => !(x.at || []).length && (x.randAt || []).some((rm) => roomSet.has(rm))).length;
+      return [k, r.name, n];
+    }).find(([, , n]) => n > 0);
+    if (sceneRandStat) {
+      const [rk, rname, rn] = sceneRandStat;
+      const statsRow = await page.evaluate((name) => {
+        const tr = [...document.querySelectorAll('main tr')].find((r) => (r.cells[0]?.innerText || '').trim() === name);
+        return tr ? [...tr.cells].map((c) => c.innerText.trim()) : null;
+      }, rname);
+      check('wiki: the stats area table separates random-refresh people from fixed residents',
+        !!statsRow && statsRow.length === 5 && Number(statsRow[3].replace(/,/g, '')) === rn && /随机刷新/.test(await page.locator('main').innerText()), {rk, rname, rn, statsRow});
+    }
     await page.goto(base + 'wiki/?g=zjmud#/skill/dodge');
     await page.waitForFunction(() => /基本轻功/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
     check('wiki: a skill without a static action table says so instead of showing an empty section', /没有静态 action 招式表/.test(await page.locator('main').innerText()));

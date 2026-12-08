@@ -1954,9 +1954,11 @@
       section('人物最多的地方', tbl(regs.slice(0, 12).map((g) => {
         const rooms = g.rooms || [];
         const ppl = rooms.reduce((a, f) => a + ((R[f] && R[f].n) || []).filter((p) => N[p] && !((N[p].randAt || []).includes(f))).length, 0);
+        const rnd = Object.values(N).filter((n) => !(n.at || []).length && (n.randAt || []).some((r) => rooms.includes(r))).length;
         const shop = rooms.filter((f) => ((R[f] && R[f].n) || []).some((p) => N[p] && (N[p].sell || []).length)).length;
-        return '<tr><td><a href="#/atlas/' + enc(g.k) + '">' + esc(g.name || g.k) + '</a></td><td class="r">' + num(rooms.length) + '</td><td class="r">' + num(ppl) + '</td><td class="r">' + num(shop) + '</td></tr>';
-      }), ['区域', '房间', '人物', '有商店'])) +
+        return '<tr><td><a href="#/atlas/' + enc(g.k) + '">' + esc(g.name || g.k) + '</a></td><td class="r">' + num(rooms.length) + '</td><td class="r">' + num(ppl) + '</td><td class="r">' + num(rnd) + '</td><td class="r">' + num(shop) + '</td></tr>';
+      }), ['区域', '房间', '人物', '随机刷新', '有商店']) +
+        '<p class="muted">「人物」只算固定住户；只在当地房间随机刷新的人单列在「随机刷新」，不混进固定人数。</p>') +
       '<div class="twocol">' +
       '<div><h3>气最厚的十个</h3>' + tbl(qiTop.map(npcRow), ['人物', '在哪', '气', '经验']) + '</div>' +
       '<div><h3>经验最高的十个</h3>' + tbl(expTop.map(npcRow), ['人物', '在哪', '气', '经验']) + '</div>' +
