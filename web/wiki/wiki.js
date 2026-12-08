@@ -1255,6 +1255,8 @@
     for (const [nf, n] of Object.entries(D.npcs || {})) if (Array.isArray(n.randGives) && n.randGives.includes(f)) push({ k: 'npcrand', npc: nf });
     for (const [f2, j] of Object.entries(D.items)) if (f2 !== f && (j.inner || []).includes(f)) push({ k: 'inner', container: f2 });
     for (const [k, r, t, mk] of i.orig || []) {
+      // 计划购买已经单独成步；purchase.c 的指令反查不再重复成一条「系统线索」。
+      if (k === 'cmd' && i.planBuy && r === '/cmds/std/purchase') continue;
       // 容器的 inner 已经会生成「先弄到…打开它」时，不再重复一条宝箱/物品来源。
       if ((k === 'box' || k === 'item') && D.items[r] && (D.items[r].inner || []).includes(f)) continue;
       if (k === 'story' || k === 'box' || k === 'fuben' || k === 'npc' || k === 'event' || k === 'item') push({ k, ref: r, t, mk });
