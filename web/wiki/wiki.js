@@ -263,7 +263,7 @@
         i.askGive ? '问话给' : '', i.storyGive ? '剧情给' : '', i.roomAct ? '房间机关' : '', i.eventGift ? '活动发放' : '',
         i.boxGive ? '宝箱开出' : '', i.made ? '源码生成' : '', i.gemMake ? '宝石合成' : '', i.gemFrom ? '宝石产出' : '', i.questSpawn ? '任务生成 寻找任务 送货任务 探索任务' : '',
         fm ? '副本' : '', mallBuyable(k) ? '商城 元宝' : ''].filter(Boolean).join(' ');
-      IDX.push(['item', k, i.name, [i.value ? money(i.value) : '', fstat, i.quest ? (i.questRare ? '师门稀有' : '师门奖励') : '', hint, randHint, softSrc, mallSrc].filter(Boolean).join(' · '), i.name + ' ' + k.split('/').pop() + alias + ' ' + srcWords + (i.book ? ' 秘籍 武功书' : '') + (i.quest ? ' 师门任务 任务奖励' + (i.questRare ? ' 稀有' : '') : '') + (fstat ? ' ' + fstat : '')]);
+      IDX.push(['item', k, i.name, [i.vRange ? i.vRange[0] + '–' + i.vRange[1] + '文' : i.value ? money(i.value) : '', fstat, i.quest ? (i.questRare ? '师门稀有' : '师门奖励') : '', hint, randHint, softSrc, mallSrc].filter(Boolean).join(' · '), i.name + ' ' + k.split('/').pop() + alias + ' ' + srcWords + (i.book ? ' 秘籍 武功书' : '') + (i.quest ? ' 师门任务 任务奖励' + (i.questRare ? ' 稀有' : '') : '') + (fstat ? ' ' + fstat : '')]);
     }
     for (const [k, r] of Object.entries(D.rooms)) {
       // 牌子上的「叫船 / 暗号 / 洗点」也进搜索：搜得到房间，再说清是牌子上的内容
@@ -1453,7 +1453,7 @@
       const sameNote = sameFiles.length > 1 ? '<p class="muted">资料里有 ' + sameFiles.length + ' 个同名文件，下面的来源合并展示；具体是哪一件、数值有没有差别，看物品页。</p>' : '';
       const randCand = sameFiles.some((k) => D.items[k].book && (D.items[k].book.many || []).length > 1);
       const randNote = sameFiles.some((k) => D.items[k].rand) ? '<p class="muted">这件东西的名字每次生成会随机取，页面按抓到的一次显示；' + (randCand ? '可能抽到的书名看物品页。' : '判定依据和说明看物品页。') + '</p>' : '';
-      return head + form + '<h3>' + esc(i.name) + '</h3>' + kv([['类型', itemKindText(i)], ['价格', i.value ? money(i.value) : ''], ['从哪来', from.length ? from.join('、') : '资料里没写']]) + randNote + sameNote +
+      return head + form + '<h3>' + esc(i.name) + '</h3>' + kv([['类型', itemKindText(i)], ['价格', i.vRange ? i.vRange[0] + '–' + i.vRange[1] + '文（按重量算）' : (i.value ? money(i.value) : '')], ['从哪来', from.length ? from.join('、') : '资料里没写']]) + randNote + sameNote +
         '<ol class="plan">' + uniq.map((x, n2) => planStepHtml(x, n2 + 1)).join('') + '</ol>' +
         (seq.length > 1 ? '<p class="muted">能直接走的命令（复制到游戏里逐条发）：</p><div class="routecmd"><code>' + esc(seq.join('\n')) + '</code><button class="btn" data-copy>复制</button></div>' : '') +
         '<p class="muted"><a class="btn" href="#/item/' + enc(f) + '">看这件东西的完整页 →</a> <a class="btn" href="#/ask/' + enc(key) + '">看相关问话 →</a></p>';
@@ -1618,7 +1618,7 @@
     return '<div class="phead"><h2>物品</h2><div class="muted">从武器、秘籍到一块干粮都在这里；点进去能看到谁卖、谁身上带着、谁倒下会掉。</div></div>' +
       chips(opts, f, '#/items', sort) + sortLinks('#/items', f, [['value', '价值'], ['weight', '重量'], ['damage', '伤害'], ['armor', '防御']], sort) + pline('筛出 <b>' + es.length + '</b> 件（有人卖 <b>' + solN + '</b> 件），' + (SORT_NAME[sort] || '按名字排') + '。') + note + listPage(es, listBase('#/items', f, sort), page, ([k, i]) =>
       row('#/item/' + enc(k), i.name + (dup[i.name] > 1 ? ' ×' + dup[i.name] : ''), itemKindText(i) + (i.quest ? ' · 师门' + (i.questRare ? '稀有' : '奖励') : '') + (i.use && i.use.length ? ' · 药材' : '') + (i.rand ? ' · 名字随机' : ''),
-        (i.value ? money(i.value) : '') + (WHERE_OF(i, k) ? ' · ' + WHERE_OF(i, k) : (i.orig ? ' · ' + sourceWord(i) : !hasSource(i, k) ? ' · 来源不明' : '')) + (sortStat(i) ? ' · ' + sortStat(i) : '')));
+        (i.vRange ? i.vRange[0] + '–' + i.vRange[1] + '文' : i.value ? money(i.value) : '') + (WHERE_OF(i, k) ? ' · ' + WHERE_OF(i, k) : (i.orig ? ' · ' + sourceWord(i) : !hasSource(i, k) ? ' · 来源不明' : '')) + (sortStat(i) ? ' · ' + sortStat(i) : '')));
   }
   // 防具常在 weapon_prop 和 armor_prop 里写同一条闪避惩罚，合并成一行；数值不同则分开标来源
   const propTags = (i) => {
