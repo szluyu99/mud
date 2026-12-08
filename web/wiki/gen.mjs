@@ -1687,7 +1687,13 @@ function stripC(src) {
     // 引用者里明确 new()/clone_object() 了这个物品，就算一条「生成来源」；
     // 大巫师／管理员指令和临时战斗物件不算玩家能拿到的途径。
     const madeOk = (o) => o.some((e) => e.mk && !/^\/cmds\/(arch|adm)\//.test(e.r) && !/^\/clone\/user\//.test(e.r));
-    for (const [f, o] of Object.entries(itemOrigin(mudlibDir, refs, pick, () => false).origin)) { items[f].orig = pack(o); if (madeOk(o)) items[f].made = 1; }
+    // 宝箱／礼包的奖品池里列了它：每次打开随机抽，和房间随机刷出一样是可能的产出。
+    const boxOk = (o) => o.some((e) => e.k === 'box');
+    for (const [f, o] of Object.entries(itemOrigin(mudlibDir, refs, pick, () => false).origin)) {
+      items[f].orig = pack(o);
+      if (madeOk(o)) items[f].made = 1;
+      else if (boxOk(o)) items[f].boxGive = 1;
+    }
     // 来源没解析出来的物品再分两类：全库没人提到（多半是残留模板）vs 提到过但没识别出生成入口。
     for (const f of Object.keys(items)) if (!(items[f].orig || []).length && refs.has(f)) items[f].refAny = 1;
     for (const [f, o] of Object.entries(npcOrigin(mudlibDir, refs, npcs))) npcs[f].orig = pack(o);
@@ -1819,7 +1825,7 @@ function stripC(src) {
 
 
   // ---- 数据缺口：只写「静态反查能看到的事实」，不猜价值 ----
-  const gapPlain = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.randFound || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe || it.quest || it.askGive || it.storyGive || it.randRoom || it.randNpc || it.roomAct || it.eventGift || it.made);
+  const gapPlain = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.randFound || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe || it.quest || it.askGive || it.storyGive || it.randRoom || it.randNpc || it.roomAct || it.eventGift || it.made || it.boxGive);
   // 元宝商城摆出来卖的也算来源；标了 no_shop（不摆出来）的不算
   const mallBuyable = new Set((mall.items || []).filter((x) => !x.noShop).map((x) => x.id.replace(/\.c$/, '')));
   const gapItems = [];
