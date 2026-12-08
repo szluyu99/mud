@@ -1881,8 +1881,22 @@ function stripC(src) {
     }
   }
 
+  // 积分／兑换点商店：货单 mapping 里写「物品路径: 价格」，代码按 pot 扣分再 move 给玩家。
+  for (const [f, it] of Object.entries(items)) {
+    for (const o of it.orig || []) {
+      if (!['room', 'npc', 'sysnpc'].includes(o[0])) continue;
+      let src = '';
+      try { src = fs.readFileSync(path.join(mudlibDir, o[1].slice(1) + '.c'), 'utf8'); } catch (e) { continue; }
+      if (!/query\("[^"]*pot"\)/.test(src) || !/->move\(\s*(?:me|this_player\(\))/.test(src)) continue;
+      const re = new RegExp('"' + f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '"\\s*:\\s*\\d+');
+      if (!re.test(src)) continue;
+      it.pointsShop = { f: o[1], v: /^\/d\/lunjian\//.test(o[1]) ? '论剑积分' : /^\/d\/pk\//.test(o[1]) ? 'PK 兑换点' : '积分兑换' };
+      break;
+    }
+  }
+
   // ---- 数据缺口：只写「静态反查能看到的事实」，不猜价值 ----
-  const gapPlain = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.randFound || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe || it.quest || it.askGive || it.storyGive || it.randRoom || it.randNpc || it.roomAct || it.eventGift || it.made || it.boxGive || it.gemMake || it.gemFrom || (it.fishAt || []).length || it.partOf);
+  const gapPlain = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.randFound || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe || it.quest || it.askGive || it.storyGive || it.randRoom || it.randNpc || it.roomAct || it.eventGift || it.made || it.boxGive || it.gemMake || it.gemFrom || (it.fishAt || []).length || it.partOf || it.pointsShop);
   // 元宝商城摆出来卖的也算来源；标了 no_shop（不摆出来）的不算
   const mallBuyable = new Set((mall.items || []).filter((x) => !x.noShop).map((x) => x.id.replace(/\.c$/, '')));
   const gapItems = [];

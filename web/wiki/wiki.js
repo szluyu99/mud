@@ -117,6 +117,7 @@
     else if (i.gemFrom) w.push('宝石产出');
     if ((i.fishAt || []).length) w.push('钓鱼');
     if (i.partOf) w.push('分割获得');
+    if (i.pointsShop) w.push('积分兑换');
     if (i.made) w.push('源码生成');
     if (f && mallBuyable(f)) w.push('商城');
     return w.join(' ');
@@ -198,6 +199,7 @@
     if ((i.randFound || []).length) return '房间随机刷出';
     if ((i.fishAt || []).length) return roomName(i.fishAt[0]) + ' 能钓到';
     if (i.partOf) return '从' + itemName(i.partOf.f) + '上' + i.partOf.v;
+    if (i.pointsShop) return '在' + (D.rooms[i.pointsShop.f] ? roomName(i.pointsShop.f) : npcName(i.pointsShop.f)) + ' 用' + i.pointsShop.v + '换';
     if (i.askGive) return '问话给';
     if (i.storyGive) return '剧情给';
     if (i.roomAct) return '房间机关';
@@ -243,7 +245,7 @@
         ? [longHint, longHint && srcHint ? srcHint : ''].filter(Boolean).join(' · ') || srcHint || '同名 ' + itemNames[i.name] + ' 件'
         : '';
       // 问话、剧情、房间机关和活动发放也是来源，但搜索行里以前只写了卖/掉落，读者会以为没来源。
-      const softSrc = i.askGive ? '问话给' : i.storyGive ? '剧情给' : i.roomAct ? '房间机关' : i.eventGift ? '活动发放' : i.boxGive ? '宝箱开出' : i.made ? '源码生成' : i.gemMake ? '宝石合成' : i.gemFrom ? '宝石产出' : i.partOf ? '分割获得' : '';
+      const softSrc = i.askGive ? '问话给' : i.storyGive ? '剧情给' : i.roomAct ? '房间机关' : i.eventGift ? '活动发放' : i.boxGive ? '宝箱开出' : i.made ? '源码生成' : i.gemMake ? '宝石合成' : i.gemFrom ? '宝石产出' : i.partOf ? '分割获得' : i.pointsShop ? '积分兑换' : '';
       const mallSrc = mallBuyable(k) ? '商城' : '';
       const fm = fubenItem[k + '.c'];
       // 旧版和新版副本道具同名，搜索结果里先说清能不能开、地点是不是固定。
@@ -253,7 +255,7 @@
       // 来源词也进搜索：直接搜「问话给」「随机刷出」「地上」能列出这一类东西。
       const srcWords = [(i.drop || []).length ? '掉落' : '', (i.carried || []).length ? '身上有' : '', (i.found || []).length ? '地上' : '',
         (i.randFound || []).length ? '随机刷出' : '', i.randRoom ? '随机产出' : '', i.randNpc ? '随机给' : '',
-        (i.fishAt || []).length ? '钓鱼 钓点' : '', i.partOf ? '分割 砍下 剁下' : '',
+        (i.fishAt || []).length ? '钓鱼 钓点' : '', i.partOf ? '分割 砍下 剁下' : '', i.pointsShop ? '积分兑换 兑换' : '',
         i.askGive ? '问话给' : '', i.storyGive ? '剧情给' : '', i.roomAct ? '房间机关' : '', i.eventGift ? '活动发放' : '',
         i.boxGive ? '宝箱开出' : '', i.made ? '源码生成' : '', i.gemMake ? '宝石合成' : '', i.gemFrom ? '宝石产出' : '',
         fm ? '副本' : '', mallBuyable(k) ? '商城 元宝' : ''].filter(Boolean).join(' ');
@@ -269,7 +271,7 @@
     for (const h of (D.help || [])) if (h && h.k && h.t) IDX.push(['help', h.k, h.t, 'help/' + h.k, h.t + ' ' + h.k]);
     // 同名 NPC 在搜索结果里可能只写门派和房间，看不出区别；先补头衔。
     // 「名字随机」「随机刷出」这类附注不算区分信息，去重时先忽略它们。
-    const baseMeta = (t) => String(t || '').replace(/(?: · (?:随机刷出|随机产出|随机给|名字随机|宝箱开出|源码生成|宝石合成|宝石产出|钓鱼|能钓到|分割获得|问话给|剧情给|房间机关|活动发放|商城))+$/, '');
+    const baseMeta = (t) => String(t || '').replace(/(?: · (?:随机刷出|随机产出|随机给|名字随机|宝箱开出|源码生成|宝石合成|宝石产出|钓鱼|能钓到|分割获得|积分兑换|问话给|剧情给|房间机关|活动发放|商城))+$/, '');
     const npcMeta = {};
     for (const e of IDX) if (e[0] === 'npc') (npcMeta[e[2] + '\u0000' + baseMeta(e[3])] = npcMeta[e[2] + '\u0000' + baseMeta(e[3])] || []).push(e);
     for (const list of Object.values(npcMeta)) {
@@ -1555,7 +1557,7 @@
   const mallOf = (f) => ((D.mall && (D.mall.items || []).find((x) => x.id === f + '.c')) || null);
   const mallBuyable = (f) => { const m = mallOf(f); return !!(m && !m.noShop); };
   const hasSource = (i, f) => !!(mallBuyable(f) || (i.sold || []).length || (i.carried || []).length || (i.found || []).length || (i.randFound || []).length ||
-    (i.drop || []).length || (i.inner || []).length || i.recipe || i.quest || i.askGive || i.storyGive || i.randRoom || i.randNpc || i.roomAct || i.eventGift || i.made || i.boxGive || i.gemMake || i.gemFrom || (i.fishAt || []).length || i.partOf);
+    (i.drop || []).length || (i.inner || []).length || i.recipe || i.quest || i.askGive || i.storyGive || i.randRoom || i.randNpc || i.roomAct || i.eventGift || i.made || i.boxGive || i.gemMake || i.gemFrom || (i.fishAt || []).length || i.partOf || i.pointsShop);
   function items(f, page, sort) {
     const opts = [['', '全部'], ['秘籍', '秘籍'], ['武器', '武器'], ['防具', '防具'], ['食物', '食物'], ['材料', '药材'], ['quest', '师门奖励'], ['sold', '有卖'], ['nosrc', '无直接来源'], ['traced', '反查到出处'], ['orphan', '未反查到出处'], ['dead', '残留模板']];
     let es = Object.entries(D.items);
@@ -1812,6 +1814,7 @@
       ((i.randFound || []).length ? section('在这些房间随机刷出', '<table>' + i.randFound.map((r) => '<tr><td>' + roomLink(r) + '</td><td>' + goBtn(r, '去') + '</td></tr>').join('') + '</table><p class="muted">房间每次加载会从一份名单里随机刷出，不是固定摆在地上。</p>') : '') +
       ((i.fishAt || []).length ? section('在哪能钓到', '<table>' + i.fishAt.map((r) => '<tr><td>' + roomLink(r) + '</td><td>' + goBtn(r, '去') + '</td></tr>').join('') + '</table><p class="muted">这些房间的 <code>resource/fish</code> 名单里有它；要带钓竿和鱼饵（<code>diao gan</code>、<code>yu er</code>）才能钓。</p>') : '') +
       (i.partOf ? section('怎么分割到', '<p class="muted">先从 ' + itemLink(i.partOf.f) + ' 上取：源码数据表里这一部位对应「' + esc(i.partOf.v) + '」，要有那具尸体／猎物，再按对应动作分割。</p>') : '') +
+      (i.pointsShop ? section('在哪兑换', '<p class="muted">在 ' + (D.rooms[i.pointsShop.f] ? roomLink(i.pointsShop.f) : npcLink(i.pointsShop.f)) + ' 用 ' + esc(i.pointsShop.v) + (D.rooms[i.pointsShop.f] ? ' 兑换；进游戏看这间房的兑换指令。' : ' 兑换，先问价再换。') + '</p>') : '') +
       ((i.orig && (i.orig.length || !mallItem)) ? section('从哪来（源码反查）', origHtml(i.orig) + (i.quest ? '<p class="muted">' + (i.questRare ? '这件在师门任务奖池的稀有档：第 50 轮约 3% 会发到这一档。' : '这件在师门任务奖池的常见档：第 50 轮约 97% 会从这一档里抽。') + '</p>' : '')) : '') +
       itemProbe(f) +
       (merOfItem(f) ? section('用处：冲奇经八脉', merOfItem(f)) : '') +
