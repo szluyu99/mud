@@ -1865,8 +1865,24 @@ function stripC(src) {
     else if ((g.sources || []).length) it.gemFrom = 1;
   }
 
+  // 尸体／猎物身上的部位：物品源码的数据表里写着「砍下／剁下 → 物品路径」。
+  // 这类产出不是 new()，但同样是明确的获取方式（先有那具尸体，再 cut）。
+  for (const [f, it] of Object.entries(items)) {
+    for (const o of it.orig || []) {
+      if (o[0] !== 'item') continue;
+      let src = '';
+      try { src = fs.readFileSync(path.join(mudlibDir, o[1].slice(1) + '.c'), 'utf8'); } catch (e) { continue; }
+      const tail = f.split('/').pop();
+      const idx = Math.max(src.indexOf('"' + f + '"'), src.indexOf('__DIR__"' + tail + '"'));
+      if (idx < 0) continue;
+      const ctx = src.slice(Math.max(0, idx - 240), idx + 240);
+      const verb = /(砍下|剁下|割下|切下)/.exec(ctx);
+      if (verb) { it.partOf = { f: o[1], v: verb[1] }; break; }
+    }
+  }
+
   // ---- 数据缺口：只写「静态反查能看到的事实」，不猜价值 ----
-  const gapPlain = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.randFound || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe || it.quest || it.askGive || it.storyGive || it.randRoom || it.randNpc || it.roomAct || it.eventGift || it.made || it.boxGive || it.gemMake || it.gemFrom || (it.fishAt || []).length);
+  const gapPlain = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.randFound || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe || it.quest || it.askGive || it.storyGive || it.randRoom || it.randNpc || it.roomAct || it.eventGift || it.made || it.boxGive || it.gemMake || it.gemFrom || (it.fishAt || []).length || it.partOf);
   // 元宝商城摆出来卖的也算来源；标了 no_shop（不摆出来）的不算
   const mallBuyable = new Set((mall.items || []).filter((x) => !x.noShop).map((x) => x.id.replace(/\.c$/, '')));
   const gapItems = [];
