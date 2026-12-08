@@ -7,7 +7,8 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
   const [{items}, {skills}, {npcs}, meta, rooms] = await Promise.all([json('zjmud.items.json'), json('zjmud.skills.json'), json('zjmud.npcs.json'), json('zjmud.meta.json'), json('zjmud.rooms.json')]);
   const mallBuy = new Set(((meta.mall && meta.mall.items) || []).filter((x) => !x.noShop).map((x) => x.id.replace(/\.c$/, '')));
   const related = (i, id) => ['sold', 'carried', 'found', 'randFound', 'drop', 'inner'].some((k) => (i[k] || []).length) || !!i.recipe || !!i.quest || !!i.askGive || !!i.storyGive || !!i.randRoom || !!i.randNpc || !!i.roomAct || !!i.eventGift || mallBuy.has(id);
-  const knownItems = Object.entries(items).filter(([id, i]) => related(i, id) || (i.orig || []).length).length;
+  const knownItems = Object.entries(items).filter(([id, i]) => related(i, id)).length;
+  const tracedItems = Object.entries(items).filter(([id, i]) => !related(i, id) && (i.orig || []).length);
   const unknownItems = Object.entries(items).filter(([id, i]) => !related(i, id) && !(i.orig || []).length);
   const noDirect = Object.entries(items).filter(([id, i]) => !related(i, id)).length;
   const bookN = Object.values(items).filter((i) => i.book).length;
@@ -55,11 +56,15 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       decorative: r.querySelector('td.bar span').getAttribute('aria-hidden') === 'true'
     })));
     const find = (label) => rows.find((r) => r.label === label);
-    const itemRow = find('物品：来源／关联线索'), skillRow = find('武功：教学／赋值线索');
+    const itemRow = find('物品：直接来源／产出'), skillRow = find('武功：教学／赋值线索');
     const gapDeadN = ((meta.gap && meta.gap.items && meta.gap.items.dead) || []).length;
     const unknownLive = unknownItems.filter(([, it]) => it.refAny);
-    check('wiki: item coverage counts only non-template items, and every remaining untraced item is a zero-reference template',
+    check('wiki: item coverage counts only direct sources, not code references, and every remaining untraced item is a zero-reference template',
       itemRow?.pair[0] === knownItems && itemRow.pair[1] === Object.keys(items).length - gapDeadN && unknownItems.length === gapDeadN && unknownLive.length === 0 && itemRow.percent === (itemRow.pair[1] ? Math.round(itemRow.pair[0] * 1000 / itemRow.pair[1]) / 10 : 0), {row: itemRow, knownItems, gapDeadN, unknownLive: unknownLive.length});
+    const itemNote = await page.evaluate(() => [...document.querySelectorAll('#coverage-table tbody tr')].find((r) => r.cells[0].textContent.trim() === '物品：直接来源／产出')?.innerText || '');
+    const tracedLink = await page.evaluate(() => [...document.querySelectorAll('#coverage-table tbody tr')].find((r) => r.cells[0].textContent.trim() === '物品：直接来源／产出')?.querySelector('a.mini')?.getAttribute('href') || '');
+    check('wiki: item coverage explains that code-only references are excluded from the percentage',
+      itemNote.includes(tracedItems.length.toLocaleString('zh-CN') + ' 件只反查到代码引用') && /不计入覆盖率/.test(itemNote) && (!tracedItems.length || tracedLink === '#/items?f=traced'), {itemNote, tracedLink});
     check('wiki: skill coverage counts teaching, books or assignment clues, not inferred NPC-only status', skillRow?.pair[0] === knownSkills && skillRow.pair[1] === Object.keys(skills).length, skillRow);
     check('wiki: move and perform coverage require actual recorded fields', JSON.stringify(find('武学：静态招式表')?.pair) === JSON.stringify([moves, martial]) && JSON.stringify(find('绝招：门槛／内力记录')?.pair) === JSON.stringify([pfmRecords, pfms.length]));
     check('wiki: defensive zero thresholds are not shown as perform requirements', pfms.every((p) => !(p.req || []).some((r) => / ≥ 0$/.test(r))), pfms.flatMap((p) => p.req || []).filter((r) => / ≥ 0$/.test(r)).slice(0, 3));

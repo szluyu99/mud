@@ -1911,11 +1911,13 @@
     const topRange = [...qiTop, ...expTop].some((f) => varyR(N[f].qiRange) || varyR(N[f].expRange));
     // 完整度看板：每一类「该有的东西」有多少已经写清楚了；缺口可以点进去看是哪些
     const pct = (a, b) => (b ? Math.round(a * 1000 / b) / 10 : 0);
-    const itCovered = itf.filter((f) => hasSource(I[f], f) || (I[f].orig || []).length).length;
+    // 只有代码引用、没解析到获取入口的，不算「来源已确认」；它们单列成待核对的线索。
+    const itCovered = itf.filter((f) => hasSource(I[f], f)).length;
     // 全库零引用的残留模板不算「待查来源」的分母，和「提到过但没生成入口」分开。
     const itDeadN = ((D.gap && D.gap.items && D.gap.items.dead) || []).length;
     const itBase = itf.length - itDeadN;
-    const itUnresolved = itBase - itCovered;
+    const itTraced = itf.filter((f) => !hasSource(I[f], f) && (I[f].orig || []).length).length;
+    const itUnresolved = itBase - itCovered - itTraced;
     const sCovered = sf.filter((f) => (S[f].teach || []).length || (S[f].learn || []).length || (S[f].kt || []).length || (S[f].books || []).length || ['story', 'item', 'gift'].includes(S[f].orig?.why)).length;
     const sMissingTeaching = sf.filter((f) => !(S[f].teach || []).length && !(S[f].learn || []).length && !(S[f].kt || []).length && !(S[f].books || []).length).length;
     const sCondTeach = sf.filter((f) => (S[f].kt || []).length).length;
@@ -1941,9 +1943,9 @@
         '<td class="r">' + num(ok) + ' / ' + num(total) + '</td><td>' + (gapHref && total - ok > 0 ? '<a class="mini" href="' + gapHref + '">' + esc(gapText || ('缺 ' + num(total - ok))) + '</a>' : '') +
         (note ? ' <span class="muted">' + note + '</span>' : '') + '</td></tr>';
     };
-    const board = section('完整度', '<div class="muted">这里统计静态记录／线索覆盖率，不是获取或学习成功率。暂无记录的不算已覆盖；代码引用、NPC 使用或图中有路线，都还需要核对对象、条件和入口。</div>' +
+    const board = section('完整度', '<div class="muted">这里统计静态记录／线索覆盖率，不是获取或学习成功率。暂无记录的条目不算已覆盖；只有代码引用的条目也不算来源已确认，只作为继续核对的线索。</div>' +
       '<table id="coverage-table" class="board"><thead><tr><th scope="col">哪一类</th><th scope="col">示意</th><th scope="col" class="r">覆盖</th><th scope="col" class="r">条数</th><th scope="col">待核对</th></tr></thead><tbody>' +
-      bar('物品：来源／关联线索', itCovered, itBase, '#/items?f=orphan', '看待核对', num(itUnresolved) + ' 件待查；含商店、商城、问话/剧情、随机产出、房间机关、配方与引用' + (itDeadN ? '；另 ' + num(itDeadN) + ' 件全库零引用（残留模板）已单列' : '')) +
+      bar('物品：直接来源／产出', itCovered, itBase, itUnresolved ? '#/items?f=nosrc' : '#/items?f=traced', itUnresolved ? '看待核对' : '看只有引用的', num(itTraced) + ' 件只反查到代码引用，不计入覆盖率' + (itUnresolved ? '；另有 ' + num(itUnresolved) + ' 件没有任何线索' : '') + '；分子含商店、商城、问话/剧情、随机产出、房间机关、配方' + (itDeadN ? '；另 ' + num(itDeadN) + ' 件全库零引用（残留模板）已单列' : '')) +
       bar('武功：教学／赋值线索', sCovered, sf.length, '#/gap', '核对获取方式', '按教学、请教、秘籍、赋值字段统计' + (sCondTeach ? '；' + num(sCondTeach) + ' 门要完成任务后才教' : '')) +
       bar('人物：位置／引用记录', nReach + nOrig + nRand, nf.length, '#/npcs?f=noat', '核对动态位置', nNo.length + ' 人没固定位置：' + num(nOrig) + ' 人有系统／剧情／副本引用，' + num(nRand) + ' 人只在随机房间刷新，' + num(nNo.length - nOrig - nRand) + ' 人查不到') +
       bar('房间：有路线线索', reach, rf.length, '#/check', '核对入口', '走不到的成片房间多为副本／活动场景；单独一间多为暗门，详见地图纠错') +
