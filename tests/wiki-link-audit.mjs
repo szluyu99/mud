@@ -154,6 +154,12 @@ export async function wikiLinkAuditChecks(browser, base, check) {
     check('wiki: mobile event rows keep the source path on one line',
       eventRow.block === 'block' && eventRow.whenHeight < 30 && eventRow.whereRatio > 0.8 && eventRow.pathHeight < 30 &&
       eventRow.inside && eventRow.scroll <= 1, eventRow);
+    const scopes = await page.evaluate(() => [...document.querySelectorAll('main table')].map((t) => ({
+      cls: t.className || t.id, n: t.querySelectorAll('tr:first-child th').length,
+      all: [...t.querySelectorAll('tr:first-child th')].every((th) => th.scope === 'col'),
+    })).filter((x) => x.n));
+    check('wiki: table header cells are marked as column headers',
+      scopes.length > 0 && scopes.every((x) => x.all), scopes.slice(0, 5));
     check('wiki: the sampled link pages have no page errors', errors.length === 0, errors.slice(0, 2));
   } finally { await ctx.close(); }
 }

@@ -8223,6 +8223,8 @@ function changesPage() {
         par.insertBefore(box, t);
         box.appendChild(t);
       }
+      // 表头都标成列头，读屏横向读表时才知道每个数字属于哪一列
+      for (const th of t.querySelectorAll('tr:first-child th')) th.scope = 'col';
       if (t.classList.contains('slot') || t.id === 'verify-records') {
         box.tabIndex = 0;
         box.setAttribute('role', 'region');
