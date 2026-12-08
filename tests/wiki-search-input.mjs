@@ -61,6 +61,12 @@ export async function wikiSearchInputChecks(browser, base, check) {
       const regionRows = await rowsFor('地方 归云庄');
       check('wiki: a region search includes people who only spawn randomly in rooms there, and names that room',
         regionRows.some((t) => t.includes('完颜康') && /随机刷新：/.test(t)), regionRows.slice(0, 5));
+      const itemDropRegion = await rowsFor('地方 白驼山 蛇肉');
+      check('wiki: an item search by region includes things dropped by people who spawn there, not only shop stock',
+        itemDropRegion.some((t) => t.includes('蛇肉')), itemDropRegion.slice(0, 3));
+      const itemGroundRegion = await rowsFor('地方 白驼山 草莓');
+      check('wiki: an item search by region includes things lying on the ground there',
+        itemGroundRegion.some((t) => t.includes('草莓')), itemGroundRegion.slice(0, 3));
       await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('玛瑙'));
       await page.waitForSelector('main a.row', {timeout: 12000});
       const agateRows = await page.evaluate(() => [...document.querySelectorAll('main a.row')].map((a) => a.innerText).filter((t) => /玛瑙/.test(t) && !/残片|稀世|神之/.test(t)));

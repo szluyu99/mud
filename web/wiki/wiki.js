@@ -317,6 +317,17 @@
     return 0;
   }
   const TEXT_COND = ['fam', 'master', 'sell', 'carry', 'drop', 'teach', 'learn', 'know', 'region', 'wt'];
+  // 一件东西可能出现的房间：商人、身上、掉落的人所在处，地上和随机刷出的房间。
+  const itemPlaces = (f, i) => {
+    const out = [];
+    const add = (n) => { const sn = D.npcs[n] || {}; out.push(...(sn.at || []), ...(sn.randAt || [])); };
+    for (const n of i.sold || []) add(n);
+    for (const n of i.drop || []) add(n);
+    for (const n of i.carried || []) add(n);
+    out.push(...(i.found || []), ...(i.randFound || []));
+    for (const [rf, r] of Object.entries(D.rooms || {})) if ((r.rand || []).includes(f)) out.push(rf);
+    return out;
+  };
   function condMatch(kind, k, conds) {
     const n = D.npcs[k], i = D.items[k];
     for (const [c, v] of conds) {
@@ -341,7 +352,7 @@
         if (c === 'sell' && !(i.sold || []).length) return false;
         if (c === 'drop' && !(i.drop || []).length) return false;
         if (c === 'wt' && !hasW(skName(i.skt || ''), v)) return false;
-        if (c === 'region' && !(i.sold || []).some((x) => { const sn = D.npcs[x] || {}; return [...(sn.at || []), ...(sn.randAt || [])].some((r) => r && hasW(regionName(regionOf(r)), v)) || hasW(regionName(regionOf(atOf(x))), v); })) return false;
+        if (c === 'region' && !itemPlaces(k, i).some((r) => r && hasW(regionName(regionOf(r)), v))) return false;
       }
     }
     return true;
@@ -352,7 +363,7 @@
     const word = rest.toLowerCase();
     const out = [];
     const matchText = (name) => !word || name.toLowerCase().includes(word);
-    const ITEMC = ['sell', 'drop'];
+    const ITEMC = ['sell', 'drop', 'region'];
     const forItem = conds.every(([c]) => ITEMC.includes(c)) || conds.some(([c]) => ['dmg', 'arm', 'value', 'w'].includes(c));
     const forSkill = conds.some(([c]) => c === 'lv' || c === 'count');
     const forNpc = true;
