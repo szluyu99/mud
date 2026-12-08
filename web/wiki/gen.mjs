@@ -977,7 +977,30 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     const list = randomItemPool(src, f);
     if (list.length) { rooms[f].rand = list; for (const p of list) if (items[p]) items[p].randRoom = 1; }
   }
-  // 钓点：set("resource/fish", ({ ... })) 列出这间房能钓到的鱼（源码 look.c 配合钓竿、鱼饵使用）。
+  // 会把自己摆进房间的物品（create 末尾 move("/d/...")）：克隆出来就落在那间房。
+  // 密室里的玄铁匕首、真丝宝甲就是靠 visit 触发克隆后才出现在地上。
+  for (const [f, it] of Object.entries(items)) {
+    let src;
+    try { src = fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8'); } catch (e) { continue; }
+    for (const m of src.matchAll(/\bmove\s*\(\s*(?:"(\/d\/[^"]+)"|__DIR__\s*"([^"]+)")\s*\)/g)) {
+      const room = m[1] ? path.posix.normalize(m[1].replace(/\.c$/, '')) : path.posix.normalize(path.posix.join(path.posix.dirname(f), m[2].replace(/\.c$/, '')));
+      if (!rooms[room]) continue;
+      if (!it.found.includes(room)) it.found.push(room);
+    }
+  }
+  // 房间在加载时按随机数把物品挪进自己（if (random(5)==0) "path"->move(this_object())）。
+  for (const f of Object.keys(rooms)) {
+    let src;
+    try { src = fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8'); } catch (e) { continue; }
+    for (const m of src.matchAll(/"(\/[^"]+)"\s*->\s*move\(\s*this_object\(\)\s*\)/g)) {
+      const before = src.slice(Math.max(0, m.index - 220), m.index);
+      if (!/random\s*\(/.test(before)) continue;
+      const p = path.posix.normalize(m[1].replace(/\.c$/, ''));
+      if (!items[p]) continue;
+      if (!(rooms[f].rn || []).includes(p)) (rooms[f].rn ||= []).push(p);
+      if (!(items[p].randFound || []).includes(f)) items[p].randFound.push(f);
+    }
+  }
   for (const f of Object.keys(rooms)) {
     let src;
     try { src = fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8'); } catch (e) { continue; }
@@ -1527,13 +1550,14 @@ function stripC(src) {
           const argM = new RegExp('\\(\\s*:\\s*' + fn + '\\s*(?:\\(\\s*\\))?\\s*,\\s*"([^"]*)"\\s*:').exec(e[0]);
           const arg = argM ? argM[1] : '';
           const given = new Set();
-          const addGiven = (p) => { const k = path.posix.normalize(p).replace(/\.c$/, ''); if (itemSet[k]) given.add(k); };
-          for (const m of body.matchAll(/\bnew\s*\((__DIR__\s*"[^"]+"|"\/[^"]+")\)/g)) {
+          const addGiven = (p) => { if (!p.startsWith('/')) p = '/' + p; const k = path.posix.normalize(p).replace(/\.c$/, ''); if (itemSet[k]) given.add(k); };
+          for (const m of body.matchAll(/\bnew\s*\((__DIR__\s*"[^"]+"|"\/?[^"]+")\)/g)) {
             addGiven(/^__DIR__/.test(m[1])
               ? path.posix.join(dir, m[1].replace(/__DIR__\s*"/, '').replace(/"/g, ''))
               : m[1].replace(/"/g, ''));
           }
           for (const m of body.matchAll(/\b(?:new|load_object|find_object|get_object)\s*\(\s*([A-Z][A-Z0-9_]{2,})\s*\)/g)) if (defs.has(m[1])) addGiven(defs.get(m[1]));
+          for (const m of body.matchAll(/\b([A-Z][A-Z0-9_]{2,})\s*->\s*move\(\s*(?:me|this_player\(\))/g)) if (defs.has(m[1])) addGiven(defs.get(m[1]));
           for (const m of body.matchAll(/\bnew\s*\(\s*(?:"([^"]*\/)"|__DIR__\s*"([^"]*\/)")\s*\+\s*(\w+)\s*\)/g)) {
             if (!arg || !param || m[3] !== param) continue;
             addGiven(m[1] ? m[1] + arg : path.posix.join(dir, m[2] + arg));
@@ -1657,11 +1681,20 @@ function stripC(src) {
           return /^\s*\+/.test(body.slice(x.index + x[0].length)) && !/[。！？…”」]$/.test(txt.trim()) ? txt + '……' : txt;
         })
       ].filter((x) => !/[\$]/.test(x) && !/^ZJ[A-Z]/.test(x.trim()));
-      const gifts = [...body.matchAll(/\bnew\s*\((__DIR__\s*"[^"]+"|"\/[^"]+")\)/g)].map((x) => x[1])
+      const giftPaths = [...body.matchAll(/\bnew\s*\((__DIR__\s*"[^"]+"|"\/?[^"]+")\)/g)].map((x) => x[1])
         .map((x) => (/^__DIR__/.test(x)
           ? path.posix.join(path.posix.dirname(rel), x.replace(/__DIR__\s*"/, '').replace(/"/g, ''))
-          : x.replace(/"/g, '')))
-        .map((x) => { const k = path.posix.normalize(x).replace(/\.c$/, ''); return items[k] ? k : k.split('/').pop(); });
+          : x.replace(/"/g, '')));
+      // new(__DIR__"obj/" + arg)：arg 的候选值来自同一函数里的 arg == "xxx" / arg != "xxx"。
+      const argLits = new Map();
+      for (const m of body.matchAll(/\b(\w+)\s*(?:==|!=)\s*"([^"]+)"/g)) {
+        if (!argLits.has(m[1])) argLits.set(m[1], new Set());
+        argLits.get(m[1]).add(m[2]);
+      }
+      for (const m of body.matchAll(/\bnew\s*\(\s*(?:"([^"]*\/)"|__DIR__\s*"([^"]*\/)")\s*\+\s*(\w+)\s*\)/g)) {
+        for (const lit of argLits.get(m[3]) || []) giftPaths.push(m[1] ? m[1] + lit : path.posix.join(path.posix.dirname(rel), m[2] + lit));
+      }
+      const gifts = giftPaths.map((x) => { if (!x.startsWith('/')) x = '/' + x; const k = path.posix.normalize(x).replace(/\.c$/, ''); return items[k] ? k : k.split('/').pop(); });
       for (const g of gifts) if (items[g]) items[g].roomAct = 1;
       const marks = [...body.matchAll(/(?:set_temp|add_temp)\(\s*"([\w\/]+)"/g)].map((x) => x[1]);
       const to = [...body.matchAll(/(?:this_player\(\)|me|who)->move\(\s*"([^"]+)"/g)].map((x) => x[1]);

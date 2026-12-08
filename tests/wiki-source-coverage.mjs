@@ -162,6 +162,20 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       check('wiki: an item bought with event points names the exchange place and currency',
         /从哪来[\s\S]{0,20}积分兑换/.test(pointsTxt) && /在哪兑换/.test(pointsTxt) && new RegExp(pointsItem[1].pointsShop.v).test(pointsTxt), {id: pointsItem[0], pointsTxt: pointsTxt.slice(0, 240)});
     }
+    const selfItem = Object.entries(items).find(([, i]) => (i.found || []).includes('/d/beijing/aofu_mishi'));
+    if (selfItem) {
+      await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent(selfItem[0]));
+      await page.waitForFunction((n) => (document.querySelector('main h2')?.textContent || '').includes(n), selfItem[1].name, {timeout: 15000});
+      const selfTxt = await page.locator('main').innerText();
+      check('wiki: an item that moves itself into a secret room is shown as pickable there', /地上能捡到/.test(selfTxt) && /鳌府密室|aofu_mishi/.test(selfTxt), {id: selfItem[0], selfTxt: selfTxt.slice(0, 220)});
+    }
+    const spawnRoom = '/d/shaolin/cjlou1';
+    if (rooms[spawnRoom] && (rooms[spawnRoom].rn || []).includes('/clone/book/wuji4')) {
+      await page.goto(base + 'wiki/?g=zjmud#/room/' + encodeURIComponent(spawnRoom));
+      await page.waitForFunction((n) => (document.querySelector('main')?.innerText || '').includes(n), rooms[spawnRoom].s2 || rooms[spawnRoom].s, {timeout: 15000});
+      const spawnTxt = await page.locator('main').innerText();
+      check('wiki: a room that randomly moves a book into itself lists it as a random spawn', /可能随机刷出的物品/.test(spawnTxt) && spawnTxt.includes(items['/clone/book/wuji4'].name), {spawnTxt: spawnTxt.slice(0, 220)});
+    }
     await page.goto(base + 'wiki/?g=zjmud#/skill/dodge');
     await page.waitForFunction(() => /基本轻功/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
     check('wiki: a skill without a static action table says so instead of showing an empty section', /没有静态 action 招式表/.test(await page.locator('main').innerText()));
