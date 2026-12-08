@@ -390,7 +390,29 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       }
       check('wiki: sorting NPCs by qi shows the sampled range on each row', ok, qiRangeNpc[0]);
     }
-    // 列表里的人物／物品链接也要标出「名字随机」，不能只在详情页说。
+    // 物品页的「从哪来」总览要和下面的来源小节对得上：问话给的物品标题栏就要写问话给。
+    if (askOnlyItem) {
+      await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent(askOnlyItem[0]));
+      await page.waitForFunction((n) => (document.querySelector('main h2')?.textContent || '').includes(n), askOnlyItem[1].name, {timeout: 15000});
+      const askItemTxt = await page.locator('main').innerText();
+      check('wiki: the item page summary names 问话给 and the detailed section agrees',
+        /从哪来/.test(askItemTxt) && /问话给/.test(askItemTxt) && /问话／剧情会给/.test(askItemTxt), askItemTxt.slice(0, 240));
+    }
+    // 房间机关给出的物品，物品页要有对应小节，不能只有列表里的「房间机关」四个字。
+    await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/d/baituo/obj/chai'));
+    await page.waitForFunction(() => /柴/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const actItemTxt = await page.locator('main').innerText();
+    const actItemHrefs = await page.evaluate(() => [...document.querySelectorAll('main a[href^="#/room/"]')].map((a) => a.getAttribute('href')));
+    check('wiki: an item given by a room action lists that room and command on the item page',
+      /在这些房间敲指令会给/.test(actItemTxt) && /cut/.test(actItemTxt) && actItemHrefs.some((h) => h.includes('shulin')), actItemTxt.slice(0, 240));
+    const randNoBook = Object.entries(items).find(([, i]) => i.rand && !(i.book && (i.book.many || []).length > 1));
+    if (randNoBook) {
+      await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent(randNoBook[1].name));
+      await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+      const nbPlan = await page.locator('main').innerText();
+      check('wiki: the plan page does not promise a candidate list when the item page has none',
+        /判定依据和说明看物品页/.test(nbPlan) && !/可能抽到的书名看物品页/.test(nbPlan), {name: randNoBook[1].name, plan: nbPlan.slice(0, 220)});
+    }
     await page.goto(base + 'wiki/?g=zjmud#/room/' + encodeURIComponent('/d/changan/biaoju-damen'));
     await page.waitForFunction(() => /镖师/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     check('wiki: a random-name NPC is marked in the room people list', /镖师\s*（名字随机）/.test(await page.locator('main').innerText()));

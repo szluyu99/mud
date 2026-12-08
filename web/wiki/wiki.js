@@ -213,6 +213,7 @@
         : '';
       // 问话、剧情、房间机关和活动发放也是来源，但搜索行里以前只写了卖/掉落，读者会以为没来源。
       const softSrc = i.askGive ? '问话给' : i.storyGive ? '剧情给' : i.roomAct ? '房间机关' : i.eventGift ? '活动发放' : '';
+      const mallSrc = mallBuyable(k) ? '商城' : '';
       const fm = fubenItem[k + '.c'];
       // 旧版和新版副本道具同名，搜索结果里先说清能不能开、地点是不是固定。
       const fstat = fm ? (fm.broken || fm.noEffect ? '开不了副本' : (fm.legacy ? '旧版，地点固定' : '能开副本')) : '';
@@ -221,8 +222,9 @@
       // 来源词也进搜索：直接搜「问话给」「随机刷出」「地上」能列出这一类东西。
       const srcWords = [(i.drop || []).length ? '掉落' : '', (i.carried || []).length ? '身上有' : '', (i.found || []).length ? '地上' : '',
         (i.randFound || []).length ? '随机刷出' : '', i.randRoom ? '随机产出' : '', i.randNpc ? '随机给' : '',
-        i.askGive ? '问话给' : '', i.storyGive ? '剧情给' : '', i.roomAct ? '房间机关' : '', i.eventGift ? '活动发放' : ''].filter(Boolean).join(' ');
-      IDX.push(['item', k, i.name, [i.value ? money(i.value) : '', fstat, i.quest ? (i.questRare ? '师门稀有' : '师门奖励') : '', hint, randHint, softSrc].filter(Boolean).join(' · '), i.name + ' ' + k.split('/').pop() + alias + ' ' + srcWords + (i.book ? ' 秘籍 武功书' : '') + (i.quest ? ' 师门任务 任务奖励' + (i.questRare ? ' 稀有' : '') : '') + (fstat ? ' ' + fstat : '')]);
+        i.askGive ? '问话给' : '', i.storyGive ? '剧情给' : '', i.roomAct ? '房间机关' : '', i.eventGift ? '活动发放' : '',
+        fm ? '副本' : '', mallBuyable(k) ? '商城 元宝' : ''].filter(Boolean).join(' ');
+      IDX.push(['item', k, i.name, [i.value ? money(i.value) : '', fstat, i.quest ? (i.questRare ? '师门稀有' : '师门奖励') : '', hint, randHint, softSrc, mallSrc].filter(Boolean).join(' · '), i.name + ' ' + k.split('/').pop() + alias + ' ' + srcWords + (i.book ? ' 秘籍 武功书' : '') + (i.quest ? ' 师门任务 任务奖励' + (i.questRare ? ' 稀有' : '') : '') + (fstat ? ' ' + fstat : '')]);
     }
     for (const [k, r] of Object.entries(D.rooms)) {
       // 牌子上的「叫船 / 暗号 / 洗点」也进搜索：搜得到房间，再说清是牌子上的内容
@@ -1392,7 +1394,8 @@
       if (givers.length) from.push('问话／剧情给');
       if (mall && !mall.noShop) from.push('元宝商城');
       const sameNote = sameFiles.length > 1 ? '<p class="muted">资料里有 ' + sameFiles.length + ' 个同名文件，下面的来源合并展示；具体是哪一件、数值有没有差别，看物品页。</p>' : '';
-      const randNote = sameFiles.some((k) => D.items[k].rand) ? '<p class="muted">这件东西的名字每次生成会随机取，页面按抓到的一次显示；具体候选看物品页。</p>' : '';
+      const randCand = sameFiles.some((k) => D.items[k].book && (D.items[k].book.many || []).length > 1);
+      const randNote = sameFiles.some((k) => D.items[k].rand) ? '<p class="muted">这件东西的名字每次生成会随机取，页面按抓到的一次显示；' + (randCand ? '可能抽到的书名看物品页。' : '判定依据和说明看物品页。') + '</p>' : '';
       return head + form + '<h3>' + esc(i.name) + '</h3>' + kv([['类型', itemKindText(i)], ['价格', i.value ? money(i.value) : ''], ['从哪来', from.length ? from.join('、') : '资料里没写']]) + randNote + sameNote +
         '<ol class="plan">' + uniq.map((x, n2) => planStepHtml(x, n2 + 1)).join('') + '</ol>' +
         (seq.length > 1 ? '<p class="muted">能直接走的命令（复制到游戏里逐条发）：</p><div class="routecmd"><code>' + esc(seq.join('\n')) + '</code><button class="btn" data-copy>复制</button></div>' : '') +
@@ -1591,9 +1594,10 @@
     if (!i) return notFound();
     const mallItem = D.mall && (D.mall.items || []).find((x) => x.id === f + '.c');
     const inner = i.inner || [];
+    const fromBrief = WHERE_OF(i, f) || origWord(i.orig) || '资料里没写';
     return '<h2>' + esc(i.name) + '</h2><div class="muted">' + esc(itemKindText(i)) + (i.skt ? ' · ' + esc(skName(i.skt)) : '') + (i.at ? ' · ' + esc(i.at) : '') +
       (i.ids && i.ids.length ? ' · 游戏里叫 ' + i.ids.map((x) => '<code>' + esc(x) + '</code>').join('、') : '') + (i.rand ? ' · ' + esc(nameRandText(i)) + '；当前值只是抓到的一次' : '') + '</div>' +
-      kv([['价格', i.value ? money(i.value) : ''], ['重量', i.w ? i.w + '' : ''],
+      kv([['从哪来', fromBrief], ['价格', i.value ? money(i.value) : ''], ['重量', i.w ? i.w + '' : ''],
         ['元宝商城', mallItem ? '<a href="#/mall">' + mallItem.yuanbao + ' 元宝</a>' + (mallItem.noShop ? '<span class="muted">（不摆出来）</span>' : '') : ''],
         ['食物', i.food ? '可吃 ' + i.food : ''], ['饮水', i.water ? '可以喝' : '']]) +
       '<p class="muted"><a class="btn" href="#/plan/' + enc(i.name) + '">按步骤看怎么拿 →</a></p>' +
@@ -1745,6 +1749,17 @@
         if (!rs.length) return '';
         return '<table>' + rs.slice(0, 12).map(([rf, r]) => '<tr><td>' + roomLink(rf) + '</td><td class="n">' + esc(r.s || '') + '</td></tr>').join('') +
           '</table><p class="muted">源码里这间房按随机数产出这件东西；前提、次数和概率看房间页。</p>';
+      })()) +
+      section('在这些房间敲指令会给', (() => {
+        const hits = [];
+        for (const [rf, list] of Object.entries(D.roomActs || {})) {
+          for (const a of list || []) {
+            if ((a.give || []).some((g) => g === f || (!String(g).includes('/') && f.split('/').pop() === g))) hits.push({ rf, a });
+          }
+        }
+        if (!hits.length) return '';
+        return '<table>' + hits.slice(0, 12).map(({ rf, a }) => '<tr><td>' + roomLink(rf) + '</td><td class="n"><code>' + esc(a.v) + '</code></td><td>' + actParts(a) + '</td><td>' + goBtn(rf, '去') + '</td></tr>').join('') + '</table>' +
+          '<p class="muted">源码里在房间里执行这个动作会给出这件东西；前提、次数看房间页。源码只写文件名时，按同名物品对上。</p>';
       })()) +
       section('药方', i.recipe ? recipeCard(recipeOf(f)) : '') +
       section('说明里提到它', itemInHelp(i, f)) +
@@ -6907,7 +6922,7 @@ function changesPage() {
       '<div class="cards2">' + nearHits.map((e) => '<a class="c2" href="#/' + e[0] + '/' + enc(e[1]) + '"><b>' + esc(e[2]) + '</b><span>' + esc(KIND[e[0]] || '') + ' · ' + esc(e[3] || '') + '</span></a>').join('') + '</div>' +
       '<p class="muted">差一个字或两个字打颠倒时，这里会猜你想找什么。</p>') : '';
     if (!res.length) {
-      const none = (hits.length || helpHits.length || ph.length || nearHits.length) ? '' : '<p class="muted">没有找到「' + esc(q) + '」。换个说法试试：门派名、武功名、人物名、或者「在哪 某地」；也可以搜 help 里的原文。</p>';
+      const none = (hits.length || helpHits.length || ph.length || nearHits.length) ? '' : '<p class="muted">没有找到「' + esc(q) + '」。换个说法试试：门派名、武功名、人物名，或者按条件搜——例如 <code>门派 少林</code>、<code>地方 扬州</code>、<code>卖 刀</code>、<code>掉 秘籍</code>、<code>经验&gt;=50000</code>；也可以搜 help 里的原文，或去 <a href="#/combo">组合筛</a> 拼条件。</p>';
       return '<h2 class="visually-hidden">搜索「' + esc(q) + '」</h2>' + pageBox + hitBox + helpBox + nearBox + none + comp + eg;
     }
     return '<h2 class="visually-hidden">搜索「' + esc(q) + '」</h2>' + pageBox + looseNote + listPage(res, '#/search/' + enc(q), page, (e) => row('#/' + e[0] + '/' + enc(e[1]), e[2], KIND[e[0]], e[3])) + hitBox + helpBox + comp + eg;
