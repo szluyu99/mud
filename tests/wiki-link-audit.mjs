@@ -104,6 +104,22 @@ export async function wikiLinkAuditChecks(browser, base, check) {
       famPower.bars.length > 5 && famPower.bars.every((x) => x.h >= 5 && x.h <= 7 && x.iw > 0 && x.iw <= x.w + 1) &&
       famPower.block === 'block' && famPower.nameHeight < 30 && famPower.barRatio > 0.7 && famPower.topAlign === 'left' &&
       famPower.topInside && famPower.scroll <= 1, famPower);
+    await page.goto(base + 'wiki/?g=zjmud#/net');
+    await page.waitForSelector('table.net-list tbody tr:nth-child(2)', {state: 'attached', timeout: 15000});
+    const netRow = await page.evaluate(() => {
+      const row = document.querySelector('table.net-list tbody tr:nth-child(2)');
+      const [from, to, marks] = row.cells;
+      const rr = row.getBoundingClientRect();
+      return {
+        block: getComputedStyle(row).display,
+        sameLine: Math.abs(from.getBoundingClientRect().top - to.getBoundingClientRect().top) < 4,
+        markRatio: marks.getBoundingClientRect().width / rr.width,
+        markInside: marks.getBoundingClientRect().right <= rr.right + 0.5,
+        scroll: row.closest('.tw').scrollWidth - row.closest('.tw').clientWidth,
+      };
+    });
+    check('wiki: mobile relation rows put both names on one line and marks below',
+      netRow.block === 'block' && netRow.sameLine && netRow.markRatio > 0.8 && netRow.markInside && netRow.scroll <= 1, netRow);
     check('wiki: the sampled link pages have no page errors', errors.length === 0, errors.slice(0, 2));
   } finally { await ctx.close(); }
 }

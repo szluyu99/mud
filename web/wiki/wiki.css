@@ -485,6 +485,19 @@ table td code { word-break: break-all; }
   table.fam-power td:nth-child(5) { color: var(--fg-dim); line-height: 1.65; text-align: left; }
   table.fam-power td:nth-child(5)::before { content: "头号人物 "; color: var(--fg-dim); }
 }
+/* 关系网边表在手机上改成卡片：谁 → 谁一行，记号另起一行 */
+@media (max-width: 560px) {
+  table.net-list tr:first-child { display: none; }
+  table.net-list, table.net-list tbody, table.net-list tr { display: block; }
+  table.net-list tr { margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--line2); border-radius: var(--r-sm); background: var(--bg-card); }
+  table.net-list td { display: block; padding: 0; border: 0; }
+  table.net-list tbody tr:hover td { background: transparent; }
+  table.net-list td:nth-child(1), table.net-list td:nth-child(2) { display: inline; }
+  table.net-list td:nth-child(1) { color: var(--fg-strong); font-weight: 600; }
+  table.net-list td:nth-child(1)::after { content: " → "; color: var(--fg-dim); font-weight: 400; }
+  table.net-list td:nth-child(3) { margin-top: 3px; color: var(--fg-soft); line-height: 1.65; overflow-wrap: anywhere; }
+  table.net-list td:nth-child(3)::before { content: "记号 "; color: var(--fg-dim); }
+}
 
 /* 房间描述与可查看的东西 */
 div.roomlong { margin: 10px 0 4px; padding: 12px 14px; background: var(--bg-card); border-left: 2px solid #3f6c96; border-radius: var(--r-sm); line-height: 1.75; color: var(--fg-soft) }

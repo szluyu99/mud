@@ -7354,7 +7354,7 @@ function changesPage() {
     const seen = new Set(rows.flatMap((r) => [r.a, r.b]));
     return '<h2>线索关系网</h2><div class="muted">游戏里传线索的方式很土：有人在你身上打个记号，另一个看到这个记号才肯往下讲。下面就是「谁 → 谁」的连法，' +
       agg.size + ' 条边、' + seen.size + ' 个人。点一个人看他自己的上下游。</div>' +
-      '<table><tr><th>从谁</th><th>到谁</th><th>靠哪些记号</th></tr>' + rows.slice(0, 120).map((r) => '<tr><td><a href="#/net/' + enc(r.a) + '">' + nm(r.a) + '</a></td><td><a href="#/net/' + enc(r.b) + '">' + nm(r.b) + '</a></td><td>' +
+      '<table class="net-list"><tr><th>从谁</th><th>到谁</th><th>靠哪些记号</th></tr>' + rows.slice(0, 120).map((r) => '<tr><td><a href="#/net/' + enc(r.a) + '">' + nm(r.a) + '</a></td><td><a href="#/net/' + enc(r.b) + '">' + nm(r.b) + '</a></td><td>' +
         r.marks.slice(0, 3).map((k) => '<a href="#/mark/' + enc(k) + '"><code>' + esc(k) + '</code></a>').join('、') + (r.marks.length > 3 ? ' 等 ' + r.marks.length + ' 个' : '') + '</td></tr>').join('') + '</table>' +
       (rows.length > 120 ? '<p class="muted">另有 ' + (rows.length - 120) + ' 条</p>' : '') +
       '<div class="note">只统计「一个人打上、另一个人要看」的记号；NPC 之间没有真正的任务表，这条边是从源码推出来的。</div>' +
