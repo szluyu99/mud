@@ -388,7 +388,12 @@
     if (forItem) {
       for (const [k, i] of Object.entries(D.items)) {
         if (!matchText(i.name)) continue;
-        if (condMatch('item', k, conds)) out.push(['item', k, i.name, ((i.sold || []).length ? '有卖' : (i.drop || []).length ? '掉落' : '') + (i.value ? ' ' + money(i.value) : '') + (i.dmg ? ' 伤害' + Math.max(i.dmg[0] || 0, i.dmg[1] || 0) : '') + (i.arm ? ' 防御' + i.arm : '')]);
+        if (condMatch('item', k, conds)) {
+          // 条件筛出来的物品也要说清为什么算在这里：地上、身上、随机刷出都是有效来源。
+          const srcW = (i.sold || []).length ? '有卖' : (i.drop || []).length ? '掉落' : (i.carried || []).length ? '身上' : (i.found || []).length ? '地上'
+            : (i.randFound || []).length ? '随机刷出' : i.randRoom ? '随机产出' : i.randNpc ? '随机给' : i.askGive ? '问话给' : i.storyGive ? '剧情给' : i.roomAct ? '房间机关' : i.eventGift ? '活动发放' : '';
+          out.push(['item', k, i.name, srcW + (i.value ? ' ' + money(i.value) : '') + (i.dmg ? ' 伤害' + Math.max(i.dmg[0] || 0, i.dmg[1] || 0) : '') + (i.arm ? ' 防御' + i.arm : '')]);
+        }
       }
     }
     return out;
@@ -736,7 +741,7 @@
     for (const s2 of Object.values(D.skills)) nameN[s2.name] = (nameN[s2.name] || 0) + 1;
     return '<div class="phead"><h2>武功</h2><div class="muted">武功、知识、基本功夫都在这里；能当兵器技能用的会标出来。</div></div>' +
       chips(types, f, '#/skills', sort) + sortLinks('#/skills', f, [['count', '师父数'], ['pfm', '绝招数']], sort) + pline('筛出 <b>' + es.length + '</b> 门（有师父教 <b>' + teachN + '</b> · 不拜师可请教 <b>' + learnN + '</b> · 有绝招 <b>' + pfmN + '</b>），' + (SORT_NAME[sort] || '按名字排') + '。') + listPage(es, listBase('#/skills', f, sort), page, ([k, s]) =>
-      row('#/skill/' + enc(k), s.name, s.teach.length ? s.teach.length + ' 位师父' : (s.learn || []).length ? '不拜师可请教 ' + s.learn.length + ' 位' : s.questBonus ? '师门极小概率传功' : s.orig ? (SK_WHY[s.orig.why] || [''])[0] : '', (TYPE[s.type] || s.type) + (s.enable.length ? ' · 可当 ' + s.enable.map(skName).join('、') : '') + (nameN[s.name] > 1 ? ' · ' + k : '')));
+      row('#/skill/' + enc(k), s.name, s.teach.length ? s.teach.length + ' 位师父' : (s.learn || []).length ? '不拜师可请教 ' + s.learn.length + ' 位' : s.questBonus ? '师门极小概率传功' : s.orig ? (SK_WHY[s.orig.why] || [''])[0] : '', (TYPE[s.type] || s.type) + (s.enable.length ? ' · 可当 ' + s.enable.map(skName).join('、') : '') + (sort === 'pfm' ? ' · 绝招 ' + (s.pfm || []).length : '') + (nameN[s.name] > 1 ? ' · ' + k : '')));
   }
   function skill(id) {
     const s = D.skills[id];
@@ -833,10 +838,11 @@
     const noatRand = f === 'noat' ? es.filter(([, n]) => !(n.orig || []).length && (n.randAt || []).length).length : 0;
     const noatNote = f === 'noat' ? '<p class="muted">这 ' + es.length + ' 人里，<b>' + noatOrig + '</b> 人有系统／剧情／副本等生成引用，<b>' + noatRand + '</b> 人只可能在某些房间随机刷新，<b>' + (es.length - noatOrig - noatRand) + '</b> 人连引用也查不到；有引用的会写在行末的出处里。</p>' : '';
     const anyStatRange = es.some(([, n]) => varyR(n.expRange) || varyR(n.qiRange) || varyR(n.neiliRange));
+    const sortStat = (n) => sort === 'qi' ? '气血 ' + statText(n.qi, n.qiRange) : sort === 'neili' ? '内力 ' + statText(n.neili, n.neiliRange) : '经验 ' + expText(n);
     return '<div class="phead"><h2>人物</h2><div class="muted">资料里的大多数 NPC 能查到固定位置；只会随机刷新、在剧情里出现或由系统叫出来的，位置可能查不到，点「没有固定位置」看这些。「正派／邪派」按 NPC 的 <code>shen_type</code> 分，师门任务要求你和掌门立场相容。也可以直接搜「正派」「邪派」。</div></div>' +
       chips(opts, f, '#/npcs', sort) + sortLinks('#/npcs', f, [['exp', '经验'], ['qi', '气血'], ['neili', '内力']], sort) + pline('筛出 <b>' + es.length + '</b> 个（可拜师 <b>' + teachN + '</b> · 卖东西 <b>' + sellN + '</b>），' + (SORT_NAME[sort] || '按经验从高到低') + '。' + (anyStatRange ? '<span class="muted">有随机范围的人物按本次抓取值排序，行内数值是区间。</span>' : '')) + noatNote + listPage(es, listBase('#/npcs', f, sort), page, ([k, n]) => {
         const sub = subOf(n), sig = n.name + '\u0000' + (n.nick || '') + '\u0000' + rightOf(n) + '\u0000' + sub;
-        return row('#/npc/' + enc(k), n.name + (n.nick ? '「' + n.nick + '」' : ''), rightOf(n), sub + (n.rand ? ' · 名字随机' : '') + (sigN[sig] > 1 ? ' · ' + k.split('/').filter(Boolean).slice(-2).join('/') : ''));
+        return row('#/npc/' + enc(k), n.name + (n.nick ? '「' + n.nick + '」' : ''), rightOf(n), sub + ' · ' + sortStat(n) + (n.rand ? ' · 名字随机' : '') + (sigN[sig] > 1 ? ' · ' + k.split('/').filter(Boolean).slice(-2).join('/') : ''));
       });
   }
   // 拜师条件逐条比对。c = [键, 运算, 值]，含义是「玩家的这项 运算 值 时师父拒绝」。
@@ -1536,10 +1542,12 @@
     const dup = {};
     for (const [, i] of Object.entries(D.items)) dup[i.name] = (dup[i.name] || 0) + 1;
     const solN = es.filter(([, i]) => (i.sold || []).length).length;
+    const sortStat = (i) => sort === 'damage' ? (i.dmg && (i.dmg[0] || i.dmg[1]) ? '伤害 ' + Math.max(i.dmg[0] || 0, i.dmg[1] || 0) : '')
+      : sort === 'armor' ? (i.arm != null ? '防御 ' + i.arm : '') : sort === 'weight' ? '重 ' + (i.w || 0) : '';
     return '<div class="phead"><h2>物品</h2><div class="muted">从武器、秘籍到一块干粮都在这里；点进去能看到谁卖、谁身上带着、谁倒下会掉。</div></div>' +
       chips(opts, f, '#/items', sort) + sortLinks('#/items', f, [['value', '价值'], ['weight', '重量'], ['damage', '伤害'], ['armor', '防御']], sort) + pline('筛出 <b>' + es.length + '</b> 件（有人卖 <b>' + solN + '</b> 件），' + (SORT_NAME[sort] || '按名字排') + '。') + note + listPage(es, listBase('#/items', f, sort), page, ([k, i]) =>
       row('#/item/' + enc(k), i.name + (dup[i.name] > 1 ? ' ×' + dup[i.name] : ''), itemKindText(i) + (i.quest ? ' · 师门' + (i.questRare ? '稀有' : '奖励') : '') + (i.use && i.use.length ? ' · 药材' : '') + (i.rand ? ' · 名字随机' : ''),
-        (i.value ? money(i.value) : '') + (WHERE_OF(i, k) ? ' · ' + WHERE_OF(i, k) : (i.orig ? ' · ' + origWord(i.orig) : !hasSource(i, k) ? ' · 来源不明' : ''))));
+        (i.value ? money(i.value) : '') + (WHERE_OF(i, k) ? ' · ' + WHERE_OF(i, k) : (i.orig ? ' · ' + origWord(i.orig) : !hasSource(i, k) ? ' · 来源不明' : '')) + (sortStat(i) ? ' · ' + sortStat(i) : '')));
   }
   // 防具常在 weapon_prop 和 armor_prop 里写同一条闪避惩罚，合并成一行；数值不同则分开标来源
   const propTags = (i) => {

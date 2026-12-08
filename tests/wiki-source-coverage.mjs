@@ -343,6 +343,29 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       }
       check('wiki: the item list names an ask-only source instead of falling back to a vague code reference', ok, askOnlyItem[0]);
     }
+    // 列表按哪一项排序，行里就要能看到哪一项的数值，否则顺序没有依据。
+    await page.goto(base + 'wiki/?g=zjmud#/items?s=damage');
+    await page.waitForFunction(() => /筛出 \d+ 件/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+    check('wiki: sorting items by damage shows the damage value on each row',
+      await page.evaluate(() => [...document.querySelectorAll('main a.row')].some((a) => /伤害 \d/.test(a.innerText))));
+    await page.goto(base + 'wiki/?g=zjmud#/skills?s=pfm');
+    await page.waitForFunction(() => /筛出 \d+ 门/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+    check('wiki: sorting skills by performs shows the perform count on each row',
+      await page.evaluate(() => [...document.querySelectorAll('main a.row')].some((a) => /绝招 \d/.test(a.innerText))));
+    const qiRangeNpc = Object.entries(npcs).find(([, n]) => n.qiRange && n.qiRange[0] !== n.qiRange[1]);
+    if (qiRangeNpc) {
+      const order = Object.entries(npcs).sort((a, b) => (b[1].qi || 0) - (a[1].qi || 0) || (b[1].exp || 0) - (a[1].exp || 0));
+      const pg = Math.floor(order.findIndex(([k]) => k === qiRangeNpc[0]) / 60);
+      let ok = false;
+      for (const q of [pg, pg + 1, pg - 1]) {
+        if (q < 0) continue;
+        await page.goto(base + 'wiki/?g=zjmud#/npcs?s=qi&p=' + q);
+        await page.waitForFunction(() => /筛出 \d+ 个/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+        ok = await page.evaluate((key) => [...document.querySelectorAll('main a.row')].some((a) => (a.getAttribute('href') || '').includes(encodeURIComponent(key)) && /气血 [\d,]+–[\d,]+/.test(a.innerText)), qiRangeNpc[0]);
+        if (ok) break;
+      }
+      check('wiki: sorting NPCs by qi shows the sampled range on each row', ok, qiRangeNpc[0]);
+    }
     // 列表里的人物／物品链接也要标出「名字随机」，不能只在详情页说。
     await page.goto(base + 'wiki/?g=zjmud#/room/' + encodeURIComponent('/d/changan/biaoju-damen'));
     await page.waitForFunction(() => /镖师/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
