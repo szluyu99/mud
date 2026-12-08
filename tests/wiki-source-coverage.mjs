@@ -191,12 +191,20 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const noatAll = Object.values(npcs).filter((n) => !(n.at || []).length).length;
     const noatRef = Object.values(npcs).filter((n) => !(n.at || []).length && (n.orig || []).length).length;
     const noatRand = Object.values(npcs).filter((n) => !(n.at || []).length && !(n.orig || []).length && (n.randAt || []).length).length;
+    const deadNpcIds = new Set(Object.entries(npcs).filter(([, n]) => !(n.at || []).length && !(n.orig || []).length && !(n.randAt || []).length && !n.refAny).map(([f]) => f));
+    const noatZero = Object.values(npcs).filter((n) => !(n.at || []).length && !(n.orig || []).length && !(n.randAt || []).length && !n.refAny).length;
     await page.goto(base + 'wiki/?g=zjmud#/npcs?f=noat');
     await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '没有固定位置', null, {timeout: 12000});
     const noatTxt = await page.locator('main').innerText();
-    const noatM = noatTxt.match(/这 (\d+) 人里，(\d+) 人有系统／剧情／副本等生成引用，(\d+) 人只可能在某些房间随机刷新，(\d+) 人连引用也查不到/);
-    check('wiki: the no-position NPC list separates referenced, randomly spawned and unreferenced people honestly',
-      !!noatM && Number(noatM[1]) === noatAll && Number(noatM[2]) === noatRef && Number(noatM[3]) === noatRand && Number(noatM[4]) === noatAll - noatRef - noatRand, {shown: noatM && noatM.slice(1), noatAll, noatRef, noatRand});
+    const noatM = noatTxt.match(/这 (\d+) 人里，(\d+) 人有系统／剧情／副本等生成引用，(\d+) 人只可能在某些房间随机刷新，(\d+) 人有别处引用但没识别出生成方式，(\d+) 人全库零引用/);
+    check('wiki: the no-position NPC list separates referenced, randomly spawned, mentioned and unreferenced people honestly',
+      !!noatM && Number(noatM[1]) === noatAll && Number(noatM[2]) === noatRef && Number(noatM[3]) === noatRand && Number(noatM[4]) === noatAll - noatRef - noatRand - noatZero && Number(noatM[5]) === noatZero, {shown: noatM && noatM.slice(1), noatAll, noatRef, noatRand, noatZero});
+    await page.goto(base + 'wiki/?g=zjmud#/npcs?f=dead');
+    await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '残留模板', null, {timeout: 12000});
+    const deadNpcRows = await page.evaluate(() => [...document.querySelectorAll('main a.row[href^="#/npc/"]')].map((a) => decodeURIComponent(a.getAttribute('href').slice('#/npc/'.length))));
+    const deadNpcTxt = await page.locator('main').innerText();
+    check('wiki: the NPC template filter lists only zero-reference people and says zero references is not proof they never appear',
+      deadNpcIds.size > 20 && deadNpcRows.length > 20 && deadNpcRows.every((f) => deadNpcIds.has(f)) && deadNpcTxt.includes('筛出 ' + deadNpcIds.size + ' 个') && /零引用不等于游戏里绝对见不到/.test(deadNpcTxt), {shown: deadNpcRows.length, expected: deadNpcIds.size});
     await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/shenlong/npc/boy4'));
     await page.waitForFunction(() => /年轻弟子/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
     const randNpc = await page.locator('main').innerText();
@@ -398,6 +406,8 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const mentioned = unknownItems.length - noRef;
     check('wiki: untraced items are split into never-referenced templates and mentioned-but-unspawned files',
       gapTxt.includes('物品：全库零引用（' + noRef + '）') && gapTxt.includes('物品：别处提到过，但没生成入口（' + mentioned + '）'), {noRef, mentioned});
+    check('wiki: the gap page lists zero-reference NPC templates separately and says why they are not proof of absence',
+      gapTxt.includes('人物：全库零引用（' + deadNpcIds.size + '）') && /零引用不等于绝对见不到/.test(gapTxt), {npcDead: deadNpcIds.size});
     await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/misc/mailbox'));
     await page.waitForFunction(() => /信箱/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
     const mbTxt = await page.locator('main').innerText();

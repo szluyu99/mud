@@ -1741,9 +1741,10 @@ function stripC(src) {
   }
 
   // ---------- 第二轮扫描（extra.mjs）：补来源、补数值 ----------
-  let tough = null, rules = null, verify = null;
+  let tough = null, rules = null, verify = null, npcRefs = null;
   {
     const refs = refIndex(mudlibDir);
+    npcRefs = refs;
     const plainSrc = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.randFound || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe);
     const pick = Object.fromEntries(Object.entries(items).filter(([, it]) => !plainSrc(it)));
     // [类别, 引用者文件, 标题?, 是否明确生成?]，前端按类别成句；空数组 = 全库没人引用（残留文件）
@@ -1761,6 +1762,8 @@ function stripC(src) {
     // 来源没解析出来的物品再分两类：全库没人提到（多半是残留模板）vs 提到过但没识别出生成入口。
     for (const f of Object.keys(items)) if (!(items[f].orig || []).length && refs.has(f)) items[f].refAny = 1;
     for (const [f, o] of Object.entries(npcOrigin(mudlibDir, refs, npcs))) npcs[f].orig = pack(o);
+    // 没有固定位置、也没有生成引用的，再分「有人提到」和「全库零引用」两类。
+    for (const f of Object.keys(npcs)) if (!(npcs[f].orig || []).length && refs.has(f)) npcs[f].refAny = 1;
     const skName2 = (k) => (skills[k] && skills[k].name) || k;
     const ss = skillStats(mudlibDir, Object.keys(skills), skName2);
     for (const [id, e] of Object.entries(ss)) skills[id].st = e;
@@ -1947,6 +1950,13 @@ function stripC(src) {
   }
   const gapNpcAt = [];
   for (const [f, n] of Object.entries(npcs)) if (!(n.at && n.at.length)) gapNpcAt.push({ f, name: n.name });
+  // 全库没有任何文件引用的无位置人物：多半是残留模板，和物品的 dead 同样单列。
+  const gapNpcDead = [];
+  for (const [f, n] of Object.entries(npcs)) {
+    if ((n.at && n.at.length) || (n.orig || []).length || (n.randAt || []).length) continue;
+    if (npcRefs && npcRefs.has(f)) continue;
+    gapNpcDead.push({ f, name: n.name });
+  }
   let gapNpcAsk = 0;
   const dlgNpcs = Object.values(npcs).filter((n) => n.dlg);
   for (const n of dlgNpcs) if (!(n.ask && n.ask.length) && !(n.qa && n.qa.length)) gapNpcAsk++;
@@ -1954,7 +1964,7 @@ function stripC(src) {
   const gap = {
     items: { total: Object.keys(items).length, list: gapItems, dead: gapItemsDead },
     skills: { total: Object.keys(skills).length, list: gapSkills, learnOnly: gapLearnOnly, condTeach: gapCondTeach },
-    npcs: { total: Object.keys(npcs).length, dlg: dlgNpcs.length, noAt: gapNpcAt, noAsk: gapNpcAsk, deadAsk: gapDeadAsk },
+    npcs: { total: Object.keys(npcs).length, dlg: dlgNpcs.length, noAt: gapNpcAt, noAsk: gapNpcAsk, deadAsk: gapDeadAsk, dead: gapNpcDead },
   };
   const gift = giftTable(mudlibDir);
   for (const g of gift.gifts || []) for (const f of g.items || []) if (items[f]) items[f].eventGift = 1;
