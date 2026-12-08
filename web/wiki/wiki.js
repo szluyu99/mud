@@ -1141,7 +1141,15 @@
     const qa = (n.qa || []).filter((e) => e && e.k);
     // 资料里查不到问话的 NPC：说明白是「没有」还是「查不到」，别让人以为百科漏了
     if (!qa.length && !(n.ask || []).length) return noAskNote(n);
-    const rows = (qa.length ? qa : (n.ask || []).map(([k, v]) => ({ k, a: v, ans: v ? [v] : [], cond: [], give: [] }))).map((e) => {
+    const src = qa.length ? qa : (n.ask || []).map(([k, v]) => ({ k, a: v, ans: v ? [v] : [], cond: [], give: [] }));
+    // 同一段问话函数常挂在好几个关键词下（「黑索 / hei suo / black whip」）；合并成一行，关键词并排列出。
+    const groups = new Map();
+    for (const e of src) {
+      const key = [e.fn || '', (e.ans || []).join('\u0001'), (e.cond || []).join('\u0001'), (e.items || []).join('\u0001'), (e.give || []).join('\u0001')].join('\u0000');
+      if (!groups.has(key)) groups.set(key, Object.assign({}, e, { ks: [e.k] }));
+      else groups.get(key).ks.push(e.k);
+    }
+    const rows = [...groups.values()].map((e) => {
       const ans = e.ans && e.ans.length ? e.ans : (e.a ? [e.a] : []);
       let body = '';
       if (ans.length) {
@@ -1160,7 +1168,7 @@
         if (/经验 /.test(e.cond.join(''))) body += '<div class="from">经验和神靠打怪、交任务攒：<a href="#/npcs">找个好打的对手</a> · <a href="#/quest">任务在哪里接</a></div>';
       }
       if (!ans.length && !(e.cond || []).length) body = '<span class="muted">这一问由源码里的 ' + (e.fn ? '<code>ask_' + esc(e.fn.replace(/^ask_/, '')) + '</code> ' : '函数') + '回答，答案要看他当时的情形（多半跟你的任务进度有关）。</span>';
-      return '<tr><td class="kw">' + esc(e.k) + '</td><td>' + body + '</td></tr>';
+      return '<tr><td class="kw">' + esc(e.ks[0]) + (e.ks.length > 1 ? '<div class="muted">' + e.ks.slice(1).map((x) => esc(x)).join(' / ') + '</div>' : '') + '</td><td>' + body + '</td></tr>';
     }).join('');
     const id = n.id || (n.id ? n.id : '');
     const first = qa[0] ? qa[0].k : (n.ask && n.ask[0] ? n.ask[0][0] : '…');

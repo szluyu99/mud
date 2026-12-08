@@ -281,6 +281,12 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const heisuoPlan = await page.locator('main').innerText();
     check('wiki: the plan page turns the shared-header ask into a visit step',
       /问渡厄「黑索」/.test(heisuoPlan) && /经验 400,000 以上/.test(heisuoPlan), heisuoPlan.slice(0, 260));
+    await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/kungfu/class/shaolin/du-e'));
+    await page.waitForFunction(() => /渡厄/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const duRows = await page.evaluate(() => [...document.querySelectorAll('main table.ask tr')]
+      .map((tr) => tr.textContent.replace(/\s+/g, ' ').trim()).filter((t) => /黑索/.test(t)));
+    check('wiki: aliases of one ask handler collapse into a single row',
+      duRows.length === 1 && /hei suo/.test(duRows[0]) && /black whip/.test(duRows[0]) && /问完会给／生成/.test(duRows[0]), duRows);
     const selfItem = Object.entries(items).find(([, i]) => (i.found || []).includes('/d/beijing/aofu_mishi'));
     if (selfItem) {
       await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent(selfItem[0]));
