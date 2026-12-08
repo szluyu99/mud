@@ -73,6 +73,9 @@ export async function wikiSearchInputChecks(browser, base, check) {
       const gemWordRows = await rowsFor('宝石合成');
       check('wiki: searching the source word 宝石合成 lists crafted gems',
         gemWordRows.some((t) => /宝石合成/.test(t)), gemWordRows.slice(0, 3));
+      const fishWordRows = await rowsFor('钓鱼');
+      check('wiki: searching 钓鱼 lists fish available from fishing spots',
+        fishWordRows.some((t) => /钓鱼|能钓到/.test(t)), fishWordRows.slice(0, 3));
       const mallRows = await rowsFor('商城');
       check('wiki: searching 商城 lists items sold in the yuanbao mall',
         mallRows.some((t) => /商城/.test(t)), mallRows.slice(0, 3));

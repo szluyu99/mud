@@ -6,7 +6,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
   const json = async (file) => { const r = await fetch(base + 'wiki/' + file); if (!r.ok) throw new Error(file + ' HTTP ' + r.status); return r.json(); };
   const [{items}, {skills}, {npcs}, meta, rooms] = await Promise.all([json('zjmud.items.json'), json('zjmud.skills.json'), json('zjmud.npcs.json'), json('zjmud.meta.json'), json('zjmud.rooms.json')]);
   const mallBuy = new Set(((meta.mall && meta.mall.items) || []).filter((x) => !x.noShop).map((x) => x.id.replace(/\.c$/, '')));
-  const related = (i, id) => ['sold', 'carried', 'found', 'randFound', 'drop', 'inner'].some((k) => (i[k] || []).length) || !!i.recipe || !!i.quest || !!i.askGive || !!i.storyGive || !!i.randRoom || !!i.randNpc || !!i.roomAct || !!i.eventGift || !!i.made || !!i.boxGive || !!i.gemMake || !!i.gemFrom || mallBuy.has(id);
+  const related = (i, id) => ['sold', 'carried', 'found', 'randFound', 'drop', 'inner'].some((k) => (i[k] || []).length) || !!i.recipe || !!i.quest || !!i.askGive || !!i.storyGive || !!i.randRoom || !!i.randNpc || !!i.roomAct || !!i.eventGift || !!i.made || !!i.boxGive || !!i.gemMake || !!i.gemFrom || (i.fishAt || []).length || mallBuy.has(id);
   const knownItems = Object.entries(items).filter(([id, i]) => related(i, id)).length;
   const tracedItems = Object.entries(items).filter(([id, i]) => !related(i, id) && (i.orig || []).length);
   const unknownItems = Object.entries(items).filter(([id, i]) => !related(i, id) && !(i.orig || []).length);
@@ -120,6 +120,22 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       await page.waitForFunction((n) => (document.querySelector('main h2')?.textContent || '').includes(n), gemFromItem[1].name, {timeout: 15000});
       const gemSrcTxt = await page.locator('main').innerText();
       check('wiki: a gem fragment with a recorded giver says 宝石产出 instead of looking sourceless', /宝石产出/.test(gemSrcTxt), {id: gemFromItem[0], gemSrcTxt: gemSrcTxt.slice(0, 200)});
+    }
+    const fishRoom = Object.entries(rooms).find(([, r]) => (r.fish || []).length);
+    if (fishRoom) {
+      const [rf, r] = fishRoom;
+      await page.goto(base + 'wiki/?g=zjmud#/room/' + encodeURIComponent(rf));
+      await page.waitForFunction((n) => (document.querySelector('main')?.innerText || '').includes(n), r.s2 || r.s, {timeout: 15000});
+      const fishRoomTxt = await page.locator('main').innerText();
+      check('wiki: a fishing room lists what can be caught there',
+        /能钓到什么/.test(fishRoomTxt) && r.fish.every((f) => fishRoomTxt.includes(items[f].name)), {rf, fish: r.fish.map((f) => items[f].name), fishRoomTxt: fishRoomTxt.slice(0, 240)});
+      const fishItem = r.fish.find((f) => items[f] && (items[f].fishAt || []).length);
+      if (fishItem) {
+        await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent(fishItem));
+        await page.waitForFunction((n) => (document.querySelector('main h2')?.textContent || '').includes(n), items[fishItem].name, {timeout: 15000});
+        const fishTxt = await page.locator('main').innerText();
+        check('wiki: a fish item says which rooms it can be caught in', /在哪能钓到/.test(fishTxt) && /钓鱼/.test(fishTxt), {fishItem, fishTxt: fishTxt.slice(0, 220)});
+      }
     }
     await page.goto(base + 'wiki/?g=zjmud#/skill/dodge');
     await page.waitForFunction(() => /基本轻功/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});

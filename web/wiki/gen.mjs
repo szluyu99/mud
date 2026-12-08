@@ -977,6 +977,23 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     const list = randomItemPool(src, f);
     if (list.length) { rooms[f].rand = list; for (const p of list) if (items[p]) items[p].randRoom = 1; }
   }
+  // 钓点：set("resource/fish", ({ ... })) 列出这间房能钓到的鱼（源码 look.c 配合钓竿、鱼饵使用）。
+  for (const f of Object.keys(rooms)) {
+    let src;
+    try { src = fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8'); } catch (e) { continue; }
+    if (src.indexOf('resource/fish') < 0) continue;
+    const fm = /set\s*\(\s*"resource\/fish"\s*,\s*\(\{([\s\S]{0,2000}?)\}\)\s*\)/.exec(src);
+    if (!fm) continue;
+    const dir = path.posix.dirname(f) + '/';
+    const list = [...fm[1].matchAll(/__DIR__\s*"([^"]+)"|"(\/(?:clone|d|obj)\/[^"]+)"/g)]
+      .map((k) => path.posix.normalize(k[1] ? dir + k[1] : k[2]).replace(/\.c$/, '')).filter((p) => items[p]);
+    if (!list.length) continue;
+    rooms[f].fish = [...new Set(list)];
+    for (const p of rooms[f].fish) {
+      const at = (items[p].fishAt ||= []);
+      if (!at.includes(f)) at.push(f);
+    }
+  }
   for (const f of Object.keys(npcs)) {
     let src;
     try { src = fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8'); } catch (e) { continue; }
@@ -1835,7 +1852,7 @@ function stripC(src) {
   }
 
   // ---- 数据缺口：只写「静态反查能看到的事实」，不猜价值 ----
-  const gapPlain = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.randFound || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe || it.quest || it.askGive || it.storyGive || it.randRoom || it.randNpc || it.roomAct || it.eventGift || it.made || it.boxGive || it.gemMake || it.gemFrom);
+  const gapPlain = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.randFound || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe || it.quest || it.askGive || it.storyGive || it.randRoom || it.randNpc || it.roomAct || it.eventGift || it.made || it.boxGive || it.gemMake || it.gemFrom || (it.fishAt || []).length);
   // 元宝商城摆出来卖的也算来源；标了 no_shop（不摆出来）的不算
   const mallBuyable = new Set((mall.items || []).filter((x) => !x.noShop).map((x) => x.id.replace(/\.c$/, '')));
   const gapItems = [];
