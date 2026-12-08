@@ -190,6 +190,7 @@ for (const g of GAMES) {
   fs.mkdirSync(wdir, { recursive: true });
   for (const f of ['wiki.js', 'wiki.css', 'og.png']) fs.copyFileSync(path.join(root, 'web/wiki', f), path.join(wdir, f));
   const list = [];
+  const wikiMeta = {};
   for (const g of GAMES.filter((x) => x.wiki)) {
     const t0 = Date.now();
     const data = await genWiki({ driverDir, mudlibDir: gameDir(g, 'mudlib'), config: g.config, title: g.title });
@@ -278,6 +279,7 @@ for (const g of GAMES) {
     counts.pfm = Object.values(data.skills || {}).reduce((n, s) => n + (s.pfm || []).filter((p) => p.name).length, 0);
     counts.setTerms = ((data.settings && data.settings.terms) || []).length;
     counts.help = (data.help || []).length;
+    wikiMeta[g.id] = { title: data.title, rooms: counts.rooms, npcs: counts.npcs, items: counts.items, skills: counts.skills };
     // 首屏先只拿名字（几百 KB），点进具体条目时再拉对应的一份详情（名字相同，后到的覆盖上去）。
     const parts = {};
     let sizes;
@@ -300,10 +302,15 @@ for (const g of GAMES) {
     list.push({ id: g.id, title: g.title });
     console.log(`wiki ${g.id}: ${Object.keys(data.skills).length} skills, ${Object.keys(data.npcs).length} npcs, ${Object.keys(data.items).length} items, ${Object.keys(data.rooms).length} rooms (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
   }
-  const html = fs.readFileSync(path.join(root, 'web/wiki/index.html'), 'utf8')
+  let html = fs.readFileSync(path.join(root, 'web/wiki/index.html'), 'utf8')
     .replace('<!--__HEAD__-->', pwaHead('index', '游戏百科', '../').replace('href="manifest.webmanifest"', 'href="../manifest.webmanifest"'))
     .replace('<!--__GAMES__-->', `<script>window.WIKI_GAMES = ${JSON.stringify(list)};</script>`)
     .replace('<!--__HEAD__-->', '<!--head-->');   // 万一模板里还留着老的占位，清掉免得把注释露出页面
+  // 静态描述里的数量跟着这次构建走（默认第一个百科游戏），别让搜索摘要停在旧数字
+  const firstMeta = list.length ? wikiMeta[list[0].id] : null;
+  if (firstMeta) {
+    for (const k of ['rooms', 'npcs', 'items', 'skills']) html = html.replace(new RegExp('\\{\\{' + k + '\\}\\}', 'g'), String(firstMeta[k]));
+  }
   fs.writeFileSync(path.join(wdir, 'index.html'), html);
 }
 

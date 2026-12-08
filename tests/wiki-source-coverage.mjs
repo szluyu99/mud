@@ -30,6 +30,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
   try {
     const idx = await json('zjmud.index.json');
     check('wiki: the index carries the named-perform total for the home page', (idx.counts?.pfm || 0) > 0, idx.counts?.pfm);
+    const staticHtml = await (await fetch(base + 'wiki/index.html')).text();
+    const countList = [idx.counts.rooms, idx.counts.npcs, idx.counts.items, idx.counts.skills].map(String);
+    check('wiki: the static description is built from the current counts',
+      !/\{\{/.test(staticHtml) && countList.every((n) => staticHtml.includes(n)), {counts: countList, tokens: (staticHtml.match(/\{\{\w+\}\}/g) || []).slice(0, 4)});
     check('wiki: the code-only move enable slot is folded into 轻功',
       badEnable.length === 0 && (dodgeSkill?.enable || []).includes('dodge') && !(dodgeSkill?.enable || []).includes('move'),
       {bad: badEnable.map(([f]) => f).slice(0, 5), anying: dodgeSkill?.enable});
@@ -46,6 +50,9 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       const homeBars = [['间房', idx.counts.rooms], ['个人', idx.counts.npcs], ['件东西', idx.counts.items], ['门武功', idx.counts.skills], ['个门派', idx.counts.fams], ['篇 help', idx.counts.help]];
       check('wiki: every home bar count matches the precomputed index count',
         homeBars.every(([label, n]) => Number.isFinite(n) && homeText.includes(n.toLocaleString() + label)), homeBars.filter(([label, n]) => !homeText.includes(Number(n).toLocaleString() + label)));
+      const metaDesc = await homePage.evaluate(() => document.querySelector('meta[name="description"]')?.content || '');
+      check('wiki: the page description follows the loaded counts',
+        countList.every((n) => metaDesc.includes(n)), metaDesc);
     } finally { await homePage.close(); }
     await page.goto(base + 'wiki/?g=zjmud#/stats');
     await page.waitForSelector('#coverage-table tbody tr', {timeout: 15000});

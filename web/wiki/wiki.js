@@ -8643,8 +8643,18 @@ function changesPage() {
   setup();
   if (!game) { main.innerHTML = '<p class="muted">没有可用的百科数据。</p>'; return; }
   main.innerHTML = '<p class="muted">正在载入…</p>';
+  // 换了游戏或数据版本后，description 里的数量也跟着来，别停在静态模板的数字
+  const syncMetaDescription = () => {
+    const c = (D && D.counts) || {}, title = (D && D.title) || '书剑江湖';
+    if (!c.rooms || !c.npcs || !c.items || !c.skills) return;
+    const text = title + '（中文 MUD）的完整资料库：' + c.rooms + ' 个房间、' + c.npcs + ' 个 NPC、' + c.items + ' 件物品、' + c.skills + ' 门武功，含地图、寻物、师承、任务、配方与游戏源码里的原文。';
+    for (const sel of ['meta[name="description"]', 'meta[property="og:description"]', 'meta[name="twitter:description"]']) {
+      const m = document.querySelector(sel); if (m) m.setAttribute('content', text);
+    }
+  };
   fetch(enc(game) + '.index.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((idx) => {
     D = { title: idx.title, made: idx.made, counts: idx.counts, rooms: {} };
+    syncMetaDescription();
     return Promise.all([fetch(enc(game) + '.catalog.json').then((r) => r.json()), fetch(enc(game) + '.meta.json').then((r) => r.json())]).then(([catalog, meta]) => { Object.assign(D, catalog, meta); buildIndex(); return route(); });
   }).catch((e) => { console.error('WIKI_LOAD', e.stack || e.message); main.innerHTML = '<p class="muted">载入失败（' + esc(e.message) + '）。离线时需要先在联网状态下打开过一次百科。</p>'; });
 })();
