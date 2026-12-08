@@ -24,6 +24,7 @@
   try { t = localStorage.getItem('wiki-theme'); } catch (e) {}
   if (t === 'light') t = 'paper';
   if (t === 'dark') t = 'ink';
+  if (t === 'auto') t = null;
   if (t !== 'ink' && t !== 'paper' && t !== 'bamboo' && t !== 'night') {
     t = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'paper' : 'ink';
   }
@@ -46,6 +47,7 @@
     <button id="navtoggle" class="mini navtoggle" aria-controls="nav" aria-expanded="false" aria-label="打开目录">目录</button>
     <a id="play" href="../">进游戏</a>
     <select id="theme" aria-label="配色主题" title="配色主题">
+      <option value="auto">跟随系统</option>
       <option value="ink">墨色</option>
       <option value="paper">宣纸</option>
       <option value="bamboo">青竹</option>

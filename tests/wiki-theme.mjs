@@ -48,9 +48,9 @@ export async function wikiThemeChecks(browser, base, check) {
     try {
       await load(page);
       let s = await state(page);
-      check('wiki: theme menu offers four named palettes with an accessible name',
-        s.options.join(',') === 'ink,paper,bamboo,night' && s.selected === 'ink' && /配色/.test(s.label || ''), s);
-      check('wiki: a dark system starts on ink without a palette override',
+      check('wiki: theme menu offers follow-system plus four named palettes with an accessible name',
+        s.options.join(',') === 'auto,ink,paper,bamboo,night' && s.selected === 'auto' && /配色/.test(s.label || ''), s);
+      check('wiki: a dark system follows the system appearance and resolves to ink colors',
         s.theme === '' && s.palette === '' && s.choice === 'ink' && s.meta === '#111111' && s.scheme === 'dark', s);
       const bad = [];
       for (const id of ['paper', 'bamboo', 'night', 'ink']) {
@@ -72,6 +72,17 @@ export async function wikiThemeChecks(browser, base, check) {
       await page.waitForTimeout(250);
       s = await state(page);
       check('wiki: the chosen palette survives reload', s.selected === 'bamboo' && s.palette === 'bamboo' && s.theme === 'light' && s.meta === '#f1f5ec', s);
+      await page.selectOption('#theme', 'auto');
+      await page.waitForTimeout(300);
+      s = await state(page);
+      const stored = await page.evaluate(() => { try { return localStorage.getItem('wiki-theme') } catch (e) { return 'x' } });
+      check('wiki: choosing follow-system clears the saved palette and returns to system colors',
+        s.selected === 'auto' && s.choice === 'ink' && s.theme === '' && s.palette === '' && s.meta === '#111111' && stored === null, {s, stored});
+      await page.emulateMedia({colorScheme: 'light'});
+      await page.waitForFunction(() => document.documentElement.dataset.palette === 'paper', null, {timeout: 5000}).catch(() => {});
+      s = await state(page);
+      check('wiki: follow-system keeps following appearance changes',
+        s.selected === 'auto' && s.choice === 'paper' && s.theme === 'light' && s.palette === 'paper' && s.meta === '#f6f4ef', s);
       check('wiki: switching palettes raises no page errors', errors.length === 0, errors);
     } finally { await ctx.close(); }
   }
@@ -91,11 +102,12 @@ export async function wikiThemeChecks(browser, base, check) {
     try {
       await load(page);
       let s = await state(page);
-      check('wiki: a light system starts on paper', s.selected === 'paper' && s.palette === 'paper' && s.theme === 'light', s);
+      check('wiki: a light system follows the system appearance and resolves to paper colors',
+        s.selected === 'auto' && s.palette === 'paper' && s.theme === 'light', s);
       await page.emulateMedia({colorScheme: 'dark'});
-      await page.waitForFunction(() => document.querySelector('#theme').value === 'ink', null, {timeout: 5000}).catch(() => {});
+      await page.waitForFunction(() => document.documentElement.dataset.themeChoice === 'ink', null, {timeout: 5000}).catch(() => {});
       s = await state(page);
-      check('wiki: an untouched palette follows the system appearance', s.selected === 'ink' && s.palette === '' && s.theme === '', s);
+      check('wiki: an untouched palette follows the system appearance', s.selected === 'auto' && s.palette === '' && s.theme === '', s);
     } finally { await ctx.close(); }
   }
 

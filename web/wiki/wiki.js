@@ -8523,19 +8523,22 @@ function changesPage() {
         return v === 'light' ? 'paper' : v === 'dark' ? 'ink' : v;
       } catch (e) { return null; }
     };
+    const systemTheme = () => (matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'paper' : 'ink');
     const tb = $('#theme');
     const themeMeta = document.getElementById('themecolor');
-    let themeId = root.dataset.themeChoice;
-    if (!THEMES[themeId]) themeId = root.dataset.palette && THEMES[root.dataset.palette] ? root.dataset.palette : (root.dataset.theme === 'light' ? 'paper' : 'ink');
+    // 没保存过，或明确选了「跟随系统」，下拉框就停在「跟随系统」；实际颜色按当前系统深浅解析。
+    let themeId = readTheme();
+    if (!themeId || themeId === 'auto' || !THEMES[themeId]) themeId = 'auto';
     const applyTheme = (id, persist, redraw) => {
-      const th = THEMES[id] ? id : 'ink', mode = THEMES[th].mode;
-      themeId = th;
+      const auto = id === 'auto', th = auto ? systemTheme() : (THEMES[id] ? id : 'ink'), mode = THEMES[th].mode;
+      themeId = auto ? 'auto' : th;
       root.dataset.themeChoice = th;
       if (mode === 'light') root.dataset.theme = 'light'; else delete root.dataset.theme;
       if (th === 'ink') delete root.dataset.palette; else root.dataset.palette = th;
       if (themeMeta) themeMeta.content = THEMES[th].color;
-      if (tb && tb.value !== th) tb.value = th;
-      if (persist) { try { localStorage.setItem('wiki-theme', th) } catch (e) {} }
+      const shown = auto ? 'auto' : th;
+      if (tb && tb.value !== shown) tb.value = shown;
+      if (persist) { try { if (auto) localStorage.removeItem('wiki-theme'); else localStorage.setItem('wiki-theme', th) } catch (e) {} }
       if (!redraw) return;
       // 地图和关系网的 canvas 是画上去的，换配色后要重画一遍
       if (window.__atlasDraw) { try { window.__atlasDraw() } catch (e) {} }
@@ -8543,11 +8546,11 @@ function changesPage() {
     };
     applyTheme(themeId, false);
     if (tb) tb.onchange = () => applyTheme(tb.value, true, true);
-    // 没手动选过配色时跟随系统深浅；选过就尊重用户的选择
+    // 停在「跟随系统」时随系统深浅切换；手动选过就尊重用户的选择
     try {
-      matchMedia('(prefers-color-scheme: light)').addEventListener('change', (e) => {
-        if (readTheme()) return;
-        applyTheme(e.matches ? 'paper' : 'ink', false, true);
+      matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
+        if (themeId !== 'auto') return;
+        applyTheme('auto', false, true);
       });
     } catch (e) {}
     // 长页面滚过一屏后，右下角给一个回到顶部的按钮
