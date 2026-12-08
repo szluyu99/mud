@@ -438,6 +438,20 @@ table td code { word-break: break-all; }
   #coverage-table td:nth-child(4)::before { content: " · "; color: var(--fg-dim); }
   #coverage-table td:nth-child(5) { margin-top: 5px; line-height: 1.65; }
 }
+/* 气最厚／经验最高两个榜单在手机上改成卡片，名字不再竖排、经验不再被截断 */
+@media (max-width: 560px) {
+  table.npc-top tr:first-child { display: none; }
+  table.npc-top, table.npc-top tbody, table.npc-top tr { display: block; }
+  table.npc-top tr { margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--line2); border-radius: var(--r-sm); background: var(--bg-card); }
+  table.npc-top td { display: block; padding: 0; border: 0; }
+  table.npc-top tbody tr:hover td { background: transparent; }
+  table.npc-top td:nth-child(1) { margin-bottom: 2px; color: var(--fg-strong); font-weight: 600; }
+  table.npc-top td:nth-child(2) { color: var(--fg-dim); text-align: left; white-space: normal; }
+  table.npc-top td:nth-child(3), table.npc-top td:nth-child(4) { display: inline; }
+  table.npc-top td:nth-child(3) { font-weight: 600; }
+  table.npc-top td:nth-child(3)::before { content: "气 "; color: var(--fg-dim); font-weight: 400; }
+  table.npc-top td:nth-child(4)::before { content: " · 经验 "; color: var(--fg-dim); }
+}
 
 /* 房间描述与可查看的东西 */
 div.roomlong { margin: 10px 0 4px; padding: 12px 14px; background: var(--bg-card); border-left: 2px solid #3f6c96; border-radius: var(--r-sm); line-height: 1.75; color: var(--fg-soft) }

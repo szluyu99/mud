@@ -1419,6 +1419,21 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     check('wiki: mobile coverage rows stack into readable cards',
       mobileBoard.block === 'block' && mobileBoard.barTop > mobileBoard.labelTop && mobileBoard.barWidth > mobileBoard.cardWidth * 0.8 &&
       mobileBoard.noteWidth > mobileBoard.cardWidth * 0.8 && mobileBoard.scrolls <= 1, mobileBoard);
+    const topCard = await page.evaluate(() => {
+      const row = document.querySelector('table.npc-top tbody tr:nth-child(2)');
+      const [name, , , exp] = row.cells;
+      const r = row.getBoundingClientRect(), e = exp.getBoundingClientRect();
+      return {
+        block: getComputedStyle(row).display,
+        nameHeight: name.getBoundingClientRect().height,
+        name: name.textContent.trim(),
+        expInside: e.left >= r.left && e.right <= r.right + 0.5,
+        exp: exp.textContent.trim(),
+        scroll: row.closest('.tw').scrollWidth - row.closest('.tw').clientWidth,
+      };
+    });
+    check('wiki: mobile top-N NPC tables stack instead of clipping names and experience',
+      topCard.block === 'block' && topCard.nameHeight < 40 && topCard.expInside && topCard.scroll <= 1, topCard);
     check('wiki: source evidence pages fit phones and have no page errors', errors.length === 0 && await page.evaluate(() => document.documentElement.scrollWidth-document.documentElement.clientWidth <= 1), errors);
   } finally { await ctx.close(); }
 }

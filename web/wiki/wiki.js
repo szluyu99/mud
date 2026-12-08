@@ -1997,7 +1997,7 @@
     const valTop = itf.slice().sort((a, b) => (+I[b].value || 0) - (+I[a].value || 0)).slice(0, 10);
     const card = (h, t, n) => '<a href="' + h + '"><b>' + t + '</b><span>' + n + '</span></a>';
     const cell = (v, k, note) => '<a href="' + (v) + '"><b>' + k + '</b><span>' + note + '</span></a>';
-    const tbl = (rows, head) => '<table>' + (head ? '<tr>' + head.map((h) => '<th>' + esc(h) + '</th>').join('') + '</tr>' : '') + rows.join('') + '</table>';
+    const tbl = (rows, head, cls) => '<table' + (cls ? ' class="' + cls + '"' : '') + '>' + (head ? '<tr>' + head.map((h) => '<th>' + esc(h) + '</th>').join('') + '</tr>' : '') + rows.join('') + '</table>';
     const num = (n) => (+n || 0).toLocaleString('zh-CN');
     const npcRow = (f) => '<tr><td>' + npcLink(f) + '</td><td class="n">' + esc((mine(f).at || []).map(roomName).join('、') || whereText(f) || npcPlaceText(mine(f))) + '</td><td class="r">' + statText(mine(f).qi, mine(f).qiRange) + '</td><td class="r">' + expText(mine(f)) + '</td></tr>';
     const topRange = [...qiTop, ...expTop].some((f) => varyR(N[f].qiRange) || varyR(N[f].expRange));
@@ -2083,8 +2083,8 @@
       }), ['区域', '房间', '人物', '随机刷新', '有商店']) +
         '<p class="muted">「人物」只算固定住户；只在当地房间随机刷新的人单列在「随机刷新」，不混进固定人数。</p>') +
       '<div class="twocol">' +
-      '<div><h3>气最厚的十个</h3>' + tbl(qiTop.map(npcRow), ['人物', '在哪', '气', '经验']) + '</div>' +
-      '<div><h3>经验最高的十个</h3>' + tbl(expTop.map(npcRow), ['人物', '在哪', '气', '经验']) + '</div>' +
+      '<div><h3>气最厚的十个</h3>' + tbl(qiTop.map(npcRow), ['人物', '在哪', '气', '经验'], 'npc-top') + '</div>' +
+      '<div><h3>经验最高的十个</h3>' + tbl(expTop.map(npcRow), ['人物', '在哪', '气', '经验'], 'npc-top') + '</div>' +
       '</div>' + (topRange ? '<p class="muted">有随机范围的 NPC 按本次抓到的数值排名，表里列的是区间；实际生成时高低可能互换。</p>' : '') +
       section('最值钱的十件东西', tbl(valTop.map((f) => '<tr><td>' + itemLink(f) + '</td><td class="n">' + esc((I[f].sold || []).length ? '有卖' : (I[f].drop || []).length ? '有人掉' : (I[f].found || []).length ? '地上有' : hasSource(I[f], f) ? '其他线索' : '来源不明') + '</td><td class="r">' + num(I[f].value) + '</td></tr>'), ['物品', '怎么来', '价值']));
   }
