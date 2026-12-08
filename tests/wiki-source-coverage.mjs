@@ -99,6 +99,13 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       check('wiki: an item whose referrer explicitly creates it shows that generated source instead of "not recorded"',
         /从哪来/.test(madeTxt) && /生成/.test(madeTxt) && !/资料里没写/.test(madeTxt), {id: madeItem[0], madeTxt: madeTxt.slice(0, 220)});
     }
+    check('wiki: new() and clone_object() with a relative path (missing leading slash) still count as source creation',
+      items['/d/mingjiao/obj/tieyanling']?.made === 1, {tieyanling: items['/d/mingjiao/obj/tieyanling']?.made});
+    await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/d/mingjiao/obj/tieyanling'));
+    await page.waitForFunction(() => /铁焰令/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const lingTxt = await page.locator('main').innerText();
+    check('wiki: a relative-path-created item shows an NPC creation source instead of an unresolved code reference',
+      /从哪来/.test(lingTxt) && /NPC 生成/.test(lingTxt) && !/未识别到生成／获取出处/.test(lingTxt), lingTxt.slice(0, 220));
     const boxItem = Object.entries(items).find(([id, i]) => i.boxGive && !(
       ['sold', 'carried', 'found', 'randFound', 'drop', 'inner'].some((k) => (i[k] || []).length) ||
       i.recipe || i.quest || i.askGive || i.storyGive || i.randRoom || i.randNpc || i.roomAct || i.eventGift || i.made || mallBuy.has(id)));

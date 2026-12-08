@@ -128,7 +128,12 @@ export function literalCreationTargets(mudlibDir, ref, cache = new Map()) {
   const withoutDocs = raw.replace(/@([A-Za-z_]\w*)\r?\n[\s\S]*?\r?\n[ \t]*\1\b/g, '');
   const src = expandMacros(stripCmt(withoutDocs));
   const targets = new Set(), normalize = (p) => path.posix.normalize(p.replace(/\.c$/, ''));
-  for (const m of src.matchAll(/\b(?:new|clone_object|load_object|get_object)\s*\(\s*"(\/[^"\n]+)"\s*(?=[,)])/g)) targets.add(normalize(m[1]));
+  // new("d/mingjiao/obj/tieyanling") 这类漏写开头斜杠的相对路径也算；统一补成绝对路径再比对。
+  for (const m of src.matchAll(/\b(?:new|clone_object|load_object|get_object)\s*\(\s*"([^"\n]+)"\s*(?=[,)])/g)) {
+    const t = m[1].trim();
+    if (!t || !t.includes('/')) continue;
+    targets.add(normalize(t.startsWith('/') ? t : '/' + t));
+  }
   for (const m of src.matchAll(/\b(?:new|clone_object|load_object|get_object)\s*\(\s*__DIR__\s*"([^"\n]+)"\s*(?=[,)])/g)) targets.add(normalize(path.posix.join(path.posix.dirname(ref), m[1])));
   // new(MAILBOX_OB) 这种整条路径宏：展开成 MAILBOX_OB 在头文件或本文件里定义的路径
   const defs = new Map([...pathDefines(mudlibDir), ...localDefines(src)]);
