@@ -265,6 +265,22 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const marryTxt = await page.locator('main').innerText();
     check('wiki: the marriage page lists the ring gift and links the item',
       /婚礼赠礼/.test(marryTxt) && /结婚戒指/.test(marryTxt) && /不是通用商店货/.test(marryTxt), marryTxt.slice(0, 260));
+    const duNpc = npcs['/kungfu/class/shaolin/du-e'];
+    const heisuoQa = (duNpc?.qa || []).find((e) => e.k === '黑索');
+    check('wiki: an inquiry handler living in an included header still counts as a give',
+      items['/d/shaolin/obj/heisuo']?.askGive === 1 && heisuoQa?.items?.length === 1 &&
+      heisuoQa.items[0] === '/d/shaolin/obj/heisuo' && (heisuoQa.cond || []).some((c) => /400,000/.test(c)),
+      {qa: heisuoQa && {items: heisuoQa.items, cond: heisuoQa.cond}});
+    await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/d/shaolin/obj/heisuo'));
+    await page.waitForFunction(() => /黑索/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const heisuoTxt = await page.locator('main').innerText();
+    check('wiki: the black rope page names the ask topic and the giver from the shared header',
+      /从哪来[\s\S]{0,20}问话给/.test(heisuoTxt) && /问话／剧情会给/.test(heisuoTxt) && /渡厄/.test(heisuoTxt) && /问「黑索」/.test(heisuoTxt) && !/来源不明/.test(heisuoTxt), heisuoTxt.slice(0, 260));
+    await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('黑索'));
+    await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const heisuoPlan = await page.locator('main').innerText();
+    check('wiki: the plan page turns the shared-header ask into a visit step',
+      /问渡厄「黑索」/.test(heisuoPlan) && /经验 400,000 以上/.test(heisuoPlan), heisuoPlan.slice(0, 260));
     const selfItem = Object.entries(items).find(([, i]) => (i.found || []).includes('/d/beijing/aofu_mishi'));
     if (selfItem) {
       await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent(selfItem[0]));

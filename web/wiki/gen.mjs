@@ -1394,6 +1394,16 @@ function stripC(src) {
     const dlg = {};      // 有可用问话入口的 NPC（inquiry 或 accept_ask）
     const deadAsk = {};  // 问话键写错（inqiry），游戏里问不出东西
     const seen = new Set();
+    // 物品英文 id → 文件：问话里常写 present("hei suo") 再把手里那件 move 给玩家。
+    const byId = new Map();
+    for (const [k, it] of Object.entries(itemSet)) {
+      for (const id of [it.id, ...(it.ids || [])]) {
+        if (!id) continue;
+        const q = String(id).toLowerCase();
+        if (!byId.has(q)) byId.set(q, []);
+        byId.get(q).push(k);
+      }
+    }
     const CLASSMAP = { bonze: '出家人', eunach: '太监', fighter: '武人', scholar: '书生', beggar: '乞丐', taoist: '道士' };
     const HUMAN = /[\u4e00-\u9fa5]/;
     const ATTR = { per: '福缘', int: '悟性', con: '根骨', str: '膂力', dex: '身法' };
@@ -1499,26 +1509,29 @@ function stripC(src) {
     const readSrc = (rel) => {
       if (srcCache.has(rel)) return srcCache.get(rel);
       let s = '';
-      try { s = stripC(fs.readFileSync(path.join(mudlibDir, rel + '.c'), 'utf8')).replace(/:\s*\(\s*[^:]\s*:/g, ''); } catch (e) {}
+      for (const cand of [rel, rel + '.c']) {
+        try { s = stripC(fs.readFileSync(path.join(mudlibDir, cand), 'utf8')).replace(/:\s*\(\s*[^:]\s*:/g, ''); break; } catch (e) {}
+      }
       srcCache.set(rel, s);
       return s;
     };
-    // 问话常写在 inherit 的模板里（例如铁匠继承 /inherit/char/smith.c），
-    // 只读本文件会漏掉整段 inquiry 和 ask 函数；把继承链也读进来，自己的定义优先。
+    // 问话常写在 inherit 的模板或同目录 #include 的头文件里（例如铁匠继承 smith.c、
+    // 少林三渡的 du.h）；只读本文件会漏掉整段 inquiry 和 ask 函数。两样都读进来，自己的定义优先。
     const inheritChain = (rel, src) => {
       const out = [], seen = new Set([rel]);
       const walk = (r0, s0) => {
-        for (const im of s0.matchAll(/^\s*inherit\s+(?:__DIR__\s*)?["']([^"']+)["']\s*;/gm)) {
-          let p2 = im[1];
+        const add = (p2) => {
           if (!p2.startsWith('/')) p2 = path.posix.join(path.posix.dirname(r0), p2);
-          p2 = path.posix.normalize(p2).replace(/\.c$/, '');
-          if (seen.has(p2)) continue;
-          seen.add(p2);
+          p2 = path.posix.normalize(p2);
+          if (seen.has(p2)) return;
           const s2 = readSrc(p2);
-          if (!s2) continue;
+          if (!s2) return;
+          seen.add(p2);
           walk(p2, s2);
           out.push({ rel: p2, src: s2 });
-        }
+        };
+        for (const im of s0.matchAll(/^\s*inherit\s+(?:__DIR__\s*)?["']([^"']+)["']\s*;/gm)) add(im[1].replace(/\.c$/, ''));
+        for (const im of s0.matchAll(/^\s*#include\s+["']([^"']+)["']/gm)) add(im[1]);
       };
       walk(rel, src);
       return out;
@@ -1572,6 +1585,16 @@ function stripC(src) {
           for (const m of body.matchAll(/\bnew\s*\(\s*(?:"([^"]*\/)"|__DIR__\s*"([^"]*\/)")\s*\+\s*(\w+)\s*\)/g)) {
             if (!arg || !param || m[3] !== param) continue;
             addGiven(m[1] ? m[1] + arg : path.posix.join(dir, m[2] + arg));
+          }
+          // present("hei suo", this_object()) 之后又 move 给玩家：这是把手里那件交出去。
+          // 同一个变量后面可能被重新赋值（例如再拿一根鞭子来 wield），只看两次赋值之间的片段。
+          const presence = [...body.matchAll(/(\w+)\s*=\s*present\(\s*"([^"]+)"\s*,\s*this_object\(\)\s*\)/g)];
+          for (let pi = 0; pi < presence.length; pi++) {
+            const m = presence[pi], v = m[1];
+            let end = body.length;
+            for (let q = pi + 1; q < presence.length; q++) if (presence[q][1] === v) { end = presence[q].index; break; }
+            if (!new RegExp('\\b' + v + '\\s*->\\s*move\\(').test(body.slice(m.index, end))) continue;
+            for (const k of byId.get(m[2].toLowerCase()) || []) addGiven(k);
           }
           const cond = condOf(body);
           const ans = [...new Set(say.concat(mv.map((x) => x.replace(/\$N|\$n/g, '你'))))]
