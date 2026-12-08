@@ -6,7 +6,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
   const json = async (file) => { const r = await fetch(base + 'wiki/' + file); if (!r.ok) throw new Error(file + ' HTTP ' + r.status); return r.json(); };
   const [{items}, {skills}, {npcs}, meta, rooms] = await Promise.all([json('zjmud.items.json'), json('zjmud.skills.json'), json('zjmud.npcs.json'), json('zjmud.meta.json'), json('zjmud.rooms.json')]);
   const mallBuy = new Set(((meta.mall && meta.mall.items) || []).filter((x) => !x.noShop).map((x) => x.id.replace(/\.c$/, '')));
-  const related = (i, id) => ['sold', 'carried', 'found', 'randFound', 'drop', 'inner'].some((k) => (i[k] || []).length) || !!i.recipe || !!i.quest || !!i.askGive || !!i.storyGive || !!i.randRoom || !!i.randNpc || !!i.roomAct || !!i.eventGift || !!i.made || !!i.boxGive || !!i.gemMake || !!i.gemFrom || (i.fishAt || []).length || !!i.partOf || !!i.pointsShop || mallBuy.has(id);
+  const related = (i, id) => ['sold', 'carried', 'found', 'randFound', 'drop', 'inner'].some((k) => (i[k] || []).length) || !!i.recipe || !!i.quest || !!i.askGive || !!i.storyGive || !!i.randRoom || !!i.randNpc || !!i.roomAct || !!i.eventGift || !!i.made || !!i.boxGive || !!i.gemMake || !!i.gemFrom || (i.fishAt || []).length || !!i.partOf || !!i.pointsShop || !!i.questSpawn || mallBuy.has(id);
   const knownItems = Object.entries(items).filter(([id, i]) => related(i, id)).length;
   const tracedItems = Object.entries(items).filter(([id, i]) => !related(i, id) && (i.orig || []).length);
   const unknownItems = Object.entries(items).filter(([id, i]) => !related(i, id) && !(i.orig || []).length);
@@ -172,6 +172,21 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       check('wiki: an item bought with event points names the exchange place and currency',
         /从哪来[\s\S]{0,20}积分兑换/.test(pointsTxt) && /在哪兑换/.test(pointsTxt) && new RegExp(pointsItem[1].pointsShop.v).test(pointsTxt), {id: pointsItem[0], pointsTxt: pointsTxt.slice(0, 240)});
     }
+    const questSpawnFixtures = [['/clone/questob/baijinhe', 'search'], ['/clone/questob/rice', 'deliver'], ['/clone/questob/bsdao', 'explore']];
+    check('wiki: quest-spawned items from search, deliver and explore daemons are marked as a real source',
+      questSpawnFixtures.every(([id, kind]) => items[id]?.questSpawn === kind) &&
+      !questSpawnFixtures.some(([id]) => (meta.gap.items.list || []).some((x) => x.f === id) || (meta.gap.items.dead || []).some((x) => x.f === id)),
+      {kinds: questSpawnFixtures.map(([id]) => items[id]?.questSpawn)});
+    await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/questob/baijinhe'));
+    await page.waitForFunction(() => /白金鹤/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const questItemTxt = await page.locator('main').innerText();
+    check('wiki: a quest-spawned item names the quest type and source file instead of a vague quest reference',
+      /从哪来[\s\S]{0,20}任务生成/.test(questItemTxt) && /寻找物品任务/.test(questItemTxt) && /quest\/search\.c/.test(questItemTxt), questItemTxt.slice(0, 260));
+    await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('白金鹤'));
+    await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+    const questPlanTxt = await page.locator('main').innerText();
+    check('wiki: the plan for a quest-spawned item gives a quest-generation step, not only a task-reference hint',
+      /任务生成/.test(questPlanTxt) && /守护进程/.test(questPlanTxt) && !/任务相关/.test(questPlanTxt), questPlanTxt.slice(0, 260));
     const selfItem = Object.entries(items).find(([, i]) => (i.found || []).includes('/d/beijing/aofu_mishi'));
     if (selfItem) {
       await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent(selfItem[0]));
@@ -1119,8 +1134,8 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('宝石刀'));
     await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || '') && /宝石刀/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
     const targetPlan = await page.locator('main').innerText();
-    check('wiki: a quest target is not presented as an obtainable quest reward',
-      /探索任务的目标物/.test(targetPlan) && !/从explore里拿/.test(targetPlan), targetPlan.slice(0, 260));
+    check('wiki: a quest target is shown as generated in a random room, not as a quest reward',
+      /任务生成/.test(targetPlan) && /探索任务/.test(targetPlan) && /守护进程/.test(targetPlan) && !/任务奖励|从explore里拿/.test(targetPlan), targetPlan.slice(0, 260));
     await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/d/city/npc/huoji2'));
     await page.waitForFunction(() => /药铺伙计/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
     const huojiText = await page.locator('main').innerText();

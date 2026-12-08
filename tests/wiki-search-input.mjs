@@ -80,6 +80,9 @@ export async function wikiSearchInputChecks(browser, base, check) {
       check('wiki: searching 分割 lists body parts cut from corpses', partWordRows.some((t) => /分割获得/.test(t)), partWordRows.slice(0, 3));
       const pointsWordRows = await rowsFor('积分兑换');
       check('wiki: searching 积分兑换 lists items exchanged for event points', pointsWordRows.some((t) => /积分兑换/.test(t)), pointsWordRows.slice(0, 3));
+      const questWordRows = await rowsFor('任务生成');
+      check('wiki: searching 任务生成 lists items spawned by search, deliver or explore quests',
+        questWordRows.some((t) => /任务生成/.test(t)), questWordRows.slice(0, 3));
       const mallRows = await rowsFor('商城');
       check('wiki: searching 商城 lists items sold in the yuanbao mall',
         mallRows.some((t) => /商城/.test(t)), mallRows.slice(0, 3));

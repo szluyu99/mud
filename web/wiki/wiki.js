@@ -118,6 +118,7 @@
     if ((i.fishAt || []).length) w.push('钓鱼');
     if (i.partOf) w.push('分割获得');
     if (i.pointsShop) w.push('积分兑换');
+    if (i.questSpawn) w.push('任务生成');
     if (i.made) w.push('源码生成');
     if (f && mallBuyable(f)) w.push('商城');
     return w.join(' ');
@@ -185,6 +186,8 @@
       '</table><p class="muted">这些是源码里提到它的地方（全库反查），' + (what === '个人' ? '不代表一定按这个方式出现' : '不代表一定掉/一定给') + '，具体看对应文件的条件。</p>';
   }
   const origWord = (orig) => (!orig ? '' : !orig.length ? '未反查到出处' : origLabel(orig[0][0], orig[0][3]));
+  // 任务守护进程真正会生成的任务物品；不同类型放在不同地方。
+  const questSpawnText = (v) => v === 'search' ? '寻找物品任务' : v === 'deliver' ? '送货任务' : v === 'explore' ? '探索任务' : '任务';
   // 有明确生成入口的物品，优先写那一条（引用列表里第一条不一定是生成它的那条）
   const sourceWord = (i) => {
     const m = i.made ? (i.orig || []).find((e) => e[3]) : null;
@@ -202,6 +205,7 @@
     if (i.pointsShop) return '在' + (D.rooms[i.pointsShop.f] ? roomName(i.pointsShop.f) : npcName(i.pointsShop.f)) + ' 用' + i.pointsShop.v + '换';
     if (i.askGive) return '问话给';
     if (i.storyGive) return '剧情给';
+    if (i.questSpawn) return questSpawnText(i.questSpawn) + '生成';
     if (i.roomAct) return '房间机关';
     if (i.randNpc) return 'NPC 随机给';
     if (i.randRoom) return '随机产出';
@@ -245,7 +249,7 @@
         ? [longHint, longHint && srcHint ? srcHint : ''].filter(Boolean).join(' · ') || srcHint || '同名 ' + itemNames[i.name] + ' 件'
         : '';
       // 问话、剧情、房间机关和活动发放也是来源，但搜索行里以前只写了卖/掉落，读者会以为没来源。
-      const softSrc = i.askGive ? '问话给' : i.storyGive ? '剧情给' : i.roomAct ? '房间机关' : i.eventGift ? '活动发放' : i.boxGive ? '宝箱开出' : i.made ? '源码生成' : i.gemMake ? '宝石合成' : i.gemFrom ? '宝石产出' : i.partOf ? '分割获得' : i.pointsShop ? '积分兑换' : '';
+      const softSrc = i.askGive ? '问话给' : i.storyGive ? '剧情给' : i.roomAct ? '房间机关' : i.eventGift ? '活动发放' : i.boxGive ? '宝箱开出' : i.made ? '源码生成' : i.gemMake ? '宝石合成' : i.gemFrom ? '宝石产出' : i.partOf ? '分割获得' : i.pointsShop ? '积分兑换' : i.questSpawn ? '任务生成' : '';
       const mallSrc = mallBuyable(k) ? '商城' : '';
       const fm = fubenItem[k + '.c'];
       // 旧版和新版副本道具同名，搜索结果里先说清能不能开、地点是不是固定。
@@ -257,7 +261,7 @@
         (i.randFound || []).length ? '随机刷出' : '', i.randRoom ? '随机产出' : '', i.randNpc ? '随机给' : '',
         (i.fishAt || []).length ? '钓鱼 钓点' : '', i.partOf ? '分割 砍下 剁下' : '', i.pointsShop ? '积分兑换 兑换' : '',
         i.askGive ? '问话给' : '', i.storyGive ? '剧情给' : '', i.roomAct ? '房间机关' : '', i.eventGift ? '活动发放' : '',
-        i.boxGive ? '宝箱开出' : '', i.made ? '源码生成' : '', i.gemMake ? '宝石合成' : '', i.gemFrom ? '宝石产出' : '',
+        i.boxGive ? '宝箱开出' : '', i.made ? '源码生成' : '', i.gemMake ? '宝石合成' : '', i.gemFrom ? '宝石产出' : '', i.questSpawn ? '任务生成 寻找任务 送货任务 探索任务' : '',
         fm ? '副本' : '', mallBuyable(k) ? '商城 元宝' : ''].filter(Boolean).join(' ');
       IDX.push(['item', k, i.name, [i.value ? money(i.value) : '', fstat, i.quest ? (i.questRare ? '师门稀有' : '师门奖励') : '', hint, randHint, softSrc, mallSrc].filter(Boolean).join(' · '), i.name + ' ' + k.split('/').pop() + alias + ' ' + srcWords + (i.book ? ' 秘籍 武功书' : '') + (i.quest ? ' 师门任务 任务奖励' + (i.questRare ? ' 稀有' : '') : '') + (fstat ? ' ' + fstat : '')]);
     }
@@ -271,7 +275,7 @@
     for (const h of (D.help || [])) if (h && h.k && h.t) IDX.push(['help', h.k, h.t, 'help/' + h.k, h.t + ' ' + h.k]);
     // 同名 NPC 在搜索结果里可能只写门派和房间，看不出区别；先补头衔。
     // 「名字随机」「随机刷出」这类附注不算区分信息，去重时先忽略它们。
-    const baseMeta = (t) => String(t || '').replace(/(?: · (?:随机刷出|随机产出|随机给|名字随机|宝箱开出|源码生成|宝石合成|宝石产出|钓鱼|能钓到|分割获得|积分兑换|问话给|剧情给|房间机关|活动发放|商城))+$/, '');
+    const baseMeta = (t) => String(t || '').replace(/(?: · (?:随机刷出|随机产出|随机给|名字随机|宝箱开出|源码生成|宝石合成|宝石产出|钓鱼|能钓到|分割获得|积分兑换|任务生成|问话给|剧情给|房间机关|活动发放|商城))+$/, '');
     const npcMeta = {};
     for (const e of IDX) if (e[0] === 'npc') (npcMeta[e[2] + '\u0000' + baseMeta(e[3])] = npcMeta[e[2] + '\u0000' + baseMeta(e[3])] || []).push(e);
     for (const list of Object.values(npcMeta)) {
@@ -1234,6 +1238,7 @@
     if (!i) return [];
     const out = [];
     const push = (o) => { if (o.npc && o.k !== 'npcrand' && !(D.npcs[o.npc] || {}).at) return; out.push(o); };
+    if (i.questSpawn) push({ k: 'questspawn', quest: i.questSpawn });
     for (const n of i.sold || []) push({ k: 'buy', npc: n });
     for (const n of i.carried || []) push({ k: 'carry', npc: n });
     for (const n of i.drop || []) push({ k: 'kill', npc: n });
@@ -1249,7 +1254,10 @@
       if (k === 'story' || k === 'box' || k === 'fuben' || k === 'npc' || k === 'event' || k === 'item') push({ k, ref: r, t, mk });
       else if (k === 'room' && D.rooms[r] && !(i.found || []).includes(r)) push({ k: 'roomref', ref: r, t });
       // 师门奖池是真能拿到；其余 quest/ 文件里的多半是任务目标或货物，不能当成获取来源。
-      else if (k === 'quest' && QUEST_REF[r]) push({ k: r === '/adm/daemons/questd' ? 'quest' : 'questobj', ref: r, t });
+      else if (k === 'quest' && QUEST_REF[r]) {
+        if (i.questSpawn && r === '/adm/daemons/quest/' + i.questSpawn) continue;
+        push({ k: r === '/adm/daemons/questd' ? 'quest' : 'questobj', ref: r, t });
+      }
       else if (k === 'sysnpc' && D.npcs[r]) push({ k: 'npc', ref: r, t });
       else if (['sysnpc', 'cmd', 'sys', 'base', 'other'].includes(k)) push({ k: 'sysref', ref: r, t, label: ORIG_KIND[k] || k });
     }
@@ -1264,7 +1272,7 @@
     }
     return out;
   }
-  const PLAN_KIND = { buy: '买', carry: '身上有', kill: '打倒他掉', room: '地上捡', roomref: '房间线索', inner: '装在别的东西里', item: '别的物品里出', rand: '随机产出', npcrand: '随机给', roomact: '房间机关', story: '剧情给', quest: '任务奖励', questobj: '任务相关', box: '宝箱里开', fuben: '副本掉落', npc: 'NPC 给', event: '活动发放', sysref: '系统线索' };
+  const PLAN_KIND = { buy: '买', carry: '身上有', kill: '打倒他掉', room: '地上捡', roomref: '房间线索', inner: '装在别的东西里', item: '别的物品里出', rand: '随机产出', npcrand: '随机给', roomact: '房间机关', story: '剧情给', quest: '任务奖励', questobj: '任务相关', questspawn: '任务生成', box: '宝箱里开', fuben: '副本掉落', npc: 'NPC 给', event: '活动发放', sysref: '系统线索' };
   function planStepHtml(step, idx) {
     return '<li class="pstep"><div class="ph"><b>' + idx + '. ' + esc(step.title) + '</b><span class="conf ' + (step.hard ? 'mid' : 'ok') + '">' + esc(step.kindLabel || '') + '</span></div>' +
       (step.where ? '<div class="pw">在哪：' + step.where + '</div>' : '') +
@@ -1363,6 +1371,10 @@
           const rareNote = sameFiles.some((k) => D.items[k].questRare) ? (sameFiles.length > 1 ? '其中一件在稀有档：第 50 轮约 3% 会发到这一档；' : '这件在稀有档：第 50 轮约 3% 会发到这一档；') : '';
           steps.push({ title: '把师门任务连做 50 轮', kindLabel: '师门任务', where: '<a href="#/quest">各门派掌门和任务类型</a>',
             note: rareNote + '师门任务的奖励逻辑：每连续完成 50 轮从奖池随机发一件，连续 1000 轮必得九转金丹；具体哪件看运气。', hard: 1 });
+        } else if (s2.k === 'questspawn') {
+          const qn = questSpawnText(s2.quest);
+          steps.push({ title: '等一个' + qn + '把它生成出来', kindLabel: PLAN_KIND.questspawn, where: '<a href="#/quest">任务页</a>',
+            note: qn + '的守护进程会创建这件任务物品并放到任务 NPC 或随机房间里；找到后按任务要求回答／交付，也可以自己留下。', hard: 1 });
         } else if (s2.k === 'questobj') {
           const qr = QUEST_REF[s2.ref] || ['任务相关'];
           steps.push({ title: '任务里会出现：' + qr[0], kindLabel: '任务相关', where: '<a href="#/quest">任务页</a>',
@@ -1570,7 +1582,7 @@
   const mallOf = (f) => ((D.mall && (D.mall.items || []).find((x) => x.id === f + '.c')) || null);
   const mallBuyable = (f) => { const m = mallOf(f); return !!(m && !m.noShop); };
   const hasSource = (i, f) => !!(mallBuyable(f) || (i.sold || []).length || (i.carried || []).length || (i.found || []).length || (i.randFound || []).length ||
-    (i.drop || []).length || (i.inner || []).length || i.recipe || i.quest || i.askGive || i.storyGive || i.randRoom || i.randNpc || i.roomAct || i.eventGift || i.made || i.boxGive || i.gemMake || i.gemFrom || (i.fishAt || []).length || i.partOf || i.pointsShop);
+    (i.drop || []).length || (i.inner || []).length || i.recipe || i.quest || i.askGive || i.storyGive || i.randRoom || i.randNpc || i.roomAct || i.eventGift || i.made || i.boxGive || i.gemMake || i.gemFrom || (i.fishAt || []).length || i.partOf || i.pointsShop || i.questSpawn);
   function items(f, page, sort) {
     const opts = [['', '全部'], ['秘籍', '秘籍'], ['武器', '武器'], ['防具', '防具'], ['食物', '食物'], ['材料', '药材'], ['quest', '师门奖励'], ['sold', '有卖'], ['nosrc', '无直接来源'], ['traced', '反查到出处'], ['orphan', '未反查到出处'], ['dead', '残留模板']];
     let es = Object.entries(D.items);
@@ -1651,6 +1663,9 @@
         ['元宝商城', mallItem ? '<a href="#/mall">' + mallItem.yuanbao + ' 元宝</a>' + (mallItem.noShop ? '<span class="muted">（不摆出来）</span>' : '') : ''],
         ['食物', i.food ? '可吃 ' + i.food : ''], ['饮水', i.water ? '可以喝' : '']]) +
       '<p class="muted"><a class="btn" href="#/plan/' + enc(i.name) + '">按步骤看怎么拿 →</a></p>' +
+      (i.questSpawn ? section('任务生成', '<p>' + esc(questSpawnText(i.questSpawn)) + '的守护进程会创建这件任务物品：' +
+        (i.questSpawn === 'explore' ? '生成后放进随机房间的搜索对象里，到任务指定区域搜索。' : '生成后放在任务 NPC 身上，按任务提示去取。') +
+        '它是任务物品，不是固定商店货；任务类型和流程见<a href="#/quest">任务页</a>。</p><p class="muted">源码：<code>adm/daemons/quest/' + esc(i.questSpawn) + '.c</code></p>') : '') +
       (i.book ? section('秘籍', kv([['武功', (i.book.many || []).length > 1 ? '以下 ' + i.book.many.length + ' 门之一' : skLink(i.book.s)], ['等级', i.book.min + ' → ' + i.book.max], ['需要经验', i.book.exp ? i.book.exp.toLocaleString() : '']]) +
         ((i.book.many || []).length > 1 ? '<p class="muted">这本每次生成或按角色状态可能是以下 ' + i.book.many.length + ' 门之一' + ((i.book.titles || []).length ? '，书名也随之变化' : '') + '：' +
           i.book.many.map((k, idx) => i.book.titles && i.book.titles[idx] ? i.book.titles[idx] : (D.skills[k] ? skName(k) : k)).join('、') +
@@ -2005,7 +2020,7 @@
     };
     const board = section('完整度', '<div class="muted">这里统计静态记录／线索覆盖率，不是获取或学习成功率。暂无记录的条目不算已覆盖；只有代码引用的条目也不算来源已确认，只作为继续核对的线索。</div>' +
       '<table id="coverage-table" class="board"><thead><tr><th scope="col">哪一类</th><th scope="col">示意</th><th scope="col" class="r">覆盖</th><th scope="col" class="r">条数</th><th scope="col">待核对</th></tr></thead><tbody>' +
-      bar('物品：直接来源／产出', itCovered, itBase, itUnresolved ? '#/items?f=nosrc' : '#/items?f=traced', itUnresolved ? '看待核对' : '看只有引用的', num(itTraced) + ' 件只反查到代码引用，不计入覆盖率' + (itUnresolved ? '；另有 ' + num(itUnresolved) + ' 件没有任何线索' : '') + '；分子含商店、商城、问话/剧情、随机产出、房间机关、配方、源码生成' + (itDeadN ? '；另 ' + num(itDeadN) + ' 件全库零引用（残留模板）已单列' : '')) +
+      bar('物品：直接来源／产出', itCovered, itBase, itUnresolved ? '#/items?f=nosrc' : '#/items?f=traced', itUnresolved ? '看待核对' : '看只有引用的', num(itTraced) + ' 件只反查到代码引用，不计入覆盖率' + (itUnresolved ? '；另有 ' + num(itUnresolved) + ' 件没有任何线索' : '') + '；分子含商店、商城、问话/剧情、随机产出、房间机关、配方、源码生成、任务生成' + (itDeadN ? '；另 ' + num(itDeadN) + ' 件全库零引用（残留模板）已单列' : '')) +
       bar('武功：教学／赋值线索', sCovered, sBase, '#/gap', '核对获取方式', '按教学、请教、秘籍、赋值字段统计' + (sCondTeach ? '；' + num(sCondTeach) + ' 门要完成任务后才教' : '') + (sDeadN ? '；另 ' + num(sDeadN) + ' 门全库零引用（残留模板）<a href="#/skills?f=dead">单独列出</a>' : '')) +
       bar('人物：位置／引用记录', nReach + nOrig + nRand, nf.length - nZero, '#/npcs?f=noat', '核对动态位置', nNo.length + ' 人没固定位置：' + num(nOrig) + ' 人有系统／剧情／副本引用，' + num(nRand) + ' 人只在随机房间刷新，' + num(nNo.length - nOrig - nRand - nZero) + ' 人有别处引用但没识别出生成方式' + (nZero ? '；另 ' + num(nZero) + ' 人全库零引用（残留模板）<a href="#/npcs?f=dead">单独列出</a>' : '')) +
       bar('房间：有路线线索', reach, rf.length, '#/check', '核对入口', '走不到的成片房间多为副本／活动场景；单独一间多为暗门，详见地图纠错') +
@@ -6869,7 +6884,7 @@ function changesPage() {
     ['exp', '武功升级', '升级 练功 读书 请教 上限 潜能', '练功、请教、读书各涨多少、上限在哪'],
     ['gear', '装备', '装备 部位 穿 防具 兵器', '按身体部位看能穿什么'],
     ['slot', '装备对比', '装备对比 同部位 谁更强', '同一部位谁更强'],
-    ['items', '物品', '物品 东西 道具 秘籍 残留模板 零引用 随机刷出', '兵器、护甲、丹药、秘籍，标出处和同类里排第几'],
+    ['items', '物品', '物品 东西 道具 秘籍 残留模板 零引用 随机刷出 任务生成', '兵器、护甲、丹药、秘籍，标出处和同类里排第几'],
     ['npcs', '人物', '人物 NPC 师父 商人 在哪 随机刷新 没有固定位置', '一千多个人物，按门派、收徒、位置筛'],
     ['fams', '门派', '门派 帮派 门派列表', '各家的收徒师父、本门武功、专属称号'],
     ['rooms', '地点', '地点 房间 地图 出口', '三千多间房，出口、动武、进门条件'],

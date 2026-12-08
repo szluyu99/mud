@@ -1767,6 +1767,13 @@ function stripC(src) {
       if (madeOk(o)) items[f].made = 1;
       else if (boxOk(o)) items[f].boxGive = 1;
     }
+    // 寻找／送货／探索任务会真正生成任务物品：放在任务 NPC 身上或随机房间里，玩家能拿到。
+    // 只认这三个守护进程的物品池，其他 quest 引用仍只算「任务相关」线索。
+    const QUEST_SPAWN = new Set(['/adm/daemons/quest/search', '/adm/daemons/quest/deliver', '/adm/daemons/quest/explore']);
+    for (const it of Object.values(items)) {
+      const q = (it.orig || []).find((e) => e[0] === 'quest' && QUEST_SPAWN.has(e[1]));
+      if (q) it.questSpawn = q[1].split('/').pop();
+    }
     // 来源没解析出来的物品再分两类：全库没人提到（多半是残留模板）vs 提到过但没识别出生成入口。
     for (const f of Object.keys(items)) if (!(items[f].orig || []).length && refs.has(f)) items[f].refAny = 1;
     for (const [f, o] of Object.entries(npcOrigin(mudlibDir, refs, npcs))) npcs[f].orig = pack(o);
@@ -1955,7 +1962,7 @@ function stripC(src) {
   }
 
   // ---- 数据缺口：只写「静态反查能看到的事实」，不猜价值 ----
-  const gapPlain = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.randFound || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe || it.quest || it.askGive || it.storyGive || it.randRoom || it.randNpc || it.roomAct || it.eventGift || it.made || it.boxGive || it.gemMake || it.gemFrom || (it.fishAt || []).length || it.partOf || it.pointsShop);
+  const gapPlain = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.randFound || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe || it.quest || it.askGive || it.storyGive || it.randRoom || it.randNpc || it.roomAct || it.eventGift || it.made || it.boxGive || it.gemMake || it.gemFrom || (it.fishAt || []).length || it.partOf || it.pointsShop || it.questSpawn);
   // 元宝商城摆出来卖的也算来源；标了 no_shop（不摆出来）的不算
   const mallBuyable = new Set((mall.items || []).filter((x) => !x.noShop).map((x) => x.id.replace(/\.c$/, '')));
   const gapItems = [];
