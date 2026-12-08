@@ -1481,13 +1481,14 @@ function stripC(src) {
         .map((x) => [...x[1].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((y) => y[1]).join(''));
       const seenK = new Set();
       const addInquiry = (entriesText, c) => {
+        // 同一个 mapping 里重复写键时，LPC 取后写的那个；以前保留先写的，会把真正给书的问话漏掉。
+        const found = new Map();
         for (const e of entriesText.matchAll(/"([^"]+)"\s*:\s*((?:"(?:[^"\\]|\\.)*"(?:\s*(?:\+\s*)?"(?:[^"\\]|\\.)*")*)|\(\s*:\s*(\w+)\s*(?:\(\s*\))?\s*(?:,\s*"[^"]*"\s*)?:\s*\)\s*(?:\n\s*|\s*)?\(\s*:\s*(\w+)?\s*:\)?|\(\s*:\s*(\w+)\s*(?:\(\s*\))?\s*(?:,\s*"[^"]*"\s*)?:\s*\))/g)) {
           const k = e[1];
           if (seenK.has(k)) continue;
           if (e[2] && e[2].startsWith('"')) {
             const txt = [...e[2].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((x) => x[1]).join('').replace(/\\n/g, ' ').trim();
-            if (txt) list.push({ k, a: txt });
-            seenK.add(k);
+            if (txt) found.set(k, { k, a: txt });
             continue;
           }
           const fn = e[3] || (e[4] ? e[4] : e[5]);
@@ -1509,9 +1510,9 @@ function stripC(src) {
           const cond = condOf(body);
           const ans = [...new Set(say.concat(mv.map((x) => x.replace(/\$N|\$n/g, '你'))))]
             .map((x) => x.replace(/\\n/g, ' ').trim()).filter(Boolean);
-          list.push({ k, a: ans[0] || '', fn, cond, ans, gives, items: [...new Set(itemsGiven)] });
-          seenK.add(k);
+          found.set(k, { k, a: ans[0] || '', fn, cond, ans, gives, items: [...new Set(itemsGiven)] });
         }
+        for (const ent of found.values()) { if (seenK.has(ent.k)) continue; list.push(ent); seenK.add(ent.k); }
       };
       for (const c of chain) {
         for (const m of c.src.matchAll(/set\("inquiry"\s*,\s*\(\[([\s\S]*?)\]\)\s*\)/g)) addInquiry(m[1], c);
@@ -1683,7 +1684,10 @@ function stripC(src) {
     const pick = Object.fromEntries(Object.entries(items).filter(([, it]) => !plainSrc(it)));
     // [类别, 引用者文件, 标题?, 是否明确生成?]，前端按类别成句；空数组 = 全库没人引用（残留文件）
     const pack = (o) => o.map((e) => (e.mk ? [e.k, e.r, e.t || '', 1] : e.t ? [e.k, e.r, e.t] : [e.k, e.r]));
-    for (const [f, o] of Object.entries(itemOrigin(mudlibDir, refs, pick, () => false).origin)) items[f].orig = pack(o);
+    // 引用者里明确 new()/clone_object() 了这个物品，就算一条「生成来源」；
+    // 大巫师／管理员指令和临时战斗物件不算玩家能拿到的途径。
+    const madeOk = (o) => o.some((e) => e.mk && !/^\/cmds\/(arch|adm)\//.test(e.r) && !/^\/clone\/user\//.test(e.r));
+    for (const [f, o] of Object.entries(itemOrigin(mudlibDir, refs, pick, () => false).origin)) { items[f].orig = pack(o); if (madeOk(o)) items[f].made = 1; }
     // 来源没解析出来的物品再分两类：全库没人提到（多半是残留模板）vs 提到过但没识别出生成入口。
     for (const f of Object.keys(items)) if (!(items[f].orig || []).length && refs.has(f)) items[f].refAny = 1;
     for (const [f, o] of Object.entries(npcOrigin(mudlibDir, refs, npcs))) npcs[f].orig = pack(o);
@@ -1815,7 +1819,7 @@ function stripC(src) {
 
 
   // ---- 数据缺口：只写「静态反查能看到的事实」，不猜价值 ----
-  const gapPlain = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.randFound || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe || it.quest || it.askGive || it.storyGive || it.randRoom || it.randNpc || it.roomAct || it.eventGift);
+  const gapPlain = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.randFound || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe || it.quest || it.askGive || it.storyGive || it.randRoom || it.randNpc || it.roomAct || it.eventGift || it.made);
   // 元宝商城摆出来卖的也算来源；标了 no_shop（不摆出来）的不算
   const mallBuyable = new Set((mall.items || []).filter((x) => !x.noShop).map((x) => x.id.replace(/\.c$/, '')));
   const gapItems = [];

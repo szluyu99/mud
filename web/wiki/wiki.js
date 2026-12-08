@@ -178,6 +178,11 @@
       '</table><p class="muted">这些是源码里提到它的地方（全库反查），' + (what === '个人' ? '不代表一定按这个方式出现' : '不代表一定掉/一定给') + '，具体看对应文件的条件。</p>';
   }
   const origWord = (orig) => (!orig ? '' : !orig.length ? '未反查到出处' : origLabel(orig[0][0], orig[0][3]));
+  // 有明确生成入口的物品，优先写那一条（引用列表里第一条不一定是生成它的那条）
+  const sourceWord = (i) => {
+    const m = i.made ? (i.orig || []).find((e) => e[3]) : null;
+    return m ? origLabel(m[0], m[3]) : origWord(i.orig);
+  };
   // 列表里的一行来源：优先写具体获取方式（比 orig 的类别更准），没有直接来源再退回代码反查
   const sourceBrief = (i) => {
     if ((i.sold || []).length) return npcName(i.sold[0]) + ' 卖';
@@ -1540,7 +1545,7 @@
   const mallOf = (f) => ((D.mall && (D.mall.items || []).find((x) => x.id === f + '.c')) || null);
   const mallBuyable = (f) => { const m = mallOf(f); return !!(m && !m.noShop); };
   const hasSource = (i, f) => !!(mallBuyable(f) || (i.sold || []).length || (i.carried || []).length || (i.found || []).length || (i.randFound || []).length ||
-    (i.drop || []).length || (i.inner || []).length || i.recipe || i.quest || i.askGive || i.storyGive || i.randRoom || i.randNpc || i.roomAct || i.eventGift);
+    (i.drop || []).length || (i.inner || []).length || i.recipe || i.quest || i.askGive || i.storyGive || i.randRoom || i.randNpc || i.roomAct || i.eventGift || i.made);
   function items(f, page, sort) {
     const opts = [['', '全部'], ['秘籍', '秘籍'], ['武器', '武器'], ['防具', '防具'], ['食物', '食物'], ['材料', '药材'], ['quest', '师门奖励'], ['sold', '有卖'], ['nosrc', '无直接来源'], ['traced', '反查到出处'], ['orphan', '未反查到出处'], ['dead', '残留模板']];
     let es = Object.entries(D.items);
@@ -1574,7 +1579,7 @@
     return '<div class="phead"><h2>物品</h2><div class="muted">从武器、秘籍到一块干粮都在这里；点进去能看到谁卖、谁身上带着、谁倒下会掉。</div></div>' +
       chips(opts, f, '#/items', sort) + sortLinks('#/items', f, [['value', '价值'], ['weight', '重量'], ['damage', '伤害'], ['armor', '防御']], sort) + pline('筛出 <b>' + es.length + '</b> 件（有人卖 <b>' + solN + '</b> 件），' + (SORT_NAME[sort] || '按名字排') + '。') + note + listPage(es, listBase('#/items', f, sort), page, ([k, i]) =>
       row('#/item/' + enc(k), i.name + (dup[i.name] > 1 ? ' ×' + dup[i.name] : ''), itemKindText(i) + (i.quest ? ' · 师门' + (i.questRare ? '稀有' : '奖励') : '') + (i.use && i.use.length ? ' · 药材' : '') + (i.rand ? ' · 名字随机' : ''),
-        (i.value ? money(i.value) : '') + (WHERE_OF(i, k) ? ' · ' + WHERE_OF(i, k) : (i.orig ? ' · ' + origWord(i.orig) : !hasSource(i, k) ? ' · 来源不明' : '')) + (sortStat(i) ? ' · ' + sortStat(i) : '')));
+        (i.value ? money(i.value) : '') + (WHERE_OF(i, k) ? ' · ' + WHERE_OF(i, k) : (i.orig ? ' · ' + sourceWord(i) : !hasSource(i, k) ? ' · 来源不明' : '')) + (sortStat(i) ? ' · ' + sortStat(i) : '')));
   }
   // 防具常在 weapon_prop 和 armor_prop 里写同一条闪避惩罚，合并成一行；数值不同则分开标来源
   const propTags = (i) => {
@@ -1614,7 +1619,7 @@
     if (!i) return notFound();
     const mallItem = D.mall && (D.mall.items || []).find((x) => x.id === f + '.c');
     const inner = i.inner || [];
-    const fromBrief = WHERE_OF(i, f) || origWord(i.orig) || '资料里没写';
+    const fromBrief = WHERE_OF(i, f) || sourceWord(i) || '资料里没写';
     return '<h2>' + esc(i.name) + '</h2><div class="muted">' + esc(itemKindText(i)) + (i.skt ? ' · ' + esc(skName(i.skt)) : '') + (i.at ? ' · ' + esc(i.at) : '') +
       (i.ids && i.ids.length ? ' · 游戏里叫 ' + i.ids.map((x) => '<code>' + esc(x) + '</code>').join('、') : '') + (i.rand ? ' · ' + esc(nameRandText(i)) + '；当前值只是抓到的一次' : '') + '</div>' +
       kv([['从哪来', fromBrief], ['价格', i.value ? money(i.value) : ''], ['重量', i.w ? i.w + '' : ''],
@@ -1963,7 +1968,7 @@
     };
     const board = section('完整度', '<div class="muted">这里统计静态记录／线索覆盖率，不是获取或学习成功率。暂无记录的条目不算已覆盖；只有代码引用的条目也不算来源已确认，只作为继续核对的线索。</div>' +
       '<table id="coverage-table" class="board"><thead><tr><th scope="col">哪一类</th><th scope="col">示意</th><th scope="col" class="r">覆盖</th><th scope="col" class="r">条数</th><th scope="col">待核对</th></tr></thead><tbody>' +
-      bar('物品：直接来源／产出', itCovered, itBase, itUnresolved ? '#/items?f=nosrc' : '#/items?f=traced', itUnresolved ? '看待核对' : '看只有引用的', num(itTraced) + ' 件只反查到代码引用，不计入覆盖率' + (itUnresolved ? '；另有 ' + num(itUnresolved) + ' 件没有任何线索' : '') + '；分子含商店、商城、问话/剧情、随机产出、房间机关、配方' + (itDeadN ? '；另 ' + num(itDeadN) + ' 件全库零引用（残留模板）已单列' : '')) +
+      bar('物品：直接来源／产出', itCovered, itBase, itUnresolved ? '#/items?f=nosrc' : '#/items?f=traced', itUnresolved ? '看待核对' : '看只有引用的', num(itTraced) + ' 件只反查到代码引用，不计入覆盖率' + (itUnresolved ? '；另有 ' + num(itUnresolved) + ' 件没有任何线索' : '') + '；分子含商店、商城、问话/剧情、随机产出、房间机关、配方、源码生成' + (itDeadN ? '；另 ' + num(itDeadN) + ' 件全库零引用（残留模板）已单列' : '')) +
       bar('武功：教学／赋值线索', sCovered, sf.length, '#/gap', '核对获取方式', '按教学、请教、秘籍、赋值字段统计' + (sCondTeach ? '；' + num(sCondTeach) + ' 门要完成任务后才教' : '')) +
       bar('人物：位置／引用记录', nReach + nOrig + nRand, nf.length, '#/npcs?f=noat', '核对动态位置', nNo.length + ' 人没固定位置：' + num(nOrig) + ' 人有系统／剧情／副本引用，' + num(nRand) + ' 人只在随机房间刷新，' + num(nNo.length - nOrig - nRand) + ' 人查不到') +
       bar('房间：有路线线索', reach, rf.length, '#/check', '核对入口', '走不到的成片房间多为副本／活动场景；单独一间多为暗门，详见地图纠错') +

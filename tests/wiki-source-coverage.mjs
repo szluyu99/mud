@@ -6,7 +6,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
   const json = async (file) => { const r = await fetch(base + 'wiki/' + file); if (!r.ok) throw new Error(file + ' HTTP ' + r.status); return r.json(); };
   const [{items}, {skills}, {npcs}, meta, rooms] = await Promise.all([json('zjmud.items.json'), json('zjmud.skills.json'), json('zjmud.npcs.json'), json('zjmud.meta.json'), json('zjmud.rooms.json')]);
   const mallBuy = new Set(((meta.mall && meta.mall.items) || []).filter((x) => !x.noShop).map((x) => x.id.replace(/\.c$/, '')));
-  const related = (i, id) => ['sold', 'carried', 'found', 'randFound', 'drop', 'inner'].some((k) => (i[k] || []).length) || !!i.recipe || !!i.quest || !!i.askGive || !!i.storyGive || !!i.randRoom || !!i.randNpc || !!i.roomAct || !!i.eventGift || mallBuy.has(id);
+  const related = (i, id) => ['sold', 'carried', 'found', 'randFound', 'drop', 'inner'].some((k) => (i[k] || []).length) || !!i.recipe || !!i.quest || !!i.askGive || !!i.storyGive || !!i.randRoom || !!i.randNpc || !!i.roomAct || !!i.eventGift || !!i.made || mallBuy.has(id);
   const knownItems = Object.entries(items).filter(([id, i]) => related(i, id)).length;
   const tracedItems = Object.entries(items).filter(([id, i]) => !related(i, id) && (i.orig || []).length);
   const unknownItems = Object.entries(items).filter(([id, i]) => !related(i, id) && !(i.orig || []).length);
@@ -64,7 +64,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const itemNote = await page.evaluate(() => [...document.querySelectorAll('#coverage-table tbody tr')].find((r) => r.cells[0].textContent.trim() === '物品：直接来源／产出')?.innerText || '');
     const tracedLink = await page.evaluate(() => [...document.querySelectorAll('#coverage-table tbody tr')].find((r) => r.cells[0].textContent.trim() === '物品：直接来源／产出')?.querySelector('a.mini')?.getAttribute('href') || '');
     check('wiki: item coverage explains that code-only references are excluded from the percentage',
-      itemNote.includes(tracedItems.length.toLocaleString('zh-CN') + ' 件只反查到代码引用') && /不计入覆盖率/.test(itemNote) && (!tracedItems.length || tracedLink === '#/items?f=traced'), {itemNote, tracedLink});
+      itemNote.includes(tracedItems.length.toLocaleString('zh-CN') + ' 件只反查到代码引用') && /不计入覆盖率/.test(itemNote) && /源码生成/.test(itemNote) && (!tracedItems.length || tracedLink === '#/items?f=traced'), {itemNote, tracedLink});
     check('wiki: skill coverage counts teaching, books or assignment clues, not inferred NPC-only status', skillRow?.pair[0] === knownSkills && skillRow.pair[1] === Object.keys(skills).length, skillRow);
     check('wiki: move and perform coverage require actual recorded fields', JSON.stringify(find('武学：静态招式表')?.pair) === JSON.stringify([moves, martial]) && JSON.stringify(find('绝招：门槛／内力记录')?.pair) === JSON.stringify([pfmRecords, pfms.length]));
     check('wiki: defensive zero thresholds are not shown as perform requirements', pfms.every((p) => !(p.req || []).some((r) => / ≥ 0$/.test(r))), pfms.flatMap((p) => p.req || []).filter((r) => / ≥ 0$/.test(r)).slice(0, 3));
@@ -85,6 +85,16 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       }, rname);
       check('wiki: the stats area table separates random-refresh people from fixed residents',
         !!statsRow && statsRow.length === 5 && Number(statsRow[3].replace(/,/g, '')) === rn && /随机刷新/.test(await page.locator('main').innerText()), {rk, rname, rn, statsRow});
+    }
+    const madeItem = Object.entries(items).find(([id, i]) => i.made && !(
+      ['sold', 'carried', 'found', 'randFound', 'drop', 'inner'].some((k) => (i[k] || []).length) ||
+      i.recipe || i.quest || i.askGive || i.storyGive || i.randRoom || i.randNpc || i.roomAct || i.eventGift || mallBuy.has(id)));
+    if (madeItem) {
+      await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent(madeItem[0]));
+      await page.waitForFunction((n) => (document.querySelector('main h2')?.textContent || '').includes(n), madeItem[1].name, {timeout: 15000});
+      const madeTxt = await page.locator('main').innerText();
+      check('wiki: an item whose referrer explicitly creates it shows that generated source instead of "not recorded"',
+        /从哪来/.test(madeTxt) && /生成/.test(madeTxt) && !/资料里没写/.test(madeTxt), {id: madeItem[0], madeTxt: madeTxt.slice(0, 220)});
     }
     await page.goto(base + 'wiki/?g=zjmud#/skill/dodge');
     await page.waitForFunction(() => /基本轻功/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
