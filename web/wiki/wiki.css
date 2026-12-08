@@ -38,6 +38,15 @@ a:active { opacity: .65; }
 *::-webkit-scrollbar-thumb { background: #2d3843; border-radius: 5px; }
 *::-webkit-scrollbar-thumb:hover { background: #3d4a57; }
 *::-webkit-scrollbar-track { background: transparent; }
+/* 长页面右下角的回到顶部；滚过一屏才出现 */
+#totop { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 7; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+  border: 1px solid var(--line3); background: var(--bg-card); color: var(--fg-soft); font-size: 18px; line-height: 1;
+  cursor: pointer; box-shadow: 0 6px 18px rgba(0, 0, 0, .24); opacity: 0; visibility: hidden; transform: translateY(6px);
+  transition: opacity .18s ease, transform .18s ease, visibility .18s, color .12s, border-color .12s, background-color .18s; }
+#totop.on { opacity: 1; visibility: visible; transform: none; }
+#totop:hover { color: var(--accent); border-color: var(--accent); background: var(--bg-card2); }
+@media (prefers-reduced-motion: reduce) { #totop { transition: none } }
 
 /* ---------- 顶栏 ---------- */
 header { position: sticky; top: 0; z-index: 5; background: rgba(22,22,22,.96); backdrop-filter: blur(6px);

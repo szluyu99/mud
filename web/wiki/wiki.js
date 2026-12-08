@@ -8538,6 +8538,17 @@ function changesPage() {
         applyTheme(e.matches ? 'paper' : 'ink', false, true);
       });
     } catch (e) {}
+    // 长页面滚过一屏后，右下角给一个回到顶部的按钮
+    const totop = $('#totop');
+    const syncTop = () => {
+      if (!totop) return;
+      const tall = root.scrollHeight > innerHeight * 1.6;
+      totop.classList.toggle('on', tall && scrollY > innerHeight * 0.9);
+    };
+    addEventListener('scroll', syncTop, { passive: true });
+    addEventListener('resize', syncTop);
+    if (totop) totop.onclick = () => scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    syncTop();
     let t = 0;
     document.addEventListener('keydown', (e) => {
       const tag = (e.target && e.target.tagName) || '';
