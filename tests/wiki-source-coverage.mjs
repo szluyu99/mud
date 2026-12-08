@@ -68,6 +68,27 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const tracedLink = await page.evaluate(() => [...document.querySelectorAll('#coverage-table tbody tr')].find((r) => r.cells[0].textContent.trim() === '物品：直接来源／产出')?.querySelector('a.mini')?.getAttribute('href') || '');
     check('wiki: item coverage explains that code-only references are excluded from the percentage',
       itemNote.includes(tracedItems.length.toLocaleString('zh-CN') + ' 件只反查到代码引用') && /不计入覆盖率/.test(itemNote) && /源码生成/.test(itemNote) && (!tracedItems.length || tracedLink === '#/items?f=traced'), {itemNote, tracedLink});
+    const TRACE_LABEL = { admin: '管理员命令', cmd: '玩家命令', sys: '系统文件', quest: '任务货物', npc: 'NPC 条件给', other: '其他引用' };
+    const traceKind = (i) => {
+      const r = ((i.orig || [])[0] || [])[1] || '';
+      return /^\/cmds\/(arch|adm)\//.test(r) ? 'admin' : /^\/cmds\//.test(r) ? 'cmd'
+        : /^\/adm\/(single|npc)\//.test(r) ? 'sys' : /^\/adm\/daemons\/quest\//.test(r) ? 'quest'
+        : /\/npc\//.test(r) ? 'npc' : 'other';
+    };
+    const traceCounts = {};
+    for (const [, it] of tracedItems) { const k = traceKind(it); traceCounts[k] = (traceCounts[k] || 0) + 1; }
+    const traceExpected = ['admin', 'cmd', 'sys', 'quest', 'npc', 'other'].filter((k) => traceCounts[k]).map((k) => TRACE_LABEL[k] + ' ' + traceCounts[k] + ' 件').join('、');
+    check('wiki: the item coverage note groups the remaining code references by what kind of file mentions them',
+      !tracedItems.length || itemNote.includes(traceExpected), {traceExpected, itemNote});
+    if (tracedItems.length) {
+      await page.goto(base + 'wiki/?g=zjmud#/items?f=traced');
+      await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '反查到出处', null, {timeout: 12000});
+      const tracedTxt = await page.locator('main').innerText();
+      check('wiki: the traced-only item list explains which kinds of references remain instead of a generic note',
+        /没有解析到玩家可重复获取的入口/.test(tracedTxt) && tracedTxt.includes(traceExpected), {traceExpected, tracedTxt: tracedTxt.slice(0, 220)});
+      await page.goto(base + 'wiki/?g=zjmud#/stats');
+      await page.waitForSelector('#coverage-table', {timeout: 15000});
+    }
     check('wiki: skill coverage counts teaching, books or assignment clues, not inferred NPC-only status, and leaves zero-reference templates out of the denominator', skillRow?.pair[0] === knownSkills && skillRow.pair[1] === Object.keys(skills).length - deadSkills.length, skillRow);
     check('wiki: move and perform coverage require actual recorded fields', JSON.stringify(find('武学：静态招式表')?.pair) === JSON.stringify([moves, martial]) && JSON.stringify(find('绝招：门槛／内力记录')?.pair) === JSON.stringify([pfmRecords, pfms.length]));
     check('wiki: defensive zero thresholds are not shown as perform requirements', pfms.every((p) => !(p.req || []).some((r) => / ≥ 0$/.test(r))), pfms.flatMap((p) => p.req || []).filter((r) => / ≥ 0$/.test(r)).slice(0, 3));

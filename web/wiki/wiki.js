@@ -1589,6 +1589,14 @@
   const mallBuyable = (f) => { const m = mallOf(f); return !!(m && !m.noShop); };
   const hasSource = (i, f) => !!(mallBuyable(f) || (i.sold || []).length || (i.carried || []).length || (i.found || []).length || (i.randFound || []).length ||
     (i.drop || []).length || (i.inner || []).length || i.recipe || i.quest || i.askGive || i.storyGive || i.randRoom || i.randNpc || i.roomAct || i.eventGift || i.made || i.boxGive || i.gemMake || i.gemFrom || (i.fishAt || []).length || i.partOf || i.pointsShop || i.questSpawn || i.dailyGift);
+  // 只剩代码引用的物品，按引用者类型分组：让「为什么还没算来源」一眼能看懂。
+  const TRACE_KIND_TEXT = { admin: '管理员命令', cmd: '玩家命令', sys: '系统文件', quest: '任务货物', npc: 'NPC 条件给', other: '其他引用' };
+  const traceKind = (i) => {
+    const r = ((i.orig || [])[0] || [])[1] || '';
+    return /^\/cmds\/(arch|adm)\//.test(r) ? 'admin' : /^\/cmds\//.test(r) ? 'cmd'
+      : /^\/adm\/(single|npc)\//.test(r) ? 'sys' : /^\/adm\/daemons\/quest\//.test(r) ? 'quest'
+      : /\/npc\//.test(r) ? 'npc' : 'other';
+  };
   function items(f, page, sort) {
     const opts = [['', '全部'], ['秘籍', '秘籍'], ['武器', '武器'], ['防具', '防具'], ['食物', '食物'], ['材料', '药材'], ['quest', '师门奖励'], ['questspawn', '任务生成'], ['sold', '有卖'], ['nosrc', '无直接来源'], ['traced', '反查到出处'], ['orphan', '未反查到出处'], ['dead', '残留模板']];
     let es = Object.entries(D.items);
@@ -1609,9 +1617,12 @@
     else es.sort(byName);
     const oT = Object.entries(D.items).filter(([k, i]) => !hasSource(i, k) && (i.orig || []).length).length, oO = Object.entries(D.items).filter(([k, i]) => !hasSource(i, k) && !(i.orig || []).length).length;
     const oDead = Object.entries(D.items).filter(([k, i]) => !hasSource(i, k) && !(i.orig || []).length && !i.refAny).length;
+    const traceCounts = {};
+    for (const [, i] of es) { const k = traceKind(i); traceCounts[k] = (traceCounts[k] || 0) + 1; }
+    const traceBrief = ['admin', 'cmd', 'sys', 'quest', 'npc', 'other'].filter((k) => traceCounts[k]).map((k) => TRACE_KIND_TEXT[k] + ' ' + traceCounts[k] + ' 件').join('、');
     const note = f === 'nosrc'
       ? '<p class="muted">这 ' + es.length + ' 项没有解析到直接来源／产出记录。其中 <a href="#/items?f=traced">' + oT + ' 件有代码引用</a>可继续核对，<a href="#/items?f=orphan">' + (oO - oDead) + ' 件提到过但没有生成入口</a>，还有 <a href="#/items?f=dead">' + oDead + ' 件全库零引用</a>（多半是残留模板）；这些数字不代表游戏里一定拿不到。</p>'
-      : f === 'traced' ? '<p class="muted">这些条目有静态代码引用；引用不等于一定会给玩家，还需核对调用对象、条件和入口。</p>'
+      : f === 'traced' ? '<p class="muted">这些条目有静态代码引用，但没有解析到玩家可重复获取的入口：' + traceBrief + '。引用不等于一定会给玩家，还需核对调用对象、条件和入口。</p>'
       : f === 'orphan' ? '<p class="muted">' + (es.length ? '这些条目在别处被提到过（源码里出现过这个路径），但当前提取结果没有生成／获取线索；不代表源码里不存在或玩家一定拿不到。' : '当前没有「提到过但生成入口没识别出来」的条目。') + '全库零引用的 ' + oDead + ' 件残留模板另列在 <a href="#/items?f=dead">残留模板</a>。判定范围见<a href="#/gap">缺口说明</a>。</p>'
       : f === 'dead' ? '<p class="muted">除文件自身外，源码里没有创建或引用这些文件（注释除外），多半是残留模板或旧版本文件；也有可能是动态拼接路径尚未覆盖。零引用不等于绝对拿不到，但没有任何静态入口可核。</p>'
       : f === 'questspawn' ? '<p class="muted">这些是寻找物品、送货或探索任务生成的任务物品：守护进程创建后放在任务 NPC 身上或随机房间里，不是固定商店货。任务流程见<a href="#/quest">任务页</a>。</p>'
@@ -1997,7 +2008,11 @@
     // 全库零引用的残留模板不算「待查来源」的分母，和「提到过但没生成入口」分开。
     const itDeadN = ((D.gap && D.gap.items && D.gap.items.dead) || []).length;
     const itBase = itf.length - itDeadN;
-    const itTraced = itf.filter((f) => !hasSource(I[f], f) && (I[f].orig || []).length).length;
+    const itTracedItems = itf.filter((f) => !hasSource(I[f], f) && (I[f].orig || []).length);
+    const itTraced = itTracedItems.length;
+    const itTraceCounts = {};
+    for (const f of itTracedItems) { const k = traceKind(I[f]); itTraceCounts[k] = (itTraceCounts[k] || 0) + 1; }
+    const itTraceNote = ['admin', 'cmd', 'sys', 'quest', 'npc', 'other'].filter((k) => itTraceCounts[k]).map((k) => TRACE_KIND_TEXT[k] + ' ' + num(itTraceCounts[k]) + ' 件').join('、');
     const itUnresolved = itBase - itCovered - itTraced;
     const sCovered = sf.filter((f) => (S[f].teach || []).length || (S[f].learn || []).length || (S[f].kt || []).length || (S[f].books || []).length || ['story', 'item', 'gift', 'move'].includes(S[f].orig?.why)).length;
     const sDeadN = sf.filter((f) => S[f].dead).length;
@@ -2030,7 +2045,7 @@
     };
     const board = section('完整度', '<div class="muted">这里统计静态记录／线索覆盖率，不是获取或学习成功率。暂无记录的条目不算已覆盖；只有代码引用的条目也不算来源已确认，只作为继续核对的线索。</div>' +
       '<table id="coverage-table" class="board"><thead><tr><th scope="col">哪一类</th><th scope="col">示意</th><th scope="col" class="r">覆盖</th><th scope="col" class="r">条数</th><th scope="col">待核对</th></tr></thead><tbody>' +
-      bar('物品：直接来源／产出', itCovered, itBase, itUnresolved ? '#/items?f=nosrc' : '#/items?f=traced', itUnresolved ? '看待核对' : '看只有引用的', num(itTraced) + ' 件只反查到代码引用，不计入覆盖率' + (itUnresolved ? '；另有 ' + num(itUnresolved) + ' 件没有任何线索' : '') + '；分子含商店、商城、问话/剧情、随机产出、房间机关、配方、源码生成、任务生成、连续签到' + (itDeadN ? '；另 ' + num(itDeadN) + ' 件全库零引用（残留模板）已单列' : '')) +
+      bar('物品：直接来源／产出', itCovered, itBase, itUnresolved ? '#/items?f=nosrc' : '#/items?f=traced', itUnresolved ? '看待核对' : '看只有引用的', num(itTraced) + ' 件只反查到代码引用，不计入覆盖率' + (itTraceNote ? '（' + itTraceNote + '）' : '') + (itUnresolved ? '；另有 ' + num(itUnresolved) + ' 件没有任何线索' : '') + '；分子含商店、商城、问话/剧情、随机产出、房间机关、配方、源码生成、任务生成、连续签到' + (itDeadN ? '；另 ' + num(itDeadN) + ' 件全库零引用（残留模板）已单列' : '')) +
       bar('武功：教学／赋值线索', sCovered, sBase, '#/gap', '核对获取方式', '按教学、请教、秘籍、赋值字段统计' + (sCondTeach ? '；' + num(sCondTeach) + ' 门要完成任务后才教' : '') + (sDeadN ? '；另 ' + num(sDeadN) + ' 门全库零引用（残留模板）<a href="#/skills?f=dead">单独列出</a>' : '')) +
       bar('人物：位置／引用记录', nReach + nOrig + nRand, nf.length - nZero, '#/npcs?f=noat', '核对动态位置', nNo.length + ' 人没固定位置：' + num(nOrig) + ' 人有系统／剧情／副本引用，' + num(nRand) + ' 人只在随机房间刷新，' + num(nNo.length - nOrig - nRand - nZero) + ' 人有别处引用但没识别出生成方式' + (nZero ? '；另 ' + num(nZero) + ' 人全库零引用（残留模板）<a href="#/npcs?f=dead">单独列出</a>' : '')) +
       bar('房间：有路线线索', reach, rf.length, '#/check', '核对入口', '走不到的成片房间多为副本／活动场景；单独一间多为暗门，详见地图纠错') +
