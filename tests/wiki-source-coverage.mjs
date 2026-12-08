@@ -6,7 +6,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
   const json = async (file) => { const r = await fetch(base + 'wiki/' + file); if (!r.ok) throw new Error(file + ' HTTP ' + r.status); return r.json(); };
   const [{items}, {skills}, {npcs}, meta, rooms] = await Promise.all([json('zjmud.items.json'), json('zjmud.skills.json'), json('zjmud.npcs.json'), json('zjmud.meta.json'), json('zjmud.rooms.json')]);
   const mallBuy = new Set(((meta.mall && meta.mall.items) || []).filter((x) => !x.noShop).map((x) => x.id.replace(/\.c$/, '')));
-  const related = (i, id) => ['sold', 'carried', 'found', 'randFound', 'drop', 'inner'].some((k) => (i[k] || []).length) || !!i.recipe || !!i.quest || !!i.askGive || !!i.storyGive || !!i.randRoom || !!i.randNpc || !!i.roomAct || !!i.eventGift || !!i.made || !!i.boxGive || !!i.gemMake || !!i.gemFrom || (i.fishAt || []).length || !!i.partOf || !!i.pointsShop || !!i.questSpawn || !!i.dailyGift || !!i.planBuy || mallBuy.has(id);
+  const related = (i, id) => ['sold', 'carried', 'found', 'randFound', 'drop', 'inner'].some((k) => (i[k] || []).length) || !!i.recipe || !!i.quest || !!i.askGive || !!i.storyGive || !!i.randRoom || !!i.randNpc || !!i.roomAct || !!i.eventGift || !!i.made || !!i.boxGive || !!i.gemMake || !!i.gemFrom || (i.fishAt || []).length || !!i.partOf || !!i.pointsShop || !!i.questSpawn || !!i.dailyGift || !!i.planBuy || !!i.marryGift || mallBuy.has(id);
   const knownItems = Object.entries(items).filter(([id, i]) => related(i, id)).length;
   const tracedItems = Object.entries(items).filter(([id, i]) => !related(i, id) && (i.orig || []).length);
   const unknownItems = Object.entries(items).filter(([id, i]) => !related(i, id) && !(i.orig || []).length);
@@ -252,6 +252,19 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const planBuyTxt = await page.locator('main').innerText();
     check('wiki: a plan-mode purchase item explains the command and does not fall back to unknown',
       /从哪来[\s\S]{0,20}计划购买/.test(planBuyTxt) && /计划期间能买/.test(planBuyTxt) && /purchase throwing/.test(planBuyTxt) && !/来源不明/.test(planBuyTxt), planBuyTxt.slice(0, 260));
+    check('wiki: the wedding ring written by the marriage witness counts as a known source',
+      items['/clone/misc/wedding-ring']?.marryGift === 1 && (meta.marry?.rings || []).includes('/clone/misc/wedding-ring') &&
+      related(items['/clone/misc/wedding-ring'], '/clone/misc/wedding-ring'), {rings: meta.marry?.rings});
+    await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/misc/wedding-ring'));
+    await page.waitForFunction(() => /结婚戒指/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const ringTxt = await page.locator('main').innerText();
+    check('wiki: the wedding ring page explains the witness gift instead of looking unsourced',
+      /从哪来[\s\S]{0,20}婚礼赠送/.test(ringTxt) && /结婚时赠送/.test(ringTxt) && /婚配说明/.test(ringTxt) && !/来源不明/.test(ringTxt), ringTxt.slice(0, 260));
+    await page.goto(base + 'wiki/?g=zjmud#/marry');
+    await page.waitForFunction(() => /婚配/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const marryTxt = await page.locator('main').innerText();
+    check('wiki: the marriage page lists the ring gift and links the item',
+      /婚礼赠礼/.test(marryTxt) && /结婚戒指/.test(marryTxt) && /不是通用商店货/.test(marryTxt), marryTxt.slice(0, 260));
     const selfItem = Object.entries(items).find(([, i]) => (i.found || []).includes('/d/beijing/aofu_mishi'));
     if (selfItem) {
       await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent(selfItem[0]));

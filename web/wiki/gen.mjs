@@ -1905,6 +1905,8 @@ function stripC(src) {
   const sale = saleTable(mudlibDir);
   const swear = swearTable(mudlibDir);
   const marry = marryTable(mudlibDir);
+  // 证婚人会在婚礼上按模板送一对戒指：这也是玩家能拿到它的明确入口。
+  for (const f of marry.rings || []) if (items[f]) items[f].marryGift = 1;
   const titleCfg = titleTable(mudlibDir);
   const level = levelTable(mudlibDir);
   delete level.need;
@@ -2000,7 +2002,7 @@ function stripC(src) {
   }
 
   // ---- 数据缺口：只写「静态反查能看到的事实」，不猜价值 ----
-  const gapPlain = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.randFound || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe || it.quest || it.askGive || it.storyGive || it.randRoom || it.randNpc || it.roomAct || it.eventGift || it.made || it.boxGive || it.gemMake || it.gemFrom || (it.fishAt || []).length || it.partOf || it.pointsShop || it.questSpawn || it.dailyGift || it.planBuy);
+  const gapPlain = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.randFound || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe || it.quest || it.askGive || it.storyGive || it.randRoom || it.randNpc || it.roomAct || it.eventGift || it.made || it.boxGive || it.gemMake || it.gemFrom || (it.fishAt || []).length || it.partOf || it.pointsShop || it.questSpawn || it.dailyGift || it.planBuy || it.marryGift);
   // 元宝商城摆出来卖的也算来源；标了 no_shop（不摆出来）的不算
   const mallBuyable = new Set((mall.items || []).filter((x) => !x.noShop).map((x) => x.id.replace(/\.c$/, '')));
   const gapItems = [];

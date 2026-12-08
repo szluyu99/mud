@@ -1646,6 +1646,7 @@ export function marryTable(mudlibDir) {
   const bonzeFams = Array.from(new Set((eng.match(/family_name"\)\s*==\s*"([^"]+)"/g) || []).map((x) => (x.match(/"([^"]+)"$/) || [])[1]).filter(Boolean)));
   // 证婚人：谁的名字里带 marriage witness，就被哪些房间 new 出来
   const witnesses = [];
+  const rings = new Set();
   for (const f of walkC(path.join(mudlibDir, 'adm/npc'))) {
     const src = rd(f);
     if (!/marriage witness/.test(src)) continue;
@@ -1659,6 +1660,10 @@ export function marryTable(mudlibDir) {
       const short = (rs.match(/set\("short"\s*,\s*"([^"]+)"/) || [])[1] || '';
       rooms.push({ path: '/' + path.relative(mudlibDir, r).split(path.sep).join('/'), short });
     }
+    // 证婚时按模板写一份带新人名字的戒指；模板路径写在 #define 里，再用 read_file 读出来。
+    for (const m of src.matchAll(/#define\s+(\w+)\s+"(\/[^"]+\.c)"/g)) {
+      if (new RegExp('read_file\\s*\\(\\s*' + m[1] + '\\s*\\)').test(src)) rings.add(m[2].replace(/\.c$/, ''));
+    }
     witnesses.push({ name, file: rel, rooms });
   }
   return {
@@ -1668,6 +1673,7 @@ export function marryTable(mudlibDir) {
     needWitness: /present\("marriage witness"/.test(eng),
     confirmTwice: /pending\/engage_to/.test(eng),
     witnesses,
+    rings: [...rings],
     files: { engage: '/cmds/usr/engage.c', divorce: '/cmds/usr/divorce.c' },
   };
 }
