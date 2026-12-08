@@ -29,6 +29,12 @@ body { margin: 0; font: 15px/1.6 system-ui, -apple-system, "PingFang SC", sans-s
   html { scroll-behavior: auto }
   body, header { transition: none }
 }
+/* 键盘用户第一下 Tab 就能跳过整排导航 */
+.skip { position: fixed; left: 12px; top: -64px; z-index: 20; padding: 8px 12px; border-radius: 0 0 var(--r-sm) var(--r-sm);
+  background: var(--accent); color: var(--bg); font-size: 14px; font-weight: 600; transition: top .15s ease; }
+.skip:focus { top: 0; }
+main:focus { outline: none; }
+@media (prefers-reduced-motion: reduce) { .skip { transition: none } }
 a { color: var(--link); text-decoration: none; transition: color .12s; }
 a:hover { color: #bde8ff; }
 a:active { opacity: .65; }

@@ -8549,6 +8549,18 @@ function changesPage() {
     addEventListener('resize', syncTop);
     if (totop) totop.onclick = () => scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     syncTop();
+    // 跳到正文：不写进 location.hash，免得和 #/路由 打架
+    const skip = $('#skip');
+    if (skip) skip.onclick = (e) => {
+      e.preventDefault();
+      const m = $('main');
+      if (!m) return;
+      m.focus({ preventScroll: true });
+      // 让正文停在吸顶导航下面；已经在顶部时就不再往下滚
+      const hd = document.querySelector('header');
+      const y = m.getBoundingClientRect().top + scrollY - (hd ? hd.offsetHeight : 0) - 8;
+      scrollTo({ top: Math.max(0, y), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    };
     let t = 0;
     document.addEventListener('keydown', (e) => {
       const tag = (e.target && e.target.tagName) || '';
