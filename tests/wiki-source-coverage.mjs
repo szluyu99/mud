@@ -300,6 +300,24 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const hairPlan = await page.locator('main').innerText();
     check('wiki: the hair plan says to cut it from a corpse',
       /从尸体上割下/.test(hairPlan) && /分割获得/.test(hairPlan) && !/从别的物品里得到/.test(hairPlan), hairPlan.slice(0, 260));
+    const planOf = async (nm) => {
+      await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent(nm));
+      await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+      await page.waitForTimeout(200);
+      return page.locator('main').innerText();
+    };
+    const fishPlan = await planOf('草鱼');
+    check('wiki: the plan page tells fishers where to fish and what to bring',
+      /钓鱼/.test(fishPlan) && /钓竿和鱼饵/.test(fishPlan) && /鱼名单/.test(fishPlan), fishPlan.slice(0, 300));
+    const pointsPlan = await planOf('武学通解');
+    check('wiki: the plan page shows how to exchange points for an item',
+      /积分兑换/.test(pointsPlan) && /论剑积分/.test(pointsPlan) && /兑换/.test(pointsPlan), pointsPlan.slice(0, 300));
+    const gemPlan = await planOf('玛瑙');
+    check('wiki: the plan page explains gem combining instead of leaving it unsourced',
+      /宝石/.test(gemPlan) && /合成/.test(gemPlan), gemPlan.slice(0, 300));
+    const mallPlan = await planOf('初级宝箱');
+    check('wiki: the plan page points mall items at the yuanbao shop',
+      /元宝商城/.test(mallPlan) && /元宝/.test(mallPlan), mallPlan.slice(0, 300));
     const selfItem = Object.entries(items).find(([, i]) => (i.found || []).includes('/d/beijing/aofu_mishi'));
     if (selfItem) {
       await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent(selfItem[0]));

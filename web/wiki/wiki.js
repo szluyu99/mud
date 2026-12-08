@@ -1259,6 +1259,10 @@
     if (i.planBuy) push({ k: 'planbuy', key: i.planBuy });
     if (i.marryGift) push({ k: 'marry' });
     if (i.partOf) push({ k: 'partof', part: i.partOf });
+    for (const r of i.fishAt || []) push({ k: 'fish', room: r });
+    if (i.pointsShop) push({ k: 'points', shop: i.pointsShop });
+    if (i.gemMake || i.gemFrom) push({ k: 'gem', make: !!i.gemMake });
+    if (mallBuyable(f)) push({ k: 'mall', yuanbao: (mallOf(f) || {}).yuanbao });
     for (const n of i.sold || []) push({ k: 'buy', npc: n });
     for (const n of i.carried || []) push({ k: 'carry', npc: n });
     for (const n of i.drop || []) push({ k: 'kill', npc: n });
@@ -1276,7 +1280,7 @@
       // 部位来源已经会生成「从尸体上割下」，不再重复一条「别的物品里出」。
       if (k === 'item' && i.partOf && r === i.partOf.f) continue;
       if (k === 'story' || k === 'box' || k === 'fuben' || k === 'npc' || k === 'event' || k === 'item') push({ k, ref: r, t, mk });
-      else if (k === 'room' && D.rooms[r] && !(i.found || []).includes(r)) push({ k: 'roomref', ref: r, t });
+      else if (k === 'room' && D.rooms[r] && !(i.found || []).includes(r) && !(i.fishAt || []).includes(r)) push({ k: 'roomref', ref: r, t });
       // 师门奖池是真能拿到；其余 quest/ 文件里的多半是任务目标或货物，不能当成获取来源。
       else if (k === 'quest' && QUEST_REF[r]) {
         if (i.questSpawn && r === '/adm/daemons/quest/' + i.questSpawn) continue;
@@ -1296,7 +1300,7 @@
     }
     return out;
   }
-  const PLAN_KIND = { buy: '买', carry: '身上有', kill: '打倒他掉', room: '地上捡', roomref: '房间线索', inner: '装在别的东西里', item: '别的物品里出', rand: '随机产出', npcrand: '随机给', roomact: '房间机关', story: '剧情给', quest: '任务奖励', questobj: '任务相关', questspawn: '任务生成', daily: '连续签到', planbuy: '计划购买', marry: '婚礼赠送', partof: '分割获得', box: '宝箱里开', fuben: '副本掉落', npc: 'NPC 给', event: '活动发放', sysref: '系统线索' };
+  const PLAN_KIND = { buy: '买', carry: '身上有', kill: '打倒他掉', room: '地上捡', roomref: '房间线索', inner: '装在别的东西里', item: '别的物品里出', rand: '随机产出', npcrand: '随机给', roomact: '房间机关', story: '剧情给', quest: '任务奖励', questobj: '任务相关', questspawn: '任务生成', daily: '连续签到', planbuy: '计划购买', marry: '婚礼赠送', partof: '分割获得', fish: '钓鱼', points: '积分兑换', gem: '宝石', mall: '商城', box: '宝箱里开', fuben: '副本掉落', npc: 'NPC 给', event: '活动发放', sysref: '系统线索' };
   function planStepHtml(step, idx) {
     return '<li class="pstep"><div class="ph"><b>' + idx + '. ' + esc(step.title) + '</b><span class="conf ' + (step.hard ? 'mid' : 'ok') + '">' + esc(step.kindLabel || '') + '</span></div>' +
       (step.where ? '<div class="pw">在哪：' + step.where + '</div>' : '') +
@@ -1407,6 +1411,19 @@
         } else if (s2.k === 'partof') {
           steps.push({ title: '从' + partLink(s2.part.f) + '上' + s2.part.v, kindLabel: PLAN_KIND.partof, where: partLink(s2.part.f),
             note: '先弄到这件东西，再对它 cut 下这个部位；最好用刀剑类利器，空手需要基本内功 90 以上。', hard: 1 });
+        } else if (s2.k === 'fish') {
+          steps.push({ title: '去' + roomName(s2.room) + '钓鱼', kindLabel: PLAN_KIND.fish, where: roomLink(s2.room),
+            cmd: 'goto ' + s2.room, cmdBtn: goBtn(s2.room, '去'), note: '要带钓竿和鱼饵（<code>diao gan</code>、<code>yu er</code>）；这个房间的鱼名单里有它。', hard: 1 });
+        } else if (s2.k === 'points') {
+          const at = D.rooms[s2.shop.f];
+          steps.push({ title: '在' + (at ? roomName(s2.shop.f) : npcName(s2.shop.f)) + '用' + s2.shop.v + '兑换', kindLabel: PLAN_KIND.points,
+            where: at ? roomLink(s2.shop.f) : npcLink(s2.shop.f), note: '攒够' + s2.shop.v + '后找这里的兑换入口；具体价格看对应页面。', hard: 1 });
+        } else if (s2.k === 'gem') {
+          steps.push({ title: s2.make ? '合成这颗宝石' : '从宝石产出里拿', kindLabel: PLAN_KIND.gem, where: '<a href="#/gem">宝石与神器</a>',
+            note: s2.make ? '低级宝石按三合一往上合；圣化、浸入和镶嵌的前置看宝石页。' : '宝石怎么产出、在哪镶，看宝石与神器页。', hard: 1 });
+        } else if (s2.k === 'mall') {
+          steps.push({ title: '在元宝商城买', kindLabel: PLAN_KIND.mall, where: '<a href="#/mall">元宝商城</a>',
+            note: s2.yuanbao ? '标价 ' + s2.yuanbao + ' 元宝；以游戏内商城为准。' : '以游戏内商城为准。', hard: 1 });
         } else if (s2.k === 'questspawn') {
           const qn = questSpawnText(s2.quest);
           steps.push({ title: '等一个' + qn + '把它生成出来', kindLabel: PLAN_KIND.questspawn, where: '<a href="#/quest">任务页</a>',
@@ -2077,7 +2094,7 @@
     };
     const board = section('完整度', '<div class="muted">这里统计静态记录／线索覆盖率，不是获取或学习成功率。暂无记录的条目不算已覆盖；只有代码引用的条目也不算来源已确认，只作为继续核对的线索。</div>' +
       '<table id="coverage-table" class="board"><thead><tr><th scope="col">哪一类</th><th scope="col">示意</th><th scope="col" class="r">覆盖</th><th scope="col" class="r">条数</th><th scope="col">待核对</th></tr></thead><tbody>' +
-      bar('物品：直接来源／产出', itCovered, itBase, itUnresolved ? '#/items?f=nosrc' : '#/items?f=traced', itUnresolved ? '看待核对' : '看只有引用的', num(itTraced) + ' 件只反查到代码引用，不计入覆盖率' + (itTraceNote ? '（' + itTraceNote + '）' : '') + (itUnresolved ? '；另有 ' + num(itUnresolved) + ' 件没有任何线索' : '') + '；分子含商店、商城、问话/剧情、随机产出、房间机关、配方、源码生成、任务生成、连续签到、计划购买、婚礼赠送' + (itDeadN ? '；另 ' + num(itDeadN) + ' 件全库零引用（残留模板）已单列' : '')) +
+      bar('物品：直接来源／产出', itCovered, itBase, itUnresolved ? '#/items?f=nosrc' : '#/items?f=traced', itUnresolved ? '看待核对' : '看只有引用的', num(itTraced) + ' 件只反查到代码引用，不计入覆盖率' + (itTraceNote ? '（' + itTraceNote + '）' : '') + (itUnresolved ? '；另有 ' + num(itUnresolved) + ' 件没有任何线索' : '') + '；分子含商店、商城、问话/剧情、随机产出、房间机关、配方、源码生成、任务生成、连续签到、计划购买、婚礼赠送、钓鱼、宝石' + (itDeadN ? '；另 ' + num(itDeadN) + ' 件全库零引用（残留模板）已单列' : '')) +
       bar('武功：教学／赋值线索', sCovered, sBase, '#/gap', '核对获取方式', '按教学、请教、秘籍、赋值字段统计' + (sCondTeach ? '；' + num(sCondTeach) + ' 门要完成任务后才教' : '') + (sDeadN ? '；另 ' + num(sDeadN) + ' 门全库零引用（残留模板）<a href="#/skills?f=dead">单独列出</a>' : '')) +
       bar('人物：位置／引用记录', nReach + nOrig + nRand, nf.length - nZero, '#/npcs?f=noat', '核对动态位置', nNo.length + ' 人没固定位置：' + num(nOrig) + ' 人有系统／剧情／副本引用，' + num(nRand) + ' 人只在随机房间刷新，' + num(nNo.length - nOrig - nRand - nZero) + ' 人有别处引用但没识别出生成方式' + (nZero ? '；另 ' + num(nZero) + ' 人全库零引用（残留模板）<a href="#/npcs?f=dead">单独列出</a>' : '')) +
       bar('房间：有路线线索', reach, rf.length, '#/check', '核对入口', '走不到的成片房间多为副本／活动场景；单独一间多为暗门，详见地图纠错') +
