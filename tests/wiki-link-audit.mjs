@@ -1,0 +1,46 @@
+// 页面里的内部链接必须指到实际存在的条目；数据键与 URL 编码不一致时，先在这里暴露。
+export async function wikiLinkAuditChecks(browser, base, check) {
+  const json = async (file) => { const r = await fetch(base + 'wiki/' + file); if (!r.ok) throw new Error(file + ' HTTP ' + r.status); return r.json(); };
+  const [{items}, {skills}, {npcs}, rooms, meta, main] = await Promise.all([
+    json('zjmud.items.json'), json('zjmud.skills.json'), json('zjmud.npcs.json'), json('zjmud.rooms.json'), json('zjmud.meta.json'), json('zjmud.json'),
+  ]);
+  const marks = new Set();
+  for (const k of ['markSrc', 'markUse', 'markStep']) for (const x of Object.keys(main[k] || {})) marks.add(x);
+  const sets = {
+    item: new Set(Object.keys(items)), npc: new Set(Object.keys(npcs)), skill: new Set(Object.keys(skills)),
+    room: new Set(Object.keys(rooms)), fam: new Set(Object.keys(meta.fams || {})), region: new Set(Object.keys(meta.regions || {})),
+    place: new Set(Object.keys(meta.scenes || {})), atlas: new Set(Object.keys(meta.regions || {})),
+    line: new Set(Object.keys(npcs)), net: new Set(Object.keys(npcs)), mark: marks,
+  };
+  const pick = (arr, n) => arr.filter((_, i) => i % Math.max(1, Math.floor(arr.length / n)) === 0).slice(0, n);
+  const routes = ['/', '/stats', '/npcs', '/items', '/rooms', '/fams', '/shops', '/find', '/atlas', '/place', '/quest', '/story', '/ask', '/net', '/line', '/fuben', '/power', '/learn', '/mark'];
+  for (const k of pick(Object.keys(items), 10)) routes.push('/item/' + encodeURIComponent(k));
+  for (const k of pick(Object.keys(npcs), 10)) routes.push('/npc/' + encodeURIComponent(k));
+  for (const k of pick(Object.keys(rooms), 10)) routes.push('/room/' + encodeURIComponent(k));
+  for (const k of pick(Object.keys(skills), 6)) routes.push('/skill/' + encodeURIComponent(k));
+  const ctx = await browser.newContext({viewport: {width: 390, height: 844}, serviceWorkers: 'block'}), page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const broken = new Map();
+  try {
+    for (const route of routes) {
+      await page.goto(base + 'wiki/?g=zjmud#' + route);
+      await page.waitForFunction(() => !!document.querySelector('main'), null, {timeout: 15000});
+      await page.waitForTimeout(1200);
+      const hrefs = await page.evaluate(() => [...document.querySelectorAll('main a[href^="#/"]')].map((a) => a.getAttribute('href')));
+      for (const h of hrefs) {
+        const m = /^#\/([a-z]+)\/([^?#]+)/.exec(h);
+        if (!m || !sets[m[1]]) continue;
+        let key;
+        try { key = decodeURIComponent(m[2]); } catch { continue; }
+        if (!sets[m[1]].has(key)) {
+          const id = m[1] + ' ' + key;
+          broken.set(id, (broken.get(id) || 0) + 1);
+        }
+      }
+    }
+    check('wiki: sampled internal links point at existing items, people, rooms, skills, families and marks',
+      broken.size === 0, [...broken.entries()].slice(0, 6));
+    check('wiki: the sampled link pages have no page errors', errors.length === 0, errors.slice(0, 2));
+  } finally { await ctx.close(); }
+}

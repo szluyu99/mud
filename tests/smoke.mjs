@@ -13,6 +13,7 @@ import { wikiHelpChecks } from './wiki-help.mjs';
 import { wikiHelpOriginChecks } from './wiki-help-origin.mjs';
 import { wikiSourceCoverageChecks } from './wiki-source-coverage.mjs';
 import { wikiSearchInputChecks } from './wiki-search-input.mjs';
+import { wikiLinkAuditChecks } from './wiki-link-audit.mjs';
 import { wikiBaseOriginsChecks } from './wiki-base-origins.mjs';
 import { wikiItemOutputsChecks } from './wiki-item-outputs.mjs';
 import { wikiEquipmentSortChecks } from './wiki-equipment-sort.mjs';
@@ -139,6 +140,7 @@ if (GAMES.includes('zjmud')) {
   await wikiHelpOriginChecks(browser, BASE, check);
   await wikiSourceCoverageChecks(browser, BASE, check);
   await wikiSearchInputChecks(browser, BASE, check);
+  await wikiLinkAuditChecks(browser, BASE, check);
   await wikiBaseOriginsChecks(browser, BASE, check);
   await wikiItemOutputsChecks(browser, BASE, check);
   await wikiEquipmentSortChecks(browser, BASE, check);

@@ -67,6 +67,12 @@ export async function wikiSearchInputChecks(browser, base, check) {
       const randWordRows = await rowsFor('随机刷出');
       check('wiki: searching the source word 随机刷出 lists randomly spawned items',
         randWordRows.some((t) => /随机刷出/.test(t)), randWordRows.slice(0, 3));
+      const mallRows = await rowsFor('商城');
+      check('wiki: searching 商城 lists items sold in the yuanbao mall',
+        mallRows.some((t) => /商城/.test(t)), mallRows.slice(0, 3));
+      const copyRows = await rowsFor('副本');
+      check('wiki: searching 副本 lists items tied to dungeons',
+        copyRows.some((t) => /副本/.test(t)), copyRows.slice(0, 3));
       const biaoRows = await rowsFor('镖');
       check('wiki: a sampled random name is marked 名字随机 in search results',
         biaoRows.some((t) => /镖师|镖头/.test(t) && /名字随机/.test(t)), biaoRows.filter((t) => /镖/.test(t)).slice(0, 4));
