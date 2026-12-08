@@ -185,6 +185,31 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       check('wiki: a story-line page for a random-refresh person shows the random rooms instead of a blank place',
         /随机刷新：/.test(lineTxt) && /可能随机刷新的房间/.test(lineTxt), {name: randLineNpc[1].name, lineTxt: lineTxt.slice(0, 220)});
     }
+    // 师父表：没有固定房间的师父要写出现方式或随机刷新，不能写成「走不到」。
+    const dynTeacher = Object.entries(skills).filter(([, s]) => (s.teach || []).length && (s.teach || []).length <= 40).map(([sid, s]) => [sid, (s.teach || []).map(([f]) => f).find((f) => npcs[f] && !(npcs[f].at || []).length && ((npcs[f].randAt || []).length || (npcs[f].orig || []).length))]).find((x) => x[1]);
+    if (dynTeacher) {
+      const [sid, nf] = dynTeacher;
+      await page.goto(base + 'wiki/?g=zjmud#/skill/' + encodeURIComponent(sid));
+      await page.waitForFunction((n) => [...document.querySelectorAll('main table tr')].some((r) => r.innerText.includes(n)), npcs[nf].name, {timeout: 15000});
+      const row = await page.evaluate((n) => [...document.querySelectorAll('main table tr')].map((r) => r.innerText.replace(/\s+/g, ' ')).find((t) => t.includes(n)) || '', npcs[nf].name);
+      check('wiki: a teacher without a fixed room shows how they appear instead of "walk there"', /(出现方式：|随机刷新：)/.test(row) && !/走不到/.test(row), {sid, name: npcs[nf].name, row});
+    }
+    const dynRecruiter = Object.entries(npcs).find(([, n]) => n.teach && n.fam && !(n.at || []).length && ((n.randAt || []).length || (n.orig || []).length));
+    if (dynRecruiter) {
+      const [, n] = dynRecruiter;
+      await page.goto(base + 'wiki/?g=zjmud#/learn/' + encodeURIComponent(n.fam.n));
+      await page.waitForFunction((nm) => (document.querySelector('main')?.innerText || '').includes(nm), n.name, {timeout: 15000});
+      const row = await page.evaluate((nm) => [...document.querySelectorAll('main table tr')].map((r) => r.innerText.replace(/\s+/g, ' ')).find((t) => t.includes(nm)) || '', n.name);
+      check('wiki: the who-recruits page shows a dynamic recruiter\'s origin instead of a blank place', /(出现方式：|随机刷新：)/.test(row), {name: n.name, fam: n.fam.n, row});
+    }
+    const treeRand = Object.entries(meta.fams || {}).map(([fam, list]) => [fam, (list || []).find((f) => npcs[f] && !(npcs[f].at || []).length && (npcs[f].randAt || []).length)]).find((x) => x[1]);
+    if (treeRand) {
+      const [famName, nf] = treeRand;
+      await page.goto(base + 'wiki/?g=zjmud#/tree/' + encodeURIComponent(famName));
+      await page.waitForFunction((nm) => [...document.querySelectorAll('main .gcard')].some((c) => c.innerText.includes(nm)), npcs[nf].name, {timeout: 15000});
+      const card = await page.evaluate((nm) => [...document.querySelectorAll('main .gcard')].map((c) => c.innerText.replace(/\s+/g, ' ')).find((t) => t.includes(nm)) || '', npcs[nf].name);
+      check('wiki: a family-tree card marks a random-refresh member with the random rooms, not "no fixed place"', /随机刷新：/.test(card) && !/没有固定地点/.test(card), {famName, name: npcs[nf].name, card});
+    }
     await page.goto(base + 'wiki/?g=zjmud#/room/' + encodeURIComponent('/d/baituo/caomeide'));
     await page.waitForFunction(() => document.querySelector('main h2')?.textContent === '草莓地', null, {timeout: 12000});
     const roomItems = await page.evaluate(() => {

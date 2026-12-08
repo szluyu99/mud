@@ -32,6 +32,24 @@
   const regionPrefix = (k) => (D.regions[k] && D.regions[k].name && D.regions[k].name !== k && D.regions[k].name[0] !== '/' ? D.regions[k].name + '·' : '');
   const roomLabel = (f) => regionPrefix(regionOf(f)) + roomName(f);
 
+  // 师父／成员表里的位置：固定房间之外，随机刷新和源码里的出现方式也要写出来；
+  // 不能因为没算到路线就写成「走不到」，也不能让随机刷新的人显示成没有位置。
+  const npcPlace = (n) => {
+    if (!n) return '';
+    if ((n.at || []).length) return roomLink(n.at[0]);
+    if ((n.randAt || []).length) return '<span class="muted">随机刷新：</span>' + roomLink(n.randAt[0]) + (n.randAt.length > 1 ? ' 等 ' + n.randAt.length + ' 间' : '');
+    if ((n.orig || []).length) return '<span class="muted">出现方式：' + esc(origLabel(n.orig[0][0], n.orig[0][3])) + '</span>';
+    return '';
+  };
+  const npcPlaceText = (n) => {
+    if (!n) return '';
+    if ((n.at || []).length) return roomLabel(n.at[0]);
+    if ((n.randAt || []).length) return '随机刷新：' + roomLabel(n.randAt[0]) + (n.randAt.length > 1 ? ' 等 ' + n.randAt.length + ' 间' : '');
+    if ((n.orig || []).length) return '出现方式：' + origLabel(n.orig[0][0], n.orig[0][3]);
+    return '没有固定位置';
+  };
+  const nearOrSpot = (n, e) => e ? nearText(e) : ((n && (n.at || []).length) ? '走不到' : '无固定位置');
+
   // 别处的「送人」动作：NPC 让你说句话、房间让你做个动作，就把你挪进去了
   const howOf = (e) => {
     const npc = (D.npcs || {})[e.f];
@@ -777,15 +795,15 @@
         const bs = Math.min(...s.teach.map(([, lv]) => lv));
         const top = rows.filter((r) => r.lv === best).slice(0, 3);
         const close = [...rows].sort((a, b) => ((a.e ? a.e.n : 9999) - (b.e ? b.e.n : 9999)) || b.lv - a.lv)[0];
-        return '<div class="muted">教的等级从 ' + bs + ' 到 ' + best + ' 级。最高：' + top.map((r) => npcLink(r.f) + '（' + esc(nearText(r.e)) + '）').join('、') +
-          (close && close.lv !== best ? '；离得最近：' + npcLink(close.f) + '（' + close.lv + ' 级，' + esc(nearText(close.e)) + '）' : '') + '</div>' +
+        return '<div class="muted">教的等级从 ' + bs + ' 到 ' + best + ' 级。最高：' + top.map((r) => npcLink(r.f) + '（' + esc(nearOrSpot(r.n, r.e)) + '）').join('、') +
+          (close && close.lv !== best ? '；离得最近：' + npcLink(close.f) + '（' + close.lv + ' 级，' + esc(nearOrSpot(close.n, close.e)) + '）' : '') + '</div>' +
           '<table>' + rows.slice(0, 40).map(({ f, lv, n, e }) => {
             const at = n && n.at[0];
             const reqs = ((n && n.rc && n.rc.req) || []).map((r) => r.t).filter(Boolean);
             const gate = reqs.length ? '<br><span class="muted">门槛：' + esc(reqs.slice(0, 3).join('、')) + (reqs.length > 3 ? ' 等' : '') + '</span>'
               : n && n.appNo ? '<br><span class="muted">' + (n.learnSk && n.learnSk.includes(id) ? '不收徒，这门能请教' : '不收徒') + '</span>' : '';
-            return '<tr><td>' + npcLink(f) + (n && n.fam ? ' <span class="muted">' + esc(n.fam.n) + '</span>' : '') + (at ? '<br><span class="muted">' + roomLink(at) + '</span>' : '') + gate + '</td>' +
-              '<td class="n">' + lv + ' 级<br><span class="muted">' + esc(nearText(e)) + '</span></td><td>' + (at ? goBtn(at, '去') : '') + '</td></tr>';
+            return '<tr><td>' + npcLink(f) + (n && n.fam ? ' <span class="muted">' + esc(n.fam.n) + '</span>' : '') + (npcPlace(n) ? '<br><span class="muted">' + npcPlace(n) + '</span>' : '') + gate + '</td>' +
+              '<td class="n">' + lv + ' 级<br><span class="muted">' + esc(nearOrSpot(n, e)) + '</span></td><td>' + (at ? goBtn(at, '去') : '') + '</td></tr>';
           }).join('') + '</table>' + (rows.length > 40 ? '<p class="muted">另有 ' + (rows.length - 40) + ' 位师父，用搜索找名字。</p>' : '');
       })() : '') +
       ((s.learn || []).length ? section('不拜师也能学（源码 recognize_apprentice 放行）', (() => {
@@ -793,9 +811,9 @@
           .sort((a, b) => (a.e ? a.e.n : 9999) - (b.e ? b.e.n : 9999) || b.lv - a.lv);
         return '<div class="muted">这些人不收徒，但用 <code>learn</code> 请教时源码会对这门放行（有没有门派、性别、等级等条件因人而异，百科没有逐条解析）。</div>' +
           '<table>' + rows.slice(0, 30).map(({ f, lv, n, e }) => '<tr><td>' + npcLink(f) + (n && n.fam ? ' <span class="muted">' + esc(n.fam.n) + '</span>' : '') +
-            (n && n.at[0] ? '<br><span class="muted">' + roomLink(n.at[0]) + '</span>' : '') +
+            (npcPlace(n) ? '<br><span class="muted">' + npcPlace(n) + '</span>' : '') +
             (n && n.learnGate ? '<br><span class="muted">只传' + esc(n.learnGate) + '</span>' : '') + '</td>' +
-            '<td class="n">' + lv + ' 级<br><span class="muted">' + esc(nearText(e)) + '</span></td><td>' + (n && n.at[0] ? goBtn(n.at[0], '去') : '') + '</td></tr>').join('') +
+            '<td class="n">' + lv + ' 级<br><span class="muted">' + esc(nearOrSpot(n, e)) + '</span></td><td>' + (n && n.at[0] ? goBtn(n.at[0], '去') : '') + '</td></tr>').join('') +
           '</table>' + (rows.length > 30 ? '<p class="muted">另有 ' + (rows.length - 30) + ' 位，用搜索找名字。</p>' : '');
       })()) : '') +
       ((s.kt || []).length ? section('做完任务后才会教', (() => {
@@ -803,8 +821,8 @@
           .sort((a, b) => (a.e ? a.e.n : 9999) - (b.e ? b.e.n : 9999) || b.lv - a.lv);
         return '<div class="muted">源码用 <code>can_learn</code> 标记放行：先完成这个人的任务／剧情，之后用 <code>learn</code> 请教才会教；没做过任务时会被拒绝。</div>' +
           '<table>' + rows.slice(0, 30).map(({ f, lv, n, e }) => '<tr><td>' + npcLink(f) + (n && n.fam ? ' <span class="muted">' + esc(n.fam.n) + '</span>' : '') +
-            (n && n.at[0] ? '<br><span class="muted">' + roomLink(n.at[0]) + '</span>' : '') + '</td>' +
-            '<td class="n">' + (lv || '—') + ' 级<br><span class="muted">' + esc(nearText(e)) + '</span></td><td>' + (n && n.at[0] ? goBtn(n.at[0], '去') : '') + '</td></tr>').join('') +
+            (npcPlace(n) ? '<br><span class="muted">' + npcPlace(n) + '</span>' : '') + '</td>' +
+            '<td class="n">' + (lv || '—') + ' 级<br><span class="muted">' + esc(nearOrSpot(n, e)) + '</span></td><td>' + (n && n.at[0] ? goBtn(n.at[0], '去') : '') + '</td></tr>').join('') +
           '</table>';
       })()) : '') +
       section('学习顺序（秘籍一本一本往上读）', s.books.length > 1 ? (() => {
@@ -1872,7 +1890,7 @@
           const loc = at
             ? roomName(at) + (near(at) ? ' · ' + near(at).n + ' 步'
               : ((D.rooms[at] && D.rooms[at].go) ? ' · 飞过去再走 ' + ((D.rooms[at].go.steps || []).length) + ' 步' : ' · 路走不到'))
-            : '没有固定地点';
+            : npcPlaceText(n);
           return '<a class="gcard" href="#/npc/' + enc(f) + '"><b>' + esc(n.name) + '</b>' +
             '<div class="r">' + esc(roleOf(n)) + '</div>' +
             '<div class="m">' + esc(loc) + '</div>' +
@@ -1907,7 +1925,7 @@
     const cell = (v, k, note) => '<a href="' + (v) + '"><b>' + k + '</b><span>' + note + '</span></a>';
     const tbl = (rows, head) => '<table>' + (head ? '<tr>' + head.map((h) => '<th>' + esc(h) + '</th>').join('') + '</tr>' : '') + rows.join('') + '</table>';
     const num = (n) => (+n || 0).toLocaleString('zh-CN');
-    const npcRow = (f) => '<tr><td>' + npcLink(f) + '</td><td class="n">' + esc((mine(f).at || []).map(roomName).join('、') || whereText(f) || '没有固定位置') + '</td><td class="r">' + statText(mine(f).qi, mine(f).qiRange) + '</td><td class="r">' + expText(mine(f)) + '</td></tr>';
+    const npcRow = (f) => '<tr><td>' + npcLink(f) + '</td><td class="n">' + esc((mine(f).at || []).map(roomName).join('、') || whereText(f) || npcPlaceText(mine(f))) + '</td><td class="r">' + statText(mine(f).qi, mine(f).qiRange) + '</td><td class="r">' + expText(mine(f)) + '</td></tr>';
     const topRange = [...qiTop, ...expTop].some((f) => varyR(N[f].qiRange) || varyR(N[f].expRange));
     // 完整度看板：每一类「该有的东西」有多少已经写清楚了；缺口可以点进去看是哪些
     const pct = (a, b) => (b ? Math.round(a * 1000 / b) / 10 : 0);
@@ -2469,7 +2487,7 @@
       const learnBox = learnList.length ? '<h3>不拜师也能请教</h3><div class="muted">这些人不收徒，但用 <code>learn</code> 请教时源码会对这门放行；门派、性别、等级等条件因人而异，百科没有逐条解析。</div>' +
         '<table><thead><tr><th>人物</th><th>门派</th><th class="n">教到</th><th>在哪</th><th></th></tr></thead><tbody>' +
         learnList.map(({ f, lv, n, e }) => '<tr><td>' + npcLink(f) + '</td><td>' + (n && n.fam ? esc(n.fam.n) : '') + '</td><td class="n">' + lv + ' 级</td>' +
-          '<td>' + (n && n.at[0] ? roomLink(n.at[0]) : '') + (e ? ' <span class="muted">' + esc(nearText(e)) + '</span>' : '') +
+          '<td>' + npcPlace(n) + (e ? ' <span class="muted">' + esc(nearText(e)) + '</span>' : '') +
             (n && n.learnGate ? '<br><span class="muted">只传' + esc(n.learnGate) + '</span>' : '') + '</td>' +
           '<td>' + (n && n.at[0] ? goBtn(n.at[0], '去') : '') + '</td></tr>').join('') + '</tbody></table>' : '';
       const recruitN = list.filter(({ n }) => n && !n.appNo).length;
@@ -2484,7 +2502,7 @@
             const at = n && n.at[0];
             const req = ((n && n.rc && n.rc.req) || []).map((r) => r.t).filter(Boolean);
             return '<tr><td>' + npcLink(f) + '</td><td>' + (n && n.fam ? esc(n.fam.n) : '') + '</td><td class="n">' + lv + ' 级</td>' +
-              '<td>' + (at ? roomLink(at) : '') + (e ? ' <span class="muted">' + esc(nearText(e)) + '</span>' : '') + '</td>' +
+              '<td>' + (at ? roomLink(at) : npcPlace(n)) + (e ? ' <span class="muted">' + esc(nearText(e)) + '</span>' : '') + '</td>' +
               '<td>' + (req.length ? esc(req.join('；')) : n && n.appNo ? '<span class="muted">' + (n.learnSk && n.learnSk.includes(sk) ? '不收徒，这门能请教' : '不收徒') + '</span>' : '<span class="muted">资料里没解析到条件</span>') + '</td>' +
               '<td>' + (at ? goBtn(at, '去') : '') + '</td></tr>';
           }).join('') + '</tbody></table>'
@@ -2511,7 +2529,7 @@
       list.map(({ k, n, e }) => {
         const req = ((n.rc && n.rc.req) || []).map((r) => r.t).filter(Boolean);
         return '<tr><td>' + npcLink(k) + '</td><td>' + esc(n.fam.t || '') + '（' + genLabel(n) + '）</td><td class="n">' + expText(n) + '</td>' +
-          '<td>' + (n.at[0] ? roomLink(n.at[0]) : '') + (e ? ' <span class="muted">' + esc(nearText(e)) + '</span>' : '') + '</td>' +
+          '<td>' + (n.at[0] ? roomLink(n.at[0]) : npcPlace(n)) + (e ? ' <span class="muted">' + esc(nearText(e)) + '</span>' : '') + '</td>' +
           '<td>' + (req.length ? esc(req.join('；')) : '<span class="muted">资料里没解析到条件</span>') + '</td>' +
           '<td>' + (n.at[0] ? goBtn(n.at[0], '去') : '') + '</td></tr>';
       }).join('') + '</tbody></table>';
