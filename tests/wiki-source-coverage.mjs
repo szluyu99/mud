@@ -329,6 +329,20 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       await page.waitForFunction((n) => (document.querySelector('main')?.innerText || '').includes(n) && /任务规划/.test(document.querySelector('main')?.innerText || ''), randNamedItem[1].name, {timeout: 15000});
       check('wiki: the plan page says a sampled item name is not fixed', /名字每次生成会随机取/.test(await page.locator('main').innerText()));
     }
+    const askOnlyItem = Object.entries(items).find(([, i]) => i.askGive && !(i.sold || []).length && !(i.drop || []).length && !(i.found || []).length && !(i.carried || []).length && !(i.randFound || []).length && !i.randRoom && !i.randNpc && !i.storyGive && !i.roomAct && !i.eventGift);
+    if (askOnlyItem) {
+      const order = Object.entries(items).sort((a, b) => a[1].name.localeCompare(b[1].name, 'zh'));
+      const pg = Math.floor(order.findIndex(([k]) => k === askOnlyItem[0]) / 60);
+      let ok = false;
+      for (const q of [pg, pg + 1, pg - 1]) {
+        if (q < 0) continue;
+        await page.goto(base + 'wiki/?g=zjmud#/items?p=' + q);
+        await page.waitForFunction(() => /筛出 \d+ 件/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+        ok = await page.evaluate((key) => [...document.querySelectorAll('main a.row')].some((a) => (a.getAttribute('href') || '').includes(encodeURIComponent(key)) && /问话给/.test(a.innerText)), askOnlyItem[0]);
+        if (ok) break;
+      }
+      check('wiki: the item list names an ask-only source instead of falling back to a vague code reference', ok, askOnlyItem[0]);
+    }
     // 列表里的人物／物品链接也要标出「名字随机」，不能只在详情页说。
     await page.goto(base + 'wiki/?g=zjmud#/room/' + encodeURIComponent('/d/changan/biaoju-damen'));
     await page.waitForFunction(() => /镖师/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});

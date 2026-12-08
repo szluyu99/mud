@@ -2,6 +2,7 @@ import {textContrast} from './text-contrast.mjs';
 
 export async function wikiSearchInputChecks(browser, base, check) {
   const W = await (await fetch(base + 'wiki/zjmud.json')).json();
+  const ID = await (await fetch(base + 'wiki/zjmud.items.json')).json();
   const context = (width = 390) => browser.newContext({viewport: {width, height: 844}, serviceWorkers: 'block'});
   {
     const ctx = await context(), page = await ctx.newPage();
@@ -52,6 +53,14 @@ export async function wikiSearchInputChecks(browser, base, check) {
       const junfuRows = await rowsFor('军服');
       check('wiki: an item handed out randomly by an NPC says 随机给 in search results',
         junfuRows.some((t) => /随机给/.test(t)), junfuRows.slice(0, 4));
+      const askItem = Object.entries(ID.items || {}).find(([, i]) => i.askGive && !(i.sold || []).length && !(i.drop || []).length && !(i.found || []).length && !(i.carried || []).length && !(i.randFound || []).length && !i.randRoom && !i.randNpc && !i.storyGive && !i.roomAct && !i.eventGift);
+      if (askItem) {
+        // 完整名字会直接跳到物品页，用去掉末字的部分名看搜索结果行。
+        const part = askItem[1].name.length > 2 ? askItem[1].name.slice(0, -1) : askItem[1].name;
+        const askRows = await rowsFor(part);
+        check('wiki: an item that only comes from an ask says 问话给 in search results',
+          askRows.some((t) => t.includes(askItem[1].name) && /问话给/.test(t)), askRows.slice(0, 3));
+      }
       const biaoRows = await rowsFor('镖');
       check('wiki: a sampled random name is marked 名字随机 in search results',
         biaoRows.some((t) => /镖师|镖头/.test(t) && /名字随机/.test(t)), biaoRows.filter((t) => /镖/.test(t)).slice(0, 4));

@@ -90,6 +90,10 @@
     if ((i.randFound || []).length) w.push('随机刷出');
     if (i.randRoom) w.push('随机产出');
     if (i.randNpc) w.push('随机给');
+    if (i.askGive) w.push('问话给');
+    if (i.storyGive) w.push('剧情给');
+    if (i.roomAct) w.push('房间机关');
+    if (i.eventGift) w.push('活动发放');
     if (f && mallBuyable(f)) w.push('商城');
     return w.join(' ');
   };
@@ -207,12 +211,14 @@
       const hint = itemNames[i.name] > 1
         ? [longHint, longHint && srcHint ? srcHint : ''].filter(Boolean).join(' · ') || srcHint || '同名 ' + itemNames[i.name] + ' 件'
         : '';
+      // 问话、剧情、房间机关和活动发放也是来源，但搜索行里以前只写了卖/掉落，读者会以为没来源。
+      const softSrc = i.askGive ? '问话给' : i.storyGive ? '剧情给' : i.roomAct ? '房间机关' : i.eventGift ? '活动发放' : '';
       const fm = fubenItem[k + '.c'];
       // 旧版和新版副本道具同名，搜索结果里先说清能不能开、地点是不是固定。
       const fstat = fm ? (fm.broken || fm.noEffect ? '开不了副本' : (fm.legacy ? '旧版，地点固定' : '能开副本')) : '';
       // 物品的英文别名（set_name 的 id）也进搜索：玩家常按游戏里敲的词查东西。
       const alias = i.ids && i.ids.length ? ' ' + i.ids.join(' ') : '';
-      IDX.push(['item', k, i.name, [i.value ? money(i.value) : '', fstat, i.quest ? (i.questRare ? '师门稀有' : '师门奖励') : '', hint, randHint].filter(Boolean).join(' · '), i.name + ' ' + k.split('/').pop() + alias + (i.book ? ' 秘籍 武功书' : '') + (i.quest ? ' 师门任务 任务奖励' + (i.questRare ? ' 稀有' : '') : '') + (fstat ? ' ' + fstat : '')]);
+      IDX.push(['item', k, i.name, [i.value ? money(i.value) : '', fstat, i.quest ? (i.questRare ? '师门稀有' : '师门奖励') : '', hint, randHint, softSrc].filter(Boolean).join(' · '), i.name + ' ' + k.split('/').pop() + alias + (i.book ? ' 秘籍 武功书' : '') + (i.quest ? ' 师门任务 任务奖励' + (i.questRare ? ' 稀有' : '') : '') + (fstat ? ' ' + fstat : '')]);
     }
     for (const [k, r] of Object.entries(D.rooms)) {
       // 牌子上的「叫船 / 暗号 / 洗点」也进搜索：搜得到房间，再说清是牌子上的内容
