@@ -7486,7 +7486,7 @@ function changesPage() {
     const parts = [];
     if ((a.cond || []).length) parts.push('要' + a.cond.join('、'));
     if ((a.say || []).length) parts.push('说「' + esc(a.say[0]) + '」' + (a.say.length > 1 ? '（另有 ' + (a.say.length - 1) + ' 句）' : ''));
-    if ((a.give || []).length) parts.push('给' + a.give.map((g) => { const it = itemByBase(g); return it ? itemLink(it) : '<span class="muted">' + esc(g) + '</span>'; }).join('、'));
+    if ((a.give || []).length) parts.push('给' + a.give.map((g) => { const it = itemByBase(g); return it ? itemLink(it) : '<span class="muted">源码名 ' + esc(g) + '</span>'; }).join('、'));
     if ((a.mark || []).length) parts.push('记下「' + a.mark.map((x) => esc(x)).join('、') + '」');
     if ((a.to || []).length) parts.push('把人送到' + a.to.map((t) => (D.rooms[t] ? roomLink(t) : esc(t))).join('、'));
     return parts.length ? parts.join('；') : '<span class="muted">只是句台词</span>';
@@ -7678,7 +7678,7 @@ function changesPage() {
         if ((st.cond || []).length) parts.push('要' + st.cond.map((x) => condHtml(x)).join('、'));
         if ((st.lines || []).length > 1) parts.push('他说「' + esc(st.lines[0]) + '」，最后提一句「' + esc(st.hint) + '」');
         else if ((st.say || []).length) parts.push('他说「' + esc(st.say[0].replace(/\$N|\$n/g, '你')) + '」');
-        if ((st.gifts || []).length) parts.push('给你' + st.gifts.slice(0, 4).map((g) => (D.items[g] ? itemLink(g) : esc(g))).join('、'));
+        if ((st.gifts || []).length) parts.push('给你' + st.gifts.slice(0, 4).map((g) => (D.items[g] ? itemLink(g) : '<span class="muted">源码名 ' + esc(g) + '</span>')).join('、'));
         if ((st.learn || []).length) parts.push(st.learn.join('、'));
         if ((st.marks || []).length) parts.push(st.marks.join('、'));
         if ((st.from || []).length) parts.push('（这步前面的记号：' + st.from.map((x) => npcLink(x)).join('、') + ' 也给过）');

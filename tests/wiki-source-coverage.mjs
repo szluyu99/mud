@@ -894,6 +894,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       check('wiki: the quest page resolves each family leader to their NPC page and room instead of showing the .c filename',
         questPageText.includes(qn.name) && !questPageText.includes(qf.file) && qHrefs.some((h) => h.includes(qRoom.split('/').pop())), {fam: qf.fam, name: qn.name, room: qRoom});
     }
+    await page.goto(base + 'wiki/?g=zjmud#/story');
+    await page.waitForFunction(() => /房间里的机关/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    check('wiki: unresolved story/room-action item names are labelled as source names instead of looking like item links',
+      /源码名 /.test(await page.locator('main').innerText()));
     await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('传功'));
     await page.waitForSelector('main a.row', {timeout: 15000});
     const searchQuestSkill = await page.locator('main').innerText();
