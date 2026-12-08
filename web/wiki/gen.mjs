@@ -1974,6 +1974,18 @@ function stripC(src) {
       const ctx = src.slice(Math.max(0, idx - 240), idx + 240);
       const verb = /(砍下|剁下|割下|切下)/.exec(ctx);
       if (verb) { it.partOf = { f: o[1], v: verb[1] }; break; }
+      // 部位表（set("parts", ...)）里每一格写着这一部位 clone 出哪件东西；
+      // 头发这类部位自己的动词是 0，cut 时会用默认的「割下」。
+      const pm = /set\("parts"\s*,\s*\(\[([\s\S]*?)\]\)\s*\)/.exec(src);
+      if (!pm) continue;
+      for (const e of pm[1].matchAll(/"([^"]+)"\s*:\s*\(\{\s*([^}]*?)\}\s*\)/g)) {
+        const cells = e[2].split(',').map((x) => x.trim());
+        const clone = cells.map((x) => (/^"(\/[^"]+)"$/.exec(x) || [])[1]).find(Boolean);
+        if (clone !== f) continue;
+        const v = (cells[6] || '').replace(/^"|"$/g, '');
+        it.partOf = { f: o[1], v: /砍下|剁下|割下|切下/.test(v) ? v : '割下' };
+        break;
+      }
     }
   }
 

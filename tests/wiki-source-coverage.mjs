@@ -287,6 +287,19 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       .map((tr) => tr.textContent.replace(/\s+/g, ' ').trim()).filter((t) => /黑索/.test(t)));
     check('wiki: aliases of one ask handler collapse into a single row',
       duRows.length === 1 && /hei suo/.test(duRows[0]) && /black whip/.test(duRows[0]) && /问完会给／生成/.test(duRows[0]), duRows);
+    check('wiki: a part listed in the corpse parts table counts as cut from the corpse',
+      items['/clone/misc/hair']?.partOf?.f === '/clone/misc/corpse' && items['/clone/misc/hair'].partOf.v === '割下' &&
+      related(items['/clone/misc/hair'], '/clone/misc/hair'), {partOf: items['/clone/misc/hair']?.partOf});
+    await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/misc/hair'));
+    await page.waitForFunction(() => /头发/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const hairTxt = await page.locator('main').innerText();
+    check('wiki: the hair page explains cutting it from a corpse instead of a vague item reference',
+      /从哪来[\s\S]{0,20}分割获得/.test(hairTxt) && /怎么分割到/.test(hairTxt) && /尸体/.test(hairTxt) && /cut/.test(hairTxt) && !/来源不明/.test(hairTxt), hairTxt.slice(0, 260));
+    await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('头发'));
+    await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const hairPlan = await page.locator('main').innerText();
+    check('wiki: the hair plan says to cut it from a corpse',
+      /从尸体上割下/.test(hairPlan) && /分割获得/.test(hairPlan) && !/从别的物品里得到/.test(hairPlan), hairPlan.slice(0, 260));
     const selfItem = Object.entries(items).find(([, i]) => (i.found || []).includes('/d/beijing/aofu_mishi'));
     if (selfItem) {
       await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent(selfItem[0]));

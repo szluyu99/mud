@@ -147,6 +147,8 @@
     : link('npc', f, npcName(f)) + (D.npcs[f].rand ? ' <span class="muted">（名字随机）</span>' : ''));
   const itemLink = (f, label) => (!D.items[f] ? esc(label || itemName(f))
     : link('item', f, label || itemName(f)) + (D.items[f].rand ? ' <span class="muted">（名字随机）</span>' : ''));
+  // 尸体这类动态容器不一定在物品表里；给个能读的名字，别直接露文件路径。
+  const partLink = (f) => (D.items[f] ? itemLink(f) : /\/corpse$/.test(f) ? '尸体' : esc(f));
   const roomLink = (f) => (D.rooms[f] ? link('room', f, roomLabel(f)) : esc(f));
   const money = (v) => {
     if (!v) return '—';
@@ -1256,6 +1258,7 @@
     if (i.dailyGift) push({ k: 'daily' });
     if (i.planBuy) push({ k: 'planbuy', key: i.planBuy });
     if (i.marryGift) push({ k: 'marry' });
+    if (i.partOf) push({ k: 'partof', part: i.partOf });
     for (const n of i.sold || []) push({ k: 'buy', npc: n });
     for (const n of i.carried || []) push({ k: 'carry', npc: n });
     for (const n of i.drop || []) push({ k: 'kill', npc: n });
@@ -1270,6 +1273,8 @@
       if (k === 'cmd' && i.planBuy && r === '/cmds/std/purchase') continue;
       // 容器的 inner 已经会生成「先弄到…打开它」时，不再重复一条宝箱/物品来源。
       if ((k === 'box' || k === 'item') && D.items[r] && (D.items[r].inner || []).includes(f)) continue;
+      // 部位来源已经会生成「从尸体上割下」，不再重复一条「别的物品里出」。
+      if (k === 'item' && i.partOf && r === i.partOf.f) continue;
       if (k === 'story' || k === 'box' || k === 'fuben' || k === 'npc' || k === 'event' || k === 'item') push({ k, ref: r, t, mk });
       else if (k === 'room' && D.rooms[r] && !(i.found || []).includes(r)) push({ k: 'roomref', ref: r, t });
       // 师门奖池是真能拿到；其余 quest/ 文件里的多半是任务目标或货物，不能当成获取来源。
@@ -1291,7 +1296,7 @@
     }
     return out;
   }
-  const PLAN_KIND = { buy: '买', carry: '身上有', kill: '打倒他掉', room: '地上捡', roomref: '房间线索', inner: '装在别的东西里', item: '别的物品里出', rand: '随机产出', npcrand: '随机给', roomact: '房间机关', story: '剧情给', quest: '任务奖励', questobj: '任务相关', questspawn: '任务生成', daily: '连续签到', planbuy: '计划购买', marry: '婚礼赠送', box: '宝箱里开', fuben: '副本掉落', npc: 'NPC 给', event: '活动发放', sysref: '系统线索' };
+  const PLAN_KIND = { buy: '买', carry: '身上有', kill: '打倒他掉', room: '地上捡', roomref: '房间线索', inner: '装在别的东西里', item: '别的物品里出', rand: '随机产出', npcrand: '随机给', roomact: '房间机关', story: '剧情给', quest: '任务奖励', questobj: '任务相关', questspawn: '任务生成', daily: '连续签到', planbuy: '计划购买', marry: '婚礼赠送', partof: '分割获得', box: '宝箱里开', fuben: '副本掉落', npc: 'NPC 给', event: '活动发放', sysref: '系统线索' };
   function planStepHtml(step, idx) {
     return '<li class="pstep"><div class="ph"><b>' + idx + '. ' + esc(step.title) + '</b><span class="conf ' + (step.hard ? 'mid' : 'ok') + '">' + esc(step.kindLabel || '') + '</span></div>' +
       (step.where ? '<div class="pw">在哪：' + step.where + '</div>' : '') +
@@ -1399,6 +1404,9 @@
         } else if (s2.k === 'marry') {
           steps.push({ title: '找证婚人结婚，领「' + (i.name || f) + '」', kindLabel: PLAN_KIND.marry, where: '<a href="#/marry">婚配说明</a>',
             note: '双方都到证婚人（红娘或西洋传教士）面前求婚并确认后，证婚人会按模板为两人各写一枚带名字的戒指；条件和冷却看婚配说明。', hard: 1 });
+        } else if (s2.k === 'partof') {
+          steps.push({ title: '从' + partLink(s2.part.f) + '上' + s2.part.v, kindLabel: PLAN_KIND.partof, where: partLink(s2.part.f),
+            note: '先弄到这件东西，再对它 cut 下这个部位；最好用刀剑类利器，空手需要基本内功 90 以上。', hard: 1 });
         } else if (s2.k === 'questspawn') {
           const qn = questSpawnText(s2.quest);
           steps.push({ title: '等一个' + qn + '把它生成出来', kindLabel: PLAN_KIND.questspawn, where: '<a href="#/quest">任务页</a>',
@@ -1886,7 +1894,7 @@
       showWhere(i.found, '地上能捡到') +
       ((i.randFound || []).length ? section('在这些房间随机刷出', '<table>' + i.randFound.map((r) => '<tr><td>' + roomLink(r) + '</td><td>' + goBtn(r, '去') + '</td></tr>').join('') + '</table><p class="muted">房间每次加载会从一份名单里随机刷出，不是固定摆在地上。</p>') : '') +
       ((i.fishAt || []).length ? section('在哪能钓到', '<table>' + i.fishAt.map((r) => '<tr><td>' + roomLink(r) + '</td><td>' + goBtn(r, '去') + '</td></tr>').join('') + '</table><p class="muted">这些房间的 <code>resource/fish</code> 名单里有它；要带钓竿和鱼饵（<code>diao gan</code>、<code>yu er</code>）才能钓。</p>') : '') +
-      (i.partOf ? section('怎么分割到', '<p class="muted">先从 ' + itemLink(i.partOf.f) + ' 上取：源码数据表里这一部位对应「' + esc(i.partOf.v) + '」，要有那具尸体／猎物，再按对应动作分割。</p>') : '') +
+      (i.partOf ? section('怎么分割到', '<p class="muted">先从 ' + partLink(i.partOf.f) + ' 上取：源码数据表里这一部位对应「' + esc(i.partOf.v) + '」，要有那具尸体／猎物，再对它 <code>cut</code> 下这个部位；最好用刀剑类利器，空手需要基本内功 90 以上。</p>') : '') +
       (i.pointsShop ? section('在哪兑换', '<p class="muted">在 ' + (D.rooms[i.pointsShop.f] ? roomLink(i.pointsShop.f) : npcLink(i.pointsShop.f)) + ' 用 ' + esc(i.pointsShop.v) + (D.rooms[i.pointsShop.f] ? ' 兑换；进游戏看这间房的兑换指令。' : ' 兑换，先问价再换。') + '</p>') : '') +
       ((i.orig && (i.orig.length || !mallItem)) ? section('从哪来（源码反查）', origHtml(i.orig) + (i.quest ? '<p class="muted">' + (i.questRare ? '这件在师门任务奖池的稀有档：第 50 轮约 3% 会发到这一档。' : '这件在师门任务奖池的常见档：第 50 轮约 97% 会从这一档里抽。') + '</p>' : '')) : '') +
       itemProbe(f) +
