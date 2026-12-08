@@ -6350,12 +6350,12 @@ function changesPage() {
       const tone = f.shen > f.n * 0.3 ? '<b class="ok">正</b>' : f.shen < -f.n * 0.3 ? '<b class="no">邪</b>' : '<span class="muted">中立</span>';
       return '<tr><td>' + link('fam', f.k, f.k) + '</td><td class="n">' + tone + '</td>' +
         '<td class="n">' + f.n + ' 人 · ' + f.teach + ' 收徒</td>' +
-        '<td style="width:45%"><span class="bar"><i style="width:' + Math.max(3, Math.round(f.power * 100 / maxP)) + '%"></i></span></td>' +
+        '<td><span class="powerbar"><i style="width:' + Math.max(3, Math.round(f.power * 100 / maxP)) + '%"></i></span></td>' +
         '<td class="n">' + (f.byExp[0] ? esc(f.byExp[0].name) + ' ' + expText(f.byExp[0]) + (f.byExp[0].rand ? '（名字随机）' : '') : '—') + '</td></tr>';
     }).join('');
     return '<p class="muted">战力 = 门下经验最高的三位加起来（随机生成的按本次抓取值算）；正邪按门人的立场（<code>shen_type</code>）投票，看不出倾向的算中立。</p>' +
       '<p class="muted">头号人物按经验取。名字不固定的生成人物不计入门派名单，所以不会出现在这里。</p>' +
-      '<table><tr><td>门派</td><td class="n">立场</td><td class="n">规模</td><td></td><td class="n">头号人物</td></tr>' + rows + '</table>';
+      '<table class="fam-power"><tr><td>门派</td><td class="n">立场</td><td class="n">规模</td><td></td><td class="n">头号人物</td></tr>' + rows + '</table>';
   }
   // 两个门派的武功重叠：能一起练的有多少
   function famOverlap() {

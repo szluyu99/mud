@@ -248,8 +248,9 @@ ul.how li { margin: 1px 0; }
 
 /* ---------- 门派卡片 ---------- */
 .famgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 10px; }
-.famcard .bar, .sectrow .b2 { height: 6px; border-radius: 3px; margin: 9px 0 4px; background: #232323; overflow: hidden; }
-.famcard .bar i { display: block; height: 100%; background: linear-gradient(90deg, #3f7a5c, #6aa8d8); }
+.famcard .bar, .powerbar, .sectrow .b2 { display: block; height: 6px; border-radius: 3px; margin: 9px 0 4px; background: #232323; overflow: hidden; }
+.famcard .bar i, .powerbar i { display: block; height: 100%; background: linear-gradient(90deg, #3f7a5c, #6aa8d8); }
+table.fam-power td:nth-child(4) { width: 45%; }
 .sectrow { display: block; padding: 9px 0; border-bottom: 1px solid var(--line); color: inherit; }
 .sectrow b { color: #eee; font-weight: 500; }
 .sectrow .b2 { height: 5px; margin-top: 5px; }
@@ -469,6 +470,20 @@ table td code { word-break: break-all; }
   table.shop-list td:nth-child(2) { color: var(--fg-dim); }
   table.shop-list td:nth-child(3) { margin-top: 4px; line-height: 1.65; }
   table.shop-list td:nth-child(4) { margin-top: 6px; }
+}
+/* 门派势力表在手机上改成卡片：门派名不再竖排，战力条单独一行 */
+@media (max-width: 560px) {
+  table.fam-power tr:first-child { display: none; }
+  table.fam-power, table.fam-power tbody, table.fam-power tr { display: block; }
+  table.fam-power tr { margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--line2); border-radius: var(--r-sm); background: var(--bg-card); }
+  table.fam-power td { display: block; padding: 0; border: 0; }
+  table.fam-power tbody tr:hover td { background: transparent; }
+  table.fam-power td:nth-child(1) { margin-bottom: 2px; color: var(--fg-strong); font-weight: 600; }
+  table.fam-power td:nth-child(2), table.fam-power td:nth-child(3) { display: inline; }
+  table.fam-power td:nth-child(2)::after { content: " · "; color: var(--fg-dim); }
+  table.fam-power td:nth-child(4) { width: auto; margin: 4px 0; }
+  table.fam-power td:nth-child(5) { color: var(--fg-dim); line-height: 1.65; text-align: left; }
+  table.fam-power td:nth-child(5)::before { content: "头号人物 "; color: var(--fg-dim); }
 }
 
 /* 房间描述与可查看的东西 */

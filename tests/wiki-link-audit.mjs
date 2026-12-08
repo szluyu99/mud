@@ -73,6 +73,37 @@ export async function wikiLinkAuditChecks(browser, base, check) {
     });
     check('wiki: mobile city shop rows stack instead of squeezing merchant names',
       shopRow.block === 'block' && shopRow.nameHeight < 30 && shopRow.goodsRatio > 0.8 && shopRow.inside && shopRow.scroll <= 1, shopRow);
+    // 门派卡片的经验条要真的是一条细线，不能把整张卡片涂满。
+    await page.goto(base + 'wiki/?g=zjmud#/fams');
+    await page.waitForSelector('.famcard .bar', {timeout: 15000});
+    const famBars = await page.evaluate(() => [...document.querySelectorAll('.famcard .bar')].slice(0, 8).map((b) => {
+      const r = b.getBoundingClientRect(), i = b.querySelector('i')?.getBoundingClientRect();
+      return {h: Math.round(r.height), w: Math.round(r.width), ih: i ? Math.round(i.height) : null, iw: i ? Math.round(i.width) : null};
+    }));
+    check('wiki: family cards keep a thin experience bar',
+      famBars.length > 5 && famBars.every((x) => x.h >= 5 && x.h <= 7 && x.ih <= 7 && x.iw <= x.w + 1), famBars);
+    const famPower = await page.evaluate(() => {
+      const bars = [...document.querySelectorAll('.powerbar')].slice(0, 8).map((b) => {
+        const r = b.getBoundingClientRect(), i = b.querySelector('i').getBoundingClientRect();
+        return {h: Math.round(r.height), w: Math.round(r.width), iw: Math.round(i.width)};
+      });
+      const row = document.querySelector('table.fam-power tbody tr:nth-child(2)');
+      const [name, , , bar, top] = row.cells;
+      const rr = row.getBoundingClientRect();
+      return {
+        bars,
+        block: getComputedStyle(row).display,
+        nameHeight: name.getBoundingClientRect().height,
+        barRatio: bar.getBoundingClientRect().width / rr.width,
+        topAlign: getComputedStyle(top).textAlign,
+        topInside: top.getBoundingClientRect().right <= rr.right + 0.5,
+        scroll: row.closest('.tw').scrollWidth - row.closest('.tw').clientWidth,
+      };
+    });
+    check('wiki: family power bars render and stack into mobile cards',
+      famPower.bars.length > 5 && famPower.bars.every((x) => x.h >= 5 && x.h <= 7 && x.iw > 0 && x.iw <= x.w + 1) &&
+      famPower.block === 'block' && famPower.nameHeight < 30 && famPower.barRatio > 0.7 && famPower.topAlign === 'left' &&
+      famPower.topInside && famPower.scroll <= 1, famPower);
     check('wiki: the sampled link pages have no page errors', errors.length === 0, errors.slice(0, 2));
   } finally { await ctx.close(); }
 }
