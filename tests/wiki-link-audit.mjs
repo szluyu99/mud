@@ -136,6 +136,24 @@ export async function wikiLinkAuditChecks(browser, base, check) {
     });
     check('wiki: mobile gate rows stack into cards with the full message',
       gateRow.block === 'block' && gateRow.roomHeight < 30 && gateRow.msgRatio > 0.8 && gateRow.inside && gateRow.scroll <= 1, gateRow);
+    await page.goto(base + 'wiki/?g=zjmud#/events');
+    await page.waitForSelector('table.event-list tbody tr:nth-child(2)', {state: 'attached', timeout: 15000});
+    const eventRow = await page.evaluate(() => {
+      const row = document.querySelector('table.event-list tbody tr:nth-child(2)');
+      const [when, where] = row.cells;
+      const rr = row.getBoundingClientRect();
+      return {
+        block: getComputedStyle(row).display,
+        whenHeight: when.getBoundingClientRect().height,
+        whereRatio: where.getBoundingClientRect().width / rr.width,
+        pathHeight: where.querySelector('code')?.getBoundingClientRect().height,
+        inside: [...row.cells].every((c) => c.getBoundingClientRect().right <= rr.right + 0.5),
+        scroll: row.closest('.tw').scrollWidth - row.closest('.tw').clientWidth,
+      };
+    });
+    check('wiki: mobile event rows keep the source path on one line',
+      eventRow.block === 'block' && eventRow.whenHeight < 30 && eventRow.whereRatio > 0.8 && eventRow.pathHeight < 30 &&
+      eventRow.inside && eventRow.scroll <= 1, eventRow);
     check('wiki: the sampled link pages have no page errors', errors.length === 0, errors.slice(0, 2));
   } finally { await ctx.close(); }
 }

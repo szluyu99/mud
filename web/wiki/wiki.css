@@ -517,6 +517,18 @@ table td code { word-break: break-all; }
   table.gate-list td:nth-child(5)::after { content: " · "; }
   table.gate-list td:nth-child(6)::before { content: "波及 "; }
 }
+/* 按时段的事件表在手机上改成卡片，长源码路径不再一字一行 */
+@media (max-width: 560px) {
+  table.event-list thead { display: none; }
+  table.event-list, table.event-list tbody, table.event-list tr { display: block; }
+  table.event-list tr { margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--line2); border-radius: var(--r-sm); background: var(--bg-card); }
+  table.event-list td { display: block; padding: 0; border: 0; text-align: left; }
+  table.event-list tbody tr:hover td { background: transparent; }
+  table.event-list td:nth-child(1) { color: var(--fg-strong); font-weight: 600; }
+  table.event-list td:nth-child(2) { margin: 3px 0; color: var(--fg-dim); overflow-wrap: anywhere; }
+  table.event-list td:nth-child(2)::before { content: "在哪 "; }
+  table.event-list td:nth-child(3) { color: var(--fg-soft); line-height: 1.65; }
+}
 
 /* 房间描述与可查看的东西 */
 div.roomlong { margin: 10px 0 4px; padding: 12px 14px; background: var(--bg-card); border-left: 2px solid #3f6c96; border-radius: var(--r-sm); line-height: 1.75; color: var(--fg-soft) }

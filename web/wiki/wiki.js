@@ -2655,7 +2655,7 @@
   function eventsPage() {
     const ev = D.events || [];
     return '<h2>按时间来的事</h2><div class="muted">下面是从游戏源码里找到的、按钟点或星期判断的地方（共 ' + ev.length + ' 处）。文字是源码里原本的提示语，时间是从判断条件推出来的。</div>' +
-      (ev.length ? '<table><thead><tr><th>什么时候</th><th>在哪</th><th>说明</th></tr></thead><tbody>' + ev.map((e) => '<tr><td class="n">' + esc(e.w || '—') + '</td><td><code>' + esc(e.f) + '</code></td><td>' + esc(e.t || '（源码里没写提示语）') + ((e.give && e.give.length) ? '<br><span class="muted">给：' + e.give.map((g) => esc(itemName(g))).join('、') + '</span>' : '') + '</td></tr>').join('') + '</tbody></table>' : '<p class="muted">没有找到固定的时段判断。</p>') +
+      (ev.length ? '<table class="event-list"><thead><tr><th>什么时候</th><th>在哪</th><th>说明</th></tr></thead><tbody>' + ev.map((e) => '<tr><td class="n">' + esc(e.w || '—') + '</td><td><code>' + esc(e.f) + '</code></td><td>' + esc(e.t || '（源码里没写提示语）') + ((e.give && e.give.length) ? '<br><span class="muted">给：' + e.give.map((g) => esc(itemName(g))).join('、') + '</span>' : '') + '</td></tr>').join('') + '</tbody></table>' : '<p class="muted">没有找到固定的时段判断。</p>') +
       '<p class="muted">这个表是照着源码推的，不是游戏里的官方时刻表；有疑问以游戏内为准。</p>';
   }
 
