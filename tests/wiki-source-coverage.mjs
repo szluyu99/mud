@@ -145,6 +145,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
         await page.waitForFunction((n) => (document.querySelector('main h2')?.textContent || '').includes(n), items[fishItem].name, {timeout: 15000});
         const fishTxt = await page.locator('main').innerText();
         check('wiki: a fish item says which rooms it can be caught in', /在哪能钓到/.test(fishTxt) && /钓鱼/.test(fishTxt), {fishItem, fishTxt: fishTxt.slice(0, 220)});
+        check('wiki: a fish shows the random weight/value range from fish.h instead of one sampled number',
+          Array.isArray(items[fishItem].wRange) && Array.isArray(items[fishItem].vRange) &&
+          fishTxt.includes(items[fishItem].wRange[0] + '–' + items[fishItem].wRange[1]) && /按重量 ÷ 50/.test(fishTxt), {
+            wRange: items[fishItem].wRange, vRange: items[fishItem].vRange, fishTxt: fishTxt.slice(0, 240)});
       }
     }
     const paramGive = items['/d/shaolin/obj/sengxie'];

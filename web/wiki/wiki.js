@@ -1661,9 +1661,10 @@
     const fromBrief = WHERE_OF(i, f) || sourceWord(i) || '资料里没写';
     return '<h2>' + esc(i.name) + '</h2><div class="muted">' + esc(itemKindText(i)) + (i.skt ? ' · ' + esc(skName(i.skt)) : '') + (i.at ? ' · ' + esc(i.at) : '') +
       (i.ids && i.ids.length ? ' · 游戏里叫 ' + i.ids.map((x) => '<code>' + esc(x) + '</code>').join('、') : '') + (i.rand ? ' · ' + esc(nameRandText(i)) + '；当前值只是抓到的一次' : '') + '</div>' +
-      kv([['从哪来', fromBrief], ['价格', i.value ? money(i.value) : ''], ['重量', i.w ? i.w + '' : ''],
+      kv([['从哪来', fromBrief], ['价格', i.vRange ? i.vRange[0] + '–' + i.vRange[1] + '（按重量算）' : (i.value ? money(i.value) : '')], ['重量', i.wRange ? i.wRange[0] + '–' + i.wRange[1] + '（随机）' : (i.w ? i.w + '' : '')],
         ['元宝商城', mallItem ? '<a href="#/mall">' + mallItem.yuanbao + ' 元宝</a>' + (mallItem.noShop ? '<span class="muted">（不摆出来）</span>' : '') : ''],
         ['食物', i.food ? '可吃 ' + i.food : ''], ['饮水', i.water ? '可以喝' : '']]) +
+      (i.wRange ? '<p class="muted">重量每次生成在 ' + i.wRange[0] + '–' + i.wRange[1] + ' 之间随机，价值按重量 ÷ ' + i.valueDiv + ' 取整；页面其他地方显示的数值是本次抓到的这一次。</p>' : '') +
       '<p class="muted"><a class="btn" href="#/plan/' + enc(i.name) + '">按步骤看怎么拿 →</a></p>' +
       (i.questSpawn ? section('任务生成', '<p>' + esc(questSpawnText(i.questSpawn)) + '的守护进程会创建这件任务物品：' +
         (i.questSpawn === 'explore' ? '生成后放进随机房间的搜索对象里，到任务指定区域搜索。' : '生成后放在任务 NPC 身上，按任务提示去取。') +

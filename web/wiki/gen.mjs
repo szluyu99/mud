@@ -1961,6 +1961,27 @@ function stripC(src) {
     }
   }
 
+  // 鱼类的重量/价值来自 clone/fish/fish.h（或 xia.h）：set_weight(基数 + random(跨度))，
+  // value = query_weight() / 除数。运行 dump 只取到一次随机值，这里把源码里的区间补出来。
+  const fishHead = (() => {
+    for (const h of ['fish.h', 'xia.h']) {
+      const src = (() => { try { return fs.readFileSync(path.join(mudlibDir, 'clone/fish', h), 'utf8'); } catch (e) { return ''; } })();
+      const m1 = /set_weight\(\s*(\d+)\s*\+\s*random\(\s*(\d+)\s*\)\s*\)/.exec(src);
+      const m2 = /query_weight\(\)\s*\/\s*(\d+)/.exec(src);
+      if (m1 && m2) return { base: +m1[1], span: +m1[2], div: +m2[1] };
+    }
+    return null;
+  })();
+  if (fishHead) for (const [f, it] of Object.entries(items)) {
+    if (!/^\/clone\/fish\//.test(f)) continue;
+    const src = (() => { try { return fs.readFileSync(path.join(mudlibDir, f.slice(1) + '.c'), 'utf8'); } catch (e) { return ''; } })();
+    if (!/#include\s+"(?:fish|xia)\.h"/.test(src)) continue;
+    const hi = fishHead.base + fishHead.span - 1;
+    it.wRange = [fishHead.base, hi];
+    it.valueDiv = fishHead.div;
+    it.vRange = [Math.floor(fishHead.base / fishHead.div), Math.floor(hi / fishHead.div)];
+  }
+
   // ---- 数据缺口：只写「静态反查能看到的事实」，不猜价值 ----
   const gapPlain = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.randFound || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe || it.quest || it.askGive || it.storyGive || it.randRoom || it.randNpc || it.roomAct || it.eventGift || it.made || it.boxGive || it.gemMake || it.gemFrom || (it.fishAt || []).length || it.partOf || it.pointsShop || it.questSpawn);
   // 元宝商城摆出来卖的也算来源；标了 no_shop（不摆出来）的不算
