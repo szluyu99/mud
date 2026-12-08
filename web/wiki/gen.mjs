@@ -1906,6 +1906,8 @@ function stripC(src) {
   const level = levelTable(mudlibDir);
   delete level.need;
   const daily = dailyTable(mudlibDir);
+  // 连续签到奖励里的物品也标出来：这是玩家每天能拿到的固定入口，不该只剩命令引用。
+  for (const f of (daily.streak && daily.streak.gifts) || []) if (items[f]) items[f].dailyGift = 1;
   const suit = suitTable(mudlibDir);
   const fight = fightTable(mudlibDir);
   const train = trainTable(mudlibDir);
@@ -1983,7 +1985,7 @@ function stripC(src) {
   }
 
   // ---- 数据缺口：只写「静态反查能看到的事实」，不猜价值 ----
-  const gapPlain = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.randFound || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe || it.quest || it.askGive || it.storyGive || it.randRoom || it.randNpc || it.roomAct || it.eventGift || it.made || it.boxGive || it.gemMake || it.gemFrom || (it.fishAt || []).length || it.partOf || it.pointsShop || it.questSpawn);
+  const gapPlain = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.randFound || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe || it.quest || it.askGive || it.storyGive || it.randRoom || it.randNpc || it.roomAct || it.eventGift || it.made || it.boxGive || it.gemMake || it.gemFrom || (it.fishAt || []).length || it.partOf || it.pointsShop || it.questSpawn || it.dailyGift);
   // 元宝商城摆出来卖的也算来源；标了 no_shop（不摆出来）的不算
   const mallBuyable = new Set((mall.items || []).filter((x) => !x.noShop).map((x) => x.id.replace(/\.c$/, '')));
   const gapItems = [];
