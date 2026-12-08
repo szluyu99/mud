@@ -841,6 +841,13 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       /常见档（约 97%）/.test(questPageText) && /稀有档（约 3%）/.test(questPageText) && /建设令牌/.test(questPageText) && /九转金丹/.test(questPageText), questPageText.slice(0, 300));
     check('wiki: the quest page lists the rare 师门 skill-transfer pool',
       /师门任务极小概率传功/.test(questPageText) && /百花错拳/.test(questPageText) && /0.01%/.test(questPageText), questPageText.slice(0, 300));
+    const questLead = ((meta.quests && meta.quests.families) || []).map((f) => [f, npcs[String(f.file || '').replace(/\.c$/, '')]]).find(([, n]) => n && (n.at || [])[0]);
+    if (questLead) {
+      const [qf, qn] = questLead, qRoom = qn.at[0];
+      const qHrefs = await page.evaluate(() => [...document.querySelectorAll('main a[href^="#/room/"]')].map((a) => a.getAttribute('href')));
+      check('wiki: the quest page resolves each family leader to their NPC page and room instead of showing the .c filename',
+        questPageText.includes(qn.name) && !questPageText.includes(qf.file) && qHrefs.some((h) => h.includes(qRoom.split('/').pop())), {fam: qf.fam, name: qn.name, room: qRoom});
+    }
     await page.goto(base + 'wiki/?g=zjmud#/search/' + encodeURIComponent('传功'));
     await page.waitForSelector('main a.row', {timeout: 15000});
     const searchQuestSkill = await page.locator('main').innerText();

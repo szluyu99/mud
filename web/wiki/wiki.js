@@ -2695,10 +2695,12 @@
       '<p class="muted">按时完成师门任务时约有 0.01% 直接传一门尚未学会的武功到 50 级，池子共 ' + qSkills.length + ' 门；不是稳定学习途径。</p>');
     if (Q.families.length) {
       h += '<h3 id="qq-fam">在哪儿接师门任务</h3><table>' + Q.families.map((f2) => {
-        const n = D.npcs[f2.file];
+        // 数据里掌门写的是 .c 文件路径，NPC 索引的键不带后缀；不剥掉就查不到人，整行只剩文件名。
+        const nk = String(f2.file || '').replace(/\.c$/, '');
+        const n = D.npcs[nk];
         const room = n && n.at[0];
-        return '<tr><td>' + esc(f2.fam) + '</td><td>' + (n ? npcLink(f2.file) : '<span class="muted">' + esc(f2.file) + '</span>') +
-          '</td><td>' + (room ? roomLink(room) + ' <span class="muted">' + esc(nearText(near(room))) + '</span>' : '') + '</td><td>' + (room ? goBtn(room, '去') : '') + '</td></tr>';
+        return '<tr><td>' + esc(f2.fam) + '</td><td>' + (n ? npcLink(nk) : '<span class="muted">' + esc(f2.file) + '</span>') +
+          '</td><td>' + (room ? roomLink(room) + ' <span class="muted">' + esc(nearText(near(room))) + '</span>' : (n ? whereHtml(nk) : '')) + '</td><td>' + (room ? goBtn(room, '去') : '') + '</td></tr>';
       }).join('') + '</table>';
     }
     if (Q.supplies.objs.length) {
