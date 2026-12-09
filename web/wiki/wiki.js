@@ -4287,7 +4287,13 @@ function changesPage() {
         '<h4>连着做没断，每档往上加</h4><table class="verify"><thead><tr><th>连做</th><th>经验</th><th>潜能</th><th>威望</th><th>阅历</th><th>实战体会</th></tr></thead><tbody>' + tierRows + '</tbody></table>' +
         '<h4>难度越高给得越多</h4><table class="verify"><thead><tr><th>档位</th><th>说明</th><th>倍数</th></tr></thead><tbody>' + lvRows + '</tbody></table>' +
         '<p>还有两个小加成：目标带了帮手、或者目标跑掉过一次，每样再多 ' + Math.round(S.escapeBoost * 100) + '% 的经验与潜能。最后师父结算时还会乘一道系数：<b>经验 ×' + expScale + '</b>，潜能、威望、阅历各 ×' + S.limits.multiply + '（源码里那句「在原来 2*percent 的基础上再提高 60%」）。</p>' +
-        '<p>别人帮打的（你是协助者）只拿一半。每 ' + S.special.every + ' 次连续完成还有一次额外奖励，连做 ' + n(S.special.at) + ' 次不失手直接给一颗<a href="#/item/' + encodeURIComponent(S.special.item) + '">九转金丹</a>，连续次数清零重算。</p>') +
+        '<p>目标要是被同门帮手打死的，你交任务时经验、潜能、威望、阅历都会<b>减半</b>（源码里 <code>bonus = 2</code>）；帮手自己按参与击杀另拿一份。每 ' + S.special.every + ' 次连续完成还有一次额外奖励，连做 ' + n(S.special.at) + ' 次不失手直接给一颗<a href="#/item/' + encodeURIComponent(S.special.item) + '">九转金丹</a>，连续次数清零重算。</p>') +
+      section('同门帮忙：assist', '<p>自己没任务、和对方同门派时，可以帮对方做师门任务：</p><ul class="plainlist">' +
+        '<li>输入 <code>assist &lt;同门&gt;</code>；对方收到提示后输入 <code>right &lt;你的 id&gt;</code> 同意，或 <code>refuse &lt;你的 id&gt;</code> 拒绝。</li>' +
+        '<li>帮手必须同门派、身上没有任务；对方必须是玩家且活着。同意后帮手加入对方队伍（最多 12 人）；对方不是队长时只会提示最好先组队。</li>' +
+        '<li>帮手在帮助期间不能再领自己的师门任务；<code>assist cancel</code> 可以退出。</li>' +
+        '<li>结算：目标死在帮手手里时，任务主人交任务的经验、潜能、威望、阅历<b>减半</b>；帮手按参与击杀另领一份。帮忙适合救急，不适合长期替人打。</li>' +
+        '</ul>') +
       section('门派贡献：加一点，放弃要扣十点', '<p>每完成一个任务，角色身上会多 <b>1 点门派贡献</b>（<code>gongxian</code>），<code>score</code> 面板里能看到这一行。它只有两处用处：</p><ul class="plainlist"><li>找师父 <code>quest cancel</code> 放弃任务时，贡献超过 10 点会被<b>扣掉 10 点</b>（源码 <code>adm/daemons/questd.c:1134</code>，同时还要扣威望和实战体会）。</li><li>一件叫金手札的元宝道具能加 1000 点，除此之外没有别的加法。</li></ul><p class="muted">它不能换东西，也不当入门条件——别把它当成进度。</p>') +
       section('一周能做几次', '<p>师父那边一周最多派 <b>' + n(S.gates.weeklyCap) + '</b> 次；跨周之后计数才清零（按自然周判断，不是按 7 天滚动）。页面上的「连续完成多少次」是另一套计数，失败或间隔太久会断。</p>') +
       section('出处', '<p class="muted"><code>' + esc(S.files.daemon) + '</code>（派活条件、时限、奖励档位、超时折扣、九转金丹）、<code>' + esc(S.files.cmd) + '</code>（<code>quest</code> 与 <code>quest cancel</code> 的用法）。</p>');
@@ -5659,6 +5665,36 @@ function changesPage() {
     const H = D.heal;
     if (! H) return notFound();
     const n = (x) => Number(x).toLocaleString('en-US');
+    const P = D.consumables || [];
+    const effText = (e) => {
+      const lab = { heal: '回' + (e.t === 'qi' ? '气血' : '精神'), cure: '治' + (e.t === 'qi' ? '气血创伤' : '精神创伤'), neili: '内力', max_neili: '内力上限', jingli: '精力', max_jingli: '精力上限', combat_exp: '经验', potential: '潜能', shen: '侠义', score: '阅历', weiwang: '威望' }[e.k] || e.k;
+      let v;
+      if (e.n != null) v = e.rand ? n(e.n) + '–' + n(e.n + e.rand - 1) : n(e.n);
+      else if (e.cap) v = '按上限';
+      else return '';
+      return esc(lab) + ' ' + (e.n != null && e.n > 0 ? '+' : '') + esc(v) + (e.n != null && e.n < 0 ? '（负面）' : '');
+    };
+    const catOf = (x) => {
+      const pos = (ks) => x.eff.some((e) => ks.includes(e.k) && (e.n == null || e.n > 0));
+      if (x.eff.some((e) => ['heal', 'cure'].includes(e.k) && e.t === 'qi' && (e.n == null || e.n > 0))) return 'qi';
+      if (x.eff.some((e) => ['heal', 'cure'].includes(e.k) && e.t === 'jing' && (e.n == null || e.n > 0))) return 'jing';
+      if (pos(['neili', 'max_neili', 'jingli', 'max_jingli'])) return 'power';
+      if (pos(['combat_exp', 'potential'])) return 'gain';
+      return 'other';
+    };
+    const cgroups = [['qi', '回气血／治气血创伤'], ['jing', '回精神／治精神创伤'], ['power', '回内力／精力'], ['gain', '涨经验／潜能'], ['other', '其他／负面']];
+    const nameN = {};
+    for (const x of P) nameN[x.name] = (nameN[x.name] || 0) + 1;
+    const crow = (x) => {
+      const i = D.items[x.f] || {};
+      const cd = [x.cooldown ? x.cooldown + ' 秒冷却' : '', x.busy ? '忙 ' + x.busy + ' 秒' : ''].filter(Boolean).join('；') || '—';
+      return '<tr><td>' + itemLink(x.f) + (x.dupes > 1 ? ' <span class="muted">×' + x.dupes + '</span>' : '') + (nameN[x.name] > 1 ? '<br><span class="muted">' + esc(x.f.split('/').filter(Boolean).slice(-2).join('/')) + '</span>' : '') + '</td><td>' + x.eff.map(effText).filter(Boolean).join('；') + '</td><td>' + cd + '</td><td class="muted">' + sourceBrief(i) + '</td></tr>';
+    };
+    const csec = cgroups.map(([k, label]) => {
+      const rows = P.filter((x) => catOf(x) === k);
+      if (!rows.length) return '';
+      return '<h4>' + label + '（' + rows.length + '）</h4><div class="tw"><table><thead><tr><th>物品</th><th>效果</th><th>冷却</th><th>获取</th></tr></thead><tbody>' + rows.map(crow).join('') + '</tbody></table></div>';
+    }).join('');
     return '<h2>恢复与吃喝</h2><div class="muted">为什么别人回血快、你回血慢？为什么挂一晚精神还是没满？答案在按轮安排的「恢复」里：气血、精神、内力、精力各有各的公式，而<b>水和食物空了会直接把恢复掐掉</b>。打坐涨内力上限是另一套规则，见 <a href="#/train">修炼</a>。</div>' +
       section('每轮回多少', '<div class="tw"><table class="verify"><thead><tr><th>项目</th><th>每轮回复</th><th>前提</th></tr></thead><tbody>' +
         '<tr><td>精神（jing）</td><td>根骨 + 精力上限÷' + H.jing + '</td><td>水不在 0</td></tr>' +
@@ -5688,6 +5724,8 @@ function changesPage() {
         '<li>饥饿计数到第 2 次起，游戏会自动翻你的背包，找出能吃能喝的东西自己吃（<code>eat</code> / <code>drink</code>），所以身上常备干粮是有用的。</li>' +
         '</ul>' +
         '<p class="muted">自己动手：<code>eat &lt;食物&gt;</code> 加食物，<code>drink &lt;容器&gt;</code> 每次加 30 点水。</p>') +
+      (P.length ? section('丹药与药：吃下去到底回多少', '<p>全库有 <b>' + P.length + '</b> 件消耗品能从 <code>do_effect</code> 里读出明确的数值效果。表里只收「数字」或「按上限」的效果；按变量、复杂公式计算的和纯毒药没有硬写成数字，去物品页看原文，毒药另见<a href="#/poison">毒药页</a>。</p>' + csec +
+        '<p class="muted">冷却来自源码里的 <code>last_eat</code> 判断；同一件东西没写冷却就表示源码没在 <code>do_effect</code> 里拦。效果是「一次服用」的量，多个效果会同时结算。价值、重量、来源和完整描述见物品页。</p>') : '') +
       section('实战上的三个结论', '<ol class="plainlist">' +
         '<li>挂机/打坐之前先把水和食物补满，否则挂一晚等于白挂。</li>' +
         '<li>出门打大架之前在背包里放几份干粮，饥饿状态是真实的掉血 debuff。</li>' +
@@ -6249,6 +6287,17 @@ function changesPage() {
           '<td>' + (c.brief ? esc(c.brief) : '<span class="muted">源码里没写说明</span>') + '</td></tr>').join('') +
         '</tbody></table>';
     }).join('');
+    if (!kw) {
+      h += '<h3>冷门指令：帮助里没说透的几条</h3>' +
+        '<p class="muted">下面这几条，源码里的判断比 <code>@HELP</code> 写得更细——数字都按 <code>cmds/</code> 里的实际代码列。</p>' +
+        '<table class="verify"><thead><tr><th>指令</th><th>真正的门槛与效果</th></tr></thead><tbody>' +
+        '<tr><td><b>secularize</b>（别名 <code>huansu</code>）</td><td>只有出家人（<code>class == "bonze"</code>）能还俗，而且<b>身上不能挂着门派</b>——有门派会被一句「你没有禀告师长」挡回来。第一次输入只让你确认，<b>再输一次才生效</b>；生效后清掉出家身份，按 <code>purename</code> 恢复俗名，并在传闻频道公告一句。</td></tr>' +
+        '<tr><td><b>vote</b></td><td><code>vote chblk|unchblk &lt;玩家&gt;</code>。要满 <b>18 岁</b>，被剥夺过投票权的 <b>24 小时</b>内不能再投。同一 IP 只能投一票；同一个人换个 IP 再投会记一次 <code>vote/abuse</code>，滥用累计超过 50 次直接剥夺投票权 24 小时。<b>关频道</b>要「在线合法选民的一半」，最少 3 票、最多 10 票；<b>开频道</b>同样最少 3 票、最多 15 票；被投的人 <code>mud_age &lt; 86400</code>（刚建号、不到一岁）时，关频道只要 3 票。投完 <b>10 秒</b>没人跟票就自动取消（帮助里写的「五分钟」是旧说法）。</td></tr>' +
+        '<tr><td><b>tune</b></td><td>不带参数列出你正在听的频道；带频道名<b>只会关掉</b>它。想重新打开，直接在那个频道里说一句话就自动订阅了——<code>tune</code> 本身不开频道。</td></tr>' +
+        '<tr><td><b>feed</b></td><td>养猪大法。要学过 <code>feed-power</code> 且 <b>≥50 级</b>（隔着房间送人要 <b>≥300 级</b>）；对方必须是在线玩家、<b>发呆 ≥120 秒</b>、待在聊天频道房间里（这一条只卡普通玩家）、且不在猪圈，巫师等级不能比你高。花 <b>10 点潜能 + 50 点精神</b>，掷 <code>random(等级²) + 等级² ≥ 对方实战经验</code> 才算成功；对方经验 <b>≥50,000</b> 就免疫。<code>feed all</code> 要把 <code>feed-power</code> 和 <code>idle-force</code> 都练到 <b>500 级</b>、潜能至少比已用的多 50，花 <b>50 点潜能 + 50 点精神</b>，把同一聊天房间里所有发呆 ≥120 秒的人一起送进猪圈。</td></tr>' +
+        '<tr><td><b>assist</b></td><td>同门、自己身上没任务才能帮；对方 <code>right &lt;你的id&gt;</code> 同意后你加入他的队伍（最多 12 人）。目标由你打死时，对方交任务奖励减半。详见<a href="#/shimen">师门任务</a>页的「同门帮忙」。</td></tr>' +
+        '</tbody></table>';
+    }
     h += '<p class="muted">出处：<code>cmds/std</code>（' + C.filter((c) => c.label === '常用').length + ' 条）、<code>cmds/usr</code>（' + C.filter((c) => c.label === '系统').length +
       ' 条）、<code>cmds/skill</code>（' + C.filter((c) => c.label === '技艺').length + ' 条）。巫师、管理、聊天频道那一层没有列，玩家按不出来。</p>';
     return h;
@@ -6692,9 +6741,24 @@ function changesPage() {
     // 源码里还有「武当」这种和主门派「武当派」差一个字的写法，单列但给出交叉提示。
     const famNear = famTypo ? '' : Object.keys(D.fams).find((x) => x !== k && x.startsWith(k) && k.length >= 2 && (D.fams[x] || []).length > (D.fams[k] || []).length);
     const famNote = famTypo || (famNear ? '<p class="muted">源码里这家写成「' + esc(k) + '」，和「<a href="#/fam/' + enc(famNear) + '">' + esc(famNear) + '</a>」是不同的 create_family 名字，这里照原文单列。</p>' : '');
+    const QF = ((D.quests && D.quests.families) || []).find((x) => x.fam === k);
+    const qMaster = QF ? String(QF.file || '').replace(/\.c$/, '') : '';
+    const qRoom = qMaster && D.npcs[qMaster] && (D.npcs[qMaster].at || [])[0];
+    const teachTxt = teachList.length ? teachList.slice(0, 4).map(([f, n]) =>
+      npcLink(f) + '（' + ((n.at || [])[0] ? roomLink(n.at[0]) : '没有固定位置') + '，教 ' + Object.keys(n.sk || {}).length + ' 门）').join('、') +
+      (teachList.length > 4 ? ' 等 ' + teachList.length + ' 位' : '') : '';
+    const skillIds = Object.keys(sks).sort((a, b) => sks[b] - sks[a]);
+    const skillTxt = skillIds.length ? skillIds.slice(0, 10).map(skLink).join('、') + (skillIds.length > 10 ? ' 等 ' + skillIds.length + ' 门' : '') : '资料里没有本门师父的特殊武功记录';
     return '<h2>' + esc(k) + '</h2>' + famNote +
       section('游戏里的门派介绍', famArt || npcArt) +
       section('人物简介（游戏原文）', famArt && npcArt ? npcArt : '') +
+      section('从入门到出师', '<ol class="plainlist">' +
+        '<li><b>拜师</b>：' + (teachTxt ? teachTxt + '。点师父页看「拜师条件」和差什么。' : '本门没有能收徒的 NPC，玩家无法通过正常拜师入门。') + '</li>' +
+        '<li><b>学艺</b>：' + skillTxt + '；请教花潜能，读书和打坐见<a href="#/train">修炼</a>。</li>' +
+        '<li><b>师门任务</b>：' + (QF ? '在' + (qRoom ? roomLink(qRoom) + ' ' : '') + '找' + (D.npcs[qMaster] ? npcLink(qMaster) : esc(qMaster)) + '领；奖励、分段和连续加成见<a href="#/shimen">师门任务</a>。' : '本版没有这个门派的师门任务记录；已列出的门派见<a href="#/shimen">师门任务</a>。') + '</li>' +
+        '<li><b>出师／离开</b>：按规矩向师父 <code>detach</code>（再输一次确认）会追回本门秘学；直接改拜别派师父算判师，<b>威望清零</b>，而且每判师一次，能请教到的武功上限再降 2 级。三种代价见<a href="#/school">师徒</a>。</li>' +
+        '<li><b>同门互助</b>：同门可以 <code>assist</code> 帮对方做师门任务；对方 <code>right</code> 同意后加入队伍，最多 12 人。见<a href="#/shimen">师门任务 · assist</a>。</li>' +
+        '</ol>') +
       section('门派武功（师父会的特殊武功）', Object.keys(sks).length ? '<div class="tags">' + Object.keys(sks).sort((a, b) => sks[b] - sks[a]).map((s) => skLink(s).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
       section('人物（按辈分）', rows(ns.map(([f, n]) => row('#/npc/' + enc(f), n.name, genLabel(n) + (nameN[n.name] > 1 && n.title ? ' · ' + esc(n.title) : '') + (n.rand ? ' · 名字随机' : '') + (n.teach ? ' · 收徒' : ''), whereText(f, roomLabel) || '没有固定位置')))) +
       famProbe(k) +

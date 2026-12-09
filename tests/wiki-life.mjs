@@ -58,5 +58,12 @@ export async function wikiLifeChecks(browser, base, check) {
       /≥18 岁、经验 ≥200,000/.test(fight) && /臂力 ×4 打一下/.test(fight) && /连打 3 下/.test(fight) &&
       /精神 ≥100/.test(fight) && /耗 50 精神/.test(fight) && /忙 2–5 秒/.test(fight) && /对方经验 ÷ 2/.test(fight) && /对方经验 ÷ 5/.test(fight), fight.slice(0, 1800));
     check('wiki: fight page has no errors or phone overflow', errors.length === 0 && await noOverflow(), errors);
+
+    const heal = await open('#/heal', '恢复与吃喝');
+    check('wiki: heal page lists consumable effects with cooldowns',
+      /丹药与药：吃下去到底回多少/.test(heal) && /回气血／治气血创伤/.test(heal) && /回精神／治精神创伤/.test(heal) && /回内力／精力/.test(heal) &&
+      /碧泉丹/.test(heal) && /精力 \+1,000/.test(heal) && /大还丹/.test(heal) && /回气血 \+350/.test(heal) &&
+      /金创药/.test(heal) && /治气血创伤 \+250/.test(heal) && /秒冷却/.test(heal), heal.slice(-2400));
+    check('wiki: heal page has no errors or phone overflow', errors.length === 0 && await noOverflow(), errors);
   } finally { await ctx.close(); }
 }

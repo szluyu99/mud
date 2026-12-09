@@ -690,6 +690,9 @@ async function zjmudExtras(page, ctx) {
     const cmRows = await pcm.evaluate(() => document.querySelectorAll('main table tbody tr').length);
     check('zjmud: wiki 指令手册列出所有玩家命令',
       cmOk && cmRows >= 150 && /玩家能按出来的命令一共/.test(cmTxt) && /@HELP/.test(cmTxt) && /cmds\/std/.test(cmTxt) && !cmErr.length, cmErr[0] || 'rows=' + cmRows);
+    check('zjmud: wiki 指令手册补充了冷门指令的真实门槛',
+      /冷门指令：帮助里没说透的几条/.test(cmTxt) && /只有出家人/.test(cmTxt) && /10 秒没人跟票/.test(cmTxt) && /最多 15 票/.test(cmTxt) &&
+      /random\(等级²\)/.test(cmTxt) && /500 级/.test(cmTxt) && /同门帮忙/.test(cmTxt) && !cmErr.length, cmErr[0] || '');
     await pcm.goto(BASE + 'wiki/?g=zjmud#/cmd/' + encodeURIComponent('买卖'), { waitUntil: 'domcontentloaded' });
     const cmF = await until(pcm, () => /筛选「买卖」/.test(document.querySelector('main')?.innerText || ''), 12000);
     const cmFTxt = await pcm.evaluate(() => document.querySelector('main')?.innerText || '');
@@ -1390,6 +1393,8 @@ async function zjmudExtras(page, ctx) {
     const fTxt = await pgk.evaluate(() => document.querySelector('main')?.innerText || '');
     const fRows = await pgk.evaluate(() => document.querySelectorAll('main table.verify tbody tr').length);
     check('zjmud: wiki 门派页把入门实测的原话摆出来', /入门实测/.test(fTxt) && /回话了|部分核对/.test(fTxt) && fRows >= 1, 'rows=' + fRows);
+    check('zjmud: wiki 门派页补上从入门到出师五步',
+      /从入门到出师/.test(fTxt) && /拜师/.test(fTxt) && /学艺/.test(fTxt) && /师门任务/.test(fTxt) && /出师／离开/.test(fTxt) && /同门互助/.test(fTxt) && /assist/.test(fTxt), fTxt.slice(0, 300));
     await ctxK.close();
   }
 

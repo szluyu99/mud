@@ -34,6 +34,8 @@ export async function wikiWorldChecks(browser, base, check) {
 
     const shimen = await open('#/shimen', '师门任务');
     check('wiki: quest walkthrough explains checking, handing in and the head/corpse', /输入不带参数的/.test(shimen) && /人头／尸体/.test(shimen), shimen.slice(0, 300));
+    check('wiki: quest page explains helping a same-family player with assist',
+      /同门帮忙：assist/.test(shimen) && /right <你的 id>/.test(shimen) && /最多 12 人/.test(shimen) && /assist cancel/.test(shimen) && /减半/.test(shimen) && !/只拿一半/.test(shimen), shimen.slice(-1400));
 
     const quest = await open('#/quest', '任务');
     check('wiki: quest page lists the seven random quest daemons',

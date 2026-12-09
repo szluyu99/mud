@@ -948,6 +948,47 @@ function rquestTable(mudlibDir) {
   };
 }
 
+// 丹药/药/食物：从 do_effect 里读出明确的回复、治疗、内力、经验、潜能效果。
+function consumableTable(mudlibDir, items) {
+  const read = (rel) => { try { return fs.readFileSync(path.join(mudlibDir, rel + '.c'), 'utf8'); } catch (e) { return ''; } };
+  const val = (expr) => {
+    const s = String(expr).trim();
+    if (/^-?\d+$/.test(s)) return { n: +s };
+    let m = /^(\d+)\s*\+\s*random\((\d+)\)$/.exec(s);
+    if (m) return { n: +m[1], rand: +m[2] };
+    m = /^random\((\d+)\)\s*\+\s*(\d+)$/.exec(s);
+    if (m) return { n: +m[2], rand: +m[1] };
+    if (/max_(qi|jing|neili|jingli)/.test(s)) return { cap: true };
+    if (/num\d|var/.test(s)) return { v: true };
+    return { raw: s.replace(/\s+/g, ' ').slice(0, 48) };
+  };
+  const out = [];
+  for (const [f, it] of Object.entries(items)) {
+    const src = read(f);
+    if (!/int\s+do_effect\s*\(/.test(src)) continue;
+    const eff = [];
+    const push = (k, t, expr) => {
+      const v = val(expr);
+      eff.push({ k, t, ...v });
+    };
+    for (const m of src.matchAll(/receive_heal\(\s*"(qi|jing)"\s*,\s*([^;]+)\)\s*;/g)) push('heal', m[1], m[2]);
+    for (const m of src.matchAll(/receive_curing\(\s*"(qi|jing)"\s*,\s*([^;]+)\)\s*;/g)) push('cure', m[1], m[2]);
+    for (const m of src.matchAll(/add\(\s*"(neili|max_neili|jingli|max_jingli|combat_exp|potential|shen|score|weiwang)"\s*,\s*([^;]+)\)\s*;/g)) push(m[1], '', m[2]);
+    if (!eff.length) continue;
+    // 只保留能读出数字或「按上限」的效果；纯变量/公式的不进表，避免把未解析写成已确认。
+    const shown = eff.filter((e) => e.n != null || e.cap);
+    if (!shown.length) continue;
+    const cd = /last_eat[^;]*?<\s*(\d+)/.exec(src);
+    const busy = /start_busy\((\d+)\)/.exec(src);
+    const cdv = cd ? +cd[1] : 0, bv = busy ? +busy[1] : 0;
+    const key = it.name + '|' + JSON.stringify(shown) + '|' + cdv + '|' + bv;
+    const hit = out.find((x) => x.key === key);
+    if (hit) { hit.dupes++; continue; }
+    out.push({ f, name: it.name, eff: shown, cooldown: cdv, busy: bv, dupes: 1, key });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name, 'zh')).map(({ key, ...x }) => x);
+}
+
 export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', title = '' }) {
   const raw = await dump({ driverDir, mudlibDir, config });
   const resetSec = (() => {
@@ -2576,7 +2617,7 @@ function stripC(src) {
   };
   const gift = giftTable(mudlibDir);
   for (const g of gift.gifts || []) for (const f of g.items || []) if (items[f]) items[f].eventGift = 1;
-  return { title, made: new Date().toISOString().slice(0, 10), resetSec, myth: mythTable(mudlibDir, new Set(Object.keys(npcs))), life: lifeTable(mudlibDir), rquest: rquestTable(mudlibDir), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, markSrc, markUse, markStep, roomActs, scenes, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help, helpIdx, itemStem: stems.uniq, itemStemOf: stems.stemOf, rank, jj, mer, org, trade, gem, cmd, forge, mount, penalty, auto, gap, tops, sale, swear, marry, titleCfg, level, daily, suit, fight, train, heal, school, attr, mall, fuben, pk, shimen, casino, vip: vipTable(mudlibDir), invent: inventTable(mudlibDir), league: leagueTable(mudlibDir), deep: deepTable(mudlibDir), fame: fameTable(mudlibDir), news: newsTable(mudlibDir), chat: chatTable(mudlibDir), settings: settingsTable(mudlibDir), exp: expTable(mudlibDir), nature: natureTable(mudlibDir), gift, steal: stealTable(mudlibDir), breakup: breakupTable(mudlibDir), derive: deriveTable(mudlibDir), beg: begTable(mudlibDir), poison: poisonTable(mudlibDir), combine: combineTable(mudlibDir),
+  return { title, made: new Date().toISOString().slice(0, 10), resetSec, myth: mythTable(mudlibDir, new Set(Object.keys(npcs))), life: lifeTable(mudlibDir), rquest: rquestTable(mudlibDir), fly, skills, npcs, items, consumables: consumableTable(mudlibDir, items), rooms: roomOut, fams, regions, cls, flyOf, markSrc, markUse, markStep, roomActs, scenes, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help, helpIdx, itemStem: stems.uniq, itemStemOf: stems.stemOf, rank, jj, mer, org, trade, gem, cmd, forge, mount, penalty, auto, gap, tops, sale, swear, marry, titleCfg, level, daily, suit, fight, train, heal, school, attr, mall, fuben, pk, shimen, casino, vip: vipTable(mudlibDir), invent: inventTable(mudlibDir), league: leagueTable(mudlibDir), deep: deepTable(mudlibDir), fame: fameTable(mudlibDir), news: newsTable(mudlibDir), chat: chatTable(mudlibDir), settings: settingsTable(mudlibDir), exp: expTable(mudlibDir), nature: natureTable(mudlibDir), gift, steal: stealTable(mudlibDir), breakup: breakupTable(mudlibDir), derive: deriveTable(mudlibDir), beg: begTable(mudlibDir), poison: poisonTable(mudlibDir), combine: combineTable(mudlibDir),
     escort,
     reborn, tough, rules, verify };
 }
