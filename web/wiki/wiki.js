@@ -1692,7 +1692,14 @@
     const traceCounts = {};
     for (const [, i] of es) { const k = traceKind(i); traceCounts[k] = (traceCounts[k] || 0) + 1; }
     const traceBrief = ['admin', 'cmd', 'sys', 'quest', 'npc', 'other'].filter((k) => traceCounts[k]).map((k) => TRACE_KIND_TEXT[k] + ' ' + traceCounts[k] + ' 件').join('、');
-    const note = f === 'nosrc'
+    const SRC_NOTE = {
+      planbuy: '这些是计划（scheme）期间能用 purchase 托人买到的道具，固定收 1 万文加物品底价。',
+      marry: '这些是婚礼上证婚人按模板写给两位新人的戒指，上面有双方名字。',
+      killgive: '这些是满足条件打倒对应 NPC 后，他会交出来的东西；前提条件见物品页。',
+      recipe: '这些是可以按药方配制的丹药；药材、技能门槛和耗内看物品页。',
+    };
+    const note = SRC_NOTE[f] ? '<p class="muted">' + SRC_NOTE[f] + '</p>'
+      : f === 'nosrc'
       ? '<p class="muted">这 ' + es.length + ' 项没有解析到直接来源／产出记录。其中 <a href="#/items?f=traced">' + oT + ' 件有代码引用</a>可继续核对，<a href="#/items?f=orphan">' + (oO - oDead) + ' 件提到过但没有生成入口</a>，还有 <a href="#/items?f=dead">' + oDead + ' 件全库零引用</a>（多半是残留模板）；这些数字不代表游戏里一定拿不到。</p>'
       : f === 'traced' ? '<p class="muted">这些条目有静态代码引用，但没有解析到玩家可重复获取的入口：' + traceBrief + '。引用不等于一定会给玩家，还需核对调用对象、条件和入口。</p>'
       : f === 'orphan' ? '<p class="muted">' + (es.length ? '这些条目在别处被提到过（源码里出现过这个路径），但当前提取结果没有生成／获取线索；不代表源码里不存在或玩家一定拿不到。' : '当前没有「提到过但生成入口没识别出来」的条目。') + '全库零引用的 ' + oDead + ' 件残留模板另列在 <a href="#/items?f=dead">残留模板</a>。判定范围见<a href="#/gap">缺口说明</a>。</p>'

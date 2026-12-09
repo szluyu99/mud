@@ -347,17 +347,17 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const sectItemPlan = await planOf('洗髓丹');
     check('wiki: the sect-reward plan says to chain sect quests',
       /师门任务/.test(sectItemPlan) && /50 轮/.test(sectItemPlan) && !/获取方式待查/.test(sectItemPlan), sectItemPlan.slice(0, 300));
-    for (const [f, label, pred] of [
-      ['planbuy', '计划购买', (i) => !!i.planBuy],
-      ['marry', '婚礼赠送', (i) => !!i.marryGift],
-      ['killgive', '打倒交出', (i) => !!i.killGive],
-      ['recipe', '按药方配', (i) => !!i.recipe],
+    for (const [f, label, pred, why] of [
+      ['planbuy', '计划购买', (i) => !!i.planBuy, /计划（scheme）/],
+      ['marry', '婚礼赠送', (i) => !!i.marryGift, /证婚人/],
+      ['killgive', '打倒交出', (i) => !!i.killGive, /打倒对应 NPC/],
+      ['recipe', '按药方配', (i) => !!i.recipe, /药方配制/],
     ]) {
       const n = Object.values(items).filter(pred).length;
       await page.goto(base + 'wiki/?g=zjmud#/items?f=' + f);
       await page.waitForFunction((x) => document.querySelector('main .chips a.on')?.textContent === x, label, {timeout: 15000});
       const t = await page.locator('main').innerText();
-      check('wiki: the item filter ' + f + ' lists exactly the items with that source', t.includes('筛出 ' + n + ' 件'), {f, n, t: t.slice(0, 160)});
+      check('wiki: the item filter ' + f + ' lists exactly the items with that source', t.includes('筛出 ' + n + ' 件') && why.test(t), {f, n, t: t.slice(0, 200)});
     }
     const fishPlan = await planOf('草鱼');
     check('wiki: the plan page tells fishers where to fish and what to bring',
