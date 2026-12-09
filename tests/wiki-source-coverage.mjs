@@ -402,16 +402,19 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const ktPlan = await page.locator('main').innerText();
     check('wiki: the plan page turns conditional teaching into a quest-then-learn step', /任务后请教/.test(ktPlan) && /独臂神尼/.test(ktPlan) && /can_learn/.test(ktPlan), ktPlan.slice(0, 240));
     const noatAll = Object.values(npcs).filter((n) => !(n.at || []).length).length;
-    const noatRef = Object.values(npcs).filter((n) => !(n.at || []).length && (n.orig || []).length).length;
-    const noatRand = Object.values(npcs).filter((n) => !(n.at || []).length && !(n.orig || []).length && (n.randAt || []).length).length;
+    const noatRand = Object.values(npcs).filter((n) => !(n.at || []).length && (n.randAt || []).length).length;
+    const noatRef = Object.values(npcs).filter((n) => !(n.at || []).length && !(n.randAt || []).length && (n.orig || []).length).length;
+    const noatMk = Object.values(npcs).filter((n) => !(n.at || []).length && !(n.randAt || []).length && (n.orig || []).some((o) => o[3])).length;
     const deadNpcIds = new Set(Object.entries(npcs).filter(([, n]) => !(n.at || []).length && !(n.orig || []).length && !(n.randAt || []).length && !n.refAny).map(([f]) => f));
     const noatZero = Object.values(npcs).filter((n) => !(n.at || []).length && !(n.orig || []).length && !(n.randAt || []).length && !n.refAny).length;
     await page.goto(base + 'wiki/?g=zjmud#/npcs?f=noat');
     await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '没有固定位置', null, {timeout: 12000});
     const noatTxt = await page.locator('main').innerText();
-    const noatM = noatTxt.match(/这 (\d+) 人里，(\d+) 人有系统／剧情／副本等生成引用，(\d+) 人只可能在某些房间随机刷新，(\d+) 人有别处引用但没识别出生成方式，(\d+) 人全库零引用/);
-    check('wiki: the no-position NPC list separates referenced, randomly spawned, mentioned and unreferenced people honestly',
-      !!noatM && Number(noatM[1]) === noatAll && Number(noatM[2]) === noatRef && Number(noatM[3]) === noatRand && Number(noatM[4]) === noatAll - noatRef - noatRand - noatZero && Number(noatM[5]) === noatZero, {shown: noatM && noatM.slice(1), noatAll, noatRef, noatRand, noatZero});
+    const noatM = noatTxt.match(/这 (\d+) 人里，(\d+) 人只可能在某些房间随机刷新，(\d+) 人有源码出处（其中 (\d+) 人明确写了创建调用，(\d+) 人只是被提到、没识别到生成），(\d+) 人有别处引用但没识别出生成方式，(\d+) 人全库零引用/);
+    check('wiki: the no-position NPC list separates randomly spawned, explicitly created, mentioned and unreferenced people honestly',
+      !!noatM && Number(noatM[1]) === noatAll && Number(noatM[2]) === noatRand && Number(noatM[3]) === noatRef && Number(noatM[4]) === noatMk &&
+      Number(noatM[5]) === noatRef - noatMk && Number(noatM[6]) === noatAll - noatRand - noatRef - noatZero && Number(noatM[7]) === noatZero,
+      {shown: noatM && noatM.slice(1), noatAll, noatRef, noatRand, noatMk, noatZero});
     await page.goto(base + 'wiki/?g=zjmud#/npcs?f=dead');
     await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '残留模板', null, {timeout: 12000});
     const deadNpcRows = await page.evaluate(() => [...document.querySelectorAll('main a.row[href^="#/npc/"]')].map((a) => decodeURIComponent(a.getAttribute('href').slice('#/npc/'.length))));
@@ -1582,6 +1585,55 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     });
     check('wiki: mobile top-N NPC tables stack instead of clipping names and experience',
       topCard.block === 'block' && topCard.nameHeight < 40 && topCard.expInside && topCard.scroll <= 1, topCard);
+    // 只有 NPC 会、且持有者门派在本版没有收徒入口的武功：这是已核对的静态边界，不是「待查」。
+    const famsOf = meta.fams || {};
+    const npcOnlyClosed = Object.entries(skills).filter(([, s]) => {
+      if (s.dead || s.orig?.why !== 'npc' || (s.teach || []).length || (s.learn || []).length || (s.kt || []).length || (s.books || []).length) return false;
+      const names = new Set((s.orig.npc || []).map((f) => npcs[f]?.fam?.n).filter(Boolean));
+      return [...names].every((name) => (famsOf[name] || []).every((f) => !npcs[f]?.teach));
+    });
+    check('wiki: NPC-only skills with no recruitable family are counted as a closed static boundary', npcOnlyClosed.length > 0, npcOnlyClosed.map(([k]) => k).slice(0, 5));
+    const hengshan = skills['hengshan-jian'];
+    if (hengshan) {
+      await page.goto(base + 'wiki/?g=zjmud#/skill/hengshan-jian');
+      await page.waitForFunction(() => document.querySelector('main h2')?.textContent === '恒山剑法', null, {timeout: 12000});
+      const htxt = await page.locator('main').innerText();
+      check('wiki: an NPC-only skill page explains why the sect has no player entry instead of a generic clue',
+        /本版没有玩家入口/.test(htxt) && /恒山派/.test(htxt) && /没有可收徒的 NPC/.test(htxt), htxt.slice(0, 320));
+    }
+    await page.goto(base + 'wiki/?g=zjmud#/skills?f=npc');
+    await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '只有 NPC 会', null, {timeout: 12000});
+    const npcSkillTxt = await page.locator('main').innerText();
+    check('wiki: the NPC-only skill filter separates the closed set from the wider no-teaching list',
+      npcSkillTxt.includes('筛出 ' + npcOnlyClosed.length + ' 门') && /没有能真正收徒的 NPC/.test(npcSkillTxt) && /无静态玩家入口/.test(npcSkillTxt), npcSkillTxt.slice(0, 320));
+    // 没有固定位置的 NPC：随机刷新、明确创建、只被提到要分开写。
+    const npcCases = [
+      ['/d/guiyun/npc/duantiande', '段天德', /随机刷出其中之一/, '随机刷新'],
+      ['/d/beijing/npc/liandan_dushe', '毒蛇', /明确调用了/, '明确创建'],
+      ['/d/fuben/qianchipu/npc/sldz', '试炼弟子', /只是提到他/, '仅提及'],
+    ];
+    for (const [f, name, re, label] of npcCases) {
+      if (!npcs[f]) continue;
+      await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent(f));
+      await page.waitForFunction((n) => document.querySelector('main h2')?.textContent?.startsWith(n), name, {timeout: 12000});
+      const t = await page.locator('main').innerText();
+      check('wiki: no-position NPC note distinguishes ' + label + ' from other evidence', re.test(t), t.slice(0, 320));
+    }
+    await page.goto(base + 'wiki/?g=zjmud#/npcs?f=noat');
+    await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '没有固定位置', null, {timeout: 12000});
+    const noatListTxt = await page.locator('main').innerText();
+    check('wiki: the no-position list counts random spawns, explicit creations and mentions separately',
+      /明确写了创建调用/.test(noatListTxt) && /只是被提到/.test(noatListTxt) && /随机刷新/.test(noatListTxt), noatListTxt.slice(0, 360));
+    await page.goto(base + 'wiki/?g=zjmud#/stats');
+    await page.waitForSelector('#coverage-table', {timeout: 15000});
+    const statPageTxt = await page.locator('main').innerText();
+    check('wiki: stats names the closed NPC-only skill set and the no-position evidence split',
+      /无收徒入口/.test(statPageTxt) && /明确创建调用/.test(statPageTxt) && /只在源码里被提到/.test(statPageTxt), statPageTxt.slice(0, 360));
+    await page.goto(base + 'wiki/?g=zjmud#/gap');
+    await page.waitForFunction(() => /缺口说明/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
+    const gapPageTxt = await page.locator('main').innerText();
+    check('wiki: the gap page lists the traced items by reference kind and closes the NPC-only skill set',
+      /只反查到系统／管理员引用/.test(gapPageTxt) && (!tracedItems.length || gapPageTxt.includes(traceExpected)) && /没有玩家入门/.test(gapPageTxt), gapPageTxt.slice(0, 400));
     check('wiki: source evidence pages fit phones and have no page errors', errors.length === 0 && await page.evaluate(() => document.documentElement.scrollWidth-document.documentElement.clientWidth <= 1), errors);
   } finally { await ctx.close(); }
 }
