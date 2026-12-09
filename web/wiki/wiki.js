@@ -1283,6 +1283,10 @@
     for (const [k, r, t, mk] of i.orig || []) {
       // 计划购买已经单独成步；purchase.c 的指令反查不再重复成一条「系统线索」。
       if (k === 'cmd' && i.planBuy && r === '/cmds/std/purchase') continue;
+      // 婚礼赠送已经说明是证婚人给的；证婚人 NPC 和系统发布表不再各占一步。
+      if (i.marryGift && (k === 'sysnpc' || k === 'sys')) continue;
+      // 打倒交出的 NPC 已经单独成步，不再重复一条「NPC 给」。
+      if (k === 'npc' && i.killGive && r === i.killGive.npc) continue;
       // 容器的 inner 已经会生成「先弄到…打开它」时，不再重复一条宝箱/物品来源。
       if ((k === 'box' || k === 'item') && D.items[r] && (D.items[r].inner || []).includes(f)) continue;
       // 部位来源已经会生成「从尸体上割下」，不再重复一条「别的物品里出」。

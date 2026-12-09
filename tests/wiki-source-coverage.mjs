@@ -265,6 +265,12 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const marryTxt = await page.locator('main').innerText();
     check('wiki: the marriage page lists the ring gift and links the item',
       /婚礼赠礼/.test(marryTxt) && /结婚戒指/.test(marryTxt) && /不是通用商店货/.test(marryTxt), marryTxt.slice(0, 260));
+    await page.goto(base + 'wiki/?g=zjmud#/plan/' + encodeURIComponent('结婚戒指'));
+    await page.waitForFunction(() => /任务规划/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 15000});
+    const ringPlan = await page.locator('main').innerText();
+    check('wiki: the ring plan keeps only the wedding step instead of witness NPC duplicates',
+      /找证婚人结婚/.test(ringPlan) && /婚礼赠送/.test(ringPlan) && !/红娘：NPC 给/.test(ringPlan) &&
+      !/西洋传教士：NPC 给/.test(ringPlan) && !/系统线索/.test(ringPlan), ringPlan.slice(0, 300));
     const duNpc = npcs['/kungfu/class/shaolin/du-e'];
     const heisuoQa = (duNpc?.qa || []).find((e) => e.k === '黑索');
     check('wiki: an inquiry handler living in an included header still counts as a give',
@@ -318,7 +324,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       /从哪来[\s\S]{0,20}打倒交出/.test(swTxt) && /打倒他会交出来/.test(swTxt) && /阿紫/.test(swTxt) && /同门派/.test(swTxt) && !/来源不明/.test(swTxt), swTxt.slice(0, 300));
     const swPlan = await planOf('神木王鼎');
     check('wiki: the cauldron plan names the npc and the kill conditions',
-      /打倒阿紫/.test(swPlan) && /同门派/.test(swPlan) && /500,000/.test(swPlan) && /打倒交出/.test(swPlan), swPlan.slice(0, 300));
+      /打倒阿紫/.test(swPlan) && /同门派/.test(swPlan) && /500,000/.test(swPlan) && /打倒交出/.test(swPlan) && !/阿紫：NPC 给/.test(swPlan), swPlan.slice(0, 300));
     const recipeItem = items['/clone/medicine/dahuan'];
     check('wiki: a crafted medicine counts its recipe as a known source',
       !!recipeItem?.recipe && related(recipeItem, '/clone/medicine/dahuan'), {recipe: !!recipeItem?.recipe});
