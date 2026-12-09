@@ -4155,7 +4155,22 @@ function changesPage() {
     const F = D.fight;
     if (! F) return notFound();
     const n = (x) => Number(x).toLocaleString('en-US');
+    const C = F.cmds || {};
+    const TX = C.touxi || {}, AS = C.ansuan || {};
     return '<h2>打斗规则</h2><div class="muted">这里讲的是源码里那套判定：一招先看躲闪、再看招架，都没挡住才算打中；伤害由兵器、招式、加力、臂力和对方护甲一层层加减。<b>技能等级是三次方</b>，所以「等级差一点」在伤害上会差很多。</div>' +
+      section('怎么开打：切磋、真打、偷袭、暗算', '<p>同样是对着人输入命令，结果完全不同：有的只是点到为止，有的会真的受伤，有的甚至不用和对方照面。</p>' +
+        '<div class="tw"><table><thead><tr><th>指令</th><th>性质</th><th>关键条件</th><th>结果</th></tr></thead><tbody>' +
+        '<tr><td><code>fight 人物</code><br><span class="muted">别名 <code>qiecuo</code></span></td><td>切磋，点到为止</td><td>对方可以拒绝（<code>accept_fight</code>）</td><td>双方 <code>fight_ob</code>，只耗体力、不会真的受伤；不会说话的 NPC 会直接转成真打</td></tr>' +
+        '<tr><td><code>hit 人物</code></td><td>直接进招</td><td>不能打自己或自己的宠物；气血 ≥' + Math.round(C.qiFrac?.[0] / C.qiFrac?.[1] * 100 || 30) + '% 上限</td><td>对方会说话时记下 <code>want_kill</code> 并开打，不会说话的直接 <code>kill_ob</code>；帮助里写打到一方受伤 50% 以上为止</td></tr>' +
+        '<tr><td><code>kill 人物</code></td><td>真打，会受伤</td><td>单方面就能开战；对方是玩家时，双方都要 ≥' + (C.ageMin || 18) + ' 岁、经验 ≥' + n(C.expMin || 200000) + '</td><td><code>kill_ob</code>；玩家对玩家时，没先对对方用过 <code>kill</code> 就不会真的打伤</td></tr>' +
+        '<tr><td><code>touxi 人物</code></td><td>同房间偷袭</td><td>同上年龄／经验门槛；目标不能正在比武；不能是宠物或管理员</td><td>先 <code>kill_ob</code>；经验低时臂力 ×' + (TX.strMul || 4) + ' 打一下，否则连打 ' + (TX.hits || 3) + ' 下；之后忙 ' + (TX.busy || 3) + ' 秒</td></tr>' +
+        '<tr><td><code>ansuan 人物 at 方向</code></td><td>隔房间暗算</td><td>精神 ≥' + (AS.jingMin || 100) + '；目标活着、能说话、不在比武、附近没有帮手；两个房间都不能禁斗或属于玩家自建</td><td>扑到目标房间打一下，臂力额外加一份；对方没防备会忙 ' + (AS.surpriseBusy?.[0] ?? 2) + '–' + (AS.surpriseBusy?.[1] ?? 5) + ' 秒；被识破会遭追杀；耗 ' + (AS.jingCost || 50) + ' 精神、忙 ' + (AS.busy || 3) + ' 秒</td></tr>' +
+        '</tbody></table></div>' +
+        '<h4>偷袭的加成怎么判</h4><p><code>touxi</code> 会拿 <code>random(你的实战经验)</code> 和对方经验的一半比：小于就触发「经验低的人拼命」加成，臂力 ×' + (TX.strMul || 4) + ' 只打一下；否则就是连打 ' + (TX.hits || 3) + ' 下。所以你的经验越低，越容易吃到这个加成。</p>' +
+        '<h4>暗算的两个判定</h4><ul class="plainlist">' +
+        '<li><b>有没有打措手不及</b>：<code>random(你的经验) &gt; 对方经验 ÷ ' + (AS.hitDiv || 2) + '</code> 且对方不是守卫，目标会忙 ' + (AS.surpriseBusy?.[0] ?? 2) + '–' + (AS.surpriseBusy?.[1] ?? 5) + ' 秒；否则目标立刻反击一下。</li>' +
+        '<li><b>有没有被认出来</b>：<code>random(你的经验) &lt; 对方经验 ÷ ' + (AS.seenDiv || 5) + '</code> 或对方是守卫，就会被发现，目标当场 <code>kill_ob</code>／<code>fight_ob</code>，你忙 ' + (AS.busy || 3) + ' 秒；否则你退回原房间，对方不知道是谁动的手。</li>' +
+        '</ul><p class="muted">出处：<code>' + [C.files?.fight, C.files?.hit, C.files?.kill, C.files?.touxi, C.files?.ansuan].filter(Boolean).map(esc).join('</code>、<code>') + '</code>。</p>') +
       section('一招怎么判', '<ol class="plainlist">' +
         '<li><b>先看躲闪</b>：<code>random(ap + dp) < dp</code> 就算躲开（dp 是对方的轻功防御值）。</li>' +
         '<li><b>没躲开再看招架</b>：<code>random(ap + pp) < pp</code> 就算架住（pp 是对方的招架值）。</li>' +

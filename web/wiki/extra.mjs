@@ -1867,7 +1867,14 @@ export function fightTable(mudlibDir) {
   const u = rd(path.join(mudlibDir, 'clone/user/user.c'));
   const k = rd(path.join(mudlibDir, 'clone/vip/special/kuilei.c'));
   const g = rd(path.join(mudlibDir, 'cmds/std/go.c'));
+  const fc = rd(path.join(mudlibDir, 'cmds/std/fight.c'));
+  const hc = rd(path.join(mudlibDir, 'cmds/std/hit.c'));
+  const kc = rd(path.join(mudlibDir, 'cmds/std/kill.c'));
+  const tc = rd(path.join(mudlibDir, 'cmds/std/touxi.c'));
+  const ac = rd(path.join(mudlibDir, 'cmds/std/ansuan.c'));
   const num = (src, re, dft) => { const m = re.exec(src); return m ? Number(m[1]) : dft; };
+  const txHits = (tc.match(/COMBAT_D->do_attack\(me, obj/g) || []).length;
+  const asSurprise = /start_busy\(random\((\d+)\) \+ (\d+)\)/.exec(ac);
   return {
     pvpDamage: num(c, /PVP_DAMAGE_SCALE\s*=\s*(\d+)/, 70),
     pvpWound: num(c, /PVP_WOUND_SCALE\s*=\s*(\d+)/, 60),
@@ -1890,6 +1897,27 @@ export function fightTable(mudlibDir) {
     fleeBusy: num(g, /me->start_busy\((\d+)\);\s*\n\s*if \(me->is_fighting\(g_ob\)\)/, 1),
     deathRoom: '/d/death/gate',
     strBands: (c.match(/if \(str < (\d+)\)\s*damage \+= damage \* str \/ (\d+);/) || []).slice(1),
+    cmds: {
+      qiFrac: [num(hc, /max_qi"\)\s*\*\s*(\d+)\s*\/\s*10/, 3), 10],
+      ageMin: num(tc, /query\("age"\)<(\d+)/, 18),
+      expMin: num(tc, /combat_exp",1\)<(\d+)/, 200000),
+      touxi: {
+        strMul: num(tc, /add_temp\("str",\s*count\s*\*\s*(\d+)\)/, 4),
+        hits: txHits > 1 ? txHits - 1 : 3,
+        halfDiv: num(tc, /query\("combat_exp"\)\) < \(int\)obj->query\("combat_exp"\) \/ (\d+)/, 2),
+        busy: num(tc, /me->start_busy\((\d+)\)/, 3),
+      },
+      ansuan: {
+        jingMin: num(ac, /query\("jing", 1\) < (\d+)/, 100),
+        jingCost: num(ac, /receive_damage\("jing",\s*(\d+)/, 50),
+        strExtra: 1,
+        busy: num(ac, /me->start_busy\((\d+)\)/, 3),
+        surpriseBusy: asSurprise ? [+asSurprise[2], +asSurprise[2] + +asSurprise[1] - 1] : [2, 5],
+        hitDiv: num(ac, /combat_exp"\)\)\s*>\s*\(int\)target->query\("combat_exp"\)\s*\/\s*(\d+)/, 2),
+        seenDiv: num(ac, /combat_exp"\)\)\s*<\s*\(int\)target->query\("combat_exp"\)\s*\/\s*(\d+)/, 5),
+      },
+      files: { fight: '/cmds/std/fight.c', hit: '/cmds/std/hit.c', kill: '/cmds/std/kill.c', touxi: '/cmds/std/touxi.c', ansuan: '/cmds/std/ansuan.c' },
+    },
     files: { combat: '/adm/daemons/combatd.c', damage: '/feature/damage.c', attribute: '/feature/attribute.c', user: '/clone/user/user.c', kuilei: '/clone/vip/special/kuilei.c', go: '/cmds/std/go.c', yanwu: '/clone/misc/yanwu.c', shexiang: '/clone/misc/shexiang.c' },
   };
 }

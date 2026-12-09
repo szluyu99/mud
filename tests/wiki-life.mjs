@@ -53,6 +53,10 @@ export async function wikiLifeChecks(browser, base, check) {
     const fight = await open('#/fight', '打斗规则');
     check('wiki: fight page explains qi/jing, wounds, poison, ammo and combos',
       /气血、精神与创伤/.test(fight) && /eff_qi/.test(fight) && /创伤/.test(fight) && /毒性的 level 和内功等级/.test(fight) && /暗器/.test(fight) && /action_flag/.test(fight) && /#\/heal/.test(await page.content()), fight.slice(0, 1200));
+    check('wiki: fight page explains fight/hit/kill, touxi and ansuan',
+      /怎么开打：切磋、真打、偷袭、暗算/.test(fight) && /touxi/.test(fight) && /ansuan/.test(fight) && /qiecuo/.test(fight) &&
+      /≥18 岁、经验 ≥200,000/.test(fight) && /臂力 ×4 打一下/.test(fight) && /连打 3 下/.test(fight) &&
+      /精神 ≥100/.test(fight) && /耗 50 精神/.test(fight) && /忙 2–5 秒/.test(fight) && /对方经验 ÷ 2/.test(fight) && /对方经验 ÷ 5/.test(fight), fight.slice(0, 1800));
     check('wiki: fight page has no errors or phone overflow', errors.length === 0 && await noOverflow(), errors);
   } finally { await ctx.close(); }
 }
