@@ -6,7 +6,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
   const json = async (file) => { const r = await fetch(base + 'wiki/' + file); if (!r.ok) throw new Error(file + ' HTTP ' + r.status); return r.json(); };
   const [{items}, {skills}, {npcs}, meta, rooms] = await Promise.all([json('zjmud.items.json'), json('zjmud.skills.json'), json('zjmud.npcs.json'), json('zjmud.meta.json'), json('zjmud.rooms.json')]);
   const mallBuy = new Set(((meta.mall && meta.mall.items) || []).filter((x) => !x.noShop).map((x) => x.id.replace(/\.c$/, '')));
-  const related = (i, id) => ['sold', 'carried', 'found', 'randFound', 'drop', 'inner'].some((k) => (i[k] || []).length) || !!i.recipe || !!i.quest || !!i.askGive || !!i.storyGive || !!i.randRoom || !!i.randNpc || !!i.roomAct || !!i.eventGift || !!i.made || !!i.boxGive || !!i.gemMake || !!i.gemFrom || (i.fishAt || []).length || !!i.partOf || !!i.pointsShop || !!i.questSpawn || !!i.dailyGift || !!i.planBuy || !!i.marryGift || mallBuy.has(id);
+  const related = (i, id) => ['sold', 'carried', 'found', 'randFound', 'drop', 'inner'].some((k) => (i[k] || []).length) || !!i.recipe || !!i.quest || !!i.askGive || !!i.storyGive || !!i.randRoom || !!i.randNpc || !!i.roomAct || !!i.eventGift || !!i.made || !!i.boxGive || !!i.gemMake || !!i.gemFrom || (i.fishAt || []).length || !!i.partOf || !!i.pointsShop || !!i.questSpawn || !!i.dailyGift || !!i.planBuy || !!i.marryGift || !!i.killGive || mallBuy.has(id);
   const knownItems = Object.entries(items).filter(([id, i]) => related(i, id)).length;
   const tracedItems = Object.entries(items).filter(([id, i]) => !related(i, id) && (i.orig || []).length);
   const unknownItems = Object.entries(items).filter(([id, i]) => !related(i, id) && !(i.orig || []).length);
@@ -306,6 +306,19 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       await page.waitForTimeout(200);
       return page.locator('main').innerText();
     };
+    const swItem = items['/clone/misc/swmuding'];
+    check('wiki: an item handed over in accept_kill counts as a known source',
+      swItem?.killGive?.npc === '/kungfu/class/xingxiu/azi' && (swItem.killGive.cond || []).includes('同门派') &&
+      (swItem.killGive.cond || []).some((c) => /500,000/.test(c)) && related(swItem, '/clone/misc/swmuding'),
+      {killGive: swItem?.killGive});
+    await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/misc/swmuding'));
+    await page.waitForFunction(() => /神木王鼎/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const swTxt = await page.locator('main').innerText();
+    check('wiki: the divine wood cauldron page explains the kill handover and its limits',
+      /从哪来[\s\S]{0,20}打倒交出/.test(swTxt) && /打倒他会交出来/.test(swTxt) && /阿紫/.test(swTxt) && /同门派/.test(swTxt) && !/来源不明/.test(swTxt), swTxt.slice(0, 300));
+    const swPlan = await planOf('神木王鼎');
+    check('wiki: the cauldron plan names the npc and the kill conditions',
+      /打倒阿紫/.test(swPlan) && /同门派/.test(swPlan) && /500,000/.test(swPlan) && /打倒交出/.test(swPlan), swPlan.slice(0, 300));
     const fishPlan = await planOf('草鱼');
     check('wiki: the plan page tells fishers where to fish and what to bring',
       /钓鱼/.test(fishPlan) && /钓竿和鱼饵/.test(fishPlan) && /鱼名单/.test(fishPlan), fishPlan.slice(0, 300));

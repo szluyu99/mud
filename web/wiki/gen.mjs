@@ -1793,6 +1793,30 @@ function stripC(src) {
       if (madeOk(o)) items[f].made = 1;
       else if (boxOk(o)) items[f].boxGive = 1;
     }
+    // 被杀时才会交出来的东西：accept_kill 里把某件东西 move 到 NPC 身上再 give 给玩家。
+    // 只在函数体确实出现 give／move 时才认，避免把战斗里的普通引用当来源。
+    for (const nf of Object.keys(npcs)) {
+      let src = '';
+      try { src = stripC(fs.readFileSync(path.join(mudlibDir, nf.slice(1) + '.c'), 'utf8')); } catch (e) { continue; }
+      const body = fnText(src, 'accept_kill');
+      if (!body || !/(?:command\("give|->move\(\s*(?:this_object\(\)|who|me|this_player\(\)))/i.test(body)) continue;
+      const defs = new Map();
+      for (const m of src.matchAll(/#define\s+(\w+)\s+"(\/[^"]+)"/g)) defs.set(m[1], m[2].replace(/\.c$/, ''));
+      const cand = new Set();
+      for (const m of body.matchAll(/\b([A-Z][A-Z0-9_]{2,})\s*->\s*move\(\s*(?:this_object\(\)|who|me|this_player\(\))/g)) if (defs.has(m[1])) cand.add(defs.get(m[1]));
+      for (const m of body.matchAll(/"(\/[^"]+)"\s*->\s*move\(\s*(?:this_object\(\)|who|me|this_player\(\))/g)) cand.add(m[1].replace(/\.c$/, ''));
+      if (!cand.size) continue;
+      const cond = [];
+      for (const m of body.matchAll(/\b(?:who|me|this_player\(\))->query\("(combat_exp|shen)"\)\s*(>=|>|<=|<)\s*(-?\d+)/g)) {
+        const v = Number(m[3]).toLocaleString('en-US');
+        const k = m[1] === 'combat_exp' ? '经验' : '神';
+        const word = m[2] === '>=' ? ' ' + v + ' 以上' : m[2] === '>' ? ' 高于 ' + v : m[2] === '<=' ? ' 不高于 ' + v : ' 低于 ' + v;
+        const text = k + word + (m[1] === 'shen' && Number(m[3]) < 0 ? '（恶人方向）' : '');
+        if (!cond.includes(text)) cond.push(text);
+      }
+      if (/query\("(?:family\/)?family_name"\)\s*!=\s*query\("(?:family\/)?family_name"/.test(body)) cond.push('同门派');
+      for (const p of cand) if (items[p] && !items[p].killGive) items[p].killGive = { npc: nf, cond };
+    }
     // 寻找／送货／探索任务会真正生成任务物品：放在任务 NPC 身上或随机房间里，玩家能拿到。
     // 只认这三个守护进程的物品池，其他 quest 引用仍只算「任务相关」线索。
     const QUEST_SPAWN = new Set(['/adm/daemons/quest/search', '/adm/daemons/quest/deliver', '/adm/daemons/quest/explore']);
@@ -2037,7 +2061,7 @@ function stripC(src) {
   }
 
   // ---- 数据缺口：只写「静态反查能看到的事实」，不猜价值 ----
-  const gapPlain = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.randFound || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe || it.quest || it.askGive || it.storyGive || it.randRoom || it.randNpc || it.roomAct || it.eventGift || it.made || it.boxGive || it.gemMake || it.gemFrom || (it.fishAt || []).length || it.partOf || it.pointsShop || it.questSpawn || it.dailyGift || it.planBuy || it.marryGift);
+  const gapPlain = (it) => !!((it.sold || []).length || (it.carried || []).length || (it.found || []).length || (it.randFound || []).length || (it.drop || []).length || (it.inner || []).length || it.recipe || it.quest || it.askGive || it.storyGive || it.randRoom || it.randNpc || it.roomAct || it.eventGift || it.made || it.boxGive || it.gemMake || it.gemFrom || (it.fishAt || []).length || it.partOf || it.pointsShop || it.questSpawn || it.dailyGift || it.planBuy || it.marryGift || it.killGive);
   // 元宝商城摆出来卖的也算来源；标了 no_shop（不摆出来）的不算
   const mallBuyable = new Set((mall.items || []).filter((x) => !x.noShop).map((x) => x.id.replace(/\.c$/, '')));
   const gapItems = [];
