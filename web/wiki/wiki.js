@@ -1712,9 +1712,14 @@
     const sortStat = (i) => sort === 'damage' ? (i.dmg && (i.dmg[0] || i.dmg[1]) ? '伤害 ' + Math.max(i.dmg[0] || 0, i.dmg[1] || 0) : '')
       : sort === 'armor' ? (i.arm != null ? '防御 ' + i.arm : '') : sort === 'weight' ? '重 ' + (i.w || 0) : '';
     return '<div class="phead"><h2>物品</h2><div class="muted">从武器、秘籍到一块干粮都在这里；点进去能看到谁卖、谁身上带着、谁倒下会掉。</div></div>' +
-      chips(opts, f, '#/items', sort) + sortLinks('#/items', f, [['value', '价值'], ['weight', '重量'], ['damage', '伤害'], ['armor', '防御']], sort) + pline('筛出 <b>' + es.length + '</b> 件（有人卖 <b>' + solN + '</b> 件），' + (SORT_NAME[sort] || '按名字排') + '。') + note + listPage(es, listBase('#/items', f, sort), page, ([k, i]) =>
-      row('#/item/' + enc(k), i.name + (dup[i.name] > 1 ? ' ×' + dup[i.name] : ''), itemKindText(i) + (i.quest ? ' · 师门' + (i.questRare ? '稀有' : '奖励') : '') + (i.use && i.use.length ? ' · 药材' : '') + (i.rand ? ' · 名字随机' : ''),
-        (i.vRange ? i.vRange[0] + '–' + i.vRange[1] + '文' : i.value ? money(i.value) : '') + (WHERE_OF(i, k) ? ' · ' + WHERE_OF(i, k) : (i.orig ? ' · ' + sourceWord(i) : !hasSource(i, k) ? ' · 来源不明' : '')) + (sortStat(i) ? ' · ' + sortStat(i) : '')));
+      chips(opts, f, '#/items', sort) + sortLinks('#/items', f, [['value', '价值'], ['weight', '重量'], ['damage', '伤害'], ['armor', '防御']], sort) + pline('筛出 <b>' + es.length + '</b> 件（有人卖 <b>' + solN + '</b> 件），' + (SORT_NAME[sort] || '按名字排') + '。') + note + listPage(es, listBase('#/items', f, sort), page, ([k, i]) => {
+        const meta = [
+          i.vRange ? i.vRange[0] + '–' + i.vRange[1] + '文' : i.value ? money(i.value) : '',
+          WHERE_OF(i, k) || (i.orig ? sourceWord(i) : !hasSource(i, k) ? '来源不明' : ''),
+          sortStat(i),
+        ].filter(Boolean).join(' · ');
+        return row('#/item/' + enc(k), i.name + (dup[i.name] > 1 ? ' ×' + dup[i.name] : ''), itemKindText(i) + (i.quest ? ' · 师门' + (i.questRare ? '稀有' : '奖励') : '') + (i.use && i.use.length ? ' · 药材' : '') + (i.rand ? ' · 名字随机' : ''), meta);
+      });
   }
   // 防具常在 weapon_prop 和 armor_prop 里写同一条闪避惩罚，合并成一行；数值不同则分开标来源
   const propTags = (i) => {
@@ -2129,7 +2134,7 @@
     };
     const board = section('完整度', '<div class="muted">这里统计静态记录／线索覆盖率，不是获取或学习成功率。暂无记录的条目不算已覆盖；只有代码引用的条目也不算来源已确认，只作为继续核对的线索。</div>' +
       '<table id="coverage-table" class="board"><thead><tr><th scope="col">哪一类</th><th scope="col">示意</th><th scope="col" class="r">覆盖</th><th scope="col" class="r">条数</th><th scope="col">待核对</th></tr></thead><tbody>' +
-      bar('物品：直接来源／产出', itCovered, itBase, itUnresolved ? '#/items?f=nosrc' : '#/items?f=traced', itUnresolved ? '看待核对' : '看只有引用的', num(itTraced) + ' 件只反查到代码引用，不计入覆盖率' + (itTraceNote ? '（' + itTraceNote + '）' : '') + (itUnresolved ? '；另有 ' + num(itUnresolved) + ' 件没有任何线索' : '') + '；分子含商店、商城、问话/剧情、随机产出、房间机关、配方、源码生成、任务生成、师门奖励、连续签到、计划购买、婚礼赠送、打倒交出、钓鱼、宝石' + (itDeadN ? '；另 ' + num(itDeadN) + ' 件全库零引用（残留模板）已单列' : '')) +
+      bar('物品：直接来源／产出', itCovered, itBase, itUnresolved ? '#/items?f=nosrc' : '#/items?f=traced', itUnresolved ? '看待核对' : '查看', num(itTraced) + ' 件只反查到代码引用，不计入覆盖率' + (itTraceNote ? '（' + itTraceNote + '）' : '') + (itUnresolved ? '；另有 ' + num(itUnresolved) + ' 件没有任何线索' : '') + '；分子含商店、商城、问话/剧情、随机产出、房间机关、配方、源码生成、任务生成、师门奖励、连续签到、计划购买、婚礼赠送、打倒交出、钓鱼、宝石' + (itDeadN ? '；另 ' + num(itDeadN) + ' 件全库零引用（残留模板）已单列' : '')) +
       bar('武功：教学／赋值线索', sCovered, sBase, '#/gap', '核对获取方式', '按教学、请教、秘籍、赋值字段统计' + (sCondTeach ? '；' + num(sCondTeach) + ' 门要完成任务后才教' : '') + (sDeadN ? '；另 ' + num(sDeadN) + ' 门全库零引用（残留模板）<a href="#/skills?f=dead">单独列出</a>' : '')) +
       bar('人物：位置／引用记录', nReach + nOrig + nRand, nf.length - nZero, '#/npcs?f=noat', '核对动态位置', nNo.length + ' 人没固定位置：' + num(nOrig) + ' 人有系统／剧情／副本引用，' + num(nRand) + ' 人只在随机房间刷新，' + num(nNo.length - nOrig - nRand - nZero) + ' 人有别处引用但没识别出生成方式' + (nZero ? '；另 ' + num(nZero) + ' 人全库零引用（残留模板）<a href="#/npcs?f=dead">单独列出</a>' : '')) +
       bar('房间：有路线线索', reach, rf.length, '#/check', '核对入口', '走不到的成片房间多为副本／活动场景；单独一间多为暗门，详见地图纠错') +

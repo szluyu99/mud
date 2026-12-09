@@ -359,6 +359,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       const t = await page.locator('main').innerText();
       check('wiki: the item filter ' + f + ' lists exactly the items with that source', t.includes('筛出 ' + n + ' 件') && why.test(t), {f, n, t: t.slice(0, 200)});
     }
+    await page.goto(base + 'wiki/?g=zjmud#/items?f=planbuy');
+    await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '计划购买', null, {timeout: 15000});
+    const listMetas = await page.evaluate(() => [...document.querySelectorAll('main a.row .s')].map((x) => x.textContent.trim()));
+    check('wiki: item rows do not start with a dangling separator', listMetas.length > 0 && listMetas.every((m) => !m.startsWith('·')), listMetas.slice(0, 4));
     const fishPlan = await planOf('草鱼');
     check('wiki: the plan page tells fishers where to fish and what to bring',
       /钓鱼/.test(fishPlan) && /钓竿和鱼饵/.test(fishPlan) && /鱼名单/.test(fishPlan), fishPlan.slice(0, 300));
