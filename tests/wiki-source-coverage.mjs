@@ -410,7 +410,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.goto(base + 'wiki/?g=zjmud#/npcs?f=noat');
     await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '没有固定位置', null, {timeout: 12000});
     const noatTxt = await page.locator('main').innerText();
-    const noatM = noatTxt.match(/这 (\d+) 人里，(\d+) 人只可能在某些房间随机刷新，(\d+) 人有源码出处（其中 (\d+) 人明确写了创建调用，(\d+) 人只是被提到、没识别到生成），(\d+) 人有别处引用但没识别出生成方式，(\d+) 人全库零引用/);
+    const noatM = noatTxt.match(/这 (\d+) 人里，(\d+) 人只可能在某些房间随机刷新，(\d+) 人有源码出处（其中 (\d+) 人明确写了创建调用，(\d+) 人只是被提到、没识别到生成），(\d+) 人有别处引用，(\d+) 人全库零引用/);
     check('wiki: the no-position NPC list separates randomly spawned, explicitly created, mentioned and unreferenced people honestly',
       !!noatM && Number(noatM[1]) === noatAll && Number(noatM[2]) === noatRand && Number(noatM[3]) === noatRef && Number(noatM[4]) === noatMk &&
       Number(noatM[5]) === noatRef - noatMk && Number(noatM[6]) === noatAll - noatRand - noatRef - noatZero && Number(noatM[7]) === noatZero,
@@ -1691,7 +1691,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     await page.waitForSelector('#coverage-table', {timeout: 15000});
     const statPageTxt = await page.locator('main').innerText();
     check('wiki: stats names the closed NPC-only skill set and the no-position evidence split',
-      /无收徒入口/.test(statPageTxt) && /明确创建调用/.test(statPageTxt) && /只在源码里被提到/.test(statPageTxt), statPageTxt.slice(0, 360));
+      /无收徒入口/.test(statPageTxt) && /明确创建调用/.test(statPageTxt) && /人已核对出现场景/.test(statPageTxt) && /入口被注释/.test(statPageTxt), statPageTxt.slice(0, 360));
     await page.goto(base + 'wiki/?g=zjmud#/gap');
     await page.waitForFunction(() => /缺口说明/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
     const gapPageTxt = await page.locator('main').innerText();
@@ -1699,6 +1699,29 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       /只反查到系统／管理员引用/.test(gapPageTxt) && (!tracedItems.length || gapPageTxt.includes(traceExpected)) && /没有玩家入门/.test(gapPageTxt), gapPageTxt.slice(0, 400));
     check('wiki: the skill gap page moves verified special paths out of the unknown bucket',
       /已有核对说明/.test(gapPageTxt) && /已核对：拱猪房可获得/.test(gapPageTxt) && /0 门暂未识别明确线索/.test(gapPageTxt), gapPageTxt.slice(0, 500));
+    check('wiki: the gap page breaks dead templates down by folder and type',
+      /按目录分：/.test(gapPageTxt) && /按类型分：/.test(gapPageTxt), gapPageTxt.slice(0, 400));
+    check('wiki: the no-ask gap lists the dynamic responders',
+      /店小二/.test(gapPageTxt) && /风清扬/.test(gapPageTxt) && /accept_ask/.test(gapPageTxt), gapPageTxt.slice(0, 400));
+    check('wiki: the one non-closed NPC-only skill gets a boundary note',
+      /两仪剑法的持有者/.test(gapPageTxt) && /不能给出确定结论/.test(gapPageTxt), gapPageTxt.slice(0, 400));
+    // 9 件只剩系统引用的物品：逐件写清为什么玩家拿不到。
+    for (const [f, name, re] of [
+      ['/clone/user/chatter', '聊天者', /远程聊天用户/],
+      ['/clone/weapon/feihuangshi', '飞蝗石', /货物名/],
+      ['/clone/gift/udiamond', '永恒之钻石', /临时管理员命令/],
+      ['/d/room/obj/card', '免费卡', /独乐居/],
+    ]) {
+      await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent(f));
+      await page.waitForFunction((n) => document.querySelector('main h2')?.textContent?.startsWith(n), name, {timeout: 12000});
+      const t = await page.locator('main').innerText();
+      check('wiki: a system-referenced item explains why players cannot get it (' + f + ')', /为什么玩家拿不到/.test(t) && re.test(t), t.slice(0, 300));
+    }
+    await page.goto(base + 'wiki/?g=zjmud#/skill/liangyi-jian');
+    await page.waitForFunction(() => document.querySelector('main h2')?.textContent?.startsWith('两仪剑法'), null, {timeout: 12000});
+    const liangyiTxt = await page.locator('main').innerText();
+    check('wiki: the 两仪剑法 page says the same-family route is unverified',
+      /同门能否直接向他请教/.test(liangyiTxt) && /不能给出确定结论/.test(liangyiTxt), liangyiTxt.slice(0, 320));
     check('wiki: source evidence pages fit phones and have no page errors', errors.length === 0 && await page.evaluate(() => document.documentElement.scrollWidth-document.documentElement.clientWidth <= 1), errors);
   } finally { await ctx.close(); }
 }

@@ -926,7 +926,7 @@
     const noatKnown = f === 'noat' ? es.filter(([k]) => NPC_SPAWN_SHORT[k]).length : 0;
     const noatKnownExtra = Math.max(0, noatKnown - noatMk);
     const noatNoEntry = f === 'noat' ? es.filter(([k]) => NPC_NO_ENTRY_SHORT[k]).length : 0;
-    const noatNote = f === 'noat' ? '<p class="muted">这 ' + es.length + ' 人里，<b>' + noatRand + '</b> 人只可能在某些房间随机刷新，<b>' + noatOrig + '</b> 人有源码出处（其中 <b>' + noatMk + '</b> 人明确写了创建调用，<b>' + noatMention + '</b> 人只是被提到、没识别到生成），<b>' + (es.length - noatRand - noatOrig - noatZero) + '</b> 人有别处引用但没识别出生成方式，<b>' + noatZero + '</b> 人全库零引用（多半是残留模板，见<a href="#/npcs?f=dead">残留模板</a>）；有引用的会写在行末的出处里。' + (noatKnown ? '其中 <b>' + noatKnown + '</b> 人的出现场景已单独核对' + (noatKnownExtra ? '（<b>' + noatKnownExtra + '</b> 人由房间、剧情或系统脚本按需加载／生成，没有算进 <code>new</code>／<code>clone_object</code> 创建）' : '') + '，行末写了具体触发场景' + (noatNoEntry ? '；另有 <b>' + noatNoEntry + '</b> 人只有被注释或未启用的引用，未找到入口' : '') + '。' : '') + '</p>' : '';
+    const noatNote = f === 'noat' ? '<p class="muted">这 ' + es.length + ' 人里，<b>' + noatRand + '</b> 人只可能在某些房间随机刷新，<b>' + noatOrig + '</b> 人有源码出处（其中 <b>' + noatMk + '</b> 人明确写了创建调用，<b>' + noatMention + '</b> 人只是被提到、没识别到生成），<b>' + (es.length - noatRand - noatOrig - noatZero) + '</b> 人有别处引用，<b>' + noatZero + '</b> 人全库零引用（多半是残留模板，见<a href="#/npcs?f=dead">残留模板</a>）；有引用的会写在行末的出处里。' + (noatKnown ? '其中 <b>' + noatKnown + '</b> 人的出现场景已单独核对' + (noatKnownExtra ? '（<b>' + noatKnownExtra + '</b> 人由房间、剧情或系统脚本按需加载／生成，没有算进 <code>new</code>／<code>clone_object</code> 创建）' : '') + '，行末写了具体触发场景' + (noatNoEntry ? '；另有 <b>' + noatNoEntry + '</b> 人只有被注释或未启用的引用，未找到入口' : '') + '。' : '') + '</p>' : '';
     const deadNote = f === 'dead' ? '<p class="muted">除文件自身外，源码里没有创建或引用这些人物文件（注释除外），也没有固定位置、随机刷新或生成记录；多半是残留模板或旧版本文件，也不排除动态拼接路径。零引用不等于游戏里绝对见不到，但没有静态入口可核。</p>' : '';
     const anyStatRange = es.some(([, n]) => varyR(n.expRange) || varyR(n.qiRange) || varyR(n.neiliRange));
     const sortStat = (n) => sort === 'qi' ? '气血 ' + statText(n.qi, n.qiRange) : sort === 'neili' ? '内力 ' + statText(n.neili, n.neiliRange) : '经验 ' + expText(n);
@@ -1834,6 +1834,19 @@
     (i.drop || []).length || (i.inner || []).length || i.recipe || i.quest || i.askGive || i.storyGive || i.randRoom || i.randNpc || i.roomAct || i.eventGift || i.made || i.boxGive || i.gemMake || i.gemFrom || (i.fishAt || []).length || i.partOf || i.pointsShop || i.questSpawn || i.dailyGift || i.planBuy || i.marryGift || i.killGive);
   // 只剩代码引用的物品，按引用者类型分组：让「为什么还没算来源」一眼能看懂。
   const TRACE_KIND_TEXT = { admin: '管理员命令', cmd: '玩家命令', sys: '系统文件', quest: '任务货物', npc: 'NPC 条件给', other: '其他引用' };
+  // 逐件核对过的「只有系统引用、玩家拿不到」的物品：写清引用它的命令／对象到底是什么。
+  const ITEM_TRACED = {
+    '/clone/gift/udiamond': '只在临时管理员命令 <code>cmds/arch/p2.c</code> 里创建，而且命令写明只允许 id 为 doing 的人使用；正常游戏流程不发放。',
+    '/clone/shizhe/card_name': '管理员的批量档案整理命令 <code>cmds/adm/sname.c</code> 会给整理过的角色加一张更名卡；不是商店、任务或掉落来源。',
+    '/clone/user/chatter': '网络互联聊天守护进程 <code>adm/daemons/network/messaged.c</code> 为远程聊天用户创建的代表对象；不是本地玩家能捡起或购买的物品。',
+    '/clone/user/comb_ob': '管理员战斗测试命令 <code>cmds/adm/sp.c</code> 创建的战斗物件，用来把玩家放进独立战斗环境；普通玩家没有入口。',
+    '/clone/weapon/feihuangshi': '跑腿／供应任务只把这条路径当作「要交给 NPC 的货物名」，不会把它发给玩家；任务里需要你自己买到或找到同名物品。',
+    '/clone/weapon/tiejia': '跑腿／供应任务只把这条路径当作「要交给 NPC 的货物名」，不会把它发给玩家；任务里需要你自己买到或找到同名物品。',
+    '/d/room/obj/card': '管理员导入玩家数据时，把旧的私人宅院「独乐居」换成这张建房卡（<code>adm/single/importer.c</code>）；普通游戏流程不发放。',
+    '/d/room/obj/super': '管理员导入玩家数据时，把旧的私人宅院「彩虹居」换成这张建房卡（<code>adm/single/importer.c</code>）；普通游戏流程不发放。',
+    '/d/room/obj/ultracard': '管理员导入玩家数据时，把旧的私人宅院「盘龙居」换成这张建房卡（<code>adm/single/importer.c</code>）；普通游戏流程不发放。',
+  };
+  const itemTracedNote = (f, i) => (!hasSource(i, f) && ITEM_TRACED[f]) ? '<div class="note"><b>为什么玩家拿不到（源码核对）</b>：' + ITEM_TRACED[f] + '</div>' : '';
   const traceKind = (i) => {
     const r = ((i.orig || [])[0] || [])[1] || '';
     return /^\/cmds\/(arch|adm)\//.test(r) ? 'admin' : /^\/cmds\//.test(r) ? 'cmd'
@@ -2128,7 +2141,7 @@
       ((i.fishAt || []).length ? section('在哪能钓到', '<table>' + i.fishAt.map((r) => '<tr><td>' + roomLink(r) + '</td><td>' + goBtn(r, '去') + '</td></tr>').join('') + '</table><p class="muted">这些房间的 <code>resource/fish</code> 名单里有它；要带钓竿和鱼饵（<code>diao gan</code>、<code>yu er</code>）才能钓。</p>') : '') +
       (i.partOf ? section('怎么分割到', '<p class="muted">先从 ' + partLink(i.partOf.f) + ' 上取：源码数据表里这一部位对应「' + esc(i.partOf.v) + '」，要有那具尸体／猎物，再对它 <code>cut</code> 下这个部位；最好用刀剑类利器，空手需要基本内功 90 以上。</p>') : '') +
       (i.pointsShop ? section('在哪兑换', '<p class="muted">在 ' + (D.rooms[i.pointsShop.f] ? roomLink(i.pointsShop.f) : npcLink(i.pointsShop.f)) + ' 用 ' + esc(i.pointsShop.v) + (D.rooms[i.pointsShop.f] ? ' 兑换；进游戏看这间房的兑换指令。' : ' 兑换，先问价再换。') + '</p>') : '') +
-      ((i.orig && (i.orig.length || !mallItem)) ? section('从哪来（源码反查）', origHtml(i.orig) + (i.quest ? '<p class="muted">' + (i.questRare ? '这件在师门任务奖池的稀有档：第 50 轮约 3% 会发到这一档。' : '这件在师门任务奖池的常见档：第 50 轮约 97% 会从这一档里抽。') + '</p>' : '')) : '') +
+      ((i.orig && (i.orig.length || !mallItem)) ? section('从哪来（源码反查）', itemTracedNote(f, i) + origHtml(i.orig) + (i.quest ? '<p class="muted">' + (i.questRare ? '这件在师门任务奖池的稀有档：第 50 轮约 3% 会发到这一档。' : '这件在师门任务奖池的常见档：第 50 轮约 97% 会从这一档里抽。') + '</p>' : '')) : '') +
       itemProbe(f) +
       (merOfItem(f) ? section('用处：冲奇经八脉', merOfItem(f)) : '') +
       (!hasSource(i, f) && !i.orig ? '<p class="muted">' + (i.use && i.use.length
@@ -2288,10 +2301,11 @@
     const nRand = nNo.filter((f) => (N[f].randAt || []).length).length;
     const nOrig = nNo.filter((f) => !(N[f].randAt || []).length && (N[f].orig || []).length).length;
     const nMk = nNo.filter((f) => !(N[f].randAt || []).length && npcHasMk(N[f])).length;
-    const nMention = nOrig - nMk;
     // 全库零引用的无位置人物同样单列，不算进「待核对」的分母。
     const nZero = nNo.filter((f) => !(N[f].orig || []).length && !(N[f].randAt || []).length && !N[f].refAny).length;
-    const nOther = nNo.length - nRand - nOrig - nZero;
+    const nRefOnly = nNo.filter((f) => !(N[f].randAt || []).length && !(N[f].orig || []).length && N[f].refAny).length;
+    const nKnown = nNo.filter((f) => NPC_SPAWN_SHORT[f]).length;
+    const nNoEntry = nNo.filter((f) => NPC_NO_ENTRY_SHORT[f]).length;
     // 内功、轻功、招架本来就没有静态 action 表，不该算进「招式表缺失」的分母；
     // 分母只取能当攻击技能用的武功（enable 里有兵器／拳脚类），或已有招式表的。
     const ATK_ENABLE = new Set(['sword', 'blade', 'unarmed', 'finger', 'cuff', 'strike', 'claw', 'hand', 'whip', 'staff', 'club', 'pole', 'axe', 'hammer', 'throwing', 'dagger', 'brush', 'fork', 'mace', 'spear', 'bow']);
@@ -2315,7 +2329,7 @@
       '<table id="coverage-table" class="board"><thead><tr><th scope="col">哪一类</th><th scope="col">示意</th><th scope="col" class="r">覆盖</th><th scope="col" class="r">条数</th><th scope="col">待核对</th></tr></thead><tbody>' +
       bar('物品：直接来源／产出', itCovered, itBase, itUnresolved ? '#/items?f=nosrc' : '#/items?f=traced', itUnresolved ? '看待核对' : '查看', num(itTraced) + ' 件只反查到代码引用，不计入覆盖率' + (itTraceNote ? '（' + itTraceNote + '）' : '') + (itUnresolved ? '；另有 ' + num(itUnresolved) + ' 件没有任何线索' : '') + '；分子含商店、商城、问话/剧情、随机产出、房间机关、配方、源码生成、任务生成、师门奖励、连续签到、计划购买、婚礼赠送、打倒交出、钓鱼、宝石' + (itDeadN ? '；另 ' + num(itDeadN) + ' 件全库零引用（残留模板）已单列' : '')) +
       bar('武功：教学／赋值线索', sCovered, sBase, '#/gap', '核对获取方式', '按教学、请教、秘籍、赋值字段统计' + (sNpcClosed ? '；其中 ' + num(sNpcClosed) + ' 门已核对为只有 NPC 会、持有门派无收徒入口（<a href="#/skills?f=npc">单独看</a>）' : '') + (sCondTeach ? '；' + num(sCondTeach) + ' 门要完成任务后才教' : '') + (sDeadN ? '；另 ' + num(sDeadN) + ' 门全库零引用（残留模板）<a href="#/skills?f=dead">单独列出</a>' : '')) +
-      bar('人物：位置／引用记录', nReach + nOrig + nRand, nf.length - nZero, '#/npcs?f=noat', '核对动态位置', nNo.length + ' 人没固定位置：' + num(nRand) + ' 人只在随机房间刷新，' + num(nMk) + ' 人有明确创建调用，' + num(nMention) + ' 人只在源码里被提到（没识别到生成）' + (nOther ? '，' + num(nOther) + ' 人有别处引用但没识别出生成方式' : '') + (nZero ? '；另 ' + num(nZero) + ' 人全库零引用（残留模板）<a href="#/npcs?f=dead">单独列出</a>' : '')) +
+      bar('人物：位置／引用记录', nReach + nOrig + nRand + nRefOnly, nf.length - nZero, '#/npcs?f=noat', '核对动态位置', nNo.length + ' 人没固定位置：' + num(nRand) + ' 人只在随机房间刷新，' + num(nKnown) + ' 人已核对出现场景（其中 ' + num(nMk) + ' 人有明确创建调用）' + (nNoEntry ? '，' + num(nNoEntry) + ' 人入口被注释' : '') + (nZero ? '；另 ' + num(nZero) + ' 人全库零引用（残留模板）<a href="#/npcs?f=dead">单独列出</a>' : '')) +
       bar('房间：有路线线索', reach, rf.length, '#/check', '核对入口', '走不到的成片房间多为副本／活动场景；单独一间多为暗门，详见地图纠错') +
       bar('武学：静态招式表', sAtkMoves, sAtk.length, '#/skills?f=martial', '', '只计可当攻击技能用的武功；内功／轻功本就没有招式表') +
       bar('绝招：门槛／内力记录', pReq, pAll, '#/pfm', '', '0 消耗也算有记录') +
@@ -2336,7 +2350,7 @@
       section('连不上的地方', tbl([
         '<tr><td>图中未推导路线的房间</td><td class="r">' + num(dark) + '</td><td class="muted">可能需要特殊入口或尚未识别的路径</td><td>' + (dark ? '<a class="mini" href="#/check">看看</a>' : '') + '</td></tr>',
         '<tr><td>有 go 路线记录的房间</td><td class="r">' + num(withGo) + '</td><td class="muted">已经生成路线记录，仍需核对通行条件</td><td></td></tr>',
-        '<tr><td>没有固定位置记录的人物</td><td class="r">' + num(nf.length - nReach) + '</td><td class="muted">其中 ' + num(nRand) + ' 人只在随机房间刷新，' + num(nMk) + ' 人有明确创建调用，' + num(nMention) + ' 人只在源码里被提到' + (nZero ? '，' + num(nZero) + ' 人全库零引用' : '') + '</td><td><a class="mini" href="#/npcs?f=noat">看看</a></td></tr>',
+        '<tr><td>没有固定位置记录的人物</td><td class="r">' + num(nf.length - nReach) + '</td><td class="muted">其中 ' + num(nRand) + ' 人只在随机房间刷新，' + num(nKnown) + ' 人已核对出现场景（' + num(nMk) + ' 人明确创建）' + (nNoEntry ? '，' + num(nNoEntry) + ' 人入口被注释' : '') + (nZero ? '，' + num(nZero) + ' 人全库零引用' : '') + '</td><td><a class="mini" href="#/npcs?f=noat">看看</a></td></tr>',
         '<tr><td>没有直接来源／产出记录的物品</td><td class="r">' + num(itf.length - itSrc) + '</td><td class="muted">仍可能有代码引用或尚未识别的获取逻辑</td><td><a class="mini" href="#/items?f=nosrc">看看</a></td></tr>',
         '<tr><td>未解析到教学、请教和秘籍的武功</td><td class="r">' + num(sMissingTeaching) + '</td><td class="muted">其中 ' + num(sNpcClosed) + ' 门已核对为只有 NPC 会、门派无收徒入口；其余可继续核对赋值代码或其他入口</td><td><a class="mini" href="#/gap">看看线索</a></td></tr>',
         '<tr><td>有绝招的武功</td><td class="r">' + num(sPfm) + '</td><td class="muted">带 pfm 的技能</td><td><a class="mini" href="#/skills?f=pfm">看看</a></td></tr>',
@@ -2504,6 +2518,7 @@
     if (id === 'xinfa') return '<div class="note"><b>来源说明（源码核对）</b>：<code>xinfa</code> 是内功的激发槽位（<code>enable xinfa</code>），不是独立的可学武功；九阴神功、葵花魔功的 exert 会检查这个槽位。源码没有教学或秘籍。</div>';
     if (id === 'magic') return '<div class="note"><b>来源说明（源码核对）</b>：基本法术只有' + npcLink('/d/item/npc/zhang') + '持有；没有教学、秘籍或 <code>recognize_apprentice</code> 放行记录，属系统 NPC 技能，未发现玩家学习入口。</div>';
     if (id === 'axe') return '<div class="note"><b>来源说明（源码核对）</b>：基本斧法是自创武功时的基础类型（<code>create.c</code>／<code>invent.c</code> 把 <code>axe</code> 映射成「斧法」）；源码没有单独教学或秘籍。</div>';
+    if (id === 'liangyi-jian') return '<div class="note"><b>来源说明（源码核对）</b>：持有者是武当派的' + npcLink('/d/emei/npc/xiaosong') + '（不收徒）和几位无门派的赵敏；武当在本版有收徒入口，但源码没有 NPC 教学、<code>recognize_apprentice</code> 放行或秘籍记录。同门能否直接向他请教，取决于 <code>cmds/skill/learn.c</code> 的同门判断，静态资料不能给出确定结论。</div>';
     return '';
   };
   function skillOrigHtml(id, s) {
@@ -5678,6 +5693,13 @@ function changesPage() {
     const N = G.npcs || { total: 0, noAt: [], noAsk: 0 };
     const pc = (a, b) => (b ? (a * 100 / b).toFixed(1) + '%' : '—');
     const CAP = 80;
+    const dirKey = (f) => { const p = String(f).split('/'); return p[1] === 'd' ? '/d/' + p[2] : '/' + p[1] + '/' + p[2]; };
+    const dirBrief = (list, unit) => {
+      const m = {};
+      for (const x of list) { const k = dirKey(x.f || x); m[k] = (m[k] || 0) + 1; }
+      const ent = Object.entries(m).sort((a, b) => b[1] - a[1]);
+      return ent.slice(0, 6).map(([k, v]) => '<code>' + esc(k) + '</code> ' + v + ' ' + unit).join('、') + (ent.length > 6 ? ' 等 ' + ent.length + ' 个目录' : '');
+    };
     const more = (n, href, label) => (n > CAP ? '<div class="muted">只列前 ' + CAP + ' 条，共 ' + n + ' 条。' + (href ? ' <a href="' + href + '">' + esc(label || '看全部') + '</a>' : '') + '</div>' : '');
     const itemRows = (I.list || []).slice(0, CAP).map((x) => '<tr><td><a href="#/item/' + enc(x.f) + '">' + esc(x.name) + '</a></td><td><code>' + esc(x.f) + '</code></td><td class="muted">别处提到过，但没识别出生成入口</td></tr>').join('');
     const deadRows = (I.dead || []).slice(0, CAP).map((x) => '<tr><td><a href="#/item/' + enc(x.f) + '">' + esc(x.name) + '</a></td><td><code>' + esc(x.f) + '</code></td><td class="muted">全库零引用</td></tr>').join('');
@@ -5749,6 +5771,7 @@ function changesPage() {
     h += section('物品：全库零引用（' + (I.dead || []).length + '）',
       '<p><b>怎么判定的</b>：除了文件自身的名字声明，源码里没有创建或引用这个路径（注释掉的代码不算）；也没有商店、商城、NPC 携带、地面摆放、掉落、容器产出或配方记录。</p>' +
       '<p><b>怎么理解</b>：这类文件多半是残留模板或旧版本文件，可能没有游戏内入口；但不能排除动态拼接路径恰好没被引用表覆盖。它们不再混在「待核对来源」里，避免把 ' + (I.dead || []).length + ' 个死文件看得像 ' + (I.dead || []).length + ' 个未解之谜。</p>' +
+      ((I.dead || []).length ? '<p class="muted">按目录分：' + dirBrief(I.dead, '件') + '。</p>' : '') +
       '<table class="verify"><thead><tr><th>物品</th><th>文件</th><th>备注</th></tr></thead><tbody>' + deadRows + '</tbody></table>' + more((I.dead || []).length, '#/items?f=dead', '在物品列表里看全部'));
 
     h += section('武功：未解析到师父、请教或秘籍（' + (S.list || []).length + '）',
@@ -5762,6 +5785,7 @@ function changesPage() {
         return closed.length ? '<p><b>' + closed.length + ' 门已核对为「只有 NPC 会、没有玩家入门」</b>：这些技能只在 NPC 的 <code>set_skill</code> 里出现；有门派的持有者所属门派在本版源码里没有能真正收徒的 NPC（没有 <code>attempt_apprentice</code>，或只写拒绝），无门派的持有者也没有 <code>recognize_apprentice</code> 放行或秘籍、任务后教学记录。玩家没有拜入或请教入口。<a href="#/skills?f=npc">单独看这 ' + closed.length + ' 门</a>。这是静态核对，动态创建和未公开入口仍需实测。</p>' +
           '<p class="muted">判定按「这个文件是不是 NPC」而不是只看路径：红花会、元兵等 NPC 不在 <code>npc/</code> 目录下，之前会被当成「其他文件里的赠功线索」；现在统一按 NPC 处理，不再算作玩家学习线索。</p>' : '';
       })() +
+      (D.skills['liangyi-jian'] ? '<p>两仪剑法的持有者' + npcLink('/d/emei/npc/xiaosong') + '属武当派，武当在本版有收徒入口，所以没有算进上面 42 门；但源码没有 NPC 教学、<code>recognize_apprentice</code> 放行或秘籍记录。同门能不能直接向他请教，取决于 <code>cmds/skill/learn.c</code> 的同门判断，静态资料不能给出确定结论。</p>' : '') +
       (questSkillN ? '<p>其中 ' + questSkillN + ' 门有师门任务约 0.01% 的随机传功记录（直接赋到 50 级），这不是常规学习途径。</p>' : '') +
       '<p><b>如何读线索</b>：赋值代码仍需核对调用对象、触发条件和可达入口，不能直接当成玩家获取途径；其他武功文件提到它，也不等于它就是可学习的子招。NPC 会这门功夫，不等于玩家能向该 NPC 学，也不能反过来断言它必定是 NPC 专用。</p><p class="muted">完整列表：<a href="#/skills?f=noteach">没人教没秘籍（' + (S.list || []).length + ' 门）</a>。</p>' + filters +
       '<table id="gap-skills" class="verify"><thead><tr><th scope="col">武功</th><th scope="col">id</th><th scope="col">类型</th><th scope="col">当前线索</th></tr></thead><tbody>' + skillRows + '</tbody></table>' + more(visibleSkills.length, '#/skills?f=noteach', '在武功列表里看全部'));
@@ -5769,28 +5793,35 @@ function changesPage() {
     h += section('武功：全库零引用（' + deadSkills.length + '）',
       '<p><b>怎么判定的</b>：除了文件自身的名字声明，源码里没有创建或引用这个技能文件（注释掉的代码不算）；也没有师父会、秘籍能读、NPC 用过或别的文件提到它。</p>' +
       '<p><b>怎么理解</b>：这类文件多半是测试、残留模板或旧版本文件，可能没有游戏内学习入口；但不能排除动态拼接路径恰好没被引用表覆盖。零引用不等于绝对学不到，只是没有任何静态入口可核。它们不再混在「没人教没秘籍」里，避免把死文件看得像未解的武功。</p>' +
+      (deadSkills.length ? '<p class="muted">按类型分：' + ['martial', 'knowledge', 'art', 'technic', 'basic'].map((t) => [t, deadSkills.filter((x) => (x.type || '') === t).length]).filter(([, n]) => n).map(([t, n]) => ({martial: '武学', knowledge: '知识', art: '技艺', technic: '技艺', basic: '基本功夫'}[t]) + ' ' + n + ' 门').join('、') + '。</p>' : '') +
       '<table class="verify"><thead><tr><th>武功</th><th>id</th><th>备注</th></tr></thead><tbody>' + deadSkillRows + '</tbody></table>' + more(deadSkills.length, '#/skills?f=dead', '在武功列表里看全部'));
 
     const noAtRand = (N.noAt || []).filter((x) => ((D.npcs[x.f] || {}).randAt || []).length).length;
     const noAtOrig = (N.noAt || []).filter((x) => { const n = D.npcs[x.f] || {}; return !((n.randAt || []).length) && ((n.orig || []).length); }).length;
     const noAtMk = (N.noAt || []).filter((x) => { const n = D.npcs[x.f] || {}; return !((n.randAt || []).length) && npcHasMk(n); }).length;
-    const noAtMention = noAtOrig - noAtMk;
+    const noAtKnown = (N.noAt || []).filter((x) => NPC_SPAWN_SHORT[x.f]).length;
+    const noAtNoEntry = (N.noAt || []).filter((x) => NPC_NO_ENTRY_SHORT[x.f]).length;
     const noAtZero = (N.noAt || []).filter((x) => { const n = D.npcs[x.f] || {}; return !((n.orig || []).length) && !((n.randAt || []).length) && !n.refAny; }).length;
     h += section('人物：没有固定位置（' + (N.noAt || []).length + '）',
       '<p><b>怎么判定的</b>：当前房间聚合中没有它的固定出生位置（<code>at</code> 为空）。</p>' +
-      '<p>这 ' + (N.noAt || []).length + ' 人里，<b>' + noAtRand + '</b> 人只可能在某些房间随机刷新，<b>' + noAtOrig + '</b> 人在源码里有出处（其中 <b>' + noAtMk + '</b> 人明确写了 <code>new</code>／<code>clone_object</code> 创建他，<b>' + noAtMention + '</b> 人只是被提到、没识别到生成调用），<b>' + (((N.noAt || []).length - noAtRand - noAtOrig - noAtZero)) + '</b> 人有别处引用但没识别出生成方式，<b>' + noAtZero + '</b> 人全库零引用（多半是残留模板，见<a href="#/npcs?f=dead">残留模板</a>）。</p>' +
-      '<p><b>怎么继续查</b>：随机刷新看房间的 <code>set("objects")</code> 表；明确创建的看引用文件里的触发条件；只被提到的可能只是问话、条件或剧情引用，不能当成出现方式。详情页会按这三类分别写清楚，不再把「提到过」一律说成「生成引用」。</p>' +
+      '<p>这 ' + (N.noAt || []).length + ' 人里，<b>' + noAtRand + '</b> 人只可能在某些房间随机刷新，<b>' + noAtKnown + '</b> 人已核对出现场景（其中 <b>' + noAtMk + '</b> 人明确写了 <code>new</code>／<code>clone_object</code> 创建他），<b>' + noAtNoEntry + '</b> 人只有被注释或未启用的引用、未找到入口，<b>' + noAtZero + '</b> 人全库零引用（多半是残留模板，见<a href="#/npcs?f=dead">残留模板</a>）。</p>' +
+      '<p><b>怎么继续查</b>：随机刷新看房间的 <code>set("objects")</code> 表；明确创建的看引用文件里的触发条件；只被提到的可能只是问话、条件或剧情引用，不能当成出现方式。详情页已经分别写明出现场景、无入口原因或残留模板，不再把「提到过」一律说成「生成引用」。</p>' +
       '<table class="verify"><thead><tr><th>人物</th><th>文件</th></tr></thead><tbody>' + npcRows + '</tbody></table>' + more((N.noAt || []).length, '#/npcs?f=noat', '在人物列表里看全部'));
 
     h += section('人物：全库零引用（' + deadNpcs.length + '）',
       '<p><b>怎么判定的</b>：除了文件自身的名字声明，源码里没有创建或引用这个人物文件（注释掉的代码不算）；也没有固定位置、随机刷新或生成记录。</p>' +
       '<p><b>怎么理解</b>：这类文件多半是残留模板或旧版本文件，可能不会在游戏里出现；但不能排除动态拼接路径恰好没被引用表覆盖。零引用不等于绝对见不到，只是没有任何静态入口可核。它们不再混在「没有固定位置」的待核对里。</p>' +
+      (deadNpcs.length ? '<p class="muted">按目录分：' + dirBrief(deadNpcs, '人') + '。</p>' : '') +
       '<table class="verify"><thead><tr><th>人物</th><th>文件</th><th>备注</th></tr></thead><tbody>' + deadNpcRows + '</tbody></table>' + more(deadNpcs.length, '#/npcs?f=dead', '在人物列表里看全部'));
 
     h += section('人物：没有问话话题（' + (N.noAsk || 0) + '）',
       '<p>分母只算源码里真有问话入口的 ' + (N.dlg || 0) + ' 人（<code>inquiry</code> 或 <code>accept_ask</code>）；' + ((N.dlg || 0) - (N.noAsk || 0)) + ' 人有静态话题记录。剩下的多为 <code>accept_ask</code> 动态回答，答什么取决于任务进度，列不出来。' +
-      (N.deadAsk ? '另有 ' + N.deadAsk + ' 人把键写成 <code>inqiry</code>，游戏里问不出话，未计入。' : '') +
-      '没写问话的路人型 NPC 本来就没有对白，不计入这个缺口。</p>');
+      (N.deadAsk ? '另有 ' + N.deadAsk + ' 人把键写成 <code>inqiry</code>，游戏里问不出话，未计入：' + Object.entries(D.npcs).filter(([, n]) => n.deadAsk).map(([f]) => npcLink(f)).join('、') + '。' : '') +
+      '没写问话的路人型 NPC 本来就没有对白，不计入这个缺口。</p>' +
+      (() => {
+        const list = Object.entries(D.npcs).filter(([, n]) => n.dlg && !(n.ask || []).length && !(n.qa || []).length);
+        return list.length ? '<div class="tags">' + list.map(([f]) => npcLink(f).replace('<a ', '<a class="tag" ')).join('') + '</div><p class="muted">这 ' + list.length + ' 位都写了 <code>accept_ask</code>，回答内容由函数按任务进度决定，没有静态话题表。</p>' : '';
+      })());
 
     h += '<p class="muted">出处：本次构建的引用表、教学／秘籍聚合和 <code>skillOrigin()</code> 分类。源码或提取规则变化后数量会重新计算；不能把静态解析缺口当成游戏功能不存在的结论。</p>';
     return h;
