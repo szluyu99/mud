@@ -319,6 +319,17 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const swPlan = await planOf('神木王鼎');
     check('wiki: the cauldron plan names the npc and the kill conditions',
       /打倒阿紫/.test(swPlan) && /同门派/.test(swPlan) && /500,000/.test(swPlan) && /打倒交出/.test(swPlan), swPlan.slice(0, 300));
+    const recipeItem = items['/clone/medicine/dahuan'];
+    check('wiki: a crafted medicine counts its recipe as a known source',
+      !!recipeItem?.recipe && related(recipeItem, '/clone/medicine/dahuan'), {recipe: !!recipeItem?.recipe});
+    await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/medicine/dahuan'));
+    await page.waitForFunction(() => /大还丹/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const recipeTxt = await page.locator('main').innerText();
+    check('wiki: a crafted medicine page says it is made by recipe instead of unsourced',
+      /从哪来[\s\S]{0,20}按药方配/.test(recipeTxt) && /药方/.test(recipeTxt) && !/资料里没写/.test(recipeTxt), recipeTxt.slice(0, 260));
+    const recipePlan = await planOf('大还丹');
+    check('wiki: the crafted medicine plan lists the recipe requirements',
+      /照药方配/.test(recipePlan) && /味药材/.test(recipePlan) && /基本医术 100 级/.test(recipePlan) && !/获取方式待查/.test(recipePlan), recipePlan.slice(0, 300));
     const fishPlan = await planOf('草鱼');
     check('wiki: the plan page tells fishers where to fish and what to bring',
       /钓鱼/.test(fishPlan) && /钓竿和鱼饵/.test(fishPlan) && /鱼名单/.test(fishPlan), fishPlan.slice(0, 300));

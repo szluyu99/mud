@@ -123,6 +123,7 @@
     if (i.planBuy) w.push('计划购买');
     if (i.marryGift) w.push('婚礼赠送');
     if (i.killGive) w.push('打倒交出');
+    if (i.recipe) w.push('按药方配');
     if (i.made) w.push('源码生成');
     if (f && mallBuyable(f)) w.push('商城');
     return w.join(' ');
@@ -204,6 +205,7 @@
     if ((i.sold || []).length) return npcName(i.sold[0]) + ' 卖';
     if ((i.drop || []).length) return npcName(i.drop[0]) + ' 掉';
     if (i.killGive) return '打倒' + npcName(i.killGive.npc) + ' 交出';
+    if (i.recipe) return '按药方配';
     if ((i.carried || []).length) return npcName(i.carried[0]) + ' 身上';
     if ((i.found || []).length) return '地上能捡';
     if ((i.randFound || []).length) return '房间随机刷出';
@@ -259,7 +261,7 @@
         ? [longHint, longHint && srcHint ? srcHint : ''].filter(Boolean).join(' · ') || srcHint || '同名 ' + itemNames[i.name] + ' 件'
         : '';
       // 问话、剧情、房间机关和活动发放也是来源，但搜索行里以前只写了卖/掉落，读者会以为没来源。
-      const softSrc = i.askGive ? '问话给' : i.storyGive ? '剧情给' : i.roomAct ? '房间机关' : i.eventGift ? '活动发放' : i.boxGive ? '宝箱开出' : i.made ? '源码生成' : i.gemMake ? '宝石合成' : i.gemFrom ? '宝石产出' : i.partOf ? '分割获得' : i.pointsShop ? '积分兑换' : i.questSpawn ? '任务生成' : i.dailyGift ? '连续签到' : i.planBuy ? '计划购买' : i.marryGift ? '婚礼赠送' : i.killGive ? '打倒交出' : '';
+      const softSrc = i.askGive ? '问话给' : i.storyGive ? '剧情给' : i.roomAct ? '房间机关' : i.eventGift ? '活动发放' : i.boxGive ? '宝箱开出' : i.made ? '源码生成' : i.gemMake ? '宝石合成' : i.gemFrom ? '宝石产出' : i.partOf ? '分割获得' : i.pointsShop ? '积分兑换' : i.questSpawn ? '任务生成' : i.dailyGift ? '连续签到' : i.planBuy ? '计划购买' : i.marryGift ? '婚礼赠送' : i.killGive ? '打倒交出' : i.recipe ? '药方 配药' : '';
       const mallSrc = mallBuyable(k) ? '商城' : '';
       const fm = fubenItem[k + '.c'];
       // 旧版和新版副本道具同名，搜索结果里先说清能不能开、地点是不是固定。
@@ -271,7 +273,7 @@
         (i.randFound || []).length ? '随机刷出' : '', i.randRoom ? '随机产出' : '', i.randNpc ? '随机给' : '',
         (i.fishAt || []).length ? '钓鱼 钓点' : '', i.partOf ? '分割 砍下 剁下' : '', i.pointsShop ? '积分兑换 兑换' : '',
         i.askGive ? '问话给' : '', i.storyGive ? '剧情给' : '', i.roomAct ? '房间机关' : '', i.eventGift ? '活动发放' : '',
-        i.boxGive ? '宝箱开出' : '', i.made ? '源码生成' : '', i.gemMake ? '宝石合成' : '', i.gemFrom ? '宝石产出' : '', i.questSpawn ? '任务生成 寻找任务 送货任务 探索任务' : '', i.dailyGift ? '连续签到 签到' : '', i.planBuy ? '计划购买 托人买' : '', i.marryGift ? '婚礼赠送 结婚戒指' : '', i.killGive ? '打倒交出 杀死给' : '',
+        i.boxGive ? '宝箱开出' : '', i.made ? '源码生成' : '', i.gemMake ? '宝石合成' : '', i.gemFrom ? '宝石产出' : '', i.questSpawn ? '任务生成 寻找任务 送货任务 探索任务' : '', i.dailyGift ? '连续签到 签到' : '', i.planBuy ? '计划购买 托人买' : '', i.marryGift ? '婚礼赠送 结婚戒指' : '', i.killGive ? '打倒交出 杀死给' : '', i.recipe ? '药方 配药 炼制' : '',
         fm ? '副本' : '', mallBuyable(k) ? '商城 元宝' : ''].filter(Boolean).join(' ');
       IDX.push(['item', k, i.name, [i.vRange ? i.vRange[0] + '–' + i.vRange[1] + '文' : i.value ? money(i.value) : '', fstat, i.quest ? (i.questRare ? '师门稀有' : '师门奖励') : '', hint, randHint, softSrc, mallSrc].filter(Boolean).join(' · '), i.name + ' ' + k.split('/').pop() + alias + ' ' + srcWords + (i.book ? ' 秘籍 武功书' : '') + (i.quest ? ' 师门任务 任务奖励' + (i.questRare ? ' 稀有' : '') : '') + (fstat ? ' ' + fstat : '')]);
     }
@@ -447,7 +449,7 @@
         if (condMatch('item', k, conds)) {
           // 条件筛出来的物品也要说清为什么算在这里：地上、身上、随机刷出都是有效来源。
           const srcW = (i.sold || []).length ? '有卖' : (i.drop || []).length ? '掉落' : (i.carried || []).length ? '身上' : (i.found || []).length ? '地上'
-            : (i.randFound || []).length ? '随机刷出' : (i.fishAt || []).length ? '钓鱼' : i.randRoom ? '随机产出' : i.randNpc ? '随机给' : i.askGive ? '问话给' : i.storyGive ? '剧情给' : i.roomAct ? '房间机关' : i.eventGift ? '活动发放' : i.planBuy ? '计划购买' : i.marryGift ? '婚礼赠送' : i.killGive ? '打倒交出' : '';
+            : (i.randFound || []).length ? '随机刷出' : (i.fishAt || []).length ? '钓鱼' : i.randRoom ? '随机产出' : i.randNpc ? '随机给' : i.askGive ? '问话给' : i.storyGive ? '剧情给' : i.roomAct ? '房间机关' : i.eventGift ? '活动发放' : i.planBuy ? '计划购买' : i.marryGift ? '婚礼赠送' : i.killGive ? '打倒交出' : i.recipe ? '药方 配药' : '';
           const hitPlace = regionVals.length ? itemPlaces(k, i).find((r) => r && regionVals.some((v) => hasW(regionName(regionOf(r)), v))) : '';
           out.push(['item', k, i.name, (hitPlace ? roomLabel(hitPlace) + ' · ' : '') + srcW + (i.value ? ' ' + money(i.value) : '') + (i.dmg ? ' 伤害' + Math.max(i.dmg[0] || 0, i.dmg[1] || 0) : '') + (i.arm ? ' 防御' + i.arm : '')]);
         }
@@ -1262,6 +1264,7 @@
     if (i.marryGift) push({ k: 'marry' });
     if (i.partOf) push({ k: 'partof', part: i.partOf });
     if (i.killGive) push({ k: 'killgive', kg: i.killGive });
+    if (i.recipe) push({ k: 'recipe' });
     for (const r of i.fishAt || []) push({ k: 'fish', room: r });
     if (i.pointsShop) push({ k: 'points', shop: i.pointsShop });
     if (i.gemMake || i.gemFrom) push({ k: 'gem', make: !!i.gemMake });
@@ -1303,7 +1306,7 @@
     }
     return out;
   }
-  const PLAN_KIND = { buy: '买', carry: '身上有', kill: '打倒他掉', room: '地上捡', roomref: '房间线索', inner: '装在别的东西里', item: '别的物品里出', rand: '随机产出', npcrand: '随机给', roomact: '房间机关', story: '剧情给', quest: '任务奖励', questobj: '任务相关', questspawn: '任务生成', daily: '连续签到', planbuy: '计划购买', marry: '婚礼赠送', partof: '分割获得', killgive: '打倒交出', fish: '钓鱼', points: '积分兑换', gem: '宝石', mall: '商城', box: '宝箱里开', fuben: '副本掉落', npc: 'NPC 给', event: '活动发放', sysref: '系统线索' };
+  const PLAN_KIND = { buy: '买', carry: '身上有', kill: '打倒他掉', room: '地上捡', roomref: '房间线索', inner: '装在别的东西里', item: '别的物品里出', rand: '随机产出', npcrand: '随机给', roomact: '房间机关', story: '剧情给', quest: '任务奖励', questobj: '任务相关', questspawn: '任务生成', daily: '连续签到', planbuy: '计划购买', marry: '婚礼赠送', partof: '分割获得', killgive: '打倒交出', recipe: '药方', fish: '钓鱼', points: '积分兑换', gem: '宝石', mall: '商城', box: '宝箱里开', fuben: '副本掉落', npc: 'NPC 给', event: '活动发放', sysref: '系统线索' };
   function planStepHtml(step, idx) {
     return '<li class="pstep"><div class="ph"><b>' + idx + '. ' + esc(step.title) + '</b><span class="conf ' + (step.hard ? 'mid' : 'ok') + '">' + esc(step.kindLabel || '') + '</span></div>' +
       (step.where ? '<div class="pw">在哪：' + step.where + '</div>' : '') +
@@ -1419,6 +1422,10 @@
           steps.push({ title: '打倒' + (kn.name || kg.npc) + '，他会交出「' + (i.name || f) + '」', kindLabel: PLAN_KIND.killgive,
             where: planWhere(kg.npc, kat), cmd: kat ? 'goto ' + kat : '', cmdBtn: kat ? goBtn(kat, '去') : '',
             need: kg.cond || [], note: '源码写在 accept_kill 里：满足条件时打倒他，他会把东西给你；不满足条件可能只挨一顿打。', hard: 1 });
+        } else if (s2.k === 'recipe') {
+          const r = recipeOf(f);
+          steps.push({ title: '照药方配「' + (i.name || f) + '」', kindLabel: PLAN_KIND.recipe, where: itemLink(f) + ' 的「药方」一节',
+            note: r ? '要 ' + r.herbs.length + ' 味药材，' + reqText(r) + '；配药入口和细节看物品页。' : '按物品页的药方配。', hard: 1 });
         } else if (s2.k === 'fish') {
           steps.push({ title: '去' + roomName(s2.room) + '钓鱼', kindLabel: PLAN_KIND.fish, where: roomLink(s2.room),
             cmd: 'goto ' + s2.room, cmdBtn: goBtn(s2.room, '去'), note: '要带钓竿和鱼饵（<code>diao gan</code>、<code>yu er</code>）；这个房间的鱼名单里有它。', hard: 1 });
