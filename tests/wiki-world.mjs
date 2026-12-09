@@ -35,6 +35,16 @@ export async function wikiWorldChecks(browser, base, check) {
     const shimen = await open('#/shimen', '师门任务');
     check('wiki: quest walkthrough explains checking, handing in and the head/corpse', /输入不带参数的/.test(shimen) && /人头／尸体/.test(shimen), shimen.slice(0, 300));
 
+    const quest = await open('#/quest', '任务');
+    check('wiki: quest page lists the seven random quest daemons',
+      /随机任务：七类守护进程任务/.test(quest) && /寻找物品/.test(quest) && /送货/.test(quest) && /探索寻宝/.test(quest) && /追杀/.test(quest) && /调解纠纷/.test(quest) && /飞贼／反贼/.test(quest) && /供货/.test(quest), quest.slice(0, 700));
+    check('wiki: random quest table shows lifetimes, limits, gates and rewards',
+      /30 分钟/.test(quest) && /50 分钟/.test(quest) && /15 分钟/.test(quest) && /同时最多 10 个/.test(quest) && /同时最多 20 个/.test(quest) &&
+      /江湖阅历 ≥1000/.test(quest) && /江湖阅历 ≥2000/.test(quest) && /江湖威望 ≥5000/.test(quest) && /200–599/.test(quest) && /侠义 \+100–199/.test(quest), quest.slice(0, 1800));
+    check('wiki: random quests explain the rumor workflow and shortcuts',
+      /about rumor/.test(quest) && /20%/.test(quest) && /15–50 分钟/.test(quest) && /special_skill\/trick/.test(quest) && /10% 概率跳出一个杀手/.test(quest), quest.slice(-1400));
+    check('wiki: quest page has no errors or phone overflow', errors.length === 0 && await noOverflow(), errors);
+
     const stats = await open('#/stats', '统计');
     check('wiki: perform thresholds and recruit parsing now have no static gaps', /绝招：门槛／内力记录[\s\S]{0,80}100%/.test(stats) && /师父：拜师解析记录[\s\S]{0,80}100%/.test(stats), stats.slice(0, 900));
     check('wiki: world pages stay within the phone viewport', await noOverflow());

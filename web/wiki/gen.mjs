@@ -824,6 +824,98 @@ function lifeTable(mudlibDir) {
 }
 
 
+function rquestTable(mudlibDir) {
+  const read = (rel) => { try { return fs.readFileSync(path.join(mudlibDir, rel), 'utf8'); } catch (e) { return ''; } };
+  const at = (src, re, def) => { const m = re.exec(src); return m ? +m[1] : def; };
+  const clone = (id) => read('clone/quest/' + id + '.c');
+  const daemon = (id) => read('adm/daemons/quest/' + id + '.c');
+  const qpair = (src, key) => {
+    const m = new RegExp('"' + key + '"\\s*:\\s*(\\d+)\\s*\\+\\s*random\\((\\d+)\\)').exec(src);
+    return m ? [+m[1], +m[2]] : [0, 0];
+  };
+  const eqpair = (src, key) => {
+    const m = new RegExp(key + '\\s*=\\s*(\\d+)\\s*\\+\\s*random\\((\\d+)\\)').exec(src);
+    return m ? [+m[1], +m[2]] : [0, 0];
+  };
+  const rng = (p) => (p[0] || p[1]) ? p[0] + '–' + (p[0] + p[1] - 1) : '';
+  const spec = [
+    ['search', '寻找物品', '西域',
+      '店小二传出风声后，去西域找「丢东西的人」和「持有物品的人」。从持有者手里拿到物品（可以杀，也可以在有 trick 特技时尝试说服），再交给丢东西的人。'],
+    ['deliver', '送货', '西域两个随机地点',
+      '持有货物的人要你帮他把 5–10 件货运给另一个随机人物；负重够才接得动。'],
+    ['explore', '探索寻宝', '任务 NPC 所在区域',
+      '接任务的 NPC 悬赏找一件东西；物品被藏在他所在区域的一间随机房间里，要在房间里 search 到。'],
+    ['capture', '追杀', '西域三个地点',
+      '三个目标依次躲在西域；每打听一次才拿到下一个人的位置和击杀标记，按顺序杀；提前杀没有奖励。'],
+    ['judge', '调解纠纷', '西域',
+      '两个 NPC 在西域争执；请泰山的「铁面判官」单正跟着你走（最多 240 秒）到现场调解。'],
+    ['shen', '飞贼／反贼', '西域',
+      '西域随机刷出一个飞贼或反贼；找到并杀掉。杀飞贼加侠义，杀反贼扣侠义，两者都给阅历和威望。'],
+    ['supply', '供货', '固定收货点',
+      '指定地点的 NPC 急需 3–8 件某种货物；凑齐同样的东西交给他，按你的经验折算奖励。'],
+  ];
+  const supplyDaemon = daemon('supply');
+  const rcv = /mapping\s+rcv_npcs\s*=\s*\(\[([\s\S]*?)\]\)/.exec(supplyDaemon);
+  const supplyPlaces = rcv ? (rcv[1].match(/"[^"]+"\s*:/g) || []).length : 0;
+  const types = spec.map(([id, name, where, how]) => {
+    const c = clone(id), d = daemon(id);
+    const live = at(c, /set\("live_time",\s*(\d+)\)/, 0);
+    const cap = at(d, /sizeof\(children\("[^"]+"\)\)\s*>\s*(\d+)/, 0);
+    const spawn = [at(d, /set_heart_beat\((\d+)\s*\+\s*random/, 0), at(d, /set_heart_beat\(\d+\s*\+\s*random\((\d+)\)/, 0)];
+    let reward = '', gate = '';
+    if (id === 'search') {
+      const gold = at(c, /money\/gold"\)[\s\S]{0,80}?set_amount\((\d+)\)/, 2);
+      reward = gold + ' 两黄金；经验 ' + rng(qpair(c, 'exp')) + '、潜能 ' + rng(qpair(c, 'pot')) + '、阅历 ' + rng(qpair(c, 'score')) + '；另有按积分折算的额外奖励';
+    } else if (id === 'deliver') {
+      const amt = eqpair(d, 'amount');
+      const halve = [...c.matchAll(/combat_exp"\)\s*>\s*(\d+)/g)].map((m) => +m[1]);
+      reward = '每交 1 件：经验 ' + rng(eqpair(c, 'exp')) + '、潜能 ' + rng(eqpair(c, 'pot')) + '、阅历 ' + rng(eqpair(c, 'score')) + '（按件数乘算）；银子按件数再随机 +0–2 两。' +
+        (halve.length ? '经验 >' + (halve[0] / 10000) + ' 万 / >' + (halve[1] / 10000) + ' 万时各减半一次。' : '') +
+        '一批 ' + amt[0] + '–' + (amt[0] + amt[1] - 1) + ' 件。';
+      gate = '江湖阅历 ≥' + at(c, /query\("score"\)\s*<\s*(\d+)/, 1000);
+    } else if (id === 'explore') {
+      const gold = at(c, /money\/gold"\)[\s\S]{0,80}?set_amount\((\d+)\)/, 1);
+      reward = '交回悬赏物：' + gold + ' 两黄金 + 经验 ' + rng(eqpair(c, 'exp')) + '、潜能 ' + rng(eqpair(c, 'pot')) + '、阅历 ' + rng(eqpair(c, 'score')) + '、威望 ' + rng(eqpair(c, 'weiwang')) +
+        '；先打听再去找到时，找到的那一刻另给经验 100–119、潜能 30–49、阅历 5–8。';
+      gate = '江湖阅历 ≥' + at(c, /query\("score"\)\s*<\s*(\d+)/, 2000);
+    } else if (id === 'capture') {
+      const targets = [1, 2, 3].map((n) => {
+        const s = read('kungfu/class/generate/capturenpc' + n + '.c');
+        const rev = (key) => { const m = new RegExp(key + '\\s*=\\s*random\\((\\d+)\\)\\s*\\+\\s*(\\d+)').exec(s); return m ? [+m[2], +m[1]] : [0, 0]; };
+        return { exp: rev('exp'), pot: rev('pot'), score: rev('sc'), weiwang: rev('ww') };
+      });
+      reward = '三个目标分别给：经验 ' + targets.map((t) => rng(t.exp)).join(' / ') + '；潜能 ' + targets.map((t) => rng(t.pot)).join(' / ') +
+        '；阅历 ' + targets.map((t) => rng(t.score)).join(' / ') + '；威望 ' + targets.map((t) => rng(t.weiwang)).join(' / ');
+    } else if (id === 'judge') {
+      const s = read('kungfu/class/misc/shanzheng.c');
+      reward = '经验 ' + rng(qpair(s, 'exp')) + '、潜能 ' + rng(qpair(s, 'pot')) + '、阅历 ' + rng(qpair(s, 'score')) + '、威望 ' + rng(qpair(s, 'weiwang')) + '；另有按威望折算的额外奖励';
+      gate = '江湖威望 ≥' + at(s, /query\("weiwang"\)\s*<\s*(\d+)/, 5000);
+    } else if (id === 'shen') {
+      const s = read('kungfu/class/generate/shennpc.c');
+      const rpair = (key) => {
+        const m = new RegExp('"' + key + '"\\s*:\\s*random\\((\\d+)\\)\\s*\\+\\s*(\\d+)').exec(s);
+        return m ? [+m[2], +m[1]] : [0, 0];
+      };
+      const sr = /-\s*random\((\d+)\)\s*-\s*(\d+)/.exec(s);
+      const shenR = sr ? [+sr[2], +sr[1]] : [100, 100];
+      reward = '杀飞贼：侠义 +' + rng(shenR) + '；杀反贼：侠义 −' + rng(shenR) +
+        '；两者都给阅历 ' + rng(rpair('score')) + '、威望 ' + rng(rpair('weiwang'));
+    } else if (id === 'supply') {
+      const halve = [...c.matchAll(/combat_exp"\)\s*>\s*(\d+)/g)].map((m) => +m[1]);
+      reward = '每交 1 件：经验 ' + rng(eqpair(c, 'exp')) + '、潜能 ' + rng(eqpair(c, 'pot')) + '、阅历 ' + rng(eqpair(c, 'score')) + '，另按物品价值付钱' +
+        (halve.length ? '（经验 >' + (halve[0] / 10000) + ' 万 / >' + (halve[1] / 10000) + ' 万时各减半一次）' : '') + '。';
+      if (!cap) where = '各城固定收货人（' + supplyPlaces + ' 处）';
+    }
+    return { id, name, where, how, live, cap, spawn, reward, gate, file: 'clone/quest/' + id + '.c', daemon: 'adm/daemons/quest/' + id + '.c' };
+  });
+  return {
+    types,
+    rumorPct: 20,
+    supplyPlaces,
+    source: 'adm/daemons/quest/*.c（生成间隔与同时上限）、clone/quest/*.c（时限、流程与奖励）、kungfu/class/generate/capturenpc1–3.c、kungfu/class/misc/shanzheng.c、kungfu/class/generate/shennpc.c',
+  };
+}
+
 export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', title = '' }) {
   const raw = await dump({ driverDir, mudlibDir, config });
   const resetSec = (() => {
@@ -2452,7 +2544,7 @@ function stripC(src) {
   };
   const gift = giftTable(mudlibDir);
   for (const g of gift.gifts || []) for (const f of g.items || []) if (items[f]) items[f].eventGift = 1;
-  return { title, made: new Date().toISOString().slice(0, 10), resetSec, myth: mythTable(mudlibDir, new Set(Object.keys(npcs))), life: lifeTable(mudlibDir), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, markSrc, markUse, markStep, roomActs, scenes, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help, helpIdx, itemStem: stems.uniq, itemStemOf: stems.stemOf, rank, jj, mer, org, trade, gem, cmd, forge, mount, penalty, auto, gap, tops, sale, swear, marry, titleCfg, level, daily, suit, fight, train, heal, school, attr, mall, fuben, pk, shimen, casino, vip: vipTable(mudlibDir), invent: inventTable(mudlibDir), league: leagueTable(mudlibDir), deep: deepTable(mudlibDir), fame: fameTable(mudlibDir), news: newsTable(mudlibDir), chat: chatTable(mudlibDir), settings: settingsTable(mudlibDir), exp: expTable(mudlibDir), nature: natureTable(mudlibDir), gift, steal: stealTable(mudlibDir), breakup: breakupTable(mudlibDir), derive: deriveTable(mudlibDir), beg: begTable(mudlibDir), poison: poisonTable(mudlibDir), combine: combineTable(mudlibDir),
+  return { title, made: new Date().toISOString().slice(0, 10), resetSec, myth: mythTable(mudlibDir, new Set(Object.keys(npcs))), life: lifeTable(mudlibDir), rquest: rquestTable(mudlibDir), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, markSrc, markUse, markStep, roomActs, scenes, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help, helpIdx, itemStem: stems.uniq, itemStemOf: stems.stemOf, rank, jj, mer, org, trade, gem, cmd, forge, mount, penalty, auto, gap, tops, sale, swear, marry, titleCfg, level, daily, suit, fight, train, heal, school, attr, mall, fuben, pk, shimen, casino, vip: vipTable(mudlibDir), invent: inventTable(mudlibDir), league: leagueTable(mudlibDir), deep: deepTable(mudlibDir), fame: fameTable(mudlibDir), news: newsTable(mudlibDir), chat: chatTable(mudlibDir), settings: settingsTable(mudlibDir), exp: expTable(mudlibDir), nature: natureTable(mudlibDir), gift, steal: stealTable(mudlibDir), breakup: breakupTable(mudlibDir), derive: deriveTable(mudlibDir), beg: begTable(mudlibDir), poison: poisonTable(mudlibDir), combine: combineTable(mudlibDir),
     escort,
     reborn, tough, rules, verify };
 }

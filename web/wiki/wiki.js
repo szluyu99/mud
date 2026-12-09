@@ -3211,7 +3211,7 @@
   ];
   function questPage() {
     const Q = D.quests || { families: [], supplies: { objs: [], rcv: [] } };
-    let h = '<h2>任务</h2><div class="muted">游戏里能接的活分两种：门派里向掌门领的「师门任务」，和满城跑的「跑腿任务」。' +
+    let h = '<h2>任务</h2><div class="muted">游戏里能接的活分三类：门派里向掌门领的「师门任务」、满城跑的「跑腿任务」，以及由守护进程随机生成、要靠打听消息找到的「随机任务」。' +
       '师门任务的具体内容每次随机，下面写的是它可能考你什么。</div>';
     h += '<p><a class="btn" href="#/shimen">师门任务怎么算奖励、多长时间、连做有什么加成 →</a> <a class="btn" href="#/auto">不想手动跑，看挂机页 →</a></p>' +
       '<div class="cards2"><a class="c2" href="#qq-fam"><b>师门任务 ' + Q.families.length + ' 个门派</b><span>去掌门那儿领，做完给潜能和门派贡献</span></a>' +
@@ -3221,7 +3221,7 @@
     for (const [f2, it] of Object.entries(D.items)) if (it.questSpawn && pools[it.questSpawn]) pools[it.questSpawn].push(f2);
     // 这三类任务会临时创建任务物品；和「跑腿任务」的货单不是一回事，单独写清物品池和生成位置。
     const POOL_INFO = {
-      search: ['寻找物品任务', '任务 NPC 会带着目标物，按提示找到并取回；物品由 <code>quest/search</code> 守护进程创建。'],
+      search: ['寻找物品任务', '物品由 <code>quest/search</code> 守护进程生成在随机 NPC 身上；按传闻找到并取走，再交给丢东西的人。'],
       deliver: ['送货任务', '货物由 <code>quest/deliver</code> 生成在任务 NPC 处，取货后按货单送到收货人手上。'],
       explore: ['探索任务', '物品由 <code>quest/explore</code> 放进随机房间的搜索对象，到任务指定区域搜索。'],
     };
@@ -3229,6 +3229,37 @@
       '<h3 id="qq-' + k + '">' + esc(title) + '（' + pools[k].length + ' 件）</h3><p class="muted">' + desc + '</p>' +
       '<div class="tags">' + pools[k].map((f2) => itemLink(f2).replace('<a ', '<a class="tag" ')).join('') + '</div>').join('');
     if (poolHtml) h += section('寻找／送货／探索任务', '<p class="muted">这几类任务每次会生成任务物品；物品不是固定商店货，拿到后按任务要求处理。也可以直接看 <a href="#/items?f=questspawn">全部任务生成物品</a>。</p>' + poolHtml);
+    const RQ = D.rquest || { types: [] };
+    if (RQ.types.length) {
+      const rqMins = (s) => Math.round(s / 60);
+      const rqSpawn = (s) => {
+        if (!s || !s[0]) return '';
+        const lo = Math.round(s[0] * 2 / 60), hi = Math.round((s[0] + s[1] - 1) * 2 / 60);
+        return lo === hi ? '约 ' + lo + ' 分钟一个' : '约 ' + lo + '–' + hi + ' 分钟一个';
+      };
+      const rqGate = (id) => (RQ.types.find((t) => t.id === id) || {}).gate || '';
+      const lives = RQ.types.map((t) => t.live).filter(Boolean);
+      const liveTxt = lives.length ? (Math.min(...lives) / 60) + '–' + (Math.max(...lives) / 60) : '';
+      h += section('随机任务：七类守护进程任务', '<p>这类任务不是固定 NPC 发的，而是由 <code>adm/daemons/quest/</code> 下的守护进程定时生成：生成任务 NPC、任务物品和随机地点，任务结束时一起销毁。共 <b>' + RQ.types.length + '</b> 类，时限 ' + liveTxt + ' 分钟，地点多在「西域」的随机房间。下表是从各任务文件和守护进程里读出的规则。</p>' +
+        '<div class="tw"><table><thead><tr><th>任务</th><th>时限与刷新</th><th>怎么玩</th><th>奖励</th></tr></thead><tbody>' +
+        RQ.types.map((t) =>
+          '<tr><td><b>' + esc(t.name) + '</b><br><span class="muted">' + esc(t.file) + '</span></td>' +
+          '<td>' + rqMins(t.live) + ' 分钟<br><span class="muted">' + (t.cap ? '同时最多 ' + t.cap + ' 个' : '每个收货点一个') +
+            '；' + rqSpawn(t.spawn) + '；' + esc(t.where) + '</span></td>' +
+          '<td>' + esc(t.how) + (t.gate ? '<br><span class="muted">门槛：' + esc(t.gate) + '</span>' : '') + '</td>' +
+          '<td>' + esc(t.reward) + '</td></tr>').join('') +
+        '</tbody></table></div>' +
+        '<p class="muted">生成间隔按源码的心跳数换算（1 心跳约 2 秒）；同时上限是守护进程里写死的 <code>children()</code> 判断。任务文件：<code>clone/quest/*.c</code>；生成器：<code>adm/daemons/quest/*.c</code>。</p>') +
+        section('从传闻到任务', '<ul class="plainlist">' +
+          '<li>在客栈、酒馆找店小二 <code>ask 小二 about rumor</code>（也可以问「消息」）。寻找、送货、追杀、调解这四类，源码里每个任务有 ' + (RQ.rumorPct || 20) + '% 概率被这个 NPC 传开；探索、飞贼、供货没有「散布」判断，只能从任务 NPC 的介绍或知道任务名后直接问。他偶尔还会打岔，说没听清或没消息。</li>' +
+          '<li>听到任务名后，<code>ask 小二 about 任务名</code> 能拿到任务介绍；再问人物名或物品名，他会给出位置线索。寻找、追杀这类任务，问一次才会给你下一个目标的击杀标记。</li>' +
+          '<li>任务有 ' + liveTxt + ' 分钟存活时间；超时、目标死亡或任务完成，任务 NPC 和物品会一起消失，不会一直等你。</li>' +
+          '<li>三个硬门槛：送货要' + rqGate('deliver') + '；探索要' + rqGate('explore') + '；调解纠纷要' + rqGate('judge') + '。不够时 NPC 只会敷衍，不会把任务交给你。</li>' +
+          '<li>寻找任务里，有 <code>special_skill/trick</code> 特技可以尝试说服持有者（悟性对 <code>random(40)</code>），不用动手也能拿到物品；否则要打倒持有者。</li>' +
+          '<li>探索任务在目标房间 <code>search</code> 时，有 10% 概率跳出一个杀手；房间原有的铜钱、银子会被暂时移出搜索表，避免和任务物品混在一起。</li>' +
+          '</ul>' +
+          '<p class="muted">出处：<code>' + esc(RQ.source || '') + '</code>。</p>');
+    }
     h += section('师门任务可能考你什么', '<table>' + QKIND.map((k) => '<tr><td><b>' + esc(k[0]) + '</b></td><td>' + esc(k[1]) + '</td></tr>').join('') + '</table>');
     const qCommon = (Q.rewards || Object.keys(D.items).filter((f) => (D.items[f].orig || []).some(([k, r]) => k === 'quest' && r === '/adm/daemons/questd'))).filter((f) => D.items[f]);
     const qRare = (Q.rare || []).filter((f) => D.items[f]);
