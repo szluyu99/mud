@@ -5669,10 +5669,12 @@ function changesPage() {
     const itemRows = (I.list || []).slice(0, CAP).map((x) => '<tr><td><a href="#/item/' + enc(x.f) + '">' + esc(x.name) + '</a></td><td><code>' + esc(x.f) + '</code></td><td class="muted">别处提到过，但没识别出生成入口</td></tr>').join('');
     const deadRows = (I.dead || []).slice(0, CAP).map((x) => '<tr><td><a href="#/item/' + enc(x.f) + '">' + esc(x.name) + '</a></td><td><code>' + esc(x.f) + '</code></td><td class="muted">全库零引用</td></tr>').join('');
     const skillGroup = (x) => {
+      // 已单独写过获取方式／边界说明的武功，不该再留在「未识别」里。
+      if (SPECIAL_SKILL_ROW[x.id]) return 'explained';
       const why = (D.skills[x.id] || {}).orig?.why;
       return ['story', 'item', 'gift'].includes(why) ? 'source' : ['part', 'base'].includes(why) ? 'reference' : why === 'npc' ? 'npc' : 'unknown';
     };
-    const labels = { source: '赋值／提升代码', reference: '仅有代码引用', npc: '仅有 NPC 使用记录', unknown: '未识别明确线索' };
+    const labels = { source: '赋值／提升代码', reference: '仅有代码引用', npc: '仅有 NPC 使用记录', explained: '已有核对说明', unknown: '未识别明确线索' };
     const counts = Object.fromEntries(Object.keys(labels).map((k) => [k, (S.list || []).filter((x) => skillGroup(x) === k).length]));
     const questSkillN = (S.list || []).filter((x) => (D.skills[x.id] || {}).questBonus).length;
     const current = Object.hasOwn(labels, filter) ? filter : '';
@@ -5681,6 +5683,7 @@ function changesPage() {
       '<a class="' + (current === k ? 'on' : '') + '"' + (current === k ? ' aria-current="true"' : '') + ' href="#/gap' + (k ? '?f=' + enc(k) : '') + '">' + esc(label) + '</a>').join('') + '</div>';
     const skillEvidence = (x) => {
       const o = (D.skills[x.id] || {}).orig || {}, group = skillGroup(x);
+      if (SPECIAL_SKILL_ROW[x.id]) return '已核对：' + esc(SPECIAL_SKILL_ROW[x.id]) + '（<a href="#/skill/' + enc(x.id) + '">看武功页</a>）';
       if ((D.skills[x.id] || {}).questBonus) return '师门任务极小概率直接传功（约 0.01%，赋到 50 级）';
       if (group === 'source') {
         const title = { story: '剧情中的赋值代码', item: 'clone／obj 文件中的赋值／提升代码', gift: '其他文件中的赋值代码' }[o.why];
@@ -5740,7 +5743,7 @@ function changesPage() {
       (S.learnOnly ? '<p>另有 ' + S.learnOnly + ' 门<b>不拜师也能请教</b>（源码 recognize_apprentice 放行），已有师父记录，不计入这里；在武功页和「收徒」里能查到。</p>' : '') +
       (S.condTeach ? '<p>另有 ' + S.condTeach + ' 门<b>做完特定任务后才会教</b>（源码用 <code>can_learn</code> 标记放行，全库共 ' + Object.values(D.skills).filter((s) => (s.kt || []).length).length + ' 门），已算作学习途径，不计入这里；在武功页的「做完任务后才会教」能看到是谁。</p>' : '') +
       ((S.moves || []).length ? '<p>另有 <b>' + S.moves.length + '</b> 门是主武功的招式（源码 <code>main_skill()</code> 指回主武功，主武功的招式表里也写着这一招），学会主武功后不必单独学，已算作随主武功习得，不计入下表。</p>' : '') +
-      '<p>其中 ' + counts.source + ' 门已找到赋值／提升代码，' + counts.reference + ' 门仅有其他代码引用，' + counts.npc + ' 门仅有 NPC 使用记录，' + counts.unknown + ' 门暂未识别明确线索。下表可按证据类型筛选；数量始终来自当前构建数据。</p>' +
+      '<p>其中 ' + counts.source + ' 门已找到赋值／提升代码，' + counts.reference + ' 门仅有其他代码引用，' + counts.npc + ' 门仅有 NPC 使用记录，' + (counts.explained ? counts.explained + ' 门已有单独核对说明，' : '') + counts.unknown + ' 门暂未识别明确线索。下表可按证据类型筛选；数量始终来自当前构建数据。</p>' +
       (() => {
         const closed = (S.list || []).filter((x) => npcOnlyFacts(D.skills[x.id])?.closed);
         return closed.length ? '<p><b>' + closed.length + ' 门已核对为「只有 NPC 会、没有玩家入门」</b>：这些技能只在 NPC 的 <code>set_skill</code> 里出现；有门派的持有者所属门派在本版源码里没有能真正收徒的 NPC（没有 <code>attempt_apprentice</code>，或只写拒绝），无门派的持有者也没有 <code>recognize_apprentice</code> 放行或秘籍、任务后教学记录。玩家没有拜入或请教入口。<a href="#/skills?f=npc">单独看这 ' + closed.length + ' 门</a>。这是静态核对，动态创建和未公开入口仍需实测。</p>' +

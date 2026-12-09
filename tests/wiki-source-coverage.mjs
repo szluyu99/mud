@@ -1692,6 +1692,8 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const gapPageTxt = await page.locator('main').innerText();
     check('wiki: the gap page lists the traced items by reference kind and closes the NPC-only skill set',
       /只反查到系统／管理员引用/.test(gapPageTxt) && (!tracedItems.length || gapPageTxt.includes(traceExpected)) && /没有玩家入门/.test(gapPageTxt), gapPageTxt.slice(0, 400));
+    check('wiki: the skill gap page moves verified special paths out of the unknown bucket',
+      /已有核对说明/.test(gapPageTxt) && /已核对：拱猪房可获得/.test(gapPageTxt) && /0 门暂未识别明确线索/.test(gapPageTxt), gapPageTxt.slice(0, 500));
     check('wiki: source evidence pages fit phones and have no page errors', errors.length === 0 && await page.evaluate(() => document.documentElement.scrollWidth-document.documentElement.clientWidth <= 1), errors);
   } finally { await ctx.close(); }
 }
