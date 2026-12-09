@@ -1635,7 +1635,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const npcCases = [
       ['/d/guiyun/npc/duantiande', '段天德', /随机刷出其中之一/, '随机刷新'],
       ['/d/beijing/npc/liandan_dushe', '毒蛇', /采药时，每次大约 1%/, '明确创建'],
-      ['/kungfu/class/xiakedao/lisi', '李四', /只是提到他/, '仅提及'],
+      ['/kungfu/class/xiakedao/lisi', '李四', /没有识别到出现入口/, '无入口'],
     ];
     for (const [f, name, re, label] of npcCases) {
       if (!npcs[f]) continue;
@@ -1655,10 +1655,10 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       await page.goto(base + 'wiki/?g=zjmud#/npcs?f=noat' + (p ? '&p=' + p : ''));
       await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '没有固定位置', null, {timeout: 12000});
       noatSpawnTxt += await page.locator('main').innerText();
-      if (/采药时随机出现/.test(noatSpawnTxt) && /房间脚本调用/.test(noatSpawnTxt) && /每小时 :50 刷新/.test(noatSpawnTxt) && /神话剧情生成/.test(noatSpawnTxt) && /惩罚者/.test(noatSpawnTxt) && /木鼎抓虫生成/.test(noatSpawnTxt)) break;
+      if (/采药时随机出现/.test(noatSpawnTxt) && /房间脚本调用/.test(noatSpawnTxt) && /每小时 :50 刷新/.test(noatSpawnTxt) && /神话剧情生成/.test(noatSpawnTxt) && /惩罚者/.test(noatSpawnTxt) && /木鼎抓虫生成/.test(noatSpawnTxt) && /门派竞技大赛生成/.test(noatSpawnTxt) && /入口被注释/.test(noatSpawnTxt)) break;
     }
     check('wiki: the no-position list names audited spawn triggers instead of a generic creation label',
-      /出现场景已单独核对/.test(noatSpawnTxt) && /采药时随机出现/.test(noatSpawnTxt) && /房间脚本调用/.test(noatSpawnTxt) && /每小时 :50 刷新/.test(noatSpawnTxt) && /神话剧情生成/.test(noatSpawnTxt) && /惩罚者/.test(noatSpawnTxt) && /木鼎抓虫生成/.test(noatSpawnTxt), noatSpawnTxt.slice(0, 400));
+      /出现场景已单独核对/.test(noatSpawnTxt) && /采药时随机出现/.test(noatSpawnTxt) && /房间脚本调用/.test(noatSpawnTxt) && /每小时 :50 刷新/.test(noatSpawnTxt) && /神话剧情生成/.test(noatSpawnTxt) && /惩罚者/.test(noatSpawnTxt) && /木鼎抓虫生成/.test(noatSpawnTxt) && /门派竞技大赛生成/.test(noatSpawnTxt) && /入口被注释/.test(noatSpawnTxt), noatSpawnTxt.slice(0, 400));
     await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/kungfu/class/ultra/dugu'));
     await page.waitForFunction(() => document.querySelector('main h2')?.textContent?.startsWith('独孤求败'), null, {timeout: 12000});
     const duguTxt = await page.locator('main').innerText();
@@ -1682,6 +1682,11 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       const t = await page.locator('main').innerText();
       check('wiki: a no-position character explains the verified trigger (' + f + ')', /怎么出现（源码核对）/.test(t) && re.test(t), t.slice(0, 300));
     }
+    // 门派竞技陪练 NPC 的名字每局随机，不能按固定姓名等待。
+    await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/kungfu/class/generate/jjnpc'));
+    await page.waitForFunction(() => !!document.querySelector('main h2')?.textContent, null, {timeout: 12000});
+    const jjnpcTxt = await page.locator('main').innerText();
+    check('wiki: arena sparring NPCs explain the tournament trigger', /怎么出现（源码核对）/.test(jjnpcTxt) && /竞技场/.test(jjnpcTxt), jjnpcTxt.slice(0, 260));
     await page.goto(base + 'wiki/?g=zjmud#/stats');
     await page.waitForSelector('#coverage-table', {timeout: 15000});
     const statPageTxt = await page.locator('main').innerText();

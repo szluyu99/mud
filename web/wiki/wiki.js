@@ -50,9 +50,10 @@
     if ((n.orig || []).length) return npcHasMk(n) ? '有生成调用：' + origLabel(n.orig[0][0], n.orig[0][3]) : '仅在源码中被提到';
     return '没有固定位置';
   };
-  const npcWhereNote = (n, spawn) => {
+  const npcWhereNote = (n, spawn, noEntry) => {
     if (!n || (n.at || []).length) return '';
     const hasR = (n.randAt || []).length, hasO = (n.orig || []).length;
+    if (noEntry) return '<div class="note">没有固定站位；<b>本版没有识别到出现入口（源码核对）</b>：' + noEntry + '</div>';
     if (spawn) return '<div class="note">没有固定站位；<b>怎么出现（源码核对）</b>：' + spawn + '</div>';
     if (hasR) return '<div class="note">没有固定位置；下面这些房间每次加载会随机刷出其中之一。' + (hasO ? '源码里另有提到他的地方，列在下面。' : '') + '</div>';
     if (hasO) return npcHasMk(n)
@@ -910,7 +911,7 @@
     else es.sort((a, b) => b[1].exp - a[1].exp);
     const teachN = es.filter(([, n]) => n.teach && n.fam).length, sellN = es.filter(([, n]) => n.sell.length).length;
     // 同名、同门派、同位置（或都没位置）的 NPC 在列表里会一模一样；只有这种撞车的才补文件路径。
-    const subOf = (n, f) => NPC_SPAWN_SHORT[f] && !(n.at || []).length && !(n.randAt || []).length ? NPC_SPAWN_SHORT[f] : !(n.at || []).length && !(n.randAt || []).length && !(n.orig || []).length && !n.refAny ? '全库零引用' : n.at[0] ? roomLabel(n.at[0]) : (n.randAt || []).length ? '随机刷新：' + roomLabel(n.randAt[0]) + (n.randAt.length > 1 ? ' 等 ' + n.randAt.length + ' 间' : '') : n.orig ? (n.orig.length ? (npcHasMk(n) ? '由「' + origLabel(n.orig[0][0], n.orig[0][3]) + '」生成' : '只在「' + origLabel(n.orig[0][0], n.orig[0][3]) + '」里被提到') : '查不到怎么出现') : n.title;
+    const subOf = (n, f) => (NPC_SPAWN_SHORT[f] || NPC_NO_ENTRY_SHORT[f]) && !(n.at || []).length && !(n.randAt || []).length ? (NPC_SPAWN_SHORT[f] || NPC_NO_ENTRY_SHORT[f]) : !(n.at || []).length && !(n.randAt || []).length && !(n.orig || []).length && !n.refAny ? '全库零引用' : n.at[0] ? roomLabel(n.at[0]) : (n.randAt || []).length ? '随机刷新：' + roomLabel(n.randAt[0]) + (n.randAt.length > 1 ? ' 等 ' + n.randAt.length + ' 间' : '') : n.orig ? (n.orig.length ? (npcHasMk(n) ? '由「' + origLabel(n.orig[0][0], n.orig[0][3]) + '」生成' : '只在「' + origLabel(n.orig[0][0], n.orig[0][3]) + '」里被提到') : '查不到怎么出现') : n.title;
     const rightOf = (n) => n.fam ? n.fam.n : '';
     const sigN = {};
     for (const [k, n] of Object.entries(D.npcs)) {
@@ -924,8 +925,8 @@
     const noatZero = f === 'noat' ? es.filter(([, n]) => !(n.orig || []).length && !(n.randAt || []).length && !n.refAny).length : 0;
     const noatKnown = f === 'noat' ? es.filter(([k]) => NPC_SPAWN_SHORT[k]).length : 0;
     const noatKnownExtra = Math.max(0, noatKnown - noatMk);
-    const noatUnknown = Math.max(0, noatMention - noatKnownExtra);
-    const noatNote = f === 'noat' ? '<p class="muted">这 ' + es.length + ' 人里，<b>' + noatRand + '</b> 人只可能在某些房间随机刷新，<b>' + noatOrig + '</b> 人有源码出处（其中 <b>' + noatMk + '</b> 人明确写了创建调用，<b>' + noatMention + '</b> 人只是被提到、没识别到生成），<b>' + (es.length - noatRand - noatOrig - noatZero) + '</b> 人有别处引用但没识别出生成方式，<b>' + noatZero + '</b> 人全库零引用（多半是残留模板，见<a href="#/npcs?f=dead">残留模板</a>）；有引用的会写在行末的出处里。' + (noatKnown ? '其中 <b>' + noatKnown + '</b> 人的出现场景已单独核对' + (noatKnownExtra ? '（<b>' + noatKnownExtra + '</b> 人由房间、剧情或系统脚本按需加载／生成，没有算进 <code>new</code>／<code>clone_object</code> 创建）' : '') + '，行末写了具体触发场景' + (noatUnknown ? '；另有 <b>' + noatUnknown + '</b> 人只有被注释或未启用的引用，未找到入口' : '') + '。' : '') + '</p>' : '';
+    const noatNoEntry = f === 'noat' ? es.filter(([k]) => NPC_NO_ENTRY_SHORT[k]).length : 0;
+    const noatNote = f === 'noat' ? '<p class="muted">这 ' + es.length + ' 人里，<b>' + noatRand + '</b> 人只可能在某些房间随机刷新，<b>' + noatOrig + '</b> 人有源码出处（其中 <b>' + noatMk + '</b> 人明确写了创建调用，<b>' + noatMention + '</b> 人只是被提到、没识别到生成），<b>' + (es.length - noatRand - noatOrig - noatZero) + '</b> 人有别处引用但没识别出生成方式，<b>' + noatZero + '</b> 人全库零引用（多半是残留模板，见<a href="#/npcs?f=dead">残留模板</a>）；有引用的会写在行末的出处里。' + (noatKnown ? '其中 <b>' + noatKnown + '</b> 人的出现场景已单独核对' + (noatKnownExtra ? '（<b>' + noatKnownExtra + '</b> 人由房间、剧情或系统脚本按需加载／生成，没有算进 <code>new</code>／<code>clone_object</code> 创建）' : '') + '，行末写了具体触发场景' + (noatNoEntry ? '；另有 <b>' + noatNoEntry + '</b> 人只有被注释或未启用的引用，未找到入口' : '') + '。' : '') + '</p>' : '';
     const deadNote = f === 'dead' ? '<p class="muted">除文件自身外，源码里没有创建或引用这些人物文件（注释除外），也没有固定位置、随机刷新或生成记录；多半是残留模板或旧版本文件，也不排除动态拼接路径。零引用不等于游戏里绝对见不到，但没有静态入口可核。</p>' : '';
     const anyStatRange = es.some(([, n]) => varyR(n.expRange) || varyR(n.qiRange) || varyR(n.neiliRange));
     const sortStat = (n) => sort === 'qi' ? '气血 ' + statText(n.qi, n.qiRange) : sort === 'neili' ? '内力 ' + statText(n.neili, n.neiliRange) : '经验 ' + expText(n);
@@ -1739,6 +1740,7 @@
     '/adm/npc/youxun': '玩家携带「谣言生成器」时，物品的 init 会调用 <code>/adm/npc/youxun</code> 的 append_receiver 把他加载出来接收谣言；不是站桩 NPC。',
     '/clone/npc/magic-beast': '魔幻兽模板：玩家在百兽使处定制时，把模板里的 <code>BEAST_NAME</code>／<code>BEAST_ID</code> 等占位替换成专属名字和编号，另存成该玩家的魔幻兽；模板本身不会出现。',
     '/kungfu/class/misc/zhang': '捕快：系统约每 3–4 分钟扫描一次在线玩家，发现杀手条件超过 4499 的人，就加载他去抓人（喊话后动手）；平时不会出现。',
+    '/kungfu/class/generate/jjnpc': '门派竞技大赛的陪练 NPC：报名人数达到要求、比赛开始时，每个竞技场房间生成一个（属性按 5–6 级初始化），比赛结束后统一销毁。',
   });
   Object.assign(NPC_SPAWN_SHORT, {
     '/d/fuben/qianchipu/npc/sldz': '千尺瀑副本生成',
@@ -1750,7 +1752,18 @@
     '/adm/npc/youxun': '谣言生成器加载',
     '/clone/npc/magic-beast': '魔幻兽模板',
     '/kungfu/class/misc/zhang': '官府捕快',
+    '/kungfu/class/generate/jjnpc': '门派竞技大赛生成',
   });
+  // 有出处、但本版确实没有生成入口的人物：把「为什么找不到」写清楚，比继续挂着「仅被提到」有用。
+  const NPC_NO_ENTRY = {
+    '/kungfu/class/xiakedao/zhangsan': '赏善罚恶使者张三。本版 <code>adm/daemons/punishd.c</code> 里保留了惩罚名单，但扫描 PK 玩家、调用 <code>start_punish</code> 的整段代码被注释；没有其他文件加载他。',
+    '/kungfu/class/xiakedao/lisi': '赏善罚恶使者李四。本版 <code>adm/daemons/punishd.c</code> 里保留了惩罚名单，但扫描 PK 玩家、调用 <code>start_punish</code> 的整段代码被注释；没有其他文件加载他。',
+  };
+  const NPC_NO_ENTRY_SHORT = {
+    '/kungfu/class/xiakedao/zhangsan': '入口被注释',
+    '/kungfu/class/xiakedao/lisi': '入口被注释',
+  };
+  const npcNoEntryNote = (f) => NPC_NO_ENTRY[f] || '';
 
   function npc(f) {
     const n = D.npcs[f];
@@ -1787,7 +1800,7 @@
         ((st.gifts || []).length ? (st.kind === 'give' && st.ob ? '给' : '　给') + st.gifts.map((g) => (D.items[g] ? itemLink(g) : esc(g))).join('、') : '') +
         ((st.learn || []).length ? '　' + st.learn.join('、') : '') + '</td></tr>').join('') + '</table>' : '') +
       section('他会念叨的话', (n.chat || []).length ? '<div class="chats">' + n.chat.map((c) => '<div>「' + esc(c) + '」</div>').join('') + '</div>' : '') +
-      section('他常待的地方', npcWhereNote(n, npcSpawnNote(f)) + showWhere(n.at) + atlasHint(n.at[0]) +
+      section('他常待的地方', npcWhereNote(n, npcSpawnNote(f), npcNoEntryNote(f)) + showWhere(n.at) + atlasHint(n.at[0]) +
         ((n.randAt || []).length ? '<h4>可能随机刷新的房间</h4><p class="muted">这些房间每次加载从一份名单里随机刷，不能当成固定位置。</p><table>' +
           n.randAt.map((r) => '<tr><td>' + roomLink(r) + '</td><td>' + goBtn(r, '去') + '</td></tr>').join('') + '</table>' : '') +
         ((n.orig || []).length ? ((n.randAt || []).length ? '<h4>源码里提到他的地方</h4>' : '') + origHtml(n.orig, '个人') : '')) +
