@@ -1662,9 +1662,13 @@
       : /\/npc\//.test(r) ? 'npc' : 'other';
   };
   function items(f, page, sort) {
-    const opts = [['', '全部'], ['秘籍', '秘籍'], ['武器', '武器'], ['防具', '防具'], ['食物', '食物'], ['材料', '药材'], ['quest', '师门奖励'], ['questspawn', '任务生成'], ['sold', '有卖'], ['nosrc', '无直接来源'], ['traced', '反查到出处'], ['orphan', '未反查到出处'], ['dead', '残留模板']];
+    const opts = [['', '全部'], ['秘籍', '秘籍'], ['武器', '武器'], ['防具', '防具'], ['食物', '食物'], ['材料', '药材'], ['quest', '师门奖励'], ['questspawn', '任务生成'], ['planbuy', '计划购买'], ['marry', '婚礼赠送'], ['killgive', '打倒交出'], ['recipe', '按药方配'], ['sold', '有卖'], ['nosrc', '无直接来源'], ['traced', '反查到出处'], ['orphan', '未反查到出处'], ['dead', '残留模板']];
     let es = Object.entries(D.items);
     if (f === 'questspawn') es = es.filter(([, i]) => i.questSpawn);
+    else if (f === 'planbuy') es = es.filter(([, i]) => !!i.planBuy);
+    else if (f === 'marry') es = es.filter(([, i]) => !!i.marryGift);
+    else if (f === 'killgive') es = es.filter(([, i]) => !!i.killGive);
+    else if (f === 'recipe') es = es.filter(([, i]) => !!i.recipe);
     else if (f === 'sold') es = es.filter(([, i]) => (i.sold || []).length);
     else if (f === '材料') es = es.filter(([, i]) => i.use && i.use.length);
     else if (f === 'quest') es = es.filter(([, i]) => !!i.quest);
