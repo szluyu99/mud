@@ -882,12 +882,28 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       ['yijin-duangu', '易筋锻骨', /research yijin-duangu from 九阴真经/],
       ['fly', '御剑术', /learn 云游仙人 fly/],
       ['huanyin-zhi', '幻阴指', /story\/huanyin/],
+      ['feed-power', '养猪大法', /拱猪房/],
+      ['sword-cognize', '剑道修养', /derive <点数> 剑道修养/],
+      ['shedao-neigong', '蛇岛内功', /神龙心法的配套/],
+      ['xinfa', '基本心法', /激发槽位/],
+      ['magic', '基本法术', /系统 NPC 技能/],
+      ['axe', '基本斧法', /自创武功时的基础类型/],
     ]) {
       await page.goto(base + 'wiki/?g=zjmud#/skill/' + id);
       await page.waitForFunction((n) => document.querySelector('main h2')?.textContent === n, name, {timeout: 12000});
       const t = await page.locator('main').innerText();
       check('wiki: a verified special learning path is written as concrete steps (' + id + ')', re.test(t), t.slice(0, 260));
     }
+    // 武功列表分页，特殊条目可能在后面几页；逐页收集直到三条标签都出现。
+    let skillListText = '';
+    for (let p = 1; p <= 12; p++) {
+      await page.goto(base + 'wiki/?g=zjmud#/skills' + (p > 1 ? '?p=' + p : ''));
+      await page.waitForFunction(() => /筛出 \d+ 门/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
+      skillListText += await page.locator('main').innerText();
+      if (/拱猪房可获得/.test(skillListText) && /derive 参悟/.test(skillListText) && /内功激发槽位/.test(skillListText)) break;
+    }
+    check('wiki: the skill list labels the remaining special paths instead of a generic clue',
+      /拱猪房可获得/.test(skillListText) && /derive 参悟/.test(skillListText) && /内功激发槽位/.test(skillListText), skillListText.slice(0, 260));
     await page.goto(base + 'wiki/?g=zjmud#/forge');
     await page.waitForFunction(() => /铸造/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
     const forgeText = await page.locator('main').innerText();

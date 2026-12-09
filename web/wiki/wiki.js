@@ -822,7 +822,7 @@
       : f === 'dead' ? '<p class="muted">除文件自身外，源码里没有创建或引用这些技能文件（注释除外），也没有师父、秘籍或 NPC 会它；多半是残留模板或旧版本文件，也不排除动态拼接路径。零引用不等于绝对学不到，但没有静态入口可核。</p>' : '';
     return '<div class="phead"><h2>武功</h2><div class="muted">武功、知识、基本功夫都在这里；能当兵器技能用的会标出来。</div></div>' +
       chips(types, f, '#/skills', sort) + sortLinks('#/skills', f, [['count', '师父数'], ['pfm', '绝招数']], sort) + pline('筛出 <b>' + es.length + '</b> 门（有师父教 <b>' + teachN + '</b> · 不拜师可请教 <b>' + learnN + '</b> · 有绝招 <b>' + pfmN + '</b>），' + (SORT_NAME[sort] || '按名字排') + '。') + skillNote + listPage(es, listBase('#/skills', f, sort), page, ([k, s]) =>
-      row('#/skill/' + enc(k), s.name, s.dead ? '残留模板' : s.teach.length ? s.teach.length + ' 位师父' : s.questBonus ? '师门极小概率传功' : npcClosed.has(k) ? '只有 NPC 会 · 无静态玩家入口' : (s.learn || []).length ? '不拜师可请教 ' + s.learn.length + ' 位' : s.orig ? (SK_WHY[s.orig.why] || [''])[0] : '', (TYPE[s.type] || s.type) + (s.enable.length ? ' · 可当 ' + s.enable.map(skName).join('、') : '') + (sort === 'pfm' ? ' · 绝招 ' + (s.pfm || []).length : '') + (nameN[s.name] > 1 ? ' · ' + k : '')));
+      row('#/skill/' + enc(k), s.name, s.dead ? '残留模板' : s.teach.length ? s.teach.length + ' 位师父' : s.questBonus ? '师门极小概率传功' : npcClosed.has(k) ? '只有 NPC 会 · 无静态玩家入口' : (s.learn || []).length ? '不拜师可请教 ' + s.learn.length + ' 位' : SPECIAL_SKILL_ROW[k] ? SPECIAL_SKILL_ROW[k] : s.orig ? (SK_WHY[s.orig.why] || [''])[0] : '', (TYPE[s.type] || s.type) + (s.enable.length ? ' · 可当 ' + s.enable.map(skName).join('、') : '') + (sort === 'pfm' ? ' · 绝招 ' + (s.pfm || []).length : '') + (nameN[s.name] > 1 ? ' · ' + k : '')));
   }
   function skill(id) {
     const s = D.skills[id];
@@ -2287,6 +2287,14 @@
     none: ['获取方式待查', '当前没有提取到明确赋值或学习线索，不代表游戏里一定拿不到；动态代码或其他入口仍需核对。'],
     dead: ['全库零引用（残留模板）', '除文件自身外，源码里没有创建或引用这个技能文件（注释除外），也没有师父、秘籍或 NPC 会它；多半是残留模板或旧版本文件，也不排除动态拼接路径。零引用不等于绝对学不到，但没有静态入口可核。'],
   };
+  const SPECIAL_SKILL_ROW = {
+    'feed-power': '拱猪房可获得',
+    'sword-cognize': 'derive 参悟',
+    axe: '自创斧法基础',
+    'shedao-neigong': '神龙心法配套',
+    xinfa: '内功激发槽位',
+    magic: '系统 NPC 技能',
+  };
   // 只有 NPC 使用记录的武功：核对持有者所属门派在本版有没有收徒入口。
   // 玩家入门只能靠 NPC 的 attempt_apprentice 收徒；门派全员都没有，就谈不上拜入后同门请教。
   const npcOnlyFacts = (s) => {
@@ -2331,6 +2339,12 @@
     if (id === 'ningxue-shenzhao') return '<div class="note"><b>触发条件（源码核对）</b>：系统从在线玩家里随机选人，要求处于 <code>opinion/ultra</code> 状态、有门派、身法大于 45、神（正派立场）大于 0、还没学过凝血神爪、没触发过 <code>story/shenzhao</code>；随后播放剧情并传功。</div>';
     if (id === 'sanfen-jianshu') return '<div class="note"><b>触发条件（源码核对）</b>：系统从在线玩家里随机选人，要求处于 <code>opinion/ultra</code> 状态、有门派、实战经验至少 250 万、基本剑法大于 100 级、还没学过三分剑术、没触发过 <code>story/sanfenjian</code>；随后播放霍青桐剧情并传功。</div>';
     if (id === 'zijinbagua-dao') return '<div class="note"><b>触发条件（源码核对）</b>：系统从在线玩家里随机选人，要求处于 <code>opinion/ultra</code> 状态、有门派且不是关外胡家、出生家族也不是关外胡家、神（邪派立场）小于 0、基本刀法大于 120 级、基本剑法大于 100 级、还没学过紫金八卦刀、没触发过 <code>story/baguadao</code>；随后播放剧情并传功。</div>';
+    if (id === 'feed-power') return '<div class="note"><b>怎么学（源码核对）</b>：去赌场二楼的' + roomLink('/d/city/wproom') + '（东西南北四间都是拱猪房）打拱猪；一局里有人成猪时，同座没成猪的玩家会提升养猪大法（源码 <code>improve_skill("feed-power", 10000×猪数)</code>）。<code>feed</code> 指令是 500 级后把发呆玩家送进猪圈的玩法。</div>';
+    if (id === 'sword-cognize') return '<div class="note"><b>怎么学（源码核对）</b>：装备剑后用 <code>derive &lt;点数&gt; 剑道修养</code> 参悟；也可以向' + npcLink('/kungfu/class/huashan/feng-buping') + '请教剑道（要华山剑宗同门、20 万经验、已有 10 级、未到 200 级，耗 100 潜能）。</div>';
+    if (id === 'shedao-neigong') return '<div class="note"><b>来源说明（源码核对）</b>：蛇岛内功是神龙心法的配套内功，两个文件在 <code>valid_force()</code> 里互相接受；源码没有单独教学、秘籍或 NPC 持有记录，未发现独立学习入口，随神龙教内功体系使用。</div>';
+    if (id === 'xinfa') return '<div class="note"><b>来源说明（源码核对）</b>：<code>xinfa</code> 是内功的激发槽位（<code>enable xinfa</code>），不是独立的可学武功；九阴神功、葵花魔功的 exert 会检查这个槽位。源码没有教学或秘籍。</div>';
+    if (id === 'magic') return '<div class="note"><b>来源说明（源码核对）</b>：基本法术只有' + npcLink('/d/item/npc/zhang') + '持有；没有教学、秘籍或 <code>recognize_apprentice</code> 放行记录，属系统 NPC 技能，未发现玩家学习入口。</div>';
+    if (id === 'axe') return '<div class="note"><b>来源说明（源码核对）</b>：基本斧法是自创武功时的基础类型（<code>create.c</code>／<code>invent.c</code> 把 <code>axe</code> 映射成「斧法」）；源码没有单独教学或秘籍。</div>';
     return '';
   };
   function skillOrigHtml(id, s) {
