@@ -448,6 +448,8 @@ export function skillOrigin(mudlibDir, skills, skillsSrc, npcs, sstats) {
     const s = rd(p);
     if (!/(set_skill|improve_skill)\(/.test(s)) continue;
     const rel = '/' + path.relative(mudlibDir, p).split(path.sep).join('/').replace(/\.c$/, '');
+    // clone/npc/killer 这类是 NPC，不是玩家能读/吃的东西；别把 NPC 的 set_skill 当成物品线索。
+    if (npcs[rel]) continue;
     for (const m of s.matchAll(/(?:set_skill|improve_skill)\(\s*"([\w-]+)"/g)) (itemGives[m[1]] ||= new Set()).add(rel);
   }
   for (const [id, s] of Object.entries(skills)) {
@@ -455,18 +457,21 @@ export function skillOrigin(mudlibDir, skills, skillsSrc, npcs, sstats) {
     const e = { why: '' };
     const st = storyGives[id];
     const ig = [...(itemGives[id] || [])];
-    const src = (skillsSrc[id] || []).filter((r) => !/\/npc\/|^\/kungfu\/class\//.test(r));
+    // 有些 NPC 文件不在 npc/ 或 kungfu/class/ 下（例如红花会的 d/hangzhou/honghua/chen），
+    // 只按路径过滤会把它们的 set_skill 误当成玩家赠功线索；用 NPC 表排除更可靠。
+    const src = (skillsSrc[id] || []).filter((r) => !npcs[r] && !/\/npc\/|^\/kungfu\/class\//.test(r));
     const kb = knownBy[id] || [];
     const par = [...(parentOf[id] || [])].filter((p) => p !== id && skills[p]);
     if (st) { e.why = 'story'; e.from = st; }
     else if (ig.length) { e.why = 'item'; e.from = ig.map((r) => ({ r })); }
     else if (src.length) { e.why = 'gift'; e.from = src.map((r) => ({ r, k: refKind(r) })); }
-    else if (par.length) { e.why = 'part'; e.par = par; }
+    else if (par.length && !kb.length) { e.why = 'part'; e.par = par; }
     else if (createSrc.includes('"' + id + '"')) e.why = 'base';
     else if (s.type === 'knowledge') e.why = 'know';
     else if (kb.length) e.why = 'npc';
     else e.why = 'none';
     if (kb.length) e.npc = kb;
+    if (par.length) e.par = par;
     if (sstats[id] && sstats[id].nolearn) e.nolearn = 1;
     out[id] = e;
   }

@@ -822,7 +822,7 @@
       : f === 'dead' ? '<p class="muted">除文件自身外，源码里没有创建或引用这些技能文件（注释除外），也没有师父、秘籍或 NPC 会它；多半是残留模板或旧版本文件，也不排除动态拼接路径。零引用不等于绝对学不到，但没有静态入口可核。</p>' : '';
     return '<div class="phead"><h2>武功</h2><div class="muted">武功、知识、基本功夫都在这里；能当兵器技能用的会标出来。</div></div>' +
       chips(types, f, '#/skills', sort) + sortLinks('#/skills', f, [['count', '师父数'], ['pfm', '绝招数']], sort) + pline('筛出 <b>' + es.length + '</b> 门（有师父教 <b>' + teachN + '</b> · 不拜师可请教 <b>' + learnN + '</b> · 有绝招 <b>' + pfmN + '</b>），' + (SORT_NAME[sort] || '按名字排') + '。') + skillNote + listPage(es, listBase('#/skills', f, sort), page, ([k, s]) =>
-      row('#/skill/' + enc(k), s.name, s.dead ? '残留模板' : npcClosed.has(k) ? '只有 NPC 会 · 无静态玩家入口' : s.teach.length ? s.teach.length + ' 位师父' : (s.learn || []).length ? '不拜师可请教 ' + s.learn.length + ' 位' : s.questBonus ? '师门极小概率传功' : s.orig ? (SK_WHY[s.orig.why] || [''])[0] : '', (TYPE[s.type] || s.type) + (s.enable.length ? ' · 可当 ' + s.enable.map(skName).join('、') : '') + (sort === 'pfm' ? ' · 绝招 ' + (s.pfm || []).length : '') + (nameN[s.name] > 1 ? ' · ' + k : '')));
+      row('#/skill/' + enc(k), s.name, s.dead ? '残留模板' : s.teach.length ? s.teach.length + ' 位师父' : s.questBonus ? '师门极小概率传功' : npcClosed.has(k) ? '只有 NPC 会 · 无静态玩家入口' : (s.learn || []).length ? '不拜师可请教 ' + s.learn.length + ' 位' : s.orig ? (SK_WHY[s.orig.why] || [''])[0] : '', (TYPE[s.type] || s.type) + (s.enable.length ? ' · 可当 ' + s.enable.map(skName).join('、') : '') + (sort === 'pfm' ? ' · 绝招 ' + (s.pfm || []).length : '') + (nameN[s.name] > 1 ? ' · ' + k : '')));
   }
   function skill(id) {
     const s = D.skills[id];
@@ -890,7 +890,7 @@
       (s.teach.length || (s.learn || []).length ? '<p class="muted"><a href="#/learnskill/' + enc(id) + '">我想学这门：谁教、差什么条件 →</a></p>' : '') +
       (s.teach.length || s.books.length ? '' : section('怎么学到', ((s.learn || []).length ? '<div class="note">这门没有常规拜师或秘籍记录，但有 ' + s.learn.length + ' 位不收徒的师父肯用 <code>learn</code> 请教（见上表）。</div>' : '') +
         ((s.kt || []).length ? '<div class="note">这门要完成特定任务后才会教：先做上表师父的任务／剧情，再用 <code>learn</code> 请教（源码用 <code>can_learn</code> 放行）。</div>' : '') +
-        (s.questBonus ? '<div class="note">师门任务极小概率传功：按时完成师门任务时约有 0.01% 会把一门尚未学会的武功直接赋到 50 级，池子里共 ' + ((D.quests && D.quests.skillRewards || []).length) + ' 门；这不是稳定学习途径。</div>' : '') + skillOrigHtml(id, s) + npcOnlyNote(s))) +
+        (s.questBonus ? '<div class="note">师门任务极小概率传功：按时完成师门任务时约有 0.01% 会把一门尚未学会的武功直接赋到 50 级，池子里共 ' + ((D.quests && D.quests.skillRewards || []).length) + ' 门；这不是稳定学习途径。</div>' : '') + skillOrigHtml(id, s) + specialSkillSource(id) + npcOnlyNote(s))) +
       '<p class="muted">会这门功夫的人物共 ' + s.know + ' 个。</p>';
   }
 
@@ -2277,7 +2277,7 @@
   // ---------- 武功：来源、门槛、招式数值、绝招 ----------
   const SK_WHY = {
     story: ['剧情赋值线索', '剧情文件中有技能赋值代码。仍需核对作用对象、事件条件和入口，不能仅凭引用保证玩家获得。'],
-    item: ['clone／obj 文件中的赋值线索', '相关文件中有技能赋值或提升调用；可能作用于物品、NPC 或玩家，需要继续核对代码对象和触发方式。'],
+    item: ['物品／特殊 NPC 文件中的赋值线索', '相关文件中有技能赋值或提升调用；可能是书、丹药，也可能是特殊 NPC。已核对到具体入口的会写在下面。'],
     gift: ['其他文件中的赋值线索', '以下文件提到技能赋值，尚不能直接当成玩家领取途径；请核对条件、对象和入口。'],
     part: ['被其他武功引用', '其他武功代码提到这门技能，可能用于门槛、组合或其他逻辑；引用不等于子招，也不等于练另一门就能获得。'],
     move: ['主武功的招式', '这是另一门主武功里的招式，主武功的招式表/动作里包含它；学会主武功后不必再单独学这一招。'],
@@ -2306,7 +2306,7 @@
       const attempt = members.filter((f) => D.npcs[f] && D.npcs[f].teachFn).length;
       return { name, held, members: members.length, canJoin, attempt };
     }).sort((a, b) => b.held - a.held);
-    return { npc: npc.length, noFam, missing, rows, closed: !missing && rows.every((r) => r.canJoin === 0) };
+    return { npc: npc.length, noFam, missing, rows, questBonus: !!s.questBonus, closed: !missing && !s.questBonus && rows.every((r) => r.canJoin === 0) };
   };
   const npcOnlyNote = (s) => {
     const F = npcOnlyFacts(s);
@@ -2317,7 +2317,21 @@
       (F.noFam ? '另有 ' + F.noFam + ' 个持有者不属于任何门派。' : '') +
       (F.rows.length ? '这些门派在本版源码里没有能真正收徒的 NPC，玩家无法拜入，也就没有同门请教的前提；' : '这些持有者不属于任何门派，源码里也没有 <code>recognize_apprentice</code> 放行记录，玩家没有请教入口；') +
       '也没有秘籍或任务后教学记录。这是静态核对，动态创建和未公开入口仍需实测，不能据此写成「游戏里绝对不存在」。</div>';
-    return '<div class="note">这门只在 NPC 身上出现：' + famTxt + (F.noFam ? '；另有 ' + F.noFam + ' 个持有者无门派' : '') + '。未解析到教学、秘籍或请教放行，是否有玩家入口还需实测。</div>';
+    return '<div class="note">这门只在 NPC 身上出现' + (famTxt ? '：' + famTxt : '') + (F.noFam ? '；另有 ' + F.noFam + ' 个持有者无门派' : '') + '。未解析到教学、秘籍或请教放行' + (F.questBonus ? '；另有师门任务约 0.01% 的随机传功（见上），不是稳定入口' : '，是否有玩家入口还需实测') + '。</div>';
+  };
+  // 少数没有教学/秘籍、但源码里确实有玩家入口的技能：把研究命令、门槛和封顶写清楚。
+  // 只写逐条核对过的文件，不把推测写成获取方式。
+  const specialSkillSource = (id) => {
+    if (id === 'yijin-duangu') return '<div class="note"><b>怎么学（源码核对）</b>：带着' + itemLink('/d/tulong/obj/zhenjing') + '（或它的另一个副本），用 <code>research yijin-duangu from 九阴真经</code> 研读。要求实战经验 50 万、基本内功 100 级、悟性 26、识字；无性角色 50 级封顶，心狠手辣 169、阴险狡诈 139、狡黠多变 199 封顶。</div>';
+    if (id === 'shexing-lifan') return '<div class="note"><b>怎么学（源码核对）</b>：带着' + itemLink('/d/tulong/obj/zhenjing') + '（或它的另一个副本），用 <code>research huanyinbu from 九阴真经</code> 研读（技能 id 是 <code>shexing-lifan</code>，命令里写 <code>huanyinbu</code>）。要求实战经验 50 万；上限 199 级。</div>';
+    if (id === 'craft-cognize') return '<div class="note"><b>怎么学（源码核对）</b>：读' + itemLink('/d/tulong/obj/yishu') + '（武穆遗书）可以提升兵法修养；要求识字 200 级，上限 199 级。每次研读消耗精和气。</div>';
+    if (id === 'fly') return '<div class="note"><b>怎么学（源码核对）</b>：找' + npcLink('/clone/npc/learn_fly') + '，先交二十两白银（<code>give</code> 银子），他会记下可请教的次数；再用 <code>learn 云游仙人 fly</code> 学御剑术。他的 <code>recognize_apprentice</code> 只检查交钱标记，不限制技能。</div>';
+    if (id === 'chinese-anthem') return '<div class="note"><b>触发条件（源码核对）</b>：系统从在线的非巫师玩家中随机选一个还没学会、且当前不忙的人，播放义勇军进行曲剧情后直接赋到 200 级。这是系统随机奇遇，不能主动领取。</div>';
+    if (id === 'huanyin-zhi') return '<div class="note"><b>触发条件（源码核对）</b>：系统从在线玩家里随机选人，要求处于 <code>opinion/ultra</code> 状态、有门派、还没学过幻阴指、不是巫师、没触发过 <code>story/huanyin</code>；随后播放幻阴指法剧情并传功。系统随机选人，不能主动领取。</div>';
+    if (id === 'ningxue-shenzhao') return '<div class="note"><b>触发条件（源码核对）</b>：系统从在线玩家里随机选人，要求处于 <code>opinion/ultra</code> 状态、有门派、身法大于 45、神（正派立场）大于 0、还没学过凝血神爪、没触发过 <code>story/shenzhao</code>；随后播放剧情并传功。</div>';
+    if (id === 'sanfen-jianshu') return '<div class="note"><b>触发条件（源码核对）</b>：系统从在线玩家里随机选人，要求处于 <code>opinion/ultra</code> 状态、有门派、实战经验至少 250 万、基本剑法大于 100 级、还没学过三分剑术、没触发过 <code>story/sanfenjian</code>；随后播放霍青桐剧情并传功。</div>';
+    if (id === 'zijinbagua-dao') return '<div class="note"><b>触发条件（源码核对）</b>：系统从在线玩家里随机选人，要求处于 <code>opinion/ultra</code> 状态、有门派且不是关外胡家、出生家族也不是关外胡家、神（邪派立场）小于 0、基本刀法大于 120 级、基本剑法大于 100 级、还没学过紫金八卦刀、没触发过 <code>story/baguadao</code>；随后播放剧情并传功。</div>';
+    return '';
   };
   function skillOrigHtml(id, s) {
     const o = s.orig;
@@ -5569,7 +5583,8 @@ function changesPage() {
       '<p>其中 ' + counts.source + ' 门已找到赋值／提升代码，' + counts.reference + ' 门仅有其他代码引用，' + counts.npc + ' 门仅有 NPC 使用记录，' + counts.unknown + ' 门暂未识别明确线索。下表可按证据类型筛选；数量始终来自当前构建数据。</p>' +
       (() => {
         const closed = (S.list || []).filter((x) => npcOnlyFacts(D.skills[x.id])?.closed);
-        return closed.length ? '<p><b>' + closed.length + ' 门已核对为「只有 NPC 会、没有玩家入门」</b>：这些技能只在 NPC 的 <code>set_skill</code> 里出现；有门派的持有者所属门派在本版源码里没有能真正收徒的 NPC（没有 <code>attempt_apprentice</code>，或只写拒绝），无门派的持有者也没有 <code>recognize_apprentice</code> 放行或秘籍、任务后教学记录。玩家没有拜入或请教入口。<a href="#/skills?f=npc">单独看这 ' + closed.length + ' 门</a>。这是静态核对，动态创建和未公开入口仍需实测。</p>' : '';
+        return closed.length ? '<p><b>' + closed.length + ' 门已核对为「只有 NPC 会、没有玩家入门」</b>：这些技能只在 NPC 的 <code>set_skill</code> 里出现；有门派的持有者所属门派在本版源码里没有能真正收徒的 NPC（没有 <code>attempt_apprentice</code>，或只写拒绝），无门派的持有者也没有 <code>recognize_apprentice</code> 放行或秘籍、任务后教学记录。玩家没有拜入或请教入口。<a href="#/skills?f=npc">单独看这 ' + closed.length + ' 门</a>。这是静态核对，动态创建和未公开入口仍需实测。</p>' +
+          '<p class="muted">判定按「这个文件是不是 NPC」而不是只看路径：红花会、元兵等 NPC 不在 <code>npc/</code> 目录下，之前会被当成「其他文件里的赠功线索」；现在统一按 NPC 处理，不再算作玩家学习线索。</p>' : '';
       })() +
       (questSkillN ? '<p>其中 ' + questSkillN + ' 门有师门任务约 0.01% 的随机传功记录（直接赋到 50 级），这不是常规学习途径。</p>' : '') +
       '<p><b>如何读线索</b>：赋值代码仍需核对调用对象、触发条件和可达入口，不能直接当成玩家获取途径；其他武功文件提到它，也不等于它就是可学习的子招。NPC 会这门功夫，不等于玩家能向该 NPC 学，也不能反过来断言它必定是 NPC 专用。</p><p class="muted">完整列表：<a href="#/skills?f=noteach">没人教没秘籍（' + (S.list || []).length + ' 门）</a>。</p>' + filters +

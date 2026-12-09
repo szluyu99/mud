@@ -1126,6 +1126,10 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
       if (!s.kt.some(([f]) => f === nf)) s.kt.push([nf, n.sk[id] || 0]);
     }
   }
+  // 云游仙人的 recognize_apprentice 只检查交钱标记、不写 skill 参数，解析器读不出具体技能；
+  // 他 set_skill("fly", 600)，inquiry「御剑术」也写明可教，手动补这一条学习路径。
+  if (skills['fly'] && npcs['/clone/npc/learn_fly'] && !skills['fly'].learn.some(([f]) => f === '/clone/npc/learn_fly'))
+    skills['fly'].learn.push(['/clone/npc/learn_fly', npcs['/clone/npc/learn_fly'].sk['fly']]);
   for (const s of Object.values(skills)) { s.teach.sort((a, b) => b[1] - a[1]); s.learn.sort((a, b) => b[1] - a[1]); s.kt.sort((a, b) => b[1] - a[1]); }
   for (const [f, it] of Object.entries(items)) {
     if (!it.book) continue;

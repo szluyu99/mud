@@ -875,10 +875,19 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       const p = [...document.querySelectorAll('main p.muted')].find((x) => x.textContent.startsWith('会这门功夫的 NPC：'));
       return p ? p.querySelectorAll('a').length : 0;
     });
-    const xuanyuanRows = await page.evaluate(() => document.querySelectorAll('main table.orig tr').length);
     check('wiki: same-named NPC copies are told apart by their location',
       /李四摧 庭院/.test(xuanyuanText) && /钱二败 汇英酒楼二楼/.test(xuanyuanText) && xuanyuanLinks === 16, {links: xuanyuanLinks});
-    check('wiki: every source file setting the skill is listed, not the first four', xuanyuanRows === 6, {rows: xuanyuanRows});
+    check('wiki: every NPC setting the skill is listed, not the first four', xuanyuanLinks === 16 && /仅有 NPC 使用记录/.test(xuanyuanText) && /本版没有玩家入口/.test(xuanyuanText), {links: xuanyuanLinks});
+    for (const [id, name, re] of [
+      ['yijin-duangu', '易筋锻骨', /research yijin-duangu from 九阴真经/],
+      ['fly', '御剑术', /learn 云游仙人 fly/],
+      ['huanyin-zhi', '幻阴指', /story\/huanyin/],
+    ]) {
+      await page.goto(base + 'wiki/?g=zjmud#/skill/' + id);
+      await page.waitForFunction((n) => document.querySelector('main h2')?.textContent === n, name, {timeout: 12000});
+      const t = await page.locator('main').innerText();
+      check('wiki: a verified special learning path is written as concrete steps (' + id + ')', re.test(t), t.slice(0, 260));
+    }
     await page.goto(base + 'wiki/?g=zjmud#/forge');
     await page.waitForFunction(() => /铸造/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 12000});
     const forgeText = await page.locator('main').innerText();
@@ -1508,7 +1517,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
       const eqRow = await page.evaluate((n) => [...document.querySelectorAll('main tbody tr')].some((r) => r.innerText.includes(n) && r.innerText.includes('NPC 随机给')), randEquip.name);
       check('wiki: equipment rows name a random NPC giver instead of a generic code-reference category', eqRow, randEquip.name);
     }
-    for (const [kind, label] of [['npc', '仅有 NPC 使用记录'], ['dead', '全库零引用（残留模板）'], ['part', '被其他武功引用'], ['gift', '其他文件中的赋值线索'], ['item', 'clone／obj 文件中的赋值线索']]) {
+    for (const [kind, label] of [['npc', '仅有 NPC 使用记录'], ['dead', '全库零引用（残留模板）'], ['part', '被其他武功引用'], ['gift', '其他文件中的赋值线索'], ['item', '物品／特殊 NPC 文件中的赋值线索']]) {
       const fixture = Object.entries(skills).find(([,s]) => s.orig?.why === kind);
       if (!fixture) continue;
       await page.goto(base + 'wiki/?g=zjmud#/skill/' + encodeURIComponent(fixture[0]));
@@ -1588,7 +1597,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     // 只有 NPC 会、且持有者门派在本版没有收徒入口的武功：这是已核对的静态边界，不是「待查」。
     const famsOf = meta.fams || {};
     const npcOnlyClosed = Object.entries(skills).filter(([, s]) => {
-      if (s.dead || s.orig?.why !== 'npc' || (s.teach || []).length || (s.learn || []).length || (s.kt || []).length || (s.books || []).length) return false;
+      if (s.dead || s.orig?.why !== 'npc' || s.questBonus || (s.teach || []).length || (s.learn || []).length || (s.kt || []).length || (s.books || []).length) return false;
       const names = new Set((s.orig.npc || []).map((f) => npcs[f]?.fam?.n).filter(Boolean));
       return [...names].every((name) => (famsOf[name] || []).every((f) => !npcs[f]?.teach));
     });
