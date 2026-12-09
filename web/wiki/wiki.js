@@ -728,6 +728,8 @@
       '<h3>还有这些</h3><div class="cards">' +
       c('#/start', '新手指引', '第一天该干哪几件事') +
       c('#/quest', '任务', '师门任务谁发、跑腿任务送给谁') +
+      c('#/myth', '奇遇与传说', '到点会在世界里发生的事') +
+      c('#/refresh', '刷新与产出', '多久重置、固定刷几个、哪里能钓') +
       c('#/check', '地图纠错', '哪些房间走不通、画不全') +
       c('#/gates', '进不去的地方', '哪里在拦人、要什么条件') + '</div>' +
       '<h3>查东西</h3><div class="cards">' +
@@ -888,7 +890,7 @@
           (bk.exp ? '<br><span class="muted">要 ' + bk.exp.toLocaleString() + ' 经验</span>' : '') + '</td><td>' + (D.items[b].sold.length ? '<span class="muted">' + npcName(D.items[b].sold[0]) + ' 有卖</span>' : D.items[b].found.length ? '<span class="muted">地上有</span>' : '') + '</td></tr>').join('') +
           '</table><p class="muted">前一本读到头，才能读下一本；读完还有师父能练，见上面「哪里学」。</p>';
       })() : '') +
-      section('秘籍', s.books.length ? '<table>' + s.books.map((b) => { const it = D.items[b]; const noSrc = it && !hasSource(it, b) && !(it.orig || []).length; const many = (it && it.book && it.book.many || []).length; const mi = many > 1 ? (it.book.many || []).indexOf(id) : -1; const title = mi >= 0 && it.book.titles && it.book.titles[mi] ? it.book.titles[mi] : ''; return '<tr><td>' + itemLink(b, title || undefined) + '</td><td class="n">' + (it && it.book ? it.book.min + '→' + it.book.max + ' 级' : '') + (many > 1 ? '<br><span class="muted">可能是 ' + many + ' 门之一</span>' : '') + (noSrc ? '<br><span class="muted">资料里没查到这本书的出处，见<a href="#/gap">缺口说明</a></span>' : '') + '</td></tr>'; }).join('') + '</table>' : '') +
+      section('秘籍', s.books.length ? '<table>' + s.books.map((b) => { const it = D.items[b]; const noSrc = it && !hasSource(it, b) && !(it.orig || []).length; const many = (it && it.book && it.book.many || []).length; const mi = many > 1 ? (it.book.many || []).indexOf(id) : -1; const title = mi >= 0 && it.book.titles && it.book.titles[mi] ? it.book.titles[mi] : ''; const bk = it && it.book; const reqs = []; if (bk && bk.exp) reqs.push('需经验 ' + bk.exp.toLocaleString() + (bk.expFn ? '（函数判定）' : '')); if (bk && bk.need) reqs.push('先会 ' + Object.entries(bk.need).map(([s2, v]) => skName(s2) + (v.v != null ? ' ≥ ' + v.v : '')).join('、')); if (bk && bk.jing) reqs.push('每行精神 ' + bk.jing); return '<tr><td>' + itemLink(b, title || undefined) + (reqs.length ? '<br><span class="muted">' + reqs.join(' · ') + '</span>' : '') + '</td><td class="n">' + (bk ? bk.min + '→' + bk.max + ' 级' : '') + (many > 1 ? '<br><span class="muted">可能是 ' + many + ' 门之一</span>' : '') + (noSrc ? '<br><span class="muted">资料里没查到这本书的出处，见<a href="#/gap">缺口说明</a></span>' : '') + '</td></tr>'; }).join('') + '</table>' : '') +
       (s.teach.length || (s.learn || []).length ? '<p class="muted"><a href="#/learnskill/' + enc(id) + '">我想学这门：谁教、差什么条件 →</a></p>' : '') +
       (s.teach.length || s.books.length ? '' : section('怎么学到', ((s.learn || []).length ? '<div class="note">这门没有常规拜师或秘籍记录，但有 ' + s.learn.length + ' 位不收徒的师父肯用 <code>learn</code> 请教（见上表）。</div>' : '') +
         ((s.kt || []).length ? '<div class="note">这门要完成特定任务后才会教：先做上表师父的任务／剧情，再用 <code>learn</code> 请教（源码用 <code>can_learn</code> 放行）。</div>' : '') +
@@ -1124,7 +1126,7 @@
         (bad ? '还差 ' + bad + ' 条' : known ? '读得出的条件都满足了，可以去拜师' : '没有读出可比对的条件') + '</div>';
     if (st && st.fam && st.fam !== n.fam.n) li[li.length - 1] += '<div class="how no">已经入了别的门派，要拜这位师父只能先叛师。</div>';
     return verdict + baiBtn(f, n, st, bad) + '<ul class="rc">' + li.join('') + '</ul>' +
-      (!rc.req.length ? '<div class="muted">源码里没有读出具体的属性要求' + (rc.said.length ? '，下面是师父拒绝时说的话' : '') + '。</div>' : '') +
+      (!rc.req.length ? '<div class="muted">' + (rc.none ? '源码里没有额外门槛，这个师父会直接收徒。' : '源码里没有读出具体的属性要求' + (rc.said.length ? '，下面是师父拒绝时说的话' : '') + '。') + '</div>' : '') +
       (rc.said.length ? '<div class="said">' + rc.said.map((s) => '<div>「' + esc(s) + '」</div>').join('') + '</div>' : '');
   }
   // 「去拜师」：走到师父那里发 apprentice <id>，结果在游戏里显示
@@ -1808,7 +1810,7 @@
       section('武功', skillTable(n.sk, n.skRange)) +
       section('出售', (n.sell.length || n.sellMissing) ? ((n.sell.length ? '<table>' + n.sell.map((i) => '<tr><td>' + itemLink(i) + '</td><td class="n">' + money(n.sellPrice && n.sellPrice[i] != null ? n.sellPrice[i] : (D.items[i] ? D.items[i].value : 0)) + '</td></tr>').join('') + '</table>' : '') + (n.sellMissing ? '<p class="muted">源码里还登记了 ' + n.sellMissing + ' 样货，但物品文件已经找不到；游戏里的伙计也会跳过这些，实际买不到。</p>' : '')) : '') +
       section('身上带着', (n.inv.length || n.invMissing || (n.invNpc || []).length) ? ((n.inv.length ? '<div class="tags">' + [...new Set(n.inv)].map((i) => itemLink(i).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') + ((n.invNpc || []).length ? '<div class="tags"><span class="muted">随身还带着：</span>' + n.invNpc.map((i) => npcLink(i).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') + (n.invMissing ? '<p class="muted">另有 ' + n.invMissing + ' 件随身物品对不上资料。</p>' : '')) : '') +
-      section('倒下会掉', n.drop.length ? '<div class="tags">' + n.drop.map((i) => itemLink(i).replace('<a ', '<a class="tag" ')).join('') + '</div>' : '') +
+      section('倒下会掉', n.drop.length ? '<table>' + n.drop.map((i) => '<tr><td>' + itemLink(i) + '</td><td class="muted">' + esc((n.dropCond || {})[i] || '打倒后必掉') + '</td></tr>').join('') + '</table>' : '') +
       section('他会随机给的东西', (n.randGives || []).length ? '<div class="tags">' + n.randGives.map((o) => itemLink(o).replace('<a ', '<a class="tag" ')).join('') + '</div><p class="muted">源码里这个人会从这批物品中随机取一件；触发条件、次数和概率看问话／剧情或对应文件。</p>' : '') +
       ((n.story || []).length ? section('他的剧情线', '<p><a class="btn" href="#/line/' + enc(f) + '">把问话、交物、给的东西串成一条线 →</a></p>') : '') +
       (mentionsOf(f).length ? section('谁的话里提到他（' + mentionsOf(f).length + '）', '<div class="tags">' + mentionsOf(f).slice(0, 20).map((x) =>
@@ -1964,10 +1966,22 @@
       (i.questSpawn ? section('任务生成', '<p>' + esc(questSpawnText(i.questSpawn)) + '的守护进程会创建这件任务物品：' +
         (i.questSpawn === 'explore' ? '生成后放进随机房间的搜索对象里，到任务指定区域搜索。' : '生成后放在任务 NPC 身上，按任务提示去取。') +
         '它是任务物品，不是固定商店货；任务类型和流程见<a href="#/quest">任务页</a>。</p><p class="muted">源码：<code>adm/daemons/quest/' + esc(i.questSpawn) + '.c</code></p>') : '') +
-      (i.book ? section('秘籍', kv([['武功', (i.book.many || []).length > 1 ? '以下 ' + i.book.many.length + ' 门之一' : skLink(i.book.s)], ['等级', i.book.min + ' → ' + i.book.max], ['需要经验', i.book.exp ? i.book.exp.toLocaleString() : '']]) +
-        ((i.book.many || []).length > 1 ? '<p class="muted">这本每次生成或按角色状态可能是以下 ' + i.book.many.length + ' 门之一' + ((i.book.titles || []).length ? '，书名也随之变化' : '') + '：' +
-          i.book.many.map((k, idx) => i.book.titles && i.book.titles[idx] ? i.book.titles[idx] : (D.skills[k] ? skName(k) : k)).join('、') +
-          '。资料里抓到的这一次是「' + esc(i.name) + '」。</p>' : '')) : '') +
+      (i.book ? (() => {
+        const bk = i.book;
+        const needTxt = bk.need ? Object.entries(bk.need).map(([s, v]) => skLink(s) + (v.v != null ? ' ≥ ' + v.v + (v.fn ? '（函数判定）' : '') : '（函数判定，源码没写死数值）')).join('、') : '';
+        return section('秘籍', kv([
+          ['武功', (bk.many || []).length > 1 ? '以下 ' + bk.many.length + ' 门之一' : skLink(bk.s)],
+          ['等级', bk.min + ' → ' + bk.max],
+          ['需要经验', bk.exp ? bk.exp.toLocaleString() + (bk.expFn ? '（函数判定，取源码里最大的一个返回值）' : '') : ''],
+          ['每行精神', bk.jing ? bk.jing + ' 点（再按悟性减免，最低 10 点）' : ''],
+          ['难度', bk.diff != null ? bk.diff : ''],
+          ['先会', needTxt],
+        ]) +
+          '<p class="muted">读书还要先会识字（<code>literate</code>），文盲读不了；识字越高，每行涨得越快。读到的等级受上面的上限和角色自身的技能上限共同限制，细节见<a href="#/train">修炼</a>页。</p>' +
+          ((bk.many || []).length > 1 ? '<p class="muted">这本每次生成或按角色状态可能是以下 ' + bk.many.length + ' 门之一' + ((bk.titles || []).length ? '，书名也随之变化' : '') + '：' +
+            bk.many.map((k, idx) => bk.titles && bk.titles[idx] ? bk.titles[idx] : (D.skills[k] ? skName(k) : k)).join('、') +
+            '。资料里抓到的这一次是「' + esc(i.name) + '」。</p>' : ''));
+      })() : '') +
       section('属性', (i.wp || i.ap) ? '<div class="tags">' + propTags(i) + '</div>' : '') +
       (() => {
         const isW = !!(i.skt && i.dmg && (i.dmg[0] || i.dmg[1]));
@@ -2060,7 +2074,7 @@
       })() : '') +
       section('谁倒下会掉', i.drop.length ? (() => {
         const rows = i.drop.map((n) => ({ n, at: atOf(n), e: atOf(n) ? near(atOf(n)) : null })).sort(nearSort);
-        return '<table>' + rows.map(({ n, at, e }) => '<tr><td>' + npcLink(n) + '</td><td class="n">' + (at ? nearText(e) : '') + '</td><td>' + (at ? roomLink(at) + goBtn(at, '去') : whereHtml(n)) + '</td></tr>').join('') + '</table>';
+        return '<table>' + rows.map(({ n, at, e }) => '<tr><td>' + npcLink(n) + '</td><td class="muted">' + esc((i.dropCond || {})[n] || '打倒后必掉') + '</td><td class="n">' + (at ? nearText(e) : '') + '</td><td>' + (at ? roomLink(at) + goBtn(at, '去') : whereHtml(n)) + '</td></tr>').join('') + '</table>';
       })() : '') +
       section('同名的另一个文件', (() => {
         const sib = Object.entries(D.items).filter(([f2, j]) => f2 !== f && j.name === i.name);
@@ -2331,7 +2345,7 @@
       bar('武功：教学／赋值线索', sCovered, sBase, '#/gap', '核对获取方式', '按教学、请教、秘籍、赋值字段统计' + (sNpcClosed ? '；其中 ' + num(sNpcClosed) + ' 门已核对为只有 NPC 会、持有门派无收徒入口（<a href="#/skills?f=npc">单独看</a>）' : '') + (sCondTeach ? '；' + num(sCondTeach) + ' 门要完成任务后才教' : '') + (sDeadN ? '；另 ' + num(sDeadN) + ' 门全库零引用（残留模板）<a href="#/skills?f=dead">单独列出</a>' : '')) +
       bar('人物：位置／引用记录', nReach + nOrig + nRand + nRefOnly, nf.length - nZero, '#/npcs?f=noat', '核对动态位置', nNo.length + ' 人没固定位置：' + num(nRand) + ' 人只在随机房间刷新，' + num(nKnown) + ' 人已核对出现场景（其中 ' + num(nMk) + ' 人有明确创建调用）' + (nNoEntry ? '，' + num(nNoEntry) + ' 人入口被注释' : '') + (nZero ? '；另 ' + num(nZero) + ' 人全库零引用（残留模板）<a href="#/npcs?f=dead">单独列出</a>' : '')) +
       bar('房间：有路线线索', reach, rf.length, '#/check', '核对入口', '走不到的成片房间多为副本／活动场景；单独一间多为暗门，详见地图纠错') +
-      bar('武学：静态招式表', sAtkMoves, sAtk.length, '#/skills?f=martial', '', '只计可当攻击技能用的武功；内功／轻功本就没有招式表') +
+      bar('武学：静态招式表', sAtkMoves, sAtk.length, '#/skills?f=martial', '', '只计可当攻击技能用的武功；内功／轻功本就没有招式表；剩余 ' + (sAtk.length - sAtkMoves) + ' 门是源码只写绝招、没写普通出招表的暗器功夫') +
       bar('绝招：门槛／内力记录', pReq, pAll, '#/pfm', '', '0 消耗也算有记录') +
       bar('师父：拜师解析记录', tRc, tNpc.length, '#/npcs?f=teach', '', '含无额外条件的解析结果') +
       bar('人物：有问话记录', nAsk, nDlg, '', '', '只计有 inquiry／accept_ask 入口的 NPC' + (nDynAsk ? '，其中 ' + num(nDynAsk) + ' 人动态回答' : '') + (nDeadAsk ? '；另有 ' + num(nDeadAsk) + ' 人把键写成 inqiry，问不出来' : '')) +
@@ -2560,7 +2574,7 @@
   }
   function skillMoves(s) {
     const a = (s.st && s.st.act) || [];
-    if (!a.length) return s.type === 'martial' ? '<p class="muted">源码里没有静态 action 招式表：这一门要么是内功／轻功这类被动技能，要么招式由 <code>query_action()</code> 动态决定。百科不臆造招式名和数值。</p>' : '';
+    if (!a.length) return s.type === 'martial' ? '<p class="muted">源码里没有静态 action 招式表（不是解析失败）：这一门可能是内功／轻功这类被动技能，可能招式由 <code>query_action()</code> 动态决定，也可能是只写了绝招、普通出招没有单独文案的暗器功夫。百科不臆造招式名和数值。</p>' : '';
     const cols = ['damage', 'force', 'attack', 'dodge', 'parry'].filter((k) => a.some((x) => x[k] != null));
     const H = { damage: 'damage（%）', force: 'force（%）', attack: '命中（attack）', dodge: '躲闪（dodge）', parry: '招架（parry）' };
     const best = {};
@@ -2999,7 +3013,52 @@
     const ev = D.events || [];
     return '<h2>按时间来的事</h2><div class="muted">下面是从游戏源码里找到的、按钟点或星期判断的地方（共 ' + ev.length + ' 处）。文字是源码里原本的提示语，时间是从判断条件推出来的。</div>' +
       (ev.length ? '<table class="event-list"><thead><tr><th>什么时候</th><th>在哪</th><th>说明</th></tr></thead><tbody>' + ev.map((e) => '<tr><td class="n">' + esc(e.w || '—') + '</td><td><code>' + esc(e.f) + '</code></td><td>' + esc(e.t || '（源码里没写提示语）') + ((e.give && e.give.length) ? '<br><span class="muted">给：' + e.give.map((g) => esc(itemName(g))).join('、') + '</span>' : '') + '</td></tr>').join('') + '</tbody></table>' : '<p class="muted">没有找到固定的时段判断。</p>') +
+      ((D.myth && D.myth.events && D.myth.events.length) ? section('按钟点发生的奇遇', '<div class="muted">这些不是礼物或比赛，是到点后在世界某个房间自己发生的事：</div><div class="tags">' + D.myth.events.map((e) => '<a class="tag" href="#/myth">' + esc(e.name) + ' · ' + esc(e.when) + '</a>').join('') + '</div><p><a class="btn" href="#/myth">看奇遇与传说的完整说明 →</a></p>') : '') +
       '<p class="muted">这个表是照着源码推的，不是游戏里的官方时刻表；有疑问以游戏内为准。</p>';
+  }
+
+  // ---------- 世界奇遇与传说 ----------
+  const MYTH_STAT = { potential: '潜能', combat_exp: '经验', weiwang: '威望', score: '江湖阅历', con: '根骨', int: '悟性', str: '膂力', dex: '身法' };
+  function mythGain(g) {
+    if (g.k === 'skill' || g.k === 'perform') return skLink(g.v) + (g.n ? ' ' + esc(g.n) : '');
+    if (g.k === 'item') return itemLink(g.v) + (g.n ? ' ' + esc(g.n) : '');
+    if (g.k === 'npc') return npcLink(g.v) + (g.n ? ' ' + esc(g.n) : '');
+    if (g.k === 'text') return esc(g.v + (g.n ? ' ' + g.n : ''));
+    if (g.k === 'stat') { const v = String(g.n); return esc((MYTH_STAT[g.v] || g.v) + ' ' + (/^-/.test(v) ? v : '+' + v)); }
+    return esc(g.n || '');
+  }
+  function mythPage() {
+    const M = D.myth;
+    if (!M) return notFound();
+    const evRows = (M.events || []).map((e) => '<tr><td><b>' + esc(e.name) + '</b><br><span class="muted"><code>' + esc(e.source) + '</code></span></td><td class="n">' + esc(e.when) + '<br>' + roomLink(e.room) + '</td><td>' +
+      (e.tiers || []).map((t) => '<div><span class="muted">' + esc(t.odds) + '</span> <b>' + esc(t.title) + '</b>' + ((t.gain || []).length ? '：' + t.gain.map(mythGain).join('；') : '：没有收获') + '</div>').join('') + '</td></tr>').join('');
+    const storyRows = (M.stories || []).map((s) => {
+      const gifts = (s.gifts || []).map((g) => mythGain(g)).filter(Boolean);
+      const first = (s.lines || []).slice(0, 2).join(' ');
+      return '<tr><td><b>' + esc(s.name) + '</b><br><span class="muted"><code>' + esc(s.source) + '</code></span></td><td>' + esc(first) + ((s.lines || []).length > 2 ? '…' : '') +
+        ((s.lines || []).length ? '<details><summary>看完整台词（' + s.lines.length + ' 句）</summary><div class="muted">' + s.lines.map((l) => esc(l)).join('<br>') + '</div></details>' : '') +
+        '</td><td>' + (gifts.length ? gifts.join('；') : '<span class="muted">只播剧情，没有直接给东西</span>') + '</td></tr>';
+    }).join('');
+    const C = M.challenge || {}, T = M.thief || {}, CL = M.clear || {};
+    return '<h2>奇遇与传说</h2><div class="muted">这些是世界里自己发生的事：不用接任务，到点站在对的地方，或者在线等系统抽到你就行。下面全部从源码的时间判断、<code>random()</code> 分支和 <code>give_gift</code> 调用里读出来。</div>' +
+      section('定时奇遇（' + (M.events || []).length + ' 处）', '<div class="tw"><table><thead><tr><th>事件</th><th>什么时候 · 在哪</th><th>可能发生什么</th></tr></thead><tbody>' + evRows + '</tbody></table></div><p class="muted">概率按源码里的 <code>random(365)</code>／<code>random(100)</code> 分支换算；同一时刻只对当时在房间里活着的玩家结算。</p>') +
+      section('神话传说（' + (M.stories || []).length + ' 段）', '<p class="muted">故事系统约每 60–70 分钟随机播一段（源码 <code>3600 + random(600)</code> 秒），同一段至少隔 30 分钟才会再被选中（金斗云是 24 小时）。台词发给在线玩家；带出的东西按源码里的 <code>give_gift</code>／<code>new()</code> 结算，通常也是随机抽在线玩家。</p>' +
+        '<div class="tw"><table><thead><tr><th>故事</th><th>开场</th><th>会带出什么</th></tr></thead><tbody>' + storyRows + '</tbody></table></div>') +
+      (C.when ? section('整点挑战者', '<table><tbody>' +
+        '<tr><td>什么时候</td><td>' + esc(C.when) + '</td></tr>' +
+        '<tr><td>在哪</td><td>' + (C.where || []).map(roomLink).join('、') + '</td></tr>' +
+        '<tr><td>怎么应战</td><td>人到场后输入 <code>' + esc(C.cmd || 'accept') + '</code>；忙、战斗中、坐牢、鬼魂状态都不能接</td></tr>' +
+        '<tr><td>对手强度</td><td>' + esc(C.level || '') + '</td></tr>' +
+        '<tr><td>打赢给什么</td><td>' + esc(C.reward || '') + '</td></tr>' +
+        '<tr><td>出处</td><td><code>' + esc(C.source || '') + '</code></td></tr></tbody></table>') : '') +
+      (T.when ? section('飞贼', '<table><tbody>' +
+        '<tr><td>什么时候</td><td>' + esc(T.when) + '</td></tr>' +
+        '<tr><td>在哪</td><td>' + esc(T.where || '') + '</td></tr>' +
+        '<tr><td>停留</td><td>' + esc(T.life || '') + '</td></tr>' +
+        '<tr><td>掉什么</td><td>' + esc(T.drop || '') + '</td></tr>' +
+        '<tr><td>出处</td><td><code>' + esc(T.source || '') + '</code></td></tr></tbody></table>') : '') +
+      (CL.when ? section('顺带：' + esc(CL.when), '<p>' + esc(CL.text) + '。出处：<code>' + esc(CL.source || '') + '</code>。</p>') : '') +
+      '<p class="muted">这些事件大多只对当时在线的玩家生效；具体触发还受游戏内时间、房间加载状态和在线人数影响。更多按钟点的事见<a href="#/events">限时</a>页。</p>';
   }
 
   // ---------- 副本 ----------
@@ -3201,7 +3260,50 @@
 
   function roomsPage() {
     const rs = Object.entries(D.regions).sort((a, b) => b[1].rooms.length - a[1].rooms.length);
-    return '<div class="muted">按区域</div>' + rows(rs.map(([k, r]) => row('#/region/' + enc(k), r.name, r.rooms.length + ' 处', k)));
+    return '<div class="muted">按区域</div>' + rows(rs.map(([k, r]) => row('#/region/' + enc(k), r.name, r.rooms.length + ' 处', k))) +
+      '<p><a class="btn" href="#/refresh">刷新与产出：多久重置、每间房刷几个 →</a></p>';
+  }
+
+  // ---------- 刷新与产出 ----------
+  function refreshPage() {
+    const sec = D.resetSec;
+    const mins = sec ? Math.round(sec / 60) : null;
+    const rooms = Object.entries(D.rooms);
+    const fixed = rooms.filter(([, r]) => r.oc && Object.keys(r.oc).length).map(([f, r]) => {
+      const list = Object.entries(r.oc);
+      return { f, r, list, n: list.length };
+    }).sort((a, b) => b.n - a.n);
+    const fish = rooms.filter(([, r]) => (r.fish || []).length);
+    const ground = new Map();
+    for (const [k, it] of Object.entries(D.items || {})) {
+      for (const f of [...(it.found || []), ...(it.randFound || [])]) {
+        if (!ground.has(f)) ground.set(f, { items: [], rand: 0 });
+        const g = ground.get(f);
+        if ((it.randFound || []).includes(f)) g.rand++; else g.items.push(k);
+      }
+    }
+    const groundRows = [...ground.entries()].map(([f, g]) => ({ f, ...g })).filter((x) => D.rooms[x.f])
+      .sort((a, b) => (b.items.length + b.rand) - (a.items.length + a.rand));
+    const objCell = (list) => list.slice(0, 6).map(([p, c]) => (D.npcs[p] ? npcLink(p) : D.items[p] ? itemLink(p) : esc(p.split('/').pop())) + ' <span class="muted">' + esc(c) + '</span>').join('<br>') +
+      (list.length > 6 ? '<br><span class="muted">等 ' + list.length + ' 个</span>' : '');
+    return '<h2>刷新与产出</h2>' +
+      '<div class="muted">房间里的固定人物、地上的东西不是拿完就永久没了：驱动按固定周期重置房间，被拿走或打倒的对象会补回来；随机名单则是每次加载抽一部分。</div>' +
+      section('多久重置一次', sec ? '<p>配置 <code>config.zj</code>：<code>time to reset: ' + sec + '</code> 秒，约 <b>' + mins + ' 分钟</b>。这是驱动重置房间的周期；如果某个房间自己重写了 <code>reset()</code>，以那个房间的源码为准。</p>' :
+        '<p class="muted">这份配置里没有读到 <code>time to reset</code>，无法给出固定周期。</p>') +
+      section('固定刷新点（按对象数排）', fixed.length ? '<div class="tw"><table><thead><tr><th>房间</th><th>固定会刷</th></tr></thead><tbody>' +
+        fixed.slice(0, 80).map((x) => '<tr><td>' + roomLink(x.f) + '</td><td>' + objCell(x.list) + '</td></tr>').join('') +
+        '</tbody></table></div>' + (fixed.length > 80 ? '<p class="muted">另有 ' + (fixed.length - 80) + ' 间，点具体房间看。</p>' : '') : '') +
+      section('随机刷新名单', (() => {
+        const rn = rooms.filter(([, r]) => (r.rn || []).some((p) => D.npcs[p] || D.items[p]));
+        return rn.length ? '<div class="tw"><table><thead><tr><th>房间</th><th>随机名单</th></tr></thead><tbody>' +
+          rn.slice(0, 60).map(([f, r]) => '<tr><td>' + roomLink(f) + '</td><td class="muted">' + (r.rn || []).filter((p) => D.npcs[p] || D.items[p]).slice(0, 8).map((p) => D.npcs[p] ? npcName(p) : itemName(p)).join('、') + ((r.rn || []).length > 8 ? ' 等 ' + r.rn.length + ' 个' : '') + '</td></tr>').join('') +
+          '</tbody></table></div>' + (rn.length > 60 ? '<p class="muted">另有 ' + (rn.length - 60) + ' 间。</p>' : '') : '';
+      })()) +
+      section('钓鱼点', fish.length ? '<table><thead><tr><th>房间</th><th>能钓到</th></tr></thead><tbody>' + fish.map(([f, r]) => '<tr><td>' + roomLink(f) + '</td><td>' + r.fish.map((x) => itemLink(x)).join('、') + '</td></tr>').join('') + '</tbody></table><p class="muted">要带钓竿和鱼饵（<code>diao gan</code>、<code>yu er</code>）。</p>' : '') +
+      section('地上能捡到东西的房间', groundRows.length ? '<div class="tw"><table><thead><tr><th>房间</th><th>地上／随机</th></tr></thead><tbody>' +
+        groundRows.slice(0, 80).map((x) => '<tr><td>' + roomLink(x.f) + '</td><td>' + (x.items.length ? '<span class="muted">固定：</span>' + x.items.slice(0, 8).map((k) => itemLink(k)).join('、') : '') + (x.rand ? (x.items.length ? '<br>' : '') + '<span class="muted">随机刷出 ' + x.rand + ' 种</span>' : '') + '</td></tr>').join('') +
+        '</tbody></table></div>' + (groundRows.length > 80 ? '<p class="muted">另有 ' + (groundRows.length - 80) + ' 间。</p>' : '') : '') +
+      '<p class="muted">以上都是源码里的静态名单，不是实时掉率；具体触发概率和条件看房间页、物品页或对应守护进程。</p>';
   }
   function region(k, page) {
     const r = D.regions[k];
@@ -3319,6 +3421,17 @@
       section('可能随机刷出的物品', (r.rn || []).some((o) => D.items[o]) ? '<div class="tags">' + (r.rn || []).filter((o) => D.items[o]).map((o) => itemLink(o).replace('<a ', '<a class="tag" ')).join('') + '</div><p class="muted">这间房每次加载会从这份名单里随机刷出部分物品，不是固定摆在地上。</p>' : '') +
       section('这里会随机得到', (r.rand || []).length ? '<div class="tags">' + r.rand.map((o) => itemLink(o).replace('<a ', '<a class="tag" ')).join('') + '</div><p class="muted">源码里按随机数从这批东西里取；触发条件和概率看上面的动作或对应文件。</p>' : '') +
       section('能钓到什么', (r.fish || []).length ? '<div class="tags">' + r.fish.map((o) => itemLink(o).replace('<a ', '<a class="tag" ')).join('') + '</div><p class="muted">这间房的 <code>resource/fish</code> 名单；带钓竿和鱼饵（<code>diao gan</code>、<code>yu er</code>）才能钓。</p>' : '') +
+      (() => {
+        const oc = r.oc || {};
+        const fixedRows = Object.entries(oc).map(([p, c]) => '<tr><td>' + (D.npcs[p] ? npcLink(p) : itemLink(p)) + '</td><td class="n">' + esc(c) + '</td></tr>');
+        const randNames = (r.rn || []).filter((p) => D.npcs[p] || D.items[p]);
+        if (!fixedRows.length && !randNames.length) return '';
+        const sec = D.resetSec ? Math.round(D.resetSec / 60) : null;
+        return section('刷新节奏',
+          (fixedRows.length ? '<table><thead><tr><th>固定会刷</th><th class="n">每次几个</th></tr></thead><tbody>' + fixedRows.join('') + '</tbody></table>' : '') +
+          (randNames.length ? '<p class="muted">另有 ' + randNames.length + ' 个对象在随机名单里，每次加载只抽其中一部分。</p>' : '') +
+          (sec ? '<p class="muted">驱动配置 <code>config.zj</code> 写的是 <code>time to reset: ' + D.resetSec + '</code> 秒，也就是约 <b>' + sec + ' 分钟</b>重置一次；被拿走或打倒的固定对象会按这个周期补回。若房间自己重写了 <code>reset()</code>，以房间源码为准。</p>' : ''));
+      })() +
       (() => { const un = unknownIn(r); return un.length ? '<p class="muted">这里还有 ' + un.length + ' 样东西没进物品库（多是坐骑、尸首或按次数刷出来的），上面没列。</p>' : ''; })();
   }
 
@@ -3958,8 +4071,9 @@ function changesPage() {
     return '<h2>师门任务</h2><div class="muted">拜了师以后，师父会给你派活：要么送一封信，要么去杀一个人。活儿有小有大，交差越快、连着做得越多，给的东西越多。这是前期除了打坐之外最主要的经验来源。</div>' +
       section('怎么领、怎么交', '<ul class="plainlist">' +
         '<li>走到自己师父面前，输入 <code>quest &lt;师父的 id&gt;</code> 领任务；交差也是同一个命令。</li>' +
+        '<li>输入不带参数的 <code>quest</code>，可以看当前任务的目标（或收信人）、大致位置和截止时间。</li>' +
         '<li>送信：把信交给指定的收信人，拿到回执，再回来交给师父。</li>' +
-        '<li>追杀：把指定那个人打倒（源码里还留了个 <code>auto_kill_quest_npc</code> 开关，装着目标走进同一个房间会自动动手）。</li>' +
+        '<li>追杀：把指定那个人打倒，带着他的人头／尸体回到师父面前交差（源码里还留了个 <code>auto_kill_quest_npc</code> 开关，装着目标走进同一个房间会自动动手）。</li>' +
         '<li>不想要了可以 <code>quest cancel</code>，但师父必须站在你面前——跑远了取消不了。</li>' +
         '</ul>') +
       section('派什么活', '<table class="verify"><thead><tr><th>你的经验</th><th>师父给什么</th></tr></thead><tbody>' +
@@ -4027,6 +4141,9 @@ function changesPage() {
     if (D.shimen) pull('每天不限', '师门任务 <code>quest <师父></code>', '门派师父身边', '每次有时限（约 15 分 47 秒），经验 3–5 万之间师父不派活', 'shimen', '师门任务');
     if (D.escort) pull('每天 ' + D.escort.dailyJobs + ' 次', '护镖', '<a href="#/room/' + enc(D.escort.room || '/d/fuzhou/biaojuzt') + '">福州福威镖局</a>', D.escort.team.min + '–' + D.escort.team.max + ' 人组队、每人 ≥' + numFmt(D.escort.perPlayer.expMin) + ' 经验、存款 ≥' + numFmt(D.escort.perPlayer.balanceMin) + ' 文', 'escort', '护镖页');
     (PK.tiers || []).forEach((t) => pull('每天 ' + t.from + '–' + t.to, '屠人赛 <code>sign</code>', '<a href="#/room/' + enc((PK.rooms && PK.rooms.entry) || '/d/pk/entry') + '">屠人赛报名处</a>', '经验 ' + numFmt(t.expMin) + '–' + numFmt(t.expMax), 'pk', '屠人赛'));
+    for (const e of ((D.myth && D.myth.events) || [])) pull(e.when, esc(e.name), roomLink(e.room), '到点人在房间里才结算', 'myth', '奇遇');
+    if (D.myth && D.myth.challenge) pull(D.myth.challenge.when, '整点挑战者 <code>accept</code>', (D.myth.challenge.where || []).map(roomLink).join('、'), '打赢按伤害分经验、威望和阅历', 'myth', '奇遇');
+    if (D.myth && D.myth.thief) pull(D.myth.thief.when, '飞贼', '随机户外房间', '出现 120 秒；95% 掉藏宝图', 'myth', '奇遇');
     if (JJ.day !== undefined) {
       const WD = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
       pull('每周' + WD[JJ.day].slice(1) + ' ' + JJ.hour + ':00', '门派竞技报名', '自己门派的竞技场（见下）', '18 岁以上、经验 ≥200,000、' + p2(JJ.hour, JJ.pre || 9) + ' 前报名，' + p2(JJ.hour, 10) + ' 自动开赛', 'jj', '门派竞技');
@@ -7316,6 +7433,7 @@ function changesPage() {
     ['npcs', '人物', '人物 NPC 师父 商人 在哪 随机刷新 没有固定位置', '一千多个人物，按门派、收徒、位置筛'],
     ['fams', '门派', '门派 帮派 门派列表', '各家的收徒师父、本门武功、专属称号'],
     ['rooms', '地点', '地点 房间 地图 出口', '三千多间房，出口、动武、进门条件'],
+    ['refresh', '刷新与产出', '刷新 重置 重生 补货 刷新点 钓鱼 产出', '房间多久重置、固定刷几个、哪里能钓'],
     ['atlas', '全景图', '全景 地图 地区 小地图', '按大地图看地区'],
     ['place', '哪一带', '哪一带 属于哪片 区域', '这个房间属于哪一片'],
     ['route', '路线规划', '路线 怎么走 从A到B 导航', '从 A 到 B 怎么走、哪里会被拦'],
@@ -7340,6 +7458,7 @@ function changesPage() {
     ['stats', '统计', '统计 数据量 完整度 覆盖', '整站数据量与完整度'],
     ['about', '关于', '关于 数据来源 怎么做', '这个百科是什么、数据怎么来的'],
     ['events', '限时', '限时 活动 节日 时间', '按钟点、星期、节日触发的事'],
+    ['myth', '奇遇与传说', '奇遇 传说 世界事件 天池 无量 黄果树 钱塘 挑战者 飞贼', '定时奇遇、神话传说、挑战者和飞贼'],
     ['news', '新闻', '新闻 公告 未读', '登录时念的未读新闻与公告'],
     ['chat', '聊天', '聊天 频道 私聊 tell 表情', '频道、私聊、表情与刷屏限制'],
     ['settings', '设置', '设置 set alias nick 开关', 'set 开关、alias、nick 和哪些设置没人读'],
@@ -7505,7 +7624,7 @@ function changesPage() {
     return helpTextLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'learnskill', 'start', 'npc', 'item', 'room', 'npcs', 'items', 'skills', 'rooms', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'atlas', 'region', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings', 'exp', 'nature', 'gift', 'steal', 'breakup', 'derive', 'beg', 'poison', 'combine', 'fuben' ];
+  const DETAIL_KINDS = ['skill', 'learnskill', 'start', 'npc', 'item', 'room', 'npcs', 'items', 'skills', 'rooms', 'refresh', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'atlas', 'region', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings', 'exp', 'nature', 'gift', 'steal', 'breakup', 'derive', 'beg', 'poison', 'combine', 'fuben' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -8253,6 +8372,7 @@ function changesPage() {
       ['items', '物品', '残留模板 零引用 随机刷出 兵器、护甲、丹药、秘籍，标出处和同类里排第几'],
       ['shops', '补给', '按城市看商人卖什么、怎么走过去'],
       ['rooms', '地点', '随机刷新 三千多间房，出口、能不能动武、进门要不要条件'],
+      ['refresh', '刷新与产出', '房间多久重置、固定刷几个、随机名单和钓鱼点'],
       ['skills', '武功', '武功 任务后教学 做完任务 主武功 招式 残留模板 零引用 三百多门武功，等级、招式、谁能教、哪本书能读'],
       ['pfm', '绝招', '哪些武功有绝招、要多少级才能用'],
       ['cmp', '武功对比', '同类武功按伤害、附加力量与招式排一排'],
@@ -8268,6 +8388,7 @@ function changesPage() {
       ['ask', '任务向导', '想做某件事该去问谁、说什么'],
       ['plan', '任务规划', '把一件东西拆成先找谁、再说什么的几步'],
       ['events', '限时', '按钟点、星期、节日触发的事'],
+      ['myth', '奇遇与传说', '天池、无量、黄果树、钱塘等定时奇遇，23 段神话传说，整点挑战者和飞贼'],
       ['fuben', '副本', '关卡、掉落与进入条件'],
       ['combo', '组合筛', '门派 + 伤害 + 兵器一起筛武功'],
       ['atlas', '全景图', '按大地图看地区'],
@@ -8554,16 +8675,16 @@ function changesPage() {
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, league: 1, deep: 1, fame: 1, news: 1, chat: 1, settings: 1, exp: 1, nature: 1, gift: 1, steal: 1, breakup: 1, derive: 1, beg: 1, poison: 1, combine: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', league: '结义同盟', deep: '练功之外', fame: '门派声望', news: '新闻', chat: '聊天', settings: '设置', exp: '武功升级', nature: '天时', gift: '节日礼包', steal: '偷窃', breakup: '任督二脉', derive: '推演', poison: '毒药', combine: '组合拳术', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, myth: 1, refresh: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, league: 1, deep: 1, fame: 1, news: 1, chat: 1, settings: 1, exp: 1, nature: 1, gift: 1, steal: 1, breakup: 1, derive: 1, beg: 1, poison: 1, combine: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', refresh: '刷新', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', myth: '奇遇', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', league: '结义同盟', deep: '练功之外', fame: '门派声望', news: '新闻', chat: '聊天', settings: '设置', exp: '武功升级', nature: '天时', gift: '节日礼包', steal: '偷窃', breakup: '任督二脉', derive: '推演', poison: '毒药', combine: '组合拳术', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['chat', '聊天'], ['settings', '设置'], ['ask', '向导'], ['plan', '规划'], ['me', '角色']] },
-    { label: '江湖', items: [['atlas', '全景图'], ['news', '新闻'], ['mount', '坐骑'], ['route', '路线'], ['place', '哪一带'], ['rooms', '地点'], ['check', '地图纠错'], ['gates', '进不去']] },
+    { label: '江湖', items: [['atlas', '全景图'], ['news', '新闻'], ['mount', '坐骑'], ['route', '路线'], ['place', '哪一带'], ['rooms', '地点'], ['refresh', '刷新'], ['check', '地图纠错'], ['gates', '进不去']] },
     { label: '人物', items: [['npcs', '人物'], ['power', '强弱'], ['fams', '门派'], ['rank', '名号'], ['org', '帮会'], ['tree', '师承'], ['school', '师徒'], ['attr', '属性'], ['mall', '元宝商城'], ['vip', 'VIP'], ['invent', '自创武功'], ['league', '结义同盟'], ['fame', '声望'], ['learn', '收徒'], ['line', '剧情线'], ['story', '情节'], ['mark', '记号'], ['net', '线索网'], ['walk', '攻略链']] },
     { label: '武功', items: [['skills', '武功'], ['pfm', '绝招'], ['cmp', '武功对比'], ['meridian', '经脉'], ['gear', '装备'], ['slot', '装备对比'], ['gem', '宝石'], ['make', '配药'], ['deep', '练功之外']] },
     { label: '物品', items: [['items', '物品'], ['shops', '补给'], ['sale', '黑市寄售'], ['trade', '买卖']] },
-    { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['jj', '门派竞技'], ['pk', '屠人赛'], ['shimen', '师门任务'], ['casino', '赌场'], ['escort', '护镖'], ['reborn', '转世'], ['roadmap', '成长路线'], ['today', '今天'], ['dead', '没接上'], ['auto', '挂机'], ['penalty', '通缉悬赏'], ['fuben', '副本'], ['stats', '统计']] },
+    { label: '任务', items: [['quest', '任务'], ['events', '限时'], ['myth', '奇遇'], ['jj', '门派竞技'], ['pk', '屠人赛'], ['shimen', '师门任务'], ['casino', '赌场'], ['escort', '护镖'], ['reborn', '转世'], ['roadmap', '成长路线'], ['today', '今天'], ['dead', '没接上'], ['auto', '挂机'], ['penalty', '通缉悬赏'], ['fuben', '副本'], ['stats', '统计']] },
     { label: '资料', items: [['all', '全部页面'], ['start', '新手指引'], ['rules', '规则'], ['verify', '实测'], ['changes', '版本变化'], ['help', '帮助'], ['cmd', '指令'], ['gap', '缺口说明'], ['about', '关于']] },
   ];
   let TABS_CUR = '';
@@ -8646,7 +8767,7 @@ function changesPage() {
       try { await ensureRooms(); } catch (e) { loadFailed('地点数据', e); return; }
       if (revision !== routeRevision) return;
     }
-    if (['rooms', 'room', 'region', 'atlas', 'place', 'check', 'gates', 'stats', 'find', 'walk', 'net', 'search', 'route', 'combo', 'labels', 'power', 'stats', 'jj', 'marry', 'level', 'daily', 'fuben', 'make'].includes(kind)) {
+    if (['rooms', 'refresh', 'myth', 'room', 'region', 'atlas', 'place', 'check', 'gates', 'stats', 'find', 'walk', 'net', 'search', 'route', 'combo', 'labels', 'power', 'stats', 'jj', 'marry', 'level', 'daily', 'fuben', 'make'].includes(kind)) {
       try { await ensureRooms(); } catch (e) { loadFailed('地点数据', e); return; }
       if (revision !== routeRevision) return;
     }
@@ -8668,6 +8789,7 @@ function changesPage() {
       case 'items': html = items(f, page, prm.get('s') || ''); break;
       case 'item': html = item(key); break;
       case 'rooms': html = roomsPage(); break;
+      case 'refresh': html = refreshPage(); break;
       case 'check': html = checkPage(); break;
       case 'help': html = helpPage(key); break;
       case 'about': html = aboutPage(); break;
@@ -8696,6 +8818,7 @@ function changesPage() {
       case 'learnskill': html = learnPage(key); break;
       case 'start': html = startPage(); break;
       case 'events': html = eventsPage(); break;
+      case 'myth': html = mythPage(); break;
       case 'fuben': html = fubenPage(page); break;
       case 'make': html = makePage(page); break;
       case 'rank': html = rankPage(prm.get('g') || '', prm.get('f') || ''); break;

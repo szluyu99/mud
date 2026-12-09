@@ -231,8 +231,12 @@ export function recruitInfo(mudlibDir, npcFile, skName) {
   const top = funcBody(src, 'attempt_apprentice');
   if (!top) return null;
   const fns = [top];
+  // 门派公共的收徒判断常放在 include 进来的 permit_recruit() 里（readSource 已展开 include）。
+  // 只解析 attempt_apprentice 会把这 20 多个人误报成「没有条件」。
+  const permit = /\bpermit_recruit\s*\(/.test(top.body) ? funcBody(src, 'permit_recruit') : null;
+  if (permit) fns.push(permit);
   // attempt_apprentice 里 call_out / 直接调用的同文件函数
-  const seen = new Set(['attempt_apprentice']);
+  const seen = new Set(['attempt_apprentice', 'permit_recruit']);
   for (let i = 0; i < fns.length && i < 4; i++) {
     for (const m of fns[i].body.matchAll(/(?:call_out\s*\(\s*"(\w+)"|\b(\w+)\s*\(\s*\w+\s*\)\s*[;)])/g)) {
       const n = m[1] || m[2];
@@ -247,6 +251,14 @@ export function recruitInfo(mudlibDir, npcFile, skName) {
   for (const f of fns) {
     for (const { cond, msg } of ifs(f.body)) {
       if (!new RegExp('\\b' + f.ob + '->|_fam\\[').test(cond)) continue;
+      // permit_recruit 里最常见的写法：已有其他门派就拒绝。
+      // 它写成「有门派 && 门派 != 本门」，拆开后会因为第一段不可解析而整条丢掉。
+      const famOther = new RegExp('(\\w+)->query\\(\\s*"family/family_name"\\s*\\)\\s*&&\\s*\\1->query\\(\\s*"family/family_name"\\s*\\)\\s*!=\\s*"([^"]+)"').exec(cond);
+      if (famOther) {
+        const t = '不能已有其他门派（本门弟子可以）';
+        if (!req.some((x) => x.t === t)) req.push({ t });
+        continue;
+      }
       if (SKIP.test(cond)) continue;
       let ors = split(cond, '||');
       if (ors.length > 1) ors = ors.filter((a) => !IGN(a));
@@ -261,5 +273,6 @@ export function recruitInfo(mudlibDir, npcFile, skName) {
     }
   }
 
-  return { req, said: said.slice(0, 6), daily: daily ? 1 : 0 };
+  const direct = /command\s*\(\s*"recruit\b/.test(top.body) || fns.some((f) => /command\s*\(\s*"recruit\b/.test(f.body));
+  return { req, said: said.slice(0, 6), daily: daily ? 1 : 0, none: !req.length && !said.length && direct ? 1 : 0 };
 }

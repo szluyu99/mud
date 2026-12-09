@@ -283,24 +283,30 @@ function numField(block, k) {
   return m ? +m[1] : null;
 }
 function actionsOf(src) {
-  const m = /mapping\s*\*\s*action\s*=\s*\(\{([\s\S]*?)\n\}\);/.exec(src);
-  if (!m) return [];
-  const out = [];
+  // 普通出招表不一定叫 action：南海玄功/葵花魔功拆成 actionf/actionw，
+  // 不败神功是 action_default/action_whip，弹指神通是 action_finger。
+  // 只认 action 会把这些有完整数值的武功误报成「没有招式表」。
+  const tables = [...src.matchAll(/mapping\s*\*\s*(\w*action\w*)\s*=\s*\(\{([\s\S]*?)\n\}\);/g)];
+  if (!tables.length) return [];
+  const out = [], seen = new Set();
   // C 里长描写常拆成几个相邻字符串字面量，拼起来才是完整的一句
   const litAfter = (b, key) => {
     const mm = new RegExp('"' + key + '"\\s*:\\s*((?:"(?:[^"\\\\]|\\\\.)*"\\s*)+)').exec(b);
     return mm ? [...mm[1].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((x) => x[1]).join('') : '';
   };
-  for (const b of m[1].split(/\(\[/).slice(1)) {
-    const rawAct = litAfter(b, 'action');
-    let nm = litAfter(b, 'skill_name');
-    if (!nm) nm = (/「([^」]{1,12})」/.exec(rawAct) || [])[1] || '';
-    const a = { n: nm };
-    for (const k of ['force', 'attack', 'dodge', 'parry', 'damage', 'lvl']) { const v = numField(b, k); if (v !== null) a[k] = v; }
-    const dt = litAfter(b, 'damage_type');
-    if (dt) a.t = dt;
-    if (rawAct) a.a = rawAct;
-    out.push(a);
+  for (const m of tables) {
+    for (const b of m[2].split(/\(\[/).slice(1)) {
+      const rawAct = litAfter(b, 'action');
+      if (rawAct && seen.has(rawAct)) continue;
+      let nm = litAfter(b, 'skill_name');
+      if (!nm) nm = (/「([^」]{1,12})」/.exec(rawAct) || [])[1] || '';
+      const a = { n: nm };
+      for (const k of ['force', 'attack', 'dodge', 'parry', 'damage', 'lvl']) { const v = numField(b, k); if (v !== null) a[k] = v; }
+      const dt = litAfter(b, 'damage_type');
+      if (dt) a.t = dt;
+      if (rawAct) { a.a = rawAct; seen.add(rawAct); }
+      out.push(a);
+    }
   }
   return out;
 }
@@ -396,17 +402,28 @@ export function pfmStats(mudlibDir, skills, skName) {
       src = stripCmt(src);
       const body = fnBody(src, p.k === 'exert' ? 'exert' : 'perform') || src;
       const e = { f: rel };
-      const g = gates(body, skName);
-      if (g.length) e.req = g;
+      const req = gates(body, skName);
+      // 有些门槛写成 (skill = me->query_skill("x", 1)) < 60，gates() 只认直接比较，会漏。
+      for (const m of body.matchAll(/\(\s*\w+\s*=\s*[^()]*query_skill\(\s*"([\w-]+)"\s*,\s*1\s*\)\s*\)\s*<\s*(\d+)/g))
+        if (+m[2] > 0) req.push(skName(m[1]) + ' ≥ ' + m[2]);
+      if (/query_temp\(\s*"hmg_dzjm"\s*\)/.test(body)) req.push('先用蛤蟆功「倒转经脉」蓄力');
+      if (/query_temp\(\s*"handing"\s*\)/.test(body)) req.push('手里要有暗器');
+      if (/query_amount\(\)\s*<\s*1|weapon->query_amount/.test(body)) req.push('暗器还有剩余');
+      if (req.length) e.req = [...new Set(req)];
       if (/can_perform\//.test(body)) e.need = 1;   // 要先学会（师父教或者奇遇）
       const ne = [...body.matchAll(/add\(\s*"neili"\s*,\s*-\s*(\d+)\s*\)/g)].map((m) => +m[1]);
+      const dyn = /neili_cost\s*=\s*([^;]{2,80});/.exec(body);
       if (ne.length) e.neili = Math.max(...ne);
+      else if (dyn) e.neili = dyn[1].replace(/\(int\)\s*/g, '').replace(/\s+/g, ' ').trim() + (/neili_cost\s*<\s*20/.test(body) ? '，最低 20' : '');
+      else if (/set\(\s*"neili"\s*,\s*0\s*\)/.test(body)) e.neili = '耗尽当前内力';
       const bz = [...body.matchAll(/me->start_busy\(\s*(\d+)\s*\)/g)].map((m) => +m[1]);
       if (bz.length) e.busy = Math.max(...bz);
       const tb = /target->start_busy\(\s*([^;]{1,30})\)\s*;/.exec(body);
       if (tb) e.tbusy = tb[1].trim();
       const dm = /damage\s*=\s*([^;]{2,80});/.exec(body);
+      const rw = /receive_wound\(\s*"qi"\s*,\s*([^;]{2,80})/.exec(body);
       if (dm && !/^\s*0\s*$/.test(dm[1])) e.dmg = dm[1].replace(/\(int\)\s*/g, '').replace(/\s+/g, ' ').trim();
+      else if (rw) e.dmg = rw[1].replace(/\(int\)\s*/g, '').replace(/,\s*[a-zA-Z_]\w*\s*\)?\s*$/, '').replace(/\s+/g, ' ').trim();
       const hit = /if\s*\(\s*(ap\s*[^)]{2,60}dp[^)]{0,40})\)/.exec(body);
       if (hit) e.hit = hit[1].replace(/\s+/g, ' ').trim();
       const tm = /query_temp\(\s*"[\w\/]*"\s*\)[\s\S]{0,30}notify_fail\("([^"]{4,40})/.exec(body);

@@ -29,6 +29,7 @@ import { wikiFleeChecks } from './wiki-flee.mjs';
 import { wikiPerChecks } from './wiki-per.mjs';
 import { wikiFubenChecks } from './wiki-fuben.mjs';
 import { wikiMallItemChecks } from './wiki-mall-item.mjs';
+import { wikiWorldChecks } from './wiki-world.mjs';
 
 const site = path.resolve(process.argv[2] || 'site');
 const only = process.argv.slice(3);
@@ -155,6 +156,7 @@ if (GAMES.includes('zjmud')) {
   await wikiFleeChecks(browser, BASE, check);
   await wikiPerChecks(browser, BASE, check);
   await wikiFubenChecks(browser, BASE, check);
+  await wikiWorldChecks(browser, BASE, check);
   await wikiMallItemChecks(browser, BASE, check);
 }
 
@@ -916,7 +918,7 @@ async function zjmudExtras(page, ctx) {
     check('zjmud: wiki 武功对比页只排同类、写清数值出处',
       cpOk && cpRows >= 20 && /基本剑法/.test(cpTxt) && /damage 上限/.test(cpTxt) && /不是实战伤害或最强武功排名/.test(cpTxt) && !cpErr.length, cpErr[0] || 'rows=' + cpRows);
     await pgc.goto(BASE + 'wiki/?g=zjmud#/skill/huashan-sword', { waitUntil: 'domcontentloaded' });
-    const skOk = await until(pgc, () => /同类 40 门排一排/.test(document.querySelector('main')?.innerText || ''), 12000);
+    const skOk = await until(pgc, () => /同类 [2-9]\d* 门排一排/.test(document.querySelector('main')?.innerText || ''), 12000);
     check('zjmud: wiki 武功页能跳到同类对比', skOk, '');
     await pgc.goto(BASE + 'wiki/?g=zjmud#/item/%2Fclone%2Fbook%2Fling1', { waitUntil: 'domcontentloaded' });
     const itOk = await until(pgc, () => /里的位置/.test(document.querySelector('main')?.innerText || ''), 12000);

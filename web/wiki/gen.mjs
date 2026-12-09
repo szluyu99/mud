@@ -164,12 +164,26 @@ function dropItems(mudlibDir, npcFiles, itemSet) {
   for (const f of npcFiles) {
     let src = '';
     try { src = fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8'); } catch (e) { continue; }
-    const got = [];
-    for (const m of dieBodies(src).matchAll(/new\s*\(\s*"([^"]+)"\s*\)/g)) {
+    const die = dieBodies(src);
+    const got = [], cond = {};
+    for (const m of die.matchAll(/new\s*\(\s*"([^"]+)"\s*\)/g)) {
       const it = norm(m[1]);
-      if (itemSet.has(it) && !got.includes(it)) got.push(it);
+      if (!itemSet.has(it) || got.includes(it)) continue;
+      got.push(it);
+      // 只取 new 前面这一小段：同一段 die() 里可能先有别的 random/if，不能一律算到这件东西头上。
+      const before = die.slice(Math.max(0, m.index - 320), m.index);
+      const after = die.slice(m.index, m.index + 260);
+      let c = '打倒后必掉';
+      const rnd = /random\s*\(\s*(\d+)\s*\)\s*<\s*(\d+)[\s\S]{0,40}$/.exec(before);
+      if (rnd) c = Math.round(+rnd[2] / +rnd[1] * 100) + '% 概率';
+      else if (/userp\s*\(\s*killer\s*\)/.test(before)) c = '最后一击来自玩家才掉';
+      else if (/query_last_damage_from\s*\(\s*\)/.test(before)) c = '最后一击的人才有';
+      if (/->move\s*\(\s*killer\s*\)/.test(after)) c += '，直接给最后一击的玩家';
+      else if (/->move\s*\(\s*environment/.test(after)) c += '，掉在地上';
+      else if (/->move\s*\(\s*this_object/.test(after)) c += '，留在尸体里';
+      cond[it] = c;
     }
-    if (got.length) out[f] = got.slice(0, 8);
+    if (got.length) out[f] = { items: got.slice(0, 8), cond };
   }
   return out;
 }
@@ -453,7 +467,7 @@ function regionNames(mudlibDir) {
 // 房间源码里 set("objects", ([ __DIR__"npc/x" : 1, "/path/y" : 2 ])) 写死的对象；
 // 以及 npcs[random(sizeof(npcs))]、"obj/x" : random(2) 这种每次加载可能不出现的对象（不能当成固定位置）。
 function staticRoomObjects(mudlibDir, rooms) {
-  const fixed = {}, rand = {};
+  const fixed = {}, rand = {}, counts = {};
   const splitTop = (s, sep) => {
     const out = [];
     let d = 0, cur = '';
@@ -521,16 +535,129 @@ function staticRoomObjects(mudlibDir, rooms) {
         const minCount = (/^\s*(\d+)\s*\+/.exec(val) || [])[1];
         const canVanish = minCount === undefined && /^\s*random\s*\(/.test(val);
         (canVanish ? randList : fixedList).push(...paths);
+        const cm = /^\s*(\d+)\s*(?:\+\s*random\s*\(\s*(\d+)\s*\))?\s*$/.exec(val);
+        const cnt = cm ? (+cm[2] ? cm[1] + '–' + (+cm[1] + +cm[2] - 1) + ' 个' : cm[1] + ' 个') : '';
+        if (cnt) for (const p of paths) (counts[f] ||= {})[p] = cnt;
       }
     }
     if (fixedList.length) fixed[f] = [...new Set(fixedList)];
     if (randList.length) rand[f] = [...new Set(randList)];
   }
-  return { fixed, rand };
+  return { fixed, rand, counts };
 }
+
+// 世界自己发生的事：区域定时奇遇、神话传说、挑战者、飞贼。
+// 事件表按源码里的 at_after 参数和 random() 分支整理；故事直接从 story/*.c 的数组和 give_gift 调用里读。
+function mythTable(mudlibDir, npcSet) {
+  const events = [
+    {
+      key: 'emei', name: '峨嵋金顶日出／佛光', when: '每天 05:00', room: '/d/emei/jinding',
+      tiers: [
+        { odds: '1/365', title: '佛光', gain: [{ k: 'pot', n: '潜能 +1000' }, { k: 'skill', v: 'buddhism', n: '佛门弟子佛法 ≥50 时 +1 级' }, { k: 'skill', v: 'mahayana', n: '佛门弟子大乘佛法 ≥50 时 +1 级' }, { k: 'skill', v: 'lamaism', n: '佛门弟子喇嘛教 ≥50 时 +1 级' }] },
+        { odds: '250/365', title: '日出', gain: [{ k: 'pot', n: '潜能 +10–19' }] },
+        { odds: '114/365', title: '云雾遮日', gain: [] },
+      ],
+      source: '/adm/daemons/event/emei.c',
+    },
+    {
+      key: 'huanggs', name: '黄果树瀑布', when: '每天 05:00', room: '/d/dali/huanggs',
+      tiers: [
+        { odds: '1/365', title: '激流', gain: [{ k: 'exp', n: '经验 +1000' }, { k: 'pot', n: '潜能 +500' }] },
+        { odds: '250/365', title: '瀑流', gain: [{ k: 'pot', n: '潜能 +5–11' }, { k: 'exp', n: '经验 +20–29' }] },
+        { odds: '114/365', title: '水势平缓', gain: [] },
+      ],
+      source: '/adm/daemons/event/huanggs.c',
+    },
+    {
+      key: 'tianchi', name: '长白山天池夜陨', when: '每天 01:00', room: '/d/guanwai/tianchi1',
+      tiers: [
+        { odds: '1/365', title: '流星雨', gain: [{ k: 'pot', n: '潜能 +300' }, { k: 'exp', n: '经验 +500' }, { k: 'skill', v: 'dodge', n: '基本身法 ≥80 时 +160000 熟练度' }, { k: 'skill', v: 'throwing', n: '基本暗器 ≥80 时 +160000 熟练度' }, { k: 'perform', v: 'mantian-xing', n: '关外胡家、满天星 ≥80 且未学时，领悟「穹外飞星」' }] },
+        { odds: '40/365', title: '远处流星', gain: [{ k: 'skill', v: 'throwing', n: '基本暗器 +300 熟练度' }] },
+        { odds: '324/365', title: '云层太厚', gain: [] },
+      ],
+      source: '/adm/daemons/event/tianchi.c',
+    },
+    {
+      key: 'wuliang', name: '无量山玉壁剑舞', when: '每月 15 日 23:00', room: '/d/wanjiegu/wlhoushan',
+      tiers: [
+        { odds: '1/100', title: '玉壁剑舞', gain: [{ k: 'pot', n: '潜能 +1000' }, { k: 'exp', n: '经验 +5000' }, { k: 'skill', v: 'sword', n: '经验低于 200 万、基本剑法 ≥80 时 +90000 熟练度' }, { k: 'skill', v: 'dodge', n: '经验低于 200 万、基本身法 ≥80 时 +90000 熟练度' }, { k: 'skill', v: 'martial-cognize', n: '经验低于 200 万、武学修养 ≥80 时 +40000 熟练度' }] },
+        { odds: '59/100', title: '仙影一闪', gain: [{ k: 'exp2', n: '实战体会 +500–999' }] },
+        { odds: '40/100', title: '云遮月', gain: [] },
+      ],
+      source: '/adm/daemons/event/wuliang.c',
+    },
+    {
+      key: 'qiantang', name: '钱塘江潮信', when: '源码写的是「明年 8 月 17 日 12:00 预告，18 日 18:00 涨潮」，之后按年循环', room: '/d/hangzhou/qiantang',
+      tiers: [
+        { odds: '涨潮时在场', title: '观潮', gain: [{ k: 'exp', n: '经验 ≥10000 时 +1000–1499' }, { k: 'pot', n: '潜能 +100–199' }, { k: 'skill', v: 'force', n: '基本内功 +1000–1999 熟练度' }] },
+      ],
+      source: '/adm/daemons/event/qiantang.c',
+    },
+  ];
+
+  const titles = {
+    anthem: '义勇军进行曲', baguadao: '紫金八卦刀', beihai: '北海龙传说', bizhen: '玄铁令与碧针清掌',
+    caishen: '财神送钱', donghai: '东海龙传说', guanzhang: '神力丸', huanyin: '幻阴指',
+    hyshan: '火焰山牛魔王', jindouyun: '孙悟空与筋斗云', jiuyang: '九阳真经', jiuzhuan: '九转金丹',
+    laojun: '太上老君的仙丹', liandan: '炼丹', lighting: '雷公电母', master: '宗师聚会与玄黄',
+    mengzi: '孟子', nanhai: '南海龙传说', nanji: '南极仙翁', pangtong: '鬼谷',
+    sanfenjian: '三分剑术', shenzhao: '凝血神爪', xiyou: '西游与黄金',
+  };
+  const stories = [];
+  const sdir = path.join(mudlibDir, 'adm/daemons/story');
+  let files = [];
+  try { files = fs.readdirSync(sdir).filter((x) => x.endsWith('.c')).sort(); } catch (e) { /* none */ }
+  for (const file of files) {
+    const key = file.replace(/\.c$/, '');
+    let src = '';
+    try { src = fs.readFileSync(path.join(sdir, file), 'utf8'); } catch (e) { continue; }
+    const arr = /mixed\s*\*\s*story\s*=\s*\(\{([\s\S]*?)\}\)\s*;/.exec(src);
+    const lines = arr ? [...arr[1].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1].replace(/\\n/g, ' ').replace(/\$[Nn]/g, '你').trim()).filter((x) => x.length > 1 && !/^[A-Za-z_]\w*$/.test(x)) : [];
+    const gifts = [], seen = new Set();
+    const add = (k, v, n) => { const id = k + '|' + v; if (seen.has(id)) return; seen.add(id); gifts.push({ k, v, n: n || '' }); };
+    for (const m of src.matchAll(/STORY_D->give_gift\(\s*"([^"]+)"\s*(?:,\s*([^,)]+))?/g)) if (!/\/$/.test(m[1])) add('item', norm(m[1]), m[2] ? (m[2].trim() + ' 份') : '');
+    // 财神这类直接把钱当参数传给 give_gift，没有拼成物品路径。
+    for (const m of src.matchAll(/give_gift\s*,\s*"(coin|silver|gold|cash)"\s*,\s*([^,]+),\s*"([^"]+)"/g)) {
+      const amt = m[2].includes('10 + random(5)') ? '10–14' : m[2].includes('1 + random(2)') ? '1–2' : '1';
+      add('text', m[3], amt + ' 份');
+    }
+    for (const m of src.matchAll(/\bnew\(\s*"([^"]+)"\s*\)/g)) add('item', norm(m[1]), '');
+    for (const m of src.matchAll(/set_skill\(\s*"([\w-]+)"\s*,\s*(\d+)/g)) add('skill', m[1], m[2] + ' 级');
+    for (const m of src.matchAll(/set\(\s*"can_perform\/([\w-]+)\/(\w+)"/g)) add('perform', m[1], '学会「' + m[2] + '」');
+    for (const m of src.matchAll(/give_gift\s*,\s*"(\w+)"/g)) { const p = '/kungfu/class/misc/' + m[1]; if (!npcSet || npcSet.has(p)) add('npc', p, ''); }
+    for (const m of src.matchAll(/add\(\s*"(potential|combat_exp|weiwang|score|con|int|str|dex)"\s*,\s*(-?\d+)/g)) add('stat', m[1], m[2]);
+    const iv = /int\s+interval\s*\(\s*\)\s*\{\s*return\s+([^;]+);/.exec(src);
+    stories.push({ key, name: titles[key] || (src.match(/^\/\/\s*story:\w+\s+(.+)$/m) || [])[1]?.trim() || key, lines: lines.slice(0, 12), gifts, interval: iv ? iv[1].trim() : '', source: '/adm/daemons/story/' + key });
+  }
+
+  return {
+    events,
+    stories,
+    challenge: {
+      when: '每天 8:00–23:59 的整点（分钟为 0）',
+      where: ['/d/city/guangchang', '/d/xiangyang/guangchang'],
+      cmd: 'accept',
+      level: '挑战者所有武功固定 120 级，经验约 117 万、气血 24 万；源码里虽然先按全服最高经验算了一遍，随后又直接写死 120。',
+      reward: '最后一击：经验 random(挑战者经验÷100)+10（自身经验超过 1000 万时减半）、潜能 50–249、威望和江湖阅历各 random(经验÷1000)+10；其他造成伤害的人按累计伤害分威望和经验。临阵离开会被扣 10% 威望。',
+      source: '/adm/daemons/bossd.c、/adm/daemons/boss/challenge.c、/inherit/char/challenger.c',
+    },
+    thief: {
+      when: '每小时第 50 分钟',
+      where: '从白驼山、北京、长安、扬州等登记区域里随机挑一间有出口、户外、可动武的房间',
+      life: '出现 120 秒后自己离开',
+      drop: '倒下时 95% 掉一张黑风寨藏宝图（在尸体里）',
+      source: '/adm/daemons/autonpc.c、/clone/npc/feizei.c',
+    },
+    clear: { when: '每天 18:00', text: '清掉玩家身上的特殊物品（源码 clear_special）', source: '/adm/daemons/autonpc.c' },
+  };
+}
+
 
 export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', title = '' }) {
   const raw = await dump({ driverDir, mudlibDir, config });
+  const resetSec = (() => {
+    try { const m = /time to reset\s*:\s*(\d+)/.exec(fs.readFileSync(path.join(mudlibDir, config), 'utf8')); return m ? +m[1] : null; } catch (e) { return null; }
+  })();
   const regionName = regionNames(mudlibDir);
 
   // rooms
@@ -600,6 +727,7 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   // 运行时 dump 里，少数房间的对象列表会漏（例如克隆失败或随机初始化），导致同一个静态 NPC 时有时无。
   // 房间源码 set("objects", ...) 里写死的对象是房间加载时必刷的，补进来避免出处抖动。
   const sobj = staticRoomObjects(mudlibDir, rooms);
+  for (const [f, cnt] of Object.entries(sobj.counts)) rooms[f].oc = cnt;
   for (const [f, list] of Object.entries(sobj.fixed)) {
     for (const o of list) {
       if (!(npcAt[o] ||= []).includes(f)) npcAt[o].push(f);
@@ -890,6 +1018,48 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     return out;
   };
 
+  // 秘籍的研读门槛：经验、每行精神、难度、先会哪门功夫。
+  // 有些字段写成 (: 函数 :)，函数里按角色状态返回不同数；这里记下函数名和函数里出现过的最大门槛，
+  // 页面会说明「函数判定」，不把某一次的返回值当成固定要求。
+  const bookMetaCache = new Map();
+  const bookSourceMeta = (f) => {
+    if (bookMetaCache.has(f)) return bookMetaCache.get(f);
+    let out = null;
+    try {
+      const src = fs.readFileSync(path.join(mudlibDir, f + '.c'), 'utf8');
+      const blkM = /set\s*\(\s*"skill"\s*,\s*\(\[([\s\S]*?)\]\)\s*\)/.exec(src);
+      if (blkM) {
+        const blk = blkM[1];
+        const rawVal = (k) => {
+          const m = new RegExp('"' + k + '"\\s*:\\s*([^,\\n]+)').exec(blk);
+          return m ? m[1].trim() : '';
+        };
+        const parseVal = (raw) => {
+          if (!raw) return null;
+          let m = /^(\d+)$/.exec(raw);
+          if (m) return { v: +m[1] };
+          m = /^\(\s*:\s*([\w-]+)\s*:\s*\)$/.exec(raw);
+          if (m) {
+            const body = srcFuncBody(src, m[1]);
+            const ns = [...body.matchAll(/return\s+(\d+)\s*;/g)].map((x) => +x[1]);
+            return { fn: m[1], v: ns.length ? Math.max(...ns) : null };
+          }
+          return null;
+        };
+        out = { exp: parseVal(rawVal('exp_required')), jing: parseVal(rawVal('jing_cost')), diff: parseVal(rawVal('difficulty')), need: {} };
+        const needM = /"need"\s*:\s*\(\[([\s\S]*?)\]\)/.exec(blk);
+        if (needM) {
+          for (const m of needM[1].matchAll(/"([\w-]+)"\s*:\s*([^,\n]+)/g)) {
+            const p = parseVal(m[2].trim());
+            if (p) out.need[m[1]] = p;
+          }
+        }
+      }
+    } catch (e) { /* 读不到就不标 */ }
+    bookMetaCache.set(f, out);
+    return out;
+  };
+
   // npcs
   const npcs = {};
   for (const n of raw.npc) {
@@ -928,13 +1098,18 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     const ni = nameInfo(f);
     const bookRaw = it.skill && typeof it.skill === 'object' ? it.skill : null;
     const choice = bookRaw ? bookChoices(f) : null;
+    const bookMeta = bookRaw ? bookSourceMeta(f) : null;
     const bookName = bookRaw && typeof bookRaw.name === 'string' ? bookRaw.name : (choice ? choice.skills[0] : '');
     items[f] = {
       name: plain(it.name), ids: Array.isArray(it.ids) ? it.ids.map(plain).filter(Boolean) : [],
       rand: ni.rand, randWhy: ni.rand ? ni.why : undefined, unit: plain(it.unit), value: num(it.value), w: num(it.w), long: plain(it.long),
       book: bookName ? { s: bookName, min: num(bookRaw && bookRaw.min_skill != null ? bookRaw.min_skill : choice && choice.min),
         max: num(bookRaw && bookRaw.max_skill != null ? bookRaw.max_skill : choice && choice.max),
-        exp: num(bookRaw && bookRaw.exp_required != null ? bookRaw.exp_required : choice && choice.exp),
+        exp: num(bookMeta && bookMeta.exp ? bookMeta.exp.v : (bookRaw && bookRaw.exp_required != null ? bookRaw.exp_required : choice && choice.exp)),
+        ...(bookMeta && bookMeta.exp && bookMeta.exp.fn ? { expFn: bookMeta.exp.fn } : {}),
+        ...(bookMeta && bookMeta.jing && bookMeta.jing.v != null ? { jing: bookMeta.jing.v } : {}),
+        ...(bookMeta && bookMeta.diff && bookMeta.diff.v != null ? { diff: bookMeta.diff.v } : {}),
+        ...(bookMeta && Object.keys(bookMeta.need).length ? { need: bookMeta.need } : {}),
         ...(choice ? { many: choice.skills, titles: choice.titles } : {}) } : null,
       wp: it.wp && typeof it.wp === 'object' ? it.wp : null, ap: it.ap && typeof it.ap === 'object' ? it.ap : null,
       // dmg/arm = 武器伤害区间、防具防御区间（面板排名用）
@@ -1071,10 +1246,11 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     if (!Array.isArray(n.drop)) n.drop = [];
   }
   // 谁倒下 / 打开会掉什么：扫源码里 new("/clone/...") 的物品
-  for (const [nf, list] of Object.entries(dropItems(mudlibDir, Object.keys(npcs), new Set(Object.keys(items))))) {
+  for (const [nf, info] of Object.entries(dropItems(mudlibDir, Object.keys(npcs), new Set(Object.keys(items))))) {
     if (!npcs[nf]) continue;
-    npcs[nf].drop = list;
-    for (const it of list) if (items[it]) items[it].drop.push(nf);
+    npcs[nf].drop = info.items;
+    npcs[nf].dropCond = info.cond;
+    for (const it of info.items) if (items[it]) { items[it].drop.push(nf); (items[it].dropCond ||= {})[nf] = info.cond[it] || ''; }
   }
   // 配药：药材 ⇄ 药方 互相反查
   const recipes = mixtures(mudlibDir, new Set(Object.keys(items)));
@@ -1101,7 +1277,7 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
     const enable = [...new Set((s.enable || []).map((e) => (e === 'move' ? 'dodge' : e)))];
     skills[s.id] = {
       name: plain(s.name) || s.id, type: s.type, enable,
-      pfm: (s.pfm || []).map((p) => { const w = p.split(/[\t ]/); return { id: w[0], name: plain(w.slice(1, -1).join('')), k: w[w.length - 1] }; }),
+      pfm: (s.pfm || []).map((p) => { const w = p.split(/[\t ]/); return { id: w[0], name: plain(w.slice(1, -1).join('')) || ({ regenerate: '回精' })[w[0]] || w[0], k: w[w.length - 1] }; }),
       teach: [], learn: [], kt: [], know: 0, books: [],
     };
   }
@@ -1140,7 +1316,7 @@ export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', titl
   const skName = (k) => (skills[k] && skills[k].name) || k;
   for (const [nf, n] of Object.entries(npcs)) if (n.teach) {
     const rc = recruitInfo(mudlibDir, nf, skName);
-    if (rc && (rc.req.length || rc.said.length || rc.daily)) n.rc = rc;
+    if (rc && (rc.req.length || rc.said.length || rc.daily || rc.none)) n.rc = rc;
   }
 
   // 任务：师门任务由谁发（questd 的 mlist）、跑腿任务的收货人和货物（quest/supply.c）
@@ -2105,7 +2281,7 @@ function stripC(src) {
   };
   const gift = giftTable(mudlibDir);
   for (const g of gift.gifts || []) for (const f of g.items || []) if (items[f]) items[f].eventGift = 1;
-  return { title, made: new Date().toISOString().slice(0, 10), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, markSrc, markUse, markStep, roomActs, scenes, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help, helpIdx, itemStem: stems.uniq, itemStemOf: stems.stemOf, rank, jj, mer, org, trade, gem, cmd, forge, mount, penalty, auto, gap, tops, sale, swear, marry, titleCfg, level, daily, suit, fight, train, heal, school, attr, mall, fuben, pk, shimen, casino, vip: vipTable(mudlibDir), invent: inventTable(mudlibDir), league: leagueTable(mudlibDir), deep: deepTable(mudlibDir), fame: fameTable(mudlibDir), news: newsTable(mudlibDir), chat: chatTable(mudlibDir), settings: settingsTable(mudlibDir), exp: expTable(mudlibDir), nature: natureTable(mudlibDir), gift, steal: stealTable(mudlibDir), breakup: breakupTable(mudlibDir), derive: deriveTable(mudlibDir), beg: begTable(mudlibDir), poison: poisonTable(mudlibDir), combine: combineTable(mudlibDir),
+  return { title, made: new Date().toISOString().slice(0, 10), resetSec, myth: mythTable(mudlibDir, new Set(Object.keys(npcs))), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, markSrc, markUse, markStep, roomActs, scenes, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help, helpIdx, itemStem: stems.uniq, itemStemOf: stems.stemOf, rank, jj, mer, org, trade, gem, cmd, forge, mount, penalty, auto, gap, tops, sale, swear, marry, titleCfg, level, daily, suit, fight, train, heal, school, attr, mall, fuben, pk, shimen, casino, vip: vipTable(mudlibDir), invent: inventTable(mudlibDir), league: leagueTable(mudlibDir), deep: deepTable(mudlibDir), fame: fameTable(mudlibDir), news: newsTable(mudlibDir), chat: chatTable(mudlibDir), settings: settingsTable(mudlibDir), exp: expTable(mudlibDir), nature: natureTable(mudlibDir), gift, steal: stealTable(mudlibDir), breakup: breakupTable(mudlibDir), derive: deriveTable(mudlibDir), beg: begTable(mudlibDir), poison: poisonTable(mudlibDir), combine: combineTable(mudlibDir),
     escort,
     reborn, tough, rules, verify };
 }
