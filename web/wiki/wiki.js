@@ -924,7 +924,8 @@
     const noatZero = f === 'noat' ? es.filter(([, n]) => !(n.orig || []).length && !(n.randAt || []).length && !n.refAny).length : 0;
     const noatKnown = f === 'noat' ? es.filter(([k]) => NPC_SPAWN_SHORT[k]).length : 0;
     const noatKnownExtra = Math.max(0, noatKnown - noatMk);
-    const noatNote = f === 'noat' ? '<p class="muted">这 ' + es.length + ' 人里，<b>' + noatRand + '</b> 人只可能在某些房间随机刷新，<b>' + noatOrig + '</b> 人有源码出处（其中 <b>' + noatMk + '</b> 人明确写了创建调用，<b>' + noatMention + '</b> 人只是被提到、没识别到生成），<b>' + (es.length - noatRand - noatOrig - noatZero) + '</b> 人有别处引用但没识别出生成方式，<b>' + noatZero + '</b> 人全库零引用（多半是残留模板，见<a href="#/npcs?f=dead">残留模板</a>）；有引用的会写在行末的出处里。' + (noatKnown ? '其中 <b>' + noatKnown + '</b> 人的出现场景已单独核对' + (noatKnownExtra ? '（<b>' + noatKnownExtra + '</b> 人由房间／场景脚本按需加载，没有算进创建调用）' : '') + '，行末写了具体触发场景。' : '') + '</p>' : '';
+    const noatUnknown = Math.max(0, noatMention - noatKnownExtra);
+    const noatNote = f === 'noat' ? '<p class="muted">这 ' + es.length + ' 人里，<b>' + noatRand + '</b> 人只可能在某些房间随机刷新，<b>' + noatOrig + '</b> 人有源码出处（其中 <b>' + noatMk + '</b> 人明确写了创建调用，<b>' + noatMention + '</b> 人只是被提到、没识别到生成），<b>' + (es.length - noatRand - noatOrig - noatZero) + '</b> 人有别处引用但没识别出生成方式，<b>' + noatZero + '</b> 人全库零引用（多半是残留模板，见<a href="#/npcs?f=dead">残留模板</a>）；有引用的会写在行末的出处里。' + (noatKnown ? '其中 <b>' + noatKnown + '</b> 人的出现场景已单独核对' + (noatKnownExtra ? '（<b>' + noatKnownExtra + '</b> 人由房间、剧情或系统脚本按需加载／生成，没有算进 <code>new</code>／<code>clone_object</code> 创建）' : '') + '，行末写了具体触发场景' + (noatUnknown ? '；另有 <b>' + noatUnknown + '</b> 人只有被注释或未启用的引用，未找到入口' : '') + '。' : '') + '</p>' : '';
     const deadNote = f === 'dead' ? '<p class="muted">除文件自身外，源码里没有创建或引用这些人物文件（注释除外），也没有固定位置、随机刷新或生成记录；多半是残留模板或旧版本文件，也不排除动态拼接路径。零引用不等于游戏里绝对见不到，但没有静态入口可核。</p>' : '';
     const anyStatRange = es.some(([, n]) => varyR(n.expRange) || varyR(n.qiRange) || varyR(n.neiliRange));
     const sortStat = (n) => sort === 'qi' ? '气血 ' + statText(n.qi, n.qiRange) : sort === 'neili' ? '内力 ' + statText(n.neili, n.neiliRange) : '经验 ' + expText(n);
@@ -1685,6 +1686,71 @@
     '/clone/npc/killer': '探索任务随机出现',
     '/clone/npc/meng-zhu': '武林盟主存档',
   };
+
+  // 门派惩罚者：主动的 family_punish 会扫描背叛师门的人，按门派加载对应人物。
+  const PUNISH_FAM = {
+    '/kungfu/class/misc/chongxu': '武当派',
+    '/kungfu/class/misc/fangsheng': '少林寺',
+    '/kungfu/class/misc/murenqing': '华山派／华山剑宗',
+    '/kungfu/class/misc/guoxiang': '峨嵋派',
+    '/kungfu/class/misc/taogu': '桃花岛',
+    '/kungfu/class/misc/zhong': '神龙教',
+    '/kungfu/class/misc/wangjiantong': '丐帮',
+    '/kungfu/class/misc/popo': '古墓派',
+    '/kungfu/class/misc/laodao': '全真教',
+    '/kungfu/class/misc/xiaoxian': '星宿派',
+    '/kungfu/class/misc/liqiushui': '逍遥派',
+    '/kungfu/class/misc/laoseng': '雪山寺',
+    '/kungfu/class/misc/hongri': '血刀门',
+    '/kungfu/class/misc/tonglao': '灵鹫宫',
+    '/kungfu/class/misc/furen': '慕容世家',
+    '/kungfu/class/misc/laonu': '欧阳世家',
+    '/kungfu/class/misc/huyidao': '关外胡家',
+    '/kungfu/class/misc/duansh': '段氏皇族',
+  };
+  for (const [f, fam] of Object.entries(PUNISH_FAM)) {
+    NPC_SPAWN[f] = '是' + fam + '的惩罚者：系统约每 3–4 分钟扫描一次在线玩家，发现经验 10 万以上、有背叛本门派记录（<code>betrayer</code>）且不在免战房间的人，就加载他走到对方房间，喊话、跟随并动手；对方在免战房间时会把双方拉到广场再打。平时不会出现。';
+    NPC_SPAWN_SHORT[f] = fam.split('／')[0] + '惩罚者';
+  }
+  // 神话传说剧情里的角色：storyd 约每小时挑一段故事，播到对应步骤时生成。
+  const STORY_NPC = {
+    '/kungfu/class/misc/beihai': '北海传说',
+    '/kungfu/class/misc/donghai': '东海龙传说',
+    '/kungfu/class/misc/nanhai': '南海传说',
+    '/kungfu/class/misc/niutou': '火焰山传说',
+    '/kungfu/class/misc/sun': '孙悟空下凡',
+  };
+  for (const [f, story] of Object.entries(STORY_NPC)) {
+    NPC_SPAWN[f] = '是「' + story + '」神话剧情里的角色：剧情系统约每 60–70 分钟随机挑一段故事播放，播到这一段时用 <code>new</code> 生成他并放到随机地点，同时全服公告。生成后会在随机地点走动，过一段时间自行离开（各故事时长不同，多数约 30 分钟，孙悟空是 2 小时），被打倒也会消失。';
+    NPC_SPAWN_SHORT[f] = '神话剧情生成';
+  }
+  // 木鼎抓到的虫豸：每只都用同一个模板，生成方式和固定站位无关。
+  for (const f of ['/clone/insect/bingcan', '/clone/insect/chanchu', '/clone/insect/duzhu', '/clone/insect/heiguafu', '/clone/insect/huoxie', '/clone/insect/jinwugong', '/clone/insect/wugong', '/clone/insect/xiezi', '/clone/insect/zhizhu']) {
+    NPC_SPAWN[f] = '点着木鼎（<code>light ding</code>）后 2–5 秒，在户外且不禁虫的房间按木鼎的权重抓出一只虫豸放进鼎里；冰蚕只在昆仑幽境、还要看运气才有机会。它不会固定站在某处。';
+    NPC_SPAWN_SHORT[f] = '木鼎抓虫生成';
+  }
+  Object.assign(NPC_SPAWN, {
+    '/d/fuben/qianchipu/npc/sldz': '千尺瀑副本选好挑战后，从几名试炼弟子里随机生成一个，放进副本房间和你对打；副本结束就消失。',
+    '/d/guanwai/npc/wolf': '在关外伐木场砍柴或停留时，30–229 秒后山坳可能窜出野狼（1–4 只，八成）或熊（一只，两成）；只在有玩家时触发。',
+    '/d/hangzhou/honghua/obj/horse': '红花会霍青桐创建时随身带着并骑乘；它不是独立站位的 NPC，跟着霍青桐出现。',
+    '/adm/npc/ganjiang': '在「小屋」房间加载时调用 <code>come_here</code>，意图把它放到这里；mudlib 里找不到这个函数的定义，实际是否落位要在游戏里核对。',
+    '/adm/npc/moye': '在「小屋」房间加载时调用 <code>come_here</code>，意图把它放到这里；mudlib 里找不到这个函数的定义，实际是否落位要在游戏里核对。',
+    '/adm/npc/luban': '在「小院」房间加载时调用 <code>come_here</code>，意图放他到这里；mudlib 里找不到这个函数的定义，实际是否落位要在游戏里核对。系统更新守护进程也会引用他。',
+    '/adm/npc/youxun': '玩家携带「谣言生成器」时，物品的 init 会调用 <code>/adm/npc/youxun</code> 的 append_receiver 把他加载出来接收谣言；不是站桩 NPC。',
+    '/clone/npc/magic-beast': '魔幻兽模板：玩家在百兽使处定制时，把模板里的 <code>BEAST_NAME</code>／<code>BEAST_ID</code> 等占位替换成专属名字和编号，另存成该玩家的魔幻兽；模板本身不会出现。',
+    '/kungfu/class/misc/zhang': '捕快：系统约每 3–4 分钟扫描一次在线玩家，发现杀手条件超过 4499 的人，就加载他去抓人（喊话后动手）；平时不会出现。',
+  });
+  Object.assign(NPC_SPAWN_SHORT, {
+    '/d/fuben/qianchipu/npc/sldz': '千尺瀑副本生成',
+    '/d/guanwai/npc/wolf': '伐木场随机出现',
+    '/d/hangzhou/honghua/obj/horse': '霍青桐随身坐骑',
+    '/adm/npc/ganjiang': '房间脚本调用',
+    '/adm/npc/moye': '房间脚本调用',
+    '/adm/npc/luban': '房间脚本调用',
+    '/adm/npc/youxun': '谣言生成器加载',
+    '/clone/npc/magic-beast': '魔幻兽模板',
+    '/kungfu/class/misc/zhang': '官府捕快',
+  });
 
   function npc(f) {
     const n = D.npcs[f];
