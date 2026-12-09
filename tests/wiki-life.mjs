@@ -23,6 +23,9 @@ export async function wikiLifeChecks(browser, base, check) {
       /1,000,000/.test(life) && /cai yao/.test(life) && /连采 10 轮/.test(life) && /20–30 经验/.test(life) && /毒蛇/.test(life) && /浪中/.test(life) && /30 秒后才重新长药/.test(life) && /约 18%/.test(life), life.slice(900, 3200));
     check('wiki: alchemy line explains failure, rare pills and the 100-run quest',
       /1\/3 失败/.test(life) && /1\/100 出珍品/.test(life) && /约 1\/150/.test(life) && /40–59 经验/.test(life) && /累计 100 次/.test(life) && /朱雀神农丹/.test(life) && /碧泉丹/.test(life) && /针灸术/.test(life), life.slice(2000, 4600));
+    check('wiki: fishing section explains gear, float timing, exp range and cooking',
+      /钓鱼：钓点、浮标和烤鱼/.test(life) && /7 个钓点/.test(life) && /4 种鱼/.test(life) && /2,000 文/.test(life) && /7 文\/份/.test(life) && /10 次火/.test(life) &&
+      /2\/3 概率自动帮你拉杆/.test(life) && /30,000–100,000/.test(life) && /5–14 经验和 1–3 潜能/.test(life) && /4 口、每口 30 点食物/.test(life) && /60–119 秒后死掉/.test(life), life.slice(-2800));
     check('wiki: repair section explains durability and the price formula',
       /random\(stable\)/.test(life) && /耐久到 0 时装备/.test(life) && /80,000 文/.test(life) && /冯铁匠/.test(life) && /repairv/.test(life), life.slice(-1400));
     check('wiki: life page has no errors or phone overflow', errors.length === 0 && await noOverflow(), errors);

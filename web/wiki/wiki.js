@@ -3334,7 +3334,7 @@
           rn.slice(0, 60).map(([f, r]) => '<tr><td>' + roomLink(f) + '</td><td class="muted">' + (r.rn || []).filter((p) => D.npcs[p] || D.items[p]).slice(0, 8).map((p) => D.npcs[p] ? npcName(p) : itemName(p)).join('、') + ((r.rn || []).length > 8 ? ' 等 ' + r.rn.length + ' 个' : '') + '</td></tr>').join('') +
           '</tbody></table></div>' + (rn.length > 60 ? '<p class="muted">另有 ' + (rn.length - 60) + ' 间。</p>' : '') : '';
       })()) +
-      section('钓鱼点', fish.length ? '<table><thead><tr><th>房间</th><th>能钓到</th></tr></thead><tbody>' + fish.map(([f, r]) => '<tr><td>' + roomLink(f) + '</td><td>' + r.fish.map((x) => itemLink(x)).join('、') + '</td></tr>').join('') + '</tbody></table><p class="muted">要带钓竿和鱼饵（<code>diao gan</code>、<code>yu er</code>）。</p>' : '') +
+      section('钓鱼点', fish.length ? '<table><thead><tr><th>房间</th><th>能钓到</th></tr></thead><tbody>' + fish.map(([f, r]) => '<tr><td>' + roomLink(f) + '</td><td>' + r.fish.map((x) => itemLink(x)).join('、') + '</td></tr>').join('') + '</tbody></table><p class="muted">要带钓竿和鱼饵（<code>diao gan</code>、<code>yu er</code>）。浮标时机、经验区间和烤鱼规则见<a href="#/life">生活技能 · 钓鱼</a>。</p>' : '') +
       section('地上能捡到东西的房间', groundRows.length ? '<div class="tw"><table><thead><tr><th>房间</th><th>地上／随机</th></tr></thead><tbody>' +
         groundRows.slice(0, 80).map((x) => '<tr><td>' + roomLink(x.f) + '</td><td>' + (x.items.length ? '<span class="muted">固定：</span>' + x.items.slice(0, 8).map((k) => itemLink(k)).join('、') : '') + (x.rand ? (x.items.length ? '<br>' : '') + '<span class="muted">随机刷出 ' + x.rand + ' 种</span>' : '') + '</td></tr>').join('') +
         '</tbody></table></div>' + (groundRows.length > 80 ? '<p class="muted">另有 ' + (groundRows.length - 80) + ' 间。</p>' : '') : '') +
@@ -3356,6 +3356,19 @@
     const cookLo = P.cost?.[0] ?? 50, cookHi = cookLo + (P.cost?.[1] ?? 30) - 1;
     const qExpLo = Q.exp?.[0] ?? 40, qExpHi = qExpLo + (Q.exp?.[1] ?? 20) - 1;
     const rareDenAll = Math.round((P.failDen || 3) / ((P.failDen || 3) - 1) * (P.rareDen || 100));
+    const F = L.fishing || {};
+    const fPrice = (path, def) => { const it = D.items[path]; return it && it.value ? it.value.toLocaleString('en-US') : def; };
+    const fWeightLo = F.fish?.weight?.[0] ?? 500, fWeightHi = fWeightLo + (F.fish?.weight?.[1] ?? 1000) - 1;
+    const fValueDiv = F.fish?.valueDiv || 50;
+    const fValLo = Math.floor(fWeightLo / fValueDiv), fValHi = Math.floor(fWeightHi / fValueDiv);
+    const fDieLo = F.fish?.die?.[0] ?? 60, fDieHi = fDieLo + (F.fish?.die?.[1] ?? 60) - 1;
+    const fDecayLo = F.fish?.decay?.[0] ?? 30, fDecayHi = fDecayLo + (F.fish?.decay?.[1] ?? 30) - 1;
+    const fVanishLo = F.fish?.vanish?.[0] ?? 20, fVanishHi = fVanishLo + (F.fish?.vanish?.[1] ?? 20) - 1;
+    const fGainLo = F.expGain?.[0] ?? 5, fGainHi = fGainLo + (F.expGain?.[1] ?? 10) - 1;
+    const fPotLo = Math.floor(fGainLo / (F.potDiv || 4)), fPotHi = Math.floor(fGainHi / (F.potDiv || 4));
+    const fAuto = F.autoDen ? (F.autoDen - 1) + '/' + F.autoDen : '2/3';
+    const fishSpots = Object.entries(D.rooms).filter(([, r]) => (r.fish || []).length);
+    const fishKinds = Object.entries(D.items).filter(([, i]) => (i.fishAt || []).length);
     const mat = C.material && D.items[C.material.path];
     const vendorPaths = mat ? [...new Set(mat.sold || [])] : [];
     const vendorNames = [...new Set(vendorPaths.map(npcName))];
@@ -3414,6 +3427,18 @@
           '<tr><td>普通</td><td>其余</td><td>' + (P.normal || []).map((p) => itemLink(p)).join('、') + '</td></tr>' +
         '</tbody></table></div>' +
         '<p class="muted">出处：<code>' + esc(A.gather?.source || '') + '</code>；<code>' + esc(A.pill?.source || '') + '</code>；<code>' + esc(A.quest?.source || '') + '</code>。</p>') +
+      section('钓鱼：钓点、浮标和烤鱼', '<p>全库有 <b>' + fishSpots.length + '</b> 个钓点、<b>' + fishKinds.length + '</b> 种鱼。先在长安找 ' + npcLink(F.vendor || '/d/changan/npc/liu') + ' 买齐工具：' + itemLink(F.rod) + ' ' + fPrice(F.rod, '2,000') + ' 文、' + itemLink(F.bait) + ' ' + fPrice(F.bait, '7') + ' 文/份、' + itemLink(F.fire) + ' ' + fPrice(F.fire, '100') + ' 文（可点 ' + (F.fireUses || 10) + ' 次火）、' + itemLink(F.wood) + ' ' + fPrice(F.wood, '10') + ' 文/捆。</p>' +
+        '<ul class="plainlist">' +
+          '<li>带钓竿和至少 1 份鱼饵，走到有鱼的房间输入 <code>fish</code>：每次下竿消耗 1 份鱼饵，然后进入忙状态。</li>' +
+          '<li>浮标分阶段：刚动就 <code>draw diao gan</code> 会白费鱼饵；浮标开始上下／左右晃（第 2–3 阶段）拉杆才能钓到；到了第 4 阶段还没拉，鱼就跑了。源码在第 2 阶段有 ' + fAuto + ' 概率自动帮你拉杆。</li>' +
+          '<li>钓到的鱼按重量算价值：重量 ' + fWeightLo + '–' + fWeightHi + '，价值 = 重量 ÷ ' + fValueDiv + '，约 ' + fValLo + '–' + fValHi + ' 文。活鱼 ' + fDieLo + '–' + fDieHi + ' 秒后死掉，再 ' + fDecayLo + '–' + fDecayHi + ' 秒腐烂，' + fVanishLo + '–' + fVanishHi + ' 秒后消失。</li>' +
+          '<li>经验只在实战经验 ' + (F.expMin || 30000).toLocaleString('en-US') + '–' + (F.expMax || 100000).toLocaleString('en-US') + ' 之间给：每条 ' + fGainLo + '–' + fGainHi + ' 经验和 ' + fPotLo + '–' + fPotHi + ' 潜能；不在这个区间仍然能钓到鱼，但不涨经验。钓完会自动再下竿。</li>' +
+          '<li>烤鱼：用火折 <code>dian mu cai</code>（或大树枝）点起篝火，再 <code>kao 鱼</code>，得到 ' + (F.cooked?.food || 4) + ' 口、每口 ' + (F.cooked?.supply || 30) + ' 点食物的' + (D.items[F.cooked?.path] ? itemLink(F.cooked.path) : '烤鱼') + '。</li>' +
+        '</ul>' +
+        '<div class="tw"><table><thead><tr><th>钓点</th><th>能钓到</th></tr></thead><tbody>' +
+          fishSpots.map(([f, r]) => '<tr><td>' + roomLink(f) + '</td><td>' + (r.fish || []).map((x) => itemLink(x)).join('、') + '</td></tr>').join('') +
+        '</tbody></table></div>' +
+        '<p class="muted">出处：<code>' + esc(F.source || '') + '</code>。</p>') +
       section('修理：耐久与修理费', '<p>装备有 <code>consistence</code>（耐久度），新装备是 100。武器每次命中、护甲每次挨打都会判一次：</p>' +
         '<p class="routecmd">random(stable) &gt; (100 − 当前耐久) ÷ ' + (R.wearDiv || 12) + ' 就这次不掉；否则耐久 −1</p>' +
         '<p>耐久到 0 时装备<b>彻底损坏并自动卸下</b>，不会自己恢复。不同材质的 <code>stable</code> 不同（越小越容易掉）；不是玩家打造的装备，stable 还会再减半（源码 <code>is_item_make()</code> 判断）。</p>' +

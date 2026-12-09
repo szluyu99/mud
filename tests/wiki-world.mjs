@@ -20,7 +20,7 @@ export async function wikiWorldChecks(browser, base, check) {
 
     const refresh = await open('#/refresh', '刷新与产出');
     check('wiki: refresh page shows the configured reset interval', /time to reset: 1800/.test(refresh) && /约 30 分钟/.test(refresh), refresh.slice(0, 240));
-    check('wiki: refresh page lists fixed spawns, random lists and fishing spots', /固定刷新点/.test(refresh) && /随机刷新名单/.test(refresh) && /钓鱼点/.test(refresh), refresh.slice(0, 300));
+    check('wiki: refresh page lists fixed spawns, random lists and fishing spots', /固定刷新点/.test(refresh) && /随机刷新名单/.test(refresh) && /钓鱼点/.test(refresh) && /生活技能 · 钓鱼/.test(refresh), refresh.slice(0, 300));
     check('wiki: refresh page has no errors or phone overflow', errors.length === 0 && await noOverflow(), errors);
 
     const book = await open('#/item/' + encodeURIComponent('/clone/book/yijinjing'), '易筋经');

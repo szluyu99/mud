@@ -820,7 +820,39 @@ function lifeTable(mudlibDir) {
     },
   };
 
-  return { cooking, repair, shop, alchemy };
+  // 钓鱼：钓竿/鱼饵、浮标阶段、鱼的保鲜与烤鱼。
+  const diaogan = read('clone/misc/diaogan.c');
+  const fishH = read('clone/fish/fish.h');
+  const cookedFish = read('clone/food/fish.c');
+  const fireSrc = read('d/xingxiu/obj/fire.c');
+  const fishing = {
+    rod: '/clone/misc/diaogan',
+    bait: '/clone/misc/yuer',
+    fire: '/d/xingxiu/obj/fire',
+    wood: '/clone/misc/wood',
+    vendor: '/d/changan/npc/liu',
+    expMin: at(diaogan, /combat_exp"\)\s*<\s*(\d+)/, 30000),
+    expMax: at(diaogan, /combat_exp"\)\s*>\s*(\d+)/, 100000),
+    expGain: [at(diaogan, /exp\s*=\s*(\d+)\s*\+\s*random/, 5), at(diaogan, /exp\s*=\s*\d+\s*\+\s*random\((\d+)\)/, 10)],
+    potDiv: at(diaogan, /pot\s*=\s*exp\s*\/\s*(\d+)/, 4),
+    autoDen: at(diaogan, /pending\/auto_diao"\)\s*&&\s*stage\s*==\s*2\s*&&\s*random\((\d+)\)/, 3),
+    fish: {
+      weight: [at(fishH, /set_weight\((\d+)\s*\+\s*random/, 500), at(fishH, /set_weight\(\d+\s*\+\s*random\((\d+)\)/, 1000)],
+      valueDiv: at(fishH, /query_weight\(\)\s*\/\s*(\d+)/, 50),
+      die: [at(fishH, /call_out\("die",\s*(\d+)\s*\+\s*random/, 60), at(fishH, /call_out\("die",\s*\d+\s*\+\s*random\((\d+)\)/, 60)],
+      decay: [at(fishH, /call_out\("decay",\s*(\d+)\s*\+\s*random/, 30), at(fishH, /call_out\("decay",\s*\d+\s*\+\s*random\((\d+)\)/, 30)],
+      vanish: [at(fishH, /call_out\("vanish",\s*(\d+)\s*\+\s*random/, 20), at(fishH, /call_out\("vanish",\s*\d+\s*\+\s*random\((\d+)\)/, 20)],
+    },
+    cooked: {
+      path: '/clone/food/fish',
+      food: at(cookedFish, /"food_remaining",\s*(\d+)/, 4),
+      supply: at(cookedFish, /"food_supply",\s*(\d+)/, 30),
+    },
+    fireUses: at(fireSrc, /set_temp\("count",\s*(\d+)\)/, 10),
+    source: '/clone/misc/diaogan.c（浮标阶段与经验）、clone/fish/fish.h（保鲜与价值）、clone/food/fish.c（烤鱼）、d/xingxiu/obj/fire.c（火折）',
+  };
+
+  return { cooking, repair, shop, alchemy, fishing };
 }
 
 
