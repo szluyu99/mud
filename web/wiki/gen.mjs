@@ -652,6 +652,122 @@ function mythTable(mudlibDir, npcSet) {
   };
 }
 
+// 生活技能：烹饪、采药、修理，以及商店的买价与补货规则。
+// 数值尽量从对应文件里读；某个版本改了源码，页面跟着变，读不到时按缺项处理。
+function lifeTable(mudlibDir) {
+  const read = (rel) => { try { return fs.readFileSync(path.join(mudlibDir, rel), 'utf8'); } catch (e) { return ''; } };
+  const at = (src, re, def) => { const m = re.exec(src); return m ? +m[1] : def; };
+  const str = (src, re, def) => { const m = re.exec(src); return m ? m[1] : def; };
+
+  // 能激发成 cooking 的技能，query_menu() 里列出会做的菜。
+  const dishes = [];
+  let cookSkill = '';
+  try {
+    for (const f of fs.readdirSync(path.join(mudlibDir, 'kungfu/skill')).filter((x) => x.endsWith('.c'))) {
+      const src = read('kungfu/skill/' + f);
+      if (!/valid_enable[\s\S]{0,80}?"cooking"/.test(src)) continue;
+      const menu = /mapping\s+query_menu\s*\([^)]*\)\s*\{([\s\S]*?)\n\}/.exec(src);
+      if (!menu) continue;
+      cookSkill = f.replace(/\.c$/, '');
+      for (const m of menu[1].matchAll(/"([^"]+)"\s*:\s*\(\{([^}]*)\}\)/g))
+        dishes.push({ n: m[1], ids: [...m[2].matchAll(/"([^"]+)"/g)].map((x) => x[1]) });
+    }
+  } catch (e) { /* 没有 cooking 技能就空着 */ }
+
+  const cookSrc = read('cmds/std/cook.c');
+  const dishSrc = read('clone/food/dish.c');
+  const matSrc = read('clone/misc/cailiao.c');
+  const jobSrc = read('d/city/npc/chuniang.c');
+  const itemd = read('adm/daemons/itemd.c');
+  const repairv = read('cmds/usr/repairv.c');
+  const smith = read('inherit/char/smith.c');
+  const dealer = read('feature/dealer.c');
+
+  const cooking = {
+    skill: cookSkill,
+    dishes,
+    reqSkill: at(cookSrc, /query_skill\(skill,\s*1\)\s*<\s*(\d+)/, 50),
+    material: {
+      path: '/clone/misc/cailiao',
+      name: str(matSrc, /set_name\("([^"]+)"/, '菜料'),
+      value: at(matSrc, /set\("base_value",\s*(\d+)/, 50),
+    },
+    dish: {
+      path: '/clone/food/dish',
+      name: str(dishSrc, /set_name\("([^"]+)"/, '菜肴'),
+      food: at(dishSrc, /"food_remaining",\s*(\d+)/, 4),
+      supply: at(dishSrc, /"food_supply",\s*(\d+)/, 15),
+    },
+    practice: {
+      qi: at(srcPractice(cookSkill), /receive_damage\("qi",\s*(\d+)/, 40),
+      jing: at(srcPractice(cookSkill), /receive_jing\("jing",\s*(\d+)/, 40),
+    },
+    job: {
+      expMin: at(jobSrc, /combat_exp"\)\s*<\s*(\d+)/, 1000),
+      expMax: at(jobSrc, /combat_exp"\)\s*>\s*(\d+)/, 2500000),
+      jingMin: at(jobSrc, /"jing"\)\s*<\s*(\d+)/, 50),
+      cookingMin: at(jobSrc, /query_skill\("cooking"\)\s*<\s*(\d+)/, 30),
+      money: [at(jobSrc, /gain_money\s*=\s*(\d+)\s*\+\s*random/, 2), at(jobSrc, /gain_money\s*=\s*\d+\s*\+\s*random\((\d+)\)/, 6)],
+      skillGain: [at(jobSrc, /improve_skill\("cooking",\s*(\d+)\s*\+\s*random/, 10), at(jobSrc, /improve_skill\("cooking",\s*\d+\s*\+\s*random\((\d+)\)/, 10)],
+      expGain: [at(jobSrc, /gain_exp\s*=\s*(\d+)\s*\+\s*random/, 15), at(jobSrc, /gain_exp\s*=\s*\d+\s*\+\s*random\((\d+)\)/, 11)],
+      expThreshold: at(jobSrc, /combat_exp"\)\s*>=\s*(\d+)/, 50000),
+      potRate: [at(jobSrc, /gain_pot\s*=\s*\(gain_exp\s*\*\s*(\d+)\)/, 4), at(jobSrc, /gain_pot\s*=\s*\(gain_exp\s*\*\s*\d+\)\s*\/\s*(\d+)/, 3)],
+      learnPrice: at(jobSrc, /ob->value\(\)\s*>=\s*(\d+)/, 2000),
+      markPer: at(jobSrc, /ob->value\(\)\s*\/\s*(\d+)/, 50),
+    },
+    source: '/kungfu/skill/' + (cookSkill || '<cooking>') + '.c、/cmds/std/cook.c、/clone/misc/cailiao.c、/clone/food/dish.c、/d/city/npc/chuniang.c',
+  };
+  function srcPractice(sk) { return sk ? read('kungfu/skill/' + sk + '.c') : ''; }
+
+  // 修理：不同材质的 stable（越小越容易掉耐久）和源码里明确不能修的东西。
+  const materials = [];
+  const sw = /switch\s*\(item->query\("material"\)\)\s*\{([\s\S]*?)\n\s*\}/.exec(itemd);
+  if (sw) {
+    for (const m of sw[1].matchAll(/case\s*"(\w+)"\s*:([\s\S]*?)(?=case\s*"|default\s*:)/g)) {
+      const st = /stable\s*=\s*(\d+)/.exec(m[2]);
+      if (!st) continue;
+      materials.push({
+        m: m[1], stable: +st[1],
+        noRepair: str(m[2], /set\("no_repair",\s*"([^"]+)"/, ''),
+        typo: /no_repear/.test(m[2]) ? '源码把 no_repair 拼成了 no_repear，修理检查查不到' : '',
+      });
+    }
+    const dflt = /default\s*:\s*\n?\s*stable\s*=\s*(\d+)/.exec(sw[1]);
+    if (dflt) materials.push({ m: '*', stable: +dflt[1], noRepair: '', typo: '' });
+    // bamboo 和 wood 共用一段 case，body 落在 wood 上，补一条 bamboo。
+    const wi = materials.findIndex((x) => x.m === 'wood');
+    if (/case\s*"bamboo"\s*:\s*case\s*"wood"/.test(sw[1]) && wi >= 0 && !materials.some((x) => x.m === 'bamboo'))
+      materials.splice(wi, 0, { m: 'bamboo', stable: materials[wi].stable, noRepair: materials[wi].noRepair, typo: '' });
+  }
+  const repair = {
+    materials,
+    wearDiv: at(itemd, /random\(st\)\s*>\s*\(100\s*-\s*con\)\s*\/\s*(\d+)/, 12),
+    costMin: at(smith, /if\(cost\s*<\s*(\d+)\)\s*cost\s*=\s*\1/, 80),
+    costMul: at(smith, /cost\s*\*=\s*(\d+)/, 1000),
+    smithBusy: [at(smith, /start_busy\((\d+)\s*\+\s*random\(100\s*-\s*consistence\)/, 1), at(smith, /random\(100\s*-\s*consistence\)\s*\/\s*(\d+)\)/, 10)],
+    vipBusy: at(repairv, /start_busy\((\d+)\)/, 1),
+    vipGate: /zjvip\/times/.test(repairv),
+    nonMakeHalf: /is_item_make\(\)\)\s*stable\s*\/=\s*2/.test(itemd),
+    source: '/adm/daemons/itemd.c（耐久与材质）、/inherit/char/smith.c（铁匠修理）、/cmds/usr/repairv.c（会员随身修理）、/feature/equip.c（命中时掉耐久）',
+  };
+
+  // 商店：文件模板与现货的定价、单次购买上限、reset 清理和买完后的忙乱。
+  const shop = {
+    protoFactor: at(dealer, /val_factor\s*=\s*(\d+);[\s\S]{0,120}?call_out\("destruct_it"/, 10),
+    stockFactor: at(dealer, /else\s*\{\s*val_factor\s*=\s*(\d+)/, 12),
+    listMarkup: at(dealer, /count\[dk\[i\]\]\s*>\s*0\)\s*p\s*=\s*p\s*\*\s*(\d+)\s*\/\s*10/, 12),
+    maxBuy: at(dealer, /amount\s*>\s*(\d+)\)/, 100),
+    maxNonStack: at(dealer, /amount\s*>\s*(\d+)\s*&&\s*!\s*ob->query_amount\(\)/, 10),
+    resetCount: at(dealer, /i\s*>=\s*(\d+)\s*\|\|/, 100),
+    resetWeight: at(dealer, /query_weight\(\)\s*>=\s*(\d+)/, 1000000),
+    buyBusy: [at(dealer, /enough_rest",\s*(\d+)\s*\+\s*random/, 1), at(dealer, /enough_rest",\s*\d+\s*\+\s*random\((\d+)\)/, 3)],
+    noPlayerSell: /int do_sell\(string arg\)\s*\{\s*return notify_fail/.test(dealer),
+    source: '/feature/dealer.c（list/buy/定价/reset）、/cmds/usr/repairv.c（修理价）、/adm/daemons/itemd.c（耐久）',
+  };
+
+  return { cooking, repair, shop };
+}
+
 
 export async function genWiki({ driverDir, mudlibDir, config = 'config.zj', title = '' }) {
   const raw = await dump({ driverDir, mudlibDir, config });
@@ -2281,7 +2397,7 @@ function stripC(src) {
   };
   const gift = giftTable(mudlibDir);
   for (const g of gift.gifts || []) for (const f of g.items || []) if (items[f]) items[f].eventGift = 1;
-  return { title, made: new Date().toISOString().slice(0, 10), resetSec, myth: mythTable(mudlibDir, new Set(Object.keys(npcs))), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, markSrc, markUse, markStep, roomActs, scenes, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help, helpIdx, itemStem: stems.uniq, itemStemOf: stems.stemOf, rank, jj, mer, org, trade, gem, cmd, forge, mount, penalty, auto, gap, tops, sale, swear, marry, titleCfg, level, daily, suit, fight, train, heal, school, attr, mall, fuben, pk, shimen, casino, vip: vipTable(mudlibDir), invent: inventTable(mudlibDir), league: leagueTable(mudlibDir), deep: deepTable(mudlibDir), fame: fameTable(mudlibDir), news: newsTable(mudlibDir), chat: chatTable(mudlibDir), settings: settingsTable(mudlibDir), exp: expTable(mudlibDir), nature: natureTable(mudlibDir), gift, steal: stealTable(mudlibDir), breakup: breakupTable(mudlibDir), derive: deriveTable(mudlibDir), beg: begTable(mudlibDir), poison: poisonTable(mudlibDir), combine: combineTable(mudlibDir),
+  return { title, made: new Date().toISOString().slice(0, 10), resetSec, myth: mythTable(mudlibDir, new Set(Object.keys(npcs))), life: lifeTable(mudlibDir), fly, skills, npcs, items, rooms: roomOut, fams, regions, cls, flyOf, markSrc, markUse, markStep, roomActs, scenes, quests, recipes, howIn, arranged, gated, arena, skillsSrc, events, help, helpIdx, itemStem: stems.uniq, itemStemOf: stems.stemOf, rank, jj, mer, org, trade, gem, cmd, forge, mount, penalty, auto, gap, tops, sale, swear, marry, titleCfg, level, daily, suit, fight, train, heal, school, attr, mall, fuben, pk, shimen, casino, vip: vipTable(mudlibDir), invent: inventTable(mudlibDir), league: leagueTable(mudlibDir), deep: deepTable(mudlibDir), fame: fameTable(mudlibDir), news: newsTable(mudlibDir), chat: chatTable(mudlibDir), settings: settingsTable(mudlibDir), exp: expTable(mudlibDir), nature: natureTable(mudlibDir), gift, steal: stealTable(mudlibDir), breakup: breakupTable(mudlibDir), derive: deriveTable(mudlibDir), beg: begTable(mudlibDir), poison: poisonTable(mudlibDir), combine: combineTable(mudlibDir),
     escort,
     reborn, tough, rules, verify };
 }

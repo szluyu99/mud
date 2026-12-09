@@ -1,0 +1,47 @@
+// 生活技能、商店物价和战斗状态：全部按源码里的消耗、定价与耐久规则整理。
+export async function wikiLifeChecks(browser, base, check) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const open = async (hash, heading) => {
+    await page.goto(base + 'wiki/?g=zjmud' + hash, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction((h) => (document.querySelector('main h2')?.textContent || '').includes(h), heading, { timeout: 20000 });
+    await page.waitForTimeout(500);
+    return page.locator('main').innerText();
+  };
+  const noOverflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth <= 1);
+  try {
+    const life = await open('#/life', '生活技能');
+    check('wiki: life page lists the twelve dishes and cooking gates',
+      /会做 12 道菜/.test(life) && /香酥花生/.test(life) && /宫宝鸡丁/.test(life) && /技能要 ≥50 级/.test(life) && /1 份菜料/.test(life), life.slice(0, 420));
+    check('wiki: cooking job and teacher costs come from the source',
+      /2000 文/.test(life) && /40 点学艺标记/.test(life) && /经验 1000–2500000/.test(life) && /2–7 个铜板/.test(life), life.slice(0, 900));
+    check('wiki: herb section lists the vendor herbs and the special haitang',
+      /全库有 50 种药材/.test(life) && /药铺：/.test(life) && /七心海棠/.test(life) && /浇 30 次培植/.test(life) && !/\n蜡烛\t/.test(life), life.slice(900, 2200));
+    check('wiki: repair section explains durability and the price formula',
+      /random\(stable\)/.test(life) && /耐久到 0 时装备/.test(life) && /80,000 文/.test(life) && /冯铁匠/.test(life) && /repairv/.test(life), life.slice(-1400));
+    check('wiki: life page has no errors or phone overflow', errors.length === 0 && await noOverflow(), errors);
+
+    const eco = await open('#/economy', '商店与物价');
+    check('wiki: economy page explains template and stock pricing',
+      /\d+ 个商人共卖 \d+ 种东西/.test(eco) && /×1\.2/.test(eco) && /不限量/.test(eco), eco.slice(0, 420));
+    check('wiki: economy page says shops do not restock or buy back',
+      /没有定时补货/.test(eco) && /清仓而不是进货/.test(eco) && /不收玩家卖回去/.test(eco.replace(/<[^>]+>/g, '')) && /黑市寄售/.test(eco), eco.slice(400, 1200));
+    check('wiki: economy page links durability to the repair cost',
+      /80,000 文/.test(eco) && /生活技能 · 修理/.test(eco), eco.slice(-700));
+    check('wiki: economy page has no errors or phone overflow', errors.length === 0 && await noOverflow(), errors);
+
+    const herbItem = await open('#/item/' + encodeURIComponent('/clone/herb/chaihu'), '柴胡');
+    check('wiki: herb item pages point at the life and recipe pages', /药材：拿去/.test(herbItem) && /#\/make/.test(await page.content()) && /#\/life/.test(await page.content()), herbItem.slice(0, 220));
+    await page.goto(base + 'wiki/?g=zjmud#/shops', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => (document.querySelector('main')?.innerText || '').includes('商店与物价：定价'), null, { timeout: 20000 });
+    const shops = await page.locator('main').innerText();
+    check('wiki: shops page links the pricing and restock rules', /商店与物价：定价/.test(shops) && /#\/economy/.test(await page.content()), shops.slice(0, 220));
+
+    const fight = await open('#/fight', '打斗规则');
+    check('wiki: fight page explains qi/jing, wounds, poison, ammo and combos',
+      /气血、精神与创伤/.test(fight) && /eff_qi/.test(fight) && /创伤/.test(fight) && /毒性的 level 和内功等级/.test(fight) && /暗器/.test(fight) && /action_flag/.test(fight) && /#\/heal/.test(await page.content()), fight.slice(0, 1200));
+    check('wiki: fight page has no errors or phone overflow', errors.length === 0 && await noOverflow(), errors);
+  } finally { await ctx.close(); }
+}

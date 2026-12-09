@@ -30,6 +30,7 @@ import { wikiPerChecks } from './wiki-per.mjs';
 import { wikiFubenChecks } from './wiki-fuben.mjs';
 import { wikiMallItemChecks } from './wiki-mall-item.mjs';
 import { wikiWorldChecks } from './wiki-world.mjs';
+import { wikiLifeChecks } from './wiki-life.mjs';
 
 const site = path.resolve(process.argv[2] || 'site');
 const only = process.argv.slice(3);
@@ -157,6 +158,7 @@ if (GAMES.includes('zjmud')) {
   await wikiPerChecks(browser, BASE, check);
   await wikiFubenChecks(browser, BASE, check);
   await wikiWorldChecks(browser, BASE, check);
+  await wikiLifeChecks(browser, BASE, check);
   await wikiMallItemChecks(browser, BASE, check);
 }
 

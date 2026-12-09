@@ -730,6 +730,8 @@
       c('#/quest', '任务', '师门任务谁发、跑腿任务送给谁') +
       c('#/myth', '奇遇与传说', '到点会在世界里发生的事') +
       c('#/refresh', '刷新与产出', '多久重置、固定刷几个、哪里能钓') +
+      c('#/life', '生活技能', '烹饪、采药、修理怎么入门') +
+      c('#/economy', '商店与物价', '定价、补货和修理费怎么算') +
       c('#/check', '地图纠错', '哪些房间走不通、画不全') +
       c('#/gates', '进不去的地方', '哪里在拦人、要什么条件') + '</div>' +
       '<h3>查东西</h3><div class="cards">' +
@@ -1957,6 +1959,7 @@
         ['食物', i.food ? '可吃 ' + i.food : ''], ['饮水', i.water ? '可以喝' : '']]) +
       (i.wRange ? '<p class="muted">重量每次生成在 ' + i.wRange[0] + '–' + i.wRange[1] + ' 之间随机，价值按重量 ÷ ' + i.valueDiv + ' 取整；页面其他地方显示的数值是本次抓到的这一次。</p>' : '') +
       '<p class="muted"><a class="btn" href="#/plan/' + enc(i.name) + '">按步骤看怎么拿 →</a></p>' +
+      ((/^\/clone\/herb\//.test(f) && !/\/candle$/.test(f)) ? '<p class="muted">药材：拿去<a href="#/make">配药</a>；买药地点和特殊培育见<a href="#/life">生活技能</a>。</p>' : (f === '/clone/food/dish' ? '<p class="muted">菜肴：烹饪做法和材料见<a href="#/life">生活技能</a>。</p>' : '')) +
       (i.dailyGift ? section('连续签到', '<p>连续签到奖励池里会发这件东西；连签天数、发放间隔和概率见<a href="#/daily">每日签到页</a>。</p>') : '') +
       (i.planBuy ? section('计划期间能买', '<p class="muted">处于计划（scheme）状态时，敲 <code>purchase ' + esc(i.planBuy) + '</code> 就能托打杂的买一件；固定收 10000 文加物品底价，买完忙 20 回合。源码：<code>cmds/std/purchase.c</code>。</p>') : '') +
       (i.marryGift ? section('结婚时赠送', '<p class="muted">有证婚人主持的婚礼上，证婚人会按这个模板为两位新人各写一枚带名字的戒指，直接放进对方身上；它不是商店货，也不是打怪掉落。条件和流程见<a href="#/marry">婚配说明</a>。</p>') : '') +
@@ -2901,7 +2904,7 @@
         '<table><thead><tr><th>谁在卖</th><th>卖什么</th></tr></thead><tbody>' +
         nowhere.map(([k, n]) => '<tr><td>' + npcLink(k) + '</td><td>' + n.sell.slice(0, 10).map((g) => itemLink(g)).join('、') + (n.sell.length > 10 ? ' <span class="muted">等 ' + n.sell.length + ' 种</span>' : '') + '</td></tr>').join('') +
         '</tbody></table>') : '';
-      return head + '<div class="cards2">' + rows0.map(([rg, list]) => {
+      return head + '<p><a class="btn" href="#/economy">商店与物价：定价、补货和耐久 →</a></p>' + '<div class="cards2">' + rows0.map(([rg, list]) => {
         const goods = new Set();
         for (const [, n] of list) for (const g of n.sell) goods.add(g);
         // 卡片本身是链接，预览只能放纯文字；再嵌 <a> 会把卡片拆成好几块
@@ -3304,6 +3307,92 @@
         groundRows.slice(0, 80).map((x) => '<tr><td>' + roomLink(x.f) + '</td><td>' + (x.items.length ? '<span class="muted">固定：</span>' + x.items.slice(0, 8).map((k) => itemLink(k)).join('、') : '') + (x.rand ? (x.items.length ? '<br>' : '') + '<span class="muted">随机刷出 ' + x.rand + ' 种</span>' : '') + '</td></tr>').join('') +
         '</tbody></table></div>' + (groundRows.length > 80 ? '<p class="muted">另有 ' + (groundRows.length - 80) + ' 间。</p>' : '') : '') +
       '<p class="muted">以上都是源码里的静态名单，不是实时掉率；具体触发概率和条件看房间页、物品页或对应守护进程。</p>';
+  }
+
+  // ---------- 生活技能：烹饪、采药、修理 ----------
+  const MAT_CN = { cloth: '布', paper: '纸', bone: '骨', bamboo: '竹', wood: '木', stone: '石', copper: '铜', silver: '银', iron: '铁', gold: '金', steel: '钢', '*': '其他材质' };
+  function lifePage() {
+    const L = D.life;
+    if (!L) return notFound();
+    const C = L.cooking || {}, R = L.repair || {}, J = C.job || {};
+    const mat = C.material && D.items[C.material.path];
+    const vendorPaths = mat ? [...new Set(mat.sold || [])] : [];
+    const vendorNames = [...new Set(vendorPaths.map(npcName))];
+    const vendorTxt = vendorNames.slice(0, 4).map((nm) => npcLink(vendorPaths.find((p) => npcName(p) === nm))).join('、') + (vendorPaths.length > vendorNames.length ? ' 等 ' + vendorPaths.length + ' 处' : '');
+    const dishes = C.dishes || [];
+    const herbs = Object.entries(D.items).filter(([k]) => /^\/clone\/herb\//.test(k) && !/\/candle$/.test(k));
+    const herbWhere = (k, i) => {
+      const bits = [];
+      const sold = [...new Set(i.sold || [])];
+      if (sold.length) bits.push('药铺：' + sold.map(npcLink).join('、'));
+      const found = [...new Set(i.found || [])];
+      if (found.length) bits.push('地上：' + found.map(roomLink).join('、'));
+      if (/haitang/.test(k)) bits.push('特殊：在襄阳用水桶浇 30 次培植（<code>d/xiangyang/obj/shuipiao.c</code>）；成品可做成' + (D.items['/clone/herb/candle'] ? itemLink('/clone/herb/candle') : '七心海棠蜡烛') + '（毒）');
+      if (!bits.length) bits.push('<span class="muted">资料里没解析到固定来源</span>');
+      return bits.join('<br>');
+    };
+    const smiths = Object.entries(D.npcs).filter(([k]) => /\/npc\/smith$/.test(k));
+    const cookNpc = D.npcs['/d/city/npc/chuniang'] ? npcLink('/d/city/npc/chuniang') : '厨娘';
+    const matSold = vendorTxt ? '，' + vendorTxt + ' 有卖' : '';
+    return '<h2>生活技能</h2><div class="muted">这几件事不直接加战斗力，但能换钱、备药、把打坏的装备修回来。数字都按源码里的判断和消耗整理；材料、药品的价格会随商店和玩家行为变化，页面给的是源码标价。</div>' +
+      section('烹饪：川菜技艺', '<p>烹饪不是通用技能，要先学会并激发 <b>' + (C.skill && D.skills[C.skill] ? skLink(C.skill) : esc(C.skill || '烹饪技能')) + '</b>（激发类型 <code>cooking</code>）。会做 ' + dishes.length + ' 道菜：</p>' +
+        (dishes.length ? '<div class="tw"><table><thead><tr><th>菜名</th><th>游戏里认的别名</th></tr></thead><tbody>' +
+          dishes.map((d) => '<tr><td>' + esc(d.n) + '</td><td class="muted">' + (d.ids || []).map((x) => '<code>' + esc(x) + '</code>').join('、') + '</td></tr>').join('') + '</tbody></table></div>' : '') +
+        '<p>输入 <code>cook 菜名</code>：技能要 ≥' + (C.reqSkill || 50) + ' 级，身上带 1 份' + (mat ? itemLink(C.material.path) : esc(C.material?.name || '菜料')) +
+          '（源码标价 ' + (C.material?.value ?? 50) + ' 文' + matSold + '）。做出来的' + esc(C.dish?.name || '菜肴') + '一份能吃 ' + (C.dish?.food ?? 4) + ' 口、每口回复 ' + (C.dish?.supply ?? 15) + ' 点食物。' +
+          '用 <code>practice cooking</code> 练手艺则每次耗 ' + (C.practice?.qi ?? 40) + ' 气血、' + (C.practice?.jing ?? 40) + ' 精神，也要 1 份' + esc(C.material?.name || '菜料') + '。</p>' +
+        '<h4>怎么学、怎么靠它赚钱</h4><ul class="plainlist">' +
+          '<li>向' + cookNpc + '交 <b>' + (J.learnPrice || 2000) + ' 文</b>，会换成 ' + Math.round((J.learnPrice || 2000) / (J.markPer || 50)) + ' 点学艺标记；每请教一次消耗 1 点标记。她能教到 ' + ((D.npcs['/d/city/npc/chuniang'] && D.npcs['/d/city/npc/chuniang'].sk && D.npcs['/d/city/npc/chuniang'].sk[C.skill]) || 200) + ' 级；其他城市的厨娘也能教：' + ((D.skills[C.skill] && D.skills[C.skill].learn) || []).map(([f]) => npcLink(f)).join('、') + '。</li>' +
+          '<li>对' + cookNpc + ' <code>ask ' + (D.npcs['/d/city/npc/chuniang'] ? D.npcs['/d/city/npc/chuniang'].ids?.[0] || 'chu niang' : 'chu niang') + ' about 工作</code> 可以打工：经验 ' + (J.expMin || 1000) + '–' + (J.expMax || 2500000) + '、精神 ≥' + (J.jingMin || 50) + '、烹饪 ≥' + (J.cookingMin || 30) + ' 级且激发了川菜技艺。</li>' +
+          '<li>每轮打工给 ' + (J.money?.[0] ?? 2) + '–' + ((J.money?.[0] ?? 2) + (J.money?.[1] ?? 6) - 1) + ' 个铜板、烹饪熟练度 +' + (J.skillGain?.[0] ?? 10) + '–' + ((J.skillGain?.[0] ?? 10) + (J.skillGain?.[1] ?? 10) - 1) + '，还有随机学艺标记；经验 ≥' + (J.expThreshold || 50000) + ' 时额外给 ' + (J.expGain?.[0] ?? 15) + '–' + ((J.expGain?.[0] ?? 15) + (J.expGain?.[1] ?? 11) - 1) + ' 经验和按 ' + (J.potRate?.[0] || 4) + '/' + (J.potRate?.[1] || 3) + ' 折算的潜能。</li>' +
+          '</ul>') +
+      section('采药：药材从哪来', '<p>全库有 <b>' + herbs.length + '</b> 种药材（<code>/clone/herb/</code>）。大多数在药铺有卖；少数只能从固定房间或特殊培育拿到。药材是配药（<a href="#/make">配药</a>）的原料；商店不回收药材，想换成钱主要靠黑市寄售或玩家交易。</p>' +
+        '<div class="tw"><table><thead><tr><th>药材</th><th>在哪拿</th></tr></thead><tbody>' +
+        herbs.sort((a, b) => a[1].name.localeCompare(b[1].name, 'zh')).map(([k, i]) => '<tr><td>' + itemLink(k) + '</td><td>' + herbWhere(k, i) + '</td></tr>').join('') +
+        '</tbody></table></div>' +
+        '<p class="muted">在户外房间用 <code>search</code> 也能翻到随机物品（铜钱、伤药、兵器、精铁等），按江湖阅历分档，具体档位见<a href="#/forge">铸造／挖矿</a>页；房间还可以用 <code>search_objects</code> 加自己的东西。药材本身不在默认搜索表里。</p>') +
+      section('修理：耐久与修理费', '<p>装备有 <code>consistence</code>（耐久度），新装备是 100。武器每次命中、护甲每次挨打都会判一次：</p>' +
+        '<p class="routecmd">random(stable) &gt; (100 − 当前耐久) ÷ ' + (R.wearDiv || 12) + ' 就这次不掉；否则耐久 −1</p>' +
+        '<p>耐久到 0 时装备<b>彻底损坏并自动卸下</b>，不会自己恢复。不同材质的 <code>stable</code> 不同（越小越容易掉）；不是玩家打造的装备，stable 还会再减半（源码 <code>is_item_make()</code> 判断）。</p>' +
+        '<table><thead><tr><th>材质</th><th class="n">stable</th><th>能不能修</th></tr></thead><tbody>' +
+        (R.materials || []).map((m) => '<tr><td>' + esc(MAT_CN[m.m] || m.m) + ' <span class="muted">' + esc(m.m) + '</span></td><td class="n">' + m.stable + '</td><td>' +
+          (m.stable === 0 ? '永远不会损坏（不需要修）' : m.noRepair ? '不能修：' + esc(m.noRepair.replace(/\\n/g, '')) : m.typo ? '<span class="muted">' + esc(m.typo) + '</span>' : '可以修') + '</td></tr>').join('') +
+        '</tbody></table>' +
+        '<h4>修理费怎么算</h4><p class="routecmd">费用 = max(' + (R.costMin || 80) + ', magic/power + point + 等级×30) × ' + (R.costMul || 1000) + ' × (100 − 当前耐久) ÷ 100（文）</p>' +
+        '<p>所以耐久越低越贵；最便宜的装备从 0 修满也要 <b>' + ((R.costMin || 80) * (R.costMul || 1000)).toLocaleString('en-US') + ' 文</b>（' + ((R.costMin || 80) * (R.costMul || 1000) / 100).toLocaleString('en-US') + ' 两白银）。找铁匠 <code>repair 装备</code> 会先报价、再确认一次；修完会忙 ' + (R.smithBusy?.[0] ?? 1) + ' + random(100 − 耐久) ÷ ' + (R.smithBusy?.[1] ?? 10) + ' 秒。' +
+          (R.vipGate ? '会员还能用 <code>repairv 装备</code> 随身修，免去跑路和二次确认，但同样按上面的价格扣钱，修完忙 ' + (R.vipBusy ?? 1) + ' 秒。' : '') + '</p>' +
+        '<table><thead><tr><th>铁匠</th><th>在哪</th><th></th></tr></thead><tbody>' +
+        smiths.map(([k, n]) => '<tr><td>' + npcLink(k) + '</td><td>' + (n.at && n.at[0] ? roomLink(n.at[0]) : npcPlace(n)) + '</td><td>' + (n.at && n.at[0] ? goBtn(n.at[0], '去') : '') + '</td></tr>').join('') +
+        '</tbody></table>') +
+      '<p class="muted">出处：<code>' + esc(C.source || '') + '</code>；<code>' + esc(R.source || '') + '</code>。钓鱼点见<a href="#/refresh">刷新与产出</a>。</p>';
+  }
+
+  // ---------- 商店与物价 ----------
+  function economyPage() {
+    const L = D.life;
+    if (!L || !L.shop) return notFound();
+    const S = L.shop, R = L.repair || {};
+    const vend = Object.values(D.npcs).filter((n) => (n.sell || []).length);
+    const goods = new Set();
+    for (const n of vend) for (const g of n.sell || []) goods.add(g);
+    const minRepair = (R.costMin || 80) * (R.costMul || 1000);
+    return '<h2>商店与物价</h2><div class="muted">这一页讲商人怎么定价、货是不是无限的、买完多久能再买，以及装备耐久和修理费怎么连成一条经济账。当前数据里 ' + vend.length + ' 个商人共卖 ' + goods.size + ' 种东西。</div>' +
+      section('标价：文件模板与现货', '<p>商店的货分两种来源：</p><ul class="plainlist">' +
+        '<li><b>货单模板</b>（<code>vendor_goods</code> 里写的文件）：买的时候现克隆一件，<b>不限量</b>，按物品的 <code>value</code>／<code>base_value</code> 原价（源码系数 ' + (S.protoFactor || 10) + '/10）卖；货单也可以用映射写死单件价格。</li>' +
+        '<li><b>现货</b>（商人背包里实际放着的物品）：价签是原价 ×' + ((S.stockFactor || 12) / 10).toFixed(1) + '（系数 ' + (S.stockFactor || 12) + '/10）；<code>list</code> 里也会把有现货的货标成 ×' + ((S.listMarkup || 12) / 10).toFixed(1) + '。</li>' +
+        '</ul><p>源码里的价格就是 <code>value</code> 字段，不是成交记录；同一件东西在不同商人手里可能标价相同，但玩家之间寄售的价格由卖家定。</p>') +
+      section('买的时候有哪些限制', '<ul class="plainlist">' +
+        '<li>一次最多买 <b>' + (S.maxBuy || 100) + '</b> 件；不能堆叠的单件物品一次最多 <b>' + (S.maxNonStack || 10) + '</b> 件。</li>' +
+        '<li>钱不够会被直接拒绝；铜钱、白银、黄金和银票会按面额自动换算找零。</li>' +
+        '<li>用元宝标价的商品不扣银两，直接扣角色元宝，并记到 <code>zjvip/yuanbao_used</code>；元宝商城见<a href="#/mall">元宝商城</a>。</li>' +
+        '<li>买完商人会忙 ' + (S.buyBusy?.[0] ?? 1) + '–' + ((S.buyBusy?.[0] ?? 1) + (S.buyBusy?.[1] ?? 3) - 1) + ' 秒，这期间再买会被赶。</li>' +
+        '</ul>') +
+      section('补货与清仓：没有定时补货', '<p>大多数货是文件模板，<b>买多少有多少</b>，所以不存在「卖完等补货」。商人房间重置时执行的是清仓而不是进货：背包里超过 ' + (S.resetCount || 100) + ' 件的部分、或单件重量 ≥' + Number(S.resetWeight || 1000000).toLocaleString('en-US') + ' 的东西会被销毁。' +
+        (S.noPlayerSell ? '商店也<b>不收</b>玩家卖回去的东西（<code>do_sell</code> 直接拒绝），想出手只能走<a href="#/sale">黑市寄售</a>或玩家交易。' : '') + '</p>' +
+        '<p class="muted">所以「商店缺货」通常不是补货慢，而是这件货本来就不在货单里、或者只在某个巡游商人身上；用<a href="#/shops">补给</a>页按城市查货单最准。</p>') +
+      section('耐久与修理：装备的持有成本', '<p>装备不是买到就一劳永逸：命中／挨打会掉耐久，耐久到 0 直接损坏并卸下。修满的钱按 <code>max(' + (R.costMin || 80) + ', 基础值) × ' + (R.costMul || 1000) + ' × (100 − 耐久) ÷ 100</code> 算，最低一件也要 <b>' + minRepair.toLocaleString('en-US') + ' 文</b>。' +
+        '便宜装备修起来相对更贵，贵重装备则随 <code>magic/power</code>、<code>point</code> 和等级上涨。材质、掉耐久概率和铁匠位置见<a href="#/life">生活技能 · 修理</a>。</p>') +
+      '<p class="muted">出处：<code>' + esc(S.source || '') + '</code>。商店货单按城市见<a href="#/shops">补给</a>，玩家挂卖规则见<a href="#/sale">黑市寄售</a>。</p>';
   }
   function region(k, page) {
     const r = D.regions[k];
@@ -3994,6 +4083,11 @@ function changesPage() {
         '<p class="muted">经验折算：实战经验不到 ' + n(F.powerExp) + ' 时按 <code>经验 ÷ 1000</code>；过了 ' + n(F.powerExp) + ' 以后折算得越来越慢（先 <code>2000 + 超出部分 ÷ 10000</code>，再 <code>2100 + 超出部分 ÷ 2000</code>）。<b>技能等级是三次方</b>：100 级和 120 级差 1.7 倍，200 级和 220 级差 1.3 倍，这就是等级压制的来源。</p>' +
         '<p class="muted">性格「阴险奸诈」的攻击值额外 +20%。</p>') +
       section('忙乱是最致命的', '<p>人一旦进入忙乱（刚出招、被打中、放绝招之后），<b>躲闪值和招架值都直接除以 ' + F.busyDiv + '</b>。所以真正的连招不是「伤害最高的那一下」，而是「让对方一直忙乱」的那一串。</p>') +
+      section('气血、精神与创伤', '<p>角色有四个数：<code>qi</code>／<code>jing</code> 是当前气血和精神，<code>eff_qi</code>／<code>eff_jing</code> 是当前<b>有效上限</b>。普通伤害扣的是当前值，打穿时置为 −1 并触发昏死；<b>创伤</b>（<code>receive_wound</code>）扣的是有效上限，再把当前值压到新上限以下。所以内伤没治好之前，气血上限一直是低的，喝药也回不满。</p>' +
+        '<p>疗伤分两层：普通回复只能回到 <code>eff</code>；要把 <code>eff</code> 本身补回来，得用能「治愈创伤」的药或技能。当前气血或精神掉到 <b>0 以下</b>就进入昏死／死亡结算，具体掉什么见下面「打不过会不会死」。疗伤手段见<a href="#/heal">恢复</a>页。</p>') +
+      section('中毒：看毒性与内功', '<p>淬毒兵器打中、或者空手打在淬毒的护甲上，都可能让对方 <code>affect_by(poison_type, ap)</code>。中毒后的第一下，源码拿<b>毒性的 level 和内功等级</b>比：毒不如对方内功时只会提示「似乎并无大碍」，攻势还会更紧；毒压过内功时对方会「神情痛苦」，并忙 <b>1–2 秒</b>（<code>1 + random(2)</code>）。毒发后的持续掉血和解毒见<a href="#/poison">毒药</a>页。</p>') +
+      section('暗器与连招的消耗', '<p><b>暗器</b>要先拿在手里（<code>handing</code>），放暗器绝招时源码会检查手里有没有、数量够不够，然后消耗掉；具体哪些绝招要暗器，见<a href="#/pfm">绝招</a>页的「要求」列。</p>' +
+        '<p><b>连招</b>不是把所有绝招排队放：源码只认 <code>prepare</code> 映射，默认用映射里的第一门，触发连击时用 <code>action_flag</code> 切到第二门紧跟着打一下。准备顺序、哪些功夫能互相连，见<a href="#/combo">组合筛选</a>页。</p><p class="muted">装备耐久和修理费见<a href="#/life">生活技能</a>，商店定价见<a href="#/economy">商店与物价</a>。</p>') +
       section('伤害怎么一层层算出来', '<ol class="plainlist">' +
         '<li>基础：武器的 <code>apply/damage</code>（空手用 <code>apply/unarmed_damage</code>），先算 <code>(d + random(d)) ÷ 2</code>。</li>' +
         '<li>招式加成：招式自己的 <code>damage</code> 百分比加到上面。</li>' +
@@ -7434,6 +7528,8 @@ function changesPage() {
     ['fams', '门派', '门派 帮派 门派列表', '各家的收徒师父、本门武功、专属称号'],
     ['rooms', '地点', '地点 房间 地图 出口', '三千多间房，出口、动武、进门条件'],
     ['refresh', '刷新与产出', '刷新 重置 重生 补货 刷新点 钓鱼 产出', '房间多久重置、固定刷几个、哪里能钓'],
+    ['life', '生活技能', '生活 烹饪 做菜 采药 药材 修理 耐久 铁匠 川菜', '烹饪、采药和修理的入口、消耗与修理费'],
+    ['economy', '商店与物价', '商店 物价 价格 补货 现货 买价 修理费 元宝', '商人怎么定价、有没有补货和装备耐久经济'],
     ['atlas', '全景图', '全景 地图 地区 小地图', '按大地图看地区'],
     ['place', '哪一带', '哪一带 属于哪片 区域', '这个房间属于哪一片'],
     ['route', '路线规划', '路线 怎么走 从A到B 导航', '从 A 到 B 怎么走、哪里会被拦'],
@@ -7624,7 +7720,7 @@ function changesPage() {
     return helpTextLoading;
   }
   // 哪些列表要显示名字以外的信息（数值、门派、在哪），就先补详情
-  const DETAIL_KINDS = ['skill', 'learnskill', 'start', 'npc', 'item', 'room', 'npcs', 'items', 'skills', 'rooms', 'refresh', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'atlas', 'region', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings', 'exp', 'nature', 'gift', 'steal', 'breakup', 'derive', 'beg', 'poison', 'combine', 'fuben' ];
+  const DETAIL_KINDS = ['skill', 'learnskill', 'start', 'npc', 'item', 'room', 'npcs', 'items', 'skills', 'rooms', 'refresh', 'life', 'economy', 'fams', 'fam', 'power', 'learn', 'shops', 'find', 'gear', 'slot', 'pfm', 'search', 'plan', 'me', 'verify', 'quest', 'tree', 'route', 'story', 'line', 'net', 'walk', 'mark', 'place', 'check', 'gates', 'stats', 'ask', 'combo', 'labels', 'about', 'atlas', 'region', 'rank', 'jj', 'meridian', 'org', 'trade', 'gem', 'cmd', 'forge', 'mount', 'penalty', 'auto', 'gap', 'cmp', 'tops', 'sale', 'swear', 'marry', 'title', 'level', 'daily', 'suit', 'fight', 'train', 'heal', 'school', 'attr', 'mall', 'pk', 'shimen', 'casino', 'escort', 'reborn', 'roadmap', 'dead', 'today', 'vip', 'invent', 'league', 'deep', 'fame', 'news', 'chat', 'settings', 'exp', 'nature', 'gift', 'steal', 'breakup', 'derive', 'beg', 'poison', 'combine', 'fuben' ];
 
   // ---------- 组合筛：下拉框拼条件，结果直接跳到搜索 ----------
   function comboPage() {
@@ -8373,6 +8469,8 @@ function changesPage() {
       ['shops', '补给', '按城市看商人卖什么、怎么走过去'],
       ['rooms', '地点', '随机刷新 三千多间房，出口、能不能动武、进门要不要条件'],
       ['refresh', '刷新与产出', '房间多久重置、固定刷几个、随机名单和钓鱼点'],
+      ['life', '生活技能', '烹饪、采药和修理：要什么技能、材料在哪、修理费怎么算'],
+      ['economy', '商店与物价', '商人定价、补货与清仓、耐久和修理费的经济账'],
       ['skills', '武功', '武功 任务后教学 做完任务 主武功 招式 残留模板 零引用 三百多门武功，等级、招式、谁能教、哪本书能读'],
       ['pfm', '绝招', '哪些武功有绝招、要多少级才能用'],
       ['cmp', '武功对比', '同类武功按伤害、附加力量与招式排一排'],
@@ -8675,8 +8773,8 @@ function changesPage() {
 
   // 哪些页面顶部挂「本页目录」（列表页和全景图不挂）
   const PAGENAV = { room: 1, npc: 1, item: 1, skill: 1, fam: 1, quest: 1, start: 1, about: 1, check: 1, stats: 1, gates: 1,
-    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, myth: 1, refresh: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, league: 1, deep: 1, fame: 1, news: 1, chat: 1, settings: 1, exp: 1, nature: 1, gift: 1, steal: 1, breakup: 1, derive: 1, beg: 1, poison: 1, combine: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
-  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', refresh: '刷新', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', myth: '奇遇', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', league: '结义同盟', deep: '练功之外', fame: '门派声望', news: '新闻', chat: '聊天', settings: '设置', exp: '武功升级', nature: '天时', gift: '节日礼包', steal: '偷窃', breakup: '任督二脉', derive: '推演', poison: '毒药', combine: '组合拳术', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
+    story: 1, line: 1, mark: 1, walk: 1, route: 1, tree: 1, make: 1, events: 1, myth: 1, refresh: 1, life: 1, economy: 1, fuben: 1, shops: 1, learn: 1, me: 1, help: 1, rules: 1, power: 1, verify: 1, ask: 1, rank: 1, jj: 1, meridian: 1, org: 1, trade: 1, gem: 1, cmd: 1, forge: 1, mount: 1, penalty: 1, auto: 1, tops: 1, sale: 1, swear: 1, marry: 1, title: 1, level: 1, daily: 1, suit: 1, fight: 1, train: 1, heal: 1, school: 1, attr: 1, mall: 1, pk: 1, shimen: 1, casino: 1, escort: 1, vip: 1, invent: 1, league: 1, deep: 1, fame: 1, news: 1, chat: 1, settings: 1, exp: 1, nature: 1, gift: 1, steal: 1, breakup: 1, derive: 1, beg: 1, poison: 1, combine: 1, all: 1, reborn: 1, roadmap: 1, dead: 1, today: 1, gap: 1, cmp: 1, changes: 1 };
+  const TABS = { '': '首页', me: '我的角色', start: '新手指引', atlas: '全景图', find: '寻物', skills: '武功', pfm: '绝招', gear: '装备', npcs: '人物', items: '物品', shops: '补给', rooms: '地点', refresh: '刷新', life: '生活', economy: '物价', learn: '收徒', tree: '师承', fams: '门派', make: '配药', quest: '任务', events: '限时', myth: '奇遇', fuben: '副本', check: '地图纠错', help: '帮助', about: '关于', story: '情节', place: '哪一带', mark: '记号', line: '剧情线', net: '线索网', walk: '攻略链', route: '路线规划', stats: '统计', slot: '装备对比', power: '强弱', rules: '规则', verify: '实测', ask: '任务向导', plan: '任务规划', combo: '组合筛', labels: '一键贴记号', rank: '名号', jj: '门派竞技', meridian: '经脉', org: '帮会', trade: '买卖', gem: '宝石', cmd: '指令', forge: '铸造', mount: '车马坐骑', penalty: '通缉悬赏', auto: '挂机', tops: '排行', sale: '寄售', swear: '结义', marry: '婚配', title: '称号', level: '等级', daily: '每日', suit: '套装', fight: '打斗', train: '修炼', heal: '恢复', school: '师徒', attr: '属性', mall: '元宝商城', all: '全部页面', pk: '屠人赛', shimen: '师门任务', casino: '赌场', escort: '护镖', vip: 'VIP', invent: '自创武功', league: '结义同盟', deep: '练功之外', fame: '门派声望', news: '新闻', chat: '聊天', settings: '设置', exp: '武功升级', nature: '天时', gift: '节日礼包', steal: '偷窃', breakup: '任督二脉', derive: '推演', poison: '毒药', combine: '组合拳术', reborn: '转世', roadmap: '成长路线', dead: '没接上的功能', today: '今天', gap: '缺口说明', cmp: '武功对比', changes: '版本变化' };
   // 顶栏采用「分类行」：不隐藏、不悬停、不需要再点一次，所有入口始终可见。
   const NAVBAR = [
     { label: '常用', items: [['', '首页'], ['find', '寻物'], ['chat', '聊天'], ['settings', '设置'], ['ask', '向导'], ['plan', '规划'], ['me', '角色']] },
@@ -8767,7 +8865,7 @@ function changesPage() {
       try { await ensureRooms(); } catch (e) { loadFailed('地点数据', e); return; }
       if (revision !== routeRevision) return;
     }
-    if (['rooms', 'refresh', 'myth', 'room', 'region', 'atlas', 'place', 'check', 'gates', 'stats', 'find', 'walk', 'net', 'search', 'route', 'combo', 'labels', 'power', 'stats', 'jj', 'marry', 'level', 'daily', 'fuben', 'make'].includes(kind)) {
+    if (['rooms', 'refresh', 'life', 'economy', 'myth', 'room', 'region', 'atlas', 'place', 'check', 'gates', 'stats', 'find', 'walk', 'net', 'search', 'route', 'combo', 'labels', 'power', 'stats', 'jj', 'marry', 'level', 'daily', 'fuben', 'make'].includes(kind)) {
       try { await ensureRooms(); } catch (e) { loadFailed('地点数据', e); return; }
       if (revision !== routeRevision) return;
     }
@@ -8790,6 +8888,8 @@ function changesPage() {
       case 'item': html = item(key); break;
       case 'rooms': html = roomsPage(); break;
       case 'refresh': html = refreshPage(); break;
+      case 'life': html = lifePage(); break;
+      case 'economy': html = economyPage(); break;
       case 'check': html = checkPage(); break;
       case 'help': html = helpPage(key); break;
       case 'about': html = aboutPage(); break;
