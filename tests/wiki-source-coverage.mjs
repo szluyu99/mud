@@ -896,8 +896,8 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     }
     // 武功列表分页，特殊条目可能在后面几页；逐页收集直到三条标签都出现。
     let skillListText = '';
-    for (let p = 1; p <= 12; p++) {
-      await page.goto(base + 'wiki/?g=zjmud#/skills' + (p > 1 ? '?p=' + p : ''));
+    for (let p = 0; p <= 12; p++) {
+      await page.goto(base + 'wiki/?g=zjmud#/skills' + (p ? '?p=' + p : ''));
       await page.waitForFunction(() => /筛出 \d+ 门/.test(document.querySelector('main')?.innerText || ''), null, {timeout: 12000});
       skillListText += await page.locator('main').innerText();
       if (/拱猪房可获得/.test(skillListText) && /derive 参悟/.test(skillListText) && /内功激发槽位/.test(skillListText)) break;
@@ -1634,7 +1634,7 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     // 没有固定位置的 NPC：随机刷新、明确创建、只被提到要分开写。
     const npcCases = [
       ['/d/guiyun/npc/duantiande', '段天德', /随机刷出其中之一/, '随机刷新'],
-      ['/d/beijing/npc/liandan_dushe', '毒蛇', /明确调用了/, '明确创建'],
+      ['/d/beijing/npc/liandan_dushe', '毒蛇', /采药时，每次大约 1%/, '明确创建'],
       ['/d/fuben/qianchipu/npc/sldz', '试炼弟子', /只是提到他/, '仅提及'],
     ];
     for (const [f, name, re, label] of npcCases) {
@@ -1649,6 +1649,21 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const noatListTxt = await page.locator('main').innerText();
     check('wiki: the no-position list counts random spawns, explicit creations and mentions separately',
       /明确写了创建调用/.test(noatListTxt) && /只是被提到/.test(noatListTxt) && /随机刷新/.test(noatListTxt), noatListTxt.slice(0, 360));
+    // 人物列表也分页，触发标签散在各页；逐页收集到三种场景都出现为止。
+    let noatSpawnTxt = '';
+    for (let p = 0; p <= 10; p++) {
+      await page.goto(base + 'wiki/?g=zjmud#/npcs?f=noat' + (p ? '&p=' + p : ''));
+      await page.waitForFunction(() => document.querySelector('main .chips a.on')?.textContent === '没有固定位置', null, {timeout: 12000});
+      noatSpawnTxt += await page.locator('main').innerText();
+      if (/采药时随机出现/.test(noatSpawnTxt) && /房间脚本调用/.test(noatSpawnTxt) && /每小时 :50 刷新/.test(noatSpawnTxt)) break;
+    }
+    check('wiki: the no-position list names audited spawn triggers instead of a generic creation label',
+      /出现场景已单独核对/.test(noatSpawnTxt) && /采药时随机出现/.test(noatSpawnTxt) && /房间脚本调用/.test(noatSpawnTxt) && /每小时 :50 刷新/.test(noatSpawnTxt), noatSpawnTxt.slice(0, 400));
+    await page.goto(base + 'wiki/?g=zjmud#/npc/' + encodeURIComponent('/kungfu/class/ultra/dugu'));
+    await page.waitForFunction(() => document.querySelector('main h2')?.textContent?.startsWith('独孤求败'), null, {timeout: 12000});
+    const duguTxt = await page.locator('main').innerText();
+    check('wiki: a room-triggered master points at the room that loads him',
+      /怎么出现（源码核对）/.test(duguTxt) && /山洞/.test(duguTxt) && /come_here/.test(duguTxt), duguTxt.slice(0, 320));
     await page.goto(base + 'wiki/?g=zjmud#/stats');
     await page.waitForSelector('#coverage-table', {timeout: 15000});
     const statPageTxt = await page.locator('main').innerText();

@@ -50,9 +50,10 @@
     if ((n.orig || []).length) return npcHasMk(n) ? '有生成调用：' + origLabel(n.orig[0][0], n.orig[0][3]) : '仅在源码中被提到';
     return '没有固定位置';
   };
-  const npcWhereNote = (n) => {
+  const npcWhereNote = (n, spawn) => {
     if (!n || (n.at || []).length) return '';
     const hasR = (n.randAt || []).length, hasO = (n.orig || []).length;
+    if (spawn) return '<div class="note">没有固定站位；<b>怎么出现（源码核对）</b>：' + spawn + '</div>';
     if (hasR) return '<div class="note">没有固定位置；下面这些房间每次加载会随机刷出其中之一。' + (hasO ? '源码里另有提到他的地方，列在下面。' : '') + '</div>';
     if (hasO) return npcHasMk(n)
       ? '<div class="note">没有固定位置；下面标「生成」的文件里明确调用了 <code>new</code>／<code>clone_object</code> 创建他，触发条件看对应文件。</div>'
@@ -178,8 +179,8 @@
   const TYPE = { martial: '武功', knowledge: '知识', art: '技艺' };
   // 「出处」：源码里谁提到了这个文件（extra.mjs 的反查表）。[类别, 引用者, 标题?]
   const ORIG_KIND = { quest: '任务相关', story: '奇遇', event: '活动/系统发放', box: '宝箱礼包', fuben: '副本', npc: 'NPC 给/身上', sysnpc: '系统 NPC',
-    room: '房间里刷', item: '别的物品里出', spawn: '系统随机刷出', cmd: '指令里给', sys: '系统', base: '底层创建调用', other: '其它',
-    'npc+mk': 'NPC 生成', 'room+mk': '房间生成', 'item+mk': '别的物品生成', 'sysnpc+mk': '系统 NPC 生成' };
+    room: '房间里刷', item: '别的物品里出', spawn: '系统脚本', cmd: '指令里给', sys: '系统', base: '底层创建调用', other: '其它',
+    'npc+mk': 'NPC 生成', 'room+mk': '房间生成', 'item+mk': '别的物品生成', 'sysnpc+mk': '系统 NPC 生成', 'spawn+mk': '系统脚本生成' };
   const origLabel = (k, mk) => (mk ? (ORIG_KIND[k + '+mk'] || (ORIG_KIND[k] || k) + '（生成）') : (ORIG_KIND[k] || k));
   // 任务文件里的物品不都是奖励：questd 是师门任务奖池，quest/ 下多是任务目标或货物。
   const QUEST_REF = {
@@ -909,11 +910,11 @@
     else es.sort((a, b) => b[1].exp - a[1].exp);
     const teachN = es.filter(([, n]) => n.teach && n.fam).length, sellN = es.filter(([, n]) => n.sell.length).length;
     // 同名、同门派、同位置（或都没位置）的 NPC 在列表里会一模一样；只有这种撞车的才补文件路径。
-    const subOf = (n) => !(n.at || []).length && !(n.randAt || []).length && !(n.orig || []).length && !n.refAny ? '全库零引用' : n.at[0] ? roomLabel(n.at[0]) : (n.randAt || []).length ? '随机刷新：' + roomLabel(n.randAt[0]) + (n.randAt.length > 1 ? ' 等 ' + n.randAt.length + ' 间' : '') : n.orig ? (n.orig.length ? (npcHasMk(n) ? '由「' + origLabel(n.orig[0][0], n.orig[0][3]) + '」生成' : '只在「' + origLabel(n.orig[0][0], n.orig[0][3]) + '」里被提到') : '查不到怎么出现') : n.title;
+    const subOf = (n, f) => NPC_SPAWN_SHORT[f] && !(n.at || []).length && !(n.randAt || []).length ? NPC_SPAWN_SHORT[f] : !(n.at || []).length && !(n.randAt || []).length && !(n.orig || []).length && !n.refAny ? '全库零引用' : n.at[0] ? roomLabel(n.at[0]) : (n.randAt || []).length ? '随机刷新：' + roomLabel(n.randAt[0]) + (n.randAt.length > 1 ? ' 等 ' + n.randAt.length + ' 间' : '') : n.orig ? (n.orig.length ? (npcHasMk(n) ? '由「' + origLabel(n.orig[0][0], n.orig[0][3]) + '」生成' : '只在「' + origLabel(n.orig[0][0], n.orig[0][3]) + '」里被提到') : '查不到怎么出现') : n.title;
     const rightOf = (n) => n.fam ? n.fam.n : '';
     const sigN = {};
-    for (const [, n] of Object.entries(D.npcs)) {
-      const sig = n.name + '\u0000' + (n.nick || '') + '\u0000' + rightOf(n) + '\u0000' + subOf(n);
+    for (const [k, n] of Object.entries(D.npcs)) {
+      const sig = n.name + '\u0000' + (n.nick || '') + '\u0000' + rightOf(n) + '\u0000' + subOf(n, k);
       sigN[sig] = (sigN[sig] || 0) + 1;
     }
     const noatRand = f === 'noat' ? es.filter(([, n]) => (n.randAt || []).length).length : 0;
@@ -921,13 +922,15 @@
     const noatMk = f === 'noat' ? es.filter(([, n]) => !(n.randAt || []).length && npcHasMk(n)).length : 0;
     const noatMention = f === 'noat' ? es.filter(([, n]) => !(n.randAt || []).length && (n.orig || []).length && !npcHasMk(n)).length : 0;
     const noatZero = f === 'noat' ? es.filter(([, n]) => !(n.orig || []).length && !(n.randAt || []).length && !n.refAny).length : 0;
-    const noatNote = f === 'noat' ? '<p class="muted">这 ' + es.length + ' 人里，<b>' + noatRand + '</b> 人只可能在某些房间随机刷新，<b>' + noatOrig + '</b> 人有源码出处（其中 <b>' + noatMk + '</b> 人明确写了创建调用，<b>' + noatMention + '</b> 人只是被提到、没识别到生成），<b>' + (es.length - noatRand - noatOrig - noatZero) + '</b> 人有别处引用但没识别出生成方式，<b>' + noatZero + '</b> 人全库零引用（多半是残留模板，见<a href="#/npcs?f=dead">残留模板</a>）；有引用的会写在行末的出处里。</p>' : '';
+    const noatKnown = f === 'noat' ? es.filter(([k]) => NPC_SPAWN_SHORT[k]).length : 0;
+    const noatKnownExtra = Math.max(0, noatKnown - noatMk);
+    const noatNote = f === 'noat' ? '<p class="muted">这 ' + es.length + ' 人里，<b>' + noatRand + '</b> 人只可能在某些房间随机刷新，<b>' + noatOrig + '</b> 人有源码出处（其中 <b>' + noatMk + '</b> 人明确写了创建调用，<b>' + noatMention + '</b> 人只是被提到、没识别到生成），<b>' + (es.length - noatRand - noatOrig - noatZero) + '</b> 人有别处引用但没识别出生成方式，<b>' + noatZero + '</b> 人全库零引用（多半是残留模板，见<a href="#/npcs?f=dead">残留模板</a>）；有引用的会写在行末的出处里。' + (noatKnown ? '其中 <b>' + noatKnown + '</b> 人的出现场景已单独核对' + (noatKnownExtra ? '（<b>' + noatKnownExtra + '</b> 人由房间／场景脚本按需加载，没有算进创建调用）' : '') + '，行末写了具体触发场景。' : '') + '</p>' : '';
     const deadNote = f === 'dead' ? '<p class="muted">除文件自身外，源码里没有创建或引用这些人物文件（注释除外），也没有固定位置、随机刷新或生成记录；多半是残留模板或旧版本文件，也不排除动态拼接路径。零引用不等于游戏里绝对见不到，但没有静态入口可核。</p>' : '';
     const anyStatRange = es.some(([, n]) => varyR(n.expRange) || varyR(n.qiRange) || varyR(n.neiliRange));
     const sortStat = (n) => sort === 'qi' ? '气血 ' + statText(n.qi, n.qiRange) : sort === 'neili' ? '内力 ' + statText(n.neili, n.neiliRange) : '经验 ' + expText(n);
     return '<div class="phead"><h2>人物</h2><div class="muted">资料里的大多数 NPC 能查到固定位置；只会随机刷新、在剧情里出现或由系统叫出来的，位置可能查不到，点「没有固定位置」看这些。「正派／邪派」按 NPC 的 <code>shen_type</code> 分，师门任务要求你和掌门立场相容。也可以直接搜「正派」「邪派」。</div></div>' +
       chips(opts, f, '#/npcs', sort) + sortLinks('#/npcs', f, [['exp', '经验'], ['qi', '气血'], ['neili', '内力']], sort) + pline('筛出 <b>' + es.length + '</b> 个（可拜师 <b>' + teachN + '</b> · 卖东西 <b>' + sellN + '</b>），' + (SORT_NAME[sort] || '按经验从高到低') + '。' + (anyStatRange ? '<span class="muted">有随机范围的人物按本次抓取值排序，行内数值是区间。</span>' : '')) + noatNote + deadNote + listPage(es, listBase('#/npcs', f, sort), page, ([k, n]) => {
-        const sub = subOf(n), sig = n.name + '\u0000' + (n.nick || '') + '\u0000' + rightOf(n) + '\u0000' + sub;
+        const sub = subOf(n, k), sig = n.name + '\u0000' + (n.nick || '') + '\u0000' + rightOf(n) + '\u0000' + sub;
         return row('#/npc/' + enc(k), n.name + (n.nick ? '「' + n.nick + '」' : ''), rightOf(n), sub + ' · ' + sortStat(n) + (n.rand ? ' · 名字随机' : '') + (sigN[sig] > 1 ? ' · ' + k.split('/').filter(Boolean).slice(-2).join('/') : ''));
       });
   }
@@ -1606,6 +1609,83 @@
       '<p class="muted"><a class="btn" href="#/skill/' + enc(sid) + '">看这门武功的完整页 →</a></p>';
   }
 
+  // 没有固定站位、但源码里能核到生成方式的人物：逐条对照创建他的文件写清触发条件。
+  // 只是被提到、找不到创建入口的不要写进来，继续走上面的通用说明。
+  const NPC_SPAWN = {
+    '/d/beijing/npc/liandan_dushe': '在炼丹林采药时，每次大约 1% 概率从草丛钻出一条毒蛇，落地就攻击采药人。',
+    '/d/beijing/npc/liandan_langzhong': '同一段采药流程里的另一种随机事件：大约 1% 概率跳出提短刀的男子，落地攻击采药人。',
+    '/d/changan/npc/baobiao': '在群玉楼对姑娘们动手时，她们会喊保镖；保镖从门外冲进来反击。同一房间只叫一个，姑娘 200 秒后可以再叫。',
+    '/d/fuben/xixia/npc/wushi': '西夏副本的挑战场里，玩家选好挑战级别后生成，属性按级别初始化，并和玩家一起进入单独的房间。',
+    '/d/fuzhou/hubiao/hbtarget': '在福州镖局向林震南接护镖任务时生成，随机放在目的地附近并随机移动 5 次，30 分钟后自动离开消失。',
+    '/d/guanwai/npc/chuanfu': '在船厂往东过江、江面没有结冰时出现，载玩家过江；同一房间已有船夫就不再生成。',
+    '/d/guanwai/npc/chuanfu1': '在大门坎往东过江、江面没有结冰时出现，作用和船厂的船夫一样。',
+    '/d/shaolin/npc/lao-qiao': '在少林斋舍搬开石块时出现；他是受伤的乔三槐，说完线索就昏过去。',
+    '/d/taohua/npc/shoumu': '在桃花岛墓室拿明珠时，如果这次进墓室还没触发过，就从暗门出来攻击；每次进入只触发一次。',
+    '/d/tulong/yitian/npc/hebiweng': '倚天屠龙记剧情里，阿大死后赵敏叫出鹤笔翁和鹿杖客；两人在万安寺四楼大厅出现并攻击玩家。',
+    '/d/tulong/yitian/npc/luzhangke': '倚天屠龙记剧情里，阿大死后赵敏叫出鹤笔翁和鹿杖客；两人在万安寺四楼大厅出现并攻击玩家。',
+    '/kungfu/class/emei/ji': '进入峨眉睹光台舍身崖 2 秒后，如果玩家带着 marks/ji 标记、房里又没有纪晓芙，就生成一个。',
+    '/kungfu/class/generate/capturenpc1': '「追杀」任务开始时随机生成三个追捕对象，分别放在西域的随机地点；杀第一个能拿到下一个的线索，任务结束或对象死亡后消失。',
+    '/kungfu/class/generate/capturenpc2': '「追杀」任务开始时随机生成三个追捕对象，分别放在西域的随机地点；杀第一个能拿到下一个的线索，任务结束或对象死亡后消失。',
+    '/kungfu/class/generate/capturenpc3': '「追杀」任务开始时随机生成三个追捕对象，分别放在西域的随机地点；杀第一个能拿到下一个的线索，任务结束或对象死亡后消失。',
+    '/kungfu/class/generate/chinese': '任务、副本和比武系统按需生成的路人模板；调用方指定国籍和等级，名字随机，不是固定站位人物。',
+    '/kungfu/class/generate/european': '任务、副本和比武系统按需生成的欧洲人模板；调用方指定国籍和等级，名字随机，不是固定站位人物。',
+    '/kungfu/class/generate/indian': '任务、副本和比武系统按需生成的天竺人模板；调用方指定国籍和等级，名字随机，不是固定站位人物。',
+    '/kungfu/class/generate/japanese': '任务、副本和比武系统按需生成的日本人模板；调用方指定国籍和等级，名字随机，不是固定站位人物。',
+    '/kungfu/class/generate/helper': '侠客岛竹屋的弟子加载时会生成 15 个帮手，等级 1–15 各一个，供玩家花钱雇佣。',
+    '/kungfu/class/generate/killed': '师门追杀任务生成的目标，随机放在指定地区并移动；名字和等级按任务设置，任务完成或超时后消失。',
+    '/kungfu/class/generate/questnpc': '送物、寻物、裁决等随机任务生成的任务 NPC，成对出现在任务指定的随机地点，任务结束或超时后消失。',
+    '/kungfu/class/generate/receiver': '师门送信任务（经验低于 3 万）生成的收信人，随机放在大理、关外、星宿海、天山、终南山或西域，并随机移动三次。',
+    '/kungfu/class/generate/shennpc': '「飞贼／反贼」随机任务生成的目标，随机放在西域某地；名字随机，任务结束或超时后消失。',
+    '/kungfu/class/ultra/dugu': '华山山洞房间加载时会调用 <code>come_here</code>，意图是把他放进洞里；mudlib 里找不到这个函数的定义，实际是否落位要在游戏里核对。',
+    '/kungfu/class/ultra/huang': '大理泸水沿岸房间加载时会调用 <code>come_here</code>，意图是把他放到这里；mudlib 里找不到这个函数的定义，实际是否落位要在游戏里核对。',
+    '/kungfu/class/ultra/kuihua': '北京山路房间加载时会调用 <code>come_here</code>，意图是把他放到这里；mudlib 里找不到这个函数的定义，实际是否落位要在游戏里核对。',
+    '/kungfu/class/ultra/shenni': '侠客岛竹屋房间加载时会调用 <code>come_here</code>，意图是把她放到这里；mudlib 里找不到这个函数的定义，实际是否落位要在游戏里核对。',
+    '/clone/beast/mangshe': '和白驼山舞蛇人切磋时，他会放出一条蟒蛇攻击你；他最多放 3 条。',
+    '/clone/fuben/wanansi/npc/hero': '万安寺副本每上一层塔时生成一个被救人，和元兵一起出现在该层。',
+    '/clone/fuben/wanansi/npc/sldizi': '万安寺副本每上一层塔时生成一个元兵，和被救人一起出现在该层。',
+    '/clone/npc/feizei': '系统每小时第 50 分钟随机挑一处生成飞贼并全服公告，120 秒后自动离开。',
+    '/clone/npc/killer': '探索任务在可战斗房间寻找任务物品时，约 10% 概率窜出杀手攻击玩家（需要 2000 江湖阅历）。',
+    '/clone/npc/meng-zhu': '武林盟主存档 NPC；泰山的白衣武士和南天门会按需加载他来读取当前盟主，不是随机路人。',
+  };
+  const npcSpawnNote = (f) => NPC_SPAWN[f] || '';
+  // 列表行末的短标签；让「没有固定位置」的人也能一眼看出是在什么场景出现的。
+  const NPC_SPAWN_SHORT = {
+    '/d/beijing/npc/liandan_dushe': '采药时随机出现',
+    '/d/beijing/npc/liandan_langzhong': '采药时随机出现',
+    '/d/changan/npc/baobiao': '群玉楼闹事时叫来',
+    '/d/fuben/xixia/npc/wushi': '西夏副本挑战时生成',
+    '/d/fuzhou/hubiao/hbtarget': '护镖任务目标',
+    '/d/guanwai/npc/chuanfu': '过江时出现',
+    '/d/guanwai/npc/chuanfu1': '过江时出现',
+    '/d/shaolin/npc/lao-qiao': '少林搬石触发',
+    '/d/taohua/npc/shoumu': '墓室拿明珠触发',
+    '/d/tulong/yitian/npc/hebiweng': '倚天剧情生成',
+    '/d/tulong/yitian/npc/luzhangke': '倚天剧情生成',
+    '/kungfu/class/emei/ji': '舍身崖带标记生成',
+    '/kungfu/class/generate/capturenpc1': '追杀任务目标',
+    '/kungfu/class/generate/capturenpc2': '追杀任务目标',
+    '/kungfu/class/generate/capturenpc3': '追杀任务目标',
+    '/kungfu/class/generate/chinese': '系统按需生成',
+    '/kungfu/class/generate/european': '系统按需生成',
+    '/kungfu/class/generate/indian': '系统按需生成',
+    '/kungfu/class/generate/japanese': '系统按需生成',
+    '/kungfu/class/generate/helper': '侠客岛雇佣帮手',
+    '/kungfu/class/generate/killed': '师门追杀目标',
+    '/kungfu/class/generate/questnpc': '随机任务 NPC',
+    '/kungfu/class/generate/receiver': '师门送信收信人',
+    '/kungfu/class/generate/shennpc': '飞贼／反贼任务目标',
+    '/kungfu/class/ultra/dugu': '房间脚本调用',
+    '/kungfu/class/ultra/huang': '房间脚本调用',
+    '/kungfu/class/ultra/kuihua': '房间脚本调用',
+    '/kungfu/class/ultra/shenni': '房间脚本调用',
+    '/clone/beast/mangshe': '舞蛇人放蛇',
+    '/clone/fuben/wanansi/npc/hero': '万安寺副本生成',
+    '/clone/fuben/wanansi/npc/sldizi': '万安寺副本生成',
+    '/clone/npc/feizei': '每小时 :50 刷新',
+    '/clone/npc/killer': '探索任务随机出现',
+    '/clone/npc/meng-zhu': '武林盟主存档',
+  };
+
   function npc(f) {
     const n = D.npcs[f];
     if (!n) return notFound();
@@ -1641,7 +1721,7 @@
         ((st.gifts || []).length ? (st.kind === 'give' && st.ob ? '给' : '　给') + st.gifts.map((g) => (D.items[g] ? itemLink(g) : esc(g))).join('、') : '') +
         ((st.learn || []).length ? '　' + st.learn.join('、') : '') + '</td></tr>').join('') + '</table>' : '') +
       section('他会念叨的话', (n.chat || []).length ? '<div class="chats">' + n.chat.map((c) => '<div>「' + esc(c) + '」</div>').join('') + '</div>' : '') +
-      section('他常待的地方', npcWhereNote(n) + showWhere(n.at) + atlasHint(n.at[0]) +
+      section('他常待的地方', npcWhereNote(n, npcSpawnNote(f)) + showWhere(n.at) + atlasHint(n.at[0]) +
         ((n.randAt || []).length ? '<h4>可能随机刷新的房间</h4><p class="muted">这些房间每次加载从一份名单里随机刷，不能当成固定位置。</p><table>' +
           n.randAt.map((r) => '<tr><td>' + roomLink(r) + '</td><td>' + goBtn(r, '去') + '</td></tr>').join('') + '</table>' : '') +
         ((n.orig || []).length ? ((n.randAt || []).length ? '<h4>源码里提到他的地方</h4>' : '') + origHtml(n.orig, '个人') : '')) +

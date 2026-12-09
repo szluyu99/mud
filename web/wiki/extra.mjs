@@ -120,24 +120,27 @@ function storyTitle(mudlibDir, r) {
 }
 
 // Base files often contain only path declarations. Keep their evidence only when
-// a complete literal new()/clone_object() argument resolves to the target item.
-export function literalCreationTargets(mudlibDir, ref, cache = new Map()) {
-  const key = path.resolve(mudlibDir) + '\0' + ref;
+// a complete literal creation call resolves to the target item.
+// 物品：load_object/get_object 后面常紧跟 move 到 NPC 或玩家身上，是真实来源；
+// 人物：系统脚本里的 get_object 只是查询、不会生成可见 NPC，所以用 strict 只看 new/clone_object。
+export function literalCreationTargets(mudlibDir, ref, cache = new Map(), strict = false) {
+  const key = path.resolve(mudlibDir) + '\0' + ref + (strict ? '\0strict' : '');
   if (cache.has(key)) return cache.get(key);
   const raw = rd(path.join(mudlibDir, ref + '.c')) + '\n' + rd(path.join(mudlibDir, ref + '.h'));
   const withoutDocs = raw.replace(/@([A-Za-z_]\w*)\r?\n[\s\S]*?\r?\n[ \t]*\1\b/g, '');
   const src = expandMacros(stripCmt(withoutDocs));
+  const cre = strict ? '(?:new|clone_object)' : '(?:new|clone_object|load_object|get_object)';
   const targets = new Set(), normalize = (p) => path.posix.normalize(p.replace(/\.c$/, ''));
   // new("d/mingjiao/obj/tieyanling") 这类漏写开头斜杠的相对路径也算；统一补成绝对路径再比对。
-  for (const m of src.matchAll(/\b(?:new|clone_object|load_object|get_object)\s*\(\s*"([^"\n]+)"\s*(?=[,)])/g)) {
+  for (const m of src.matchAll(new RegExp('\\b' + cre + '\\s*\\(\\s*"([^"\\n]+)"\\s*(?=[,)])', 'g'))) {
     const t = m[1].trim();
     if (!t || !t.includes('/')) continue;
     targets.add(normalize(t.startsWith('/') ? t : '/' + t));
   }
-  for (const m of src.matchAll(/\b(?:new|clone_object|load_object|get_object)\s*\(\s*__DIR__\s*"([^"\n]+)"\s*(?=[,)])/g)) targets.add(normalize(path.posix.join(path.posix.dirname(ref), m[1])));
+  for (const m of src.matchAll(new RegExp('\\b' + cre + '\\s*\\(\\s*__DIR__\\s*"([^"\\n]+)"\\s*(?=[,)])', 'g'))) targets.add(normalize(path.posix.join(path.posix.dirname(ref), m[1])));
   // new(MAILBOX_OB) 这种整条路径宏：展开成 MAILBOX_OB 在头文件或本文件里定义的路径
   const defs = new Map([...pathDefines(mudlibDir), ...localDefines(src)]);
-  for (const m of src.matchAll(/\b(?:new|clone_object|load_object|get_object)\s*\(\s*([A-Z][A-Z0-9_]{2,})\s*(?=[,)])/g)) {
+  for (const m of src.matchAll(new RegExp('\\b' + cre + '\\s*\\(\\s*([A-Z][A-Z0-9_]{2,})\\s*(?=[,)])', 'g'))) {
     const target = defs.get(m[1]);
     if (target) targets.add(normalize(target));
   }
@@ -266,7 +269,8 @@ export function npcOrigin(mudlibDir, refs, npcs) {
   const out = {}, creations = new Map();
   for (const [f, n] of Object.entries(npcs)) {
     if ((n.at || []).length) continue;
-    const created = (r) => literalCreationTargets(mudlibDir, r, creations).has(f);
+    // 人物只认 new/clone_object：get_object/load_object 在 npcd 这类脚本里只是查询或取存档。
+    const created = (r) => literalCreationTargets(mudlibDir, r, creations, true).has(f);
     // NPC 仍然不接受 base 类引用（底层 new 规则会误报），只给已有出处补「生成」标记。
     out[f] = originOf(refs, mudlibDir, f, undefined, undefined, created);
   }
