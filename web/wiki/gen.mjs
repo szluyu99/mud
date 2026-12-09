@@ -765,7 +765,62 @@ function lifeTable(mudlibDir) {
     source: '/feature/dealer.c（list/buy/定价/reset）、/cmds/usr/repairv.c（修理价）、/adm/daemons/itemd.c（耐久）',
   };
 
-  return { cooking, repair, shop };
+  // 采药与炼丹：京城城西后林采药、小童加工、炼丹房炼丹、姚春复命。
+  const lin = read('d/beijing/liandan_lin.c');
+  const fang = read('d/beijing/liandan_fang.c');
+  const tong = read('d/beijing/npc/liandan_tongzi.c');
+  const yao = read('d/beijing/npc/liandan_yaochun.c');
+  const listOf = (src, name) => {
+    const m = new RegExp('(?:^|\\n)[ \\t]*string\\s*\\*\\s*' + name + '\\s*=\\s*\\(\\{([\\s\\S]*?)\\}\\)').exec(src);
+    return m ? [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]) : [];
+  };
+  const normalPaths = listOf(fang, 'NORMAL_LIST')
+    .map((x) => (x.startsWith('/') ? x : '/d/beijing/npc/dan/' + x));
+  const alchemy = {
+    gather: {
+      room: '/d/beijing/liandan_lin1',
+      cmd: 'cai yao',
+      expMin: at(lin, /combat_exp"\)\s*<\s*(\d+)/, 1000000),
+      jingMin: at(lin, /query\("jing"\)\s*<\s*(\d+)/, 40),
+      qiMin: at(lin, /query\("qi"\)\s*<\s*(\d+)/, 40),
+      ticks: at(lin, /set_temp\("cai_yao",\s*(\d+)\)/, 10),
+      tickSec: at(lin, /call_out\("cai",\s*(\d+),/, 1),
+      drain: [at(lin, /receive_damage\("jing",\s*(\d+)/, 5), at(lin, /receive_damage\("qi",\s*(\d+)/, 5)],
+      exp: [at(lin, /exp\s*=\s*(\d+)\s*\+\s*random/, 20), at(lin, /exp\s*=\s*\d+\s*\+\s*random\((\d+)\)/, 11)],
+      potPenalty: at(lin, /improve_potential\(exp\s*-\s*random\((\d+)\)/, 10),
+      regrow: at(lin, /last_cai"\)\)\s*<\s*(\d+)/, 30),
+      dangerRoll: at(lin, /random\(100\)\s*>\s*(\d+)/, 98),
+      herb: '/d/beijing/npc/dan/caoyao',
+      source: '/d/beijing/liandan_lin.c（采药判定与产出）、/d/beijing/npc/liandan_tongzi.c（加工）',
+    },
+    pill: {
+      expMin: at(yao, /combat_exp"\)\s*<\s*(\d+)/, 2000000),
+      jingMin: at(fang, /query\("jing"\)\s*<\s*(\d+)/, 80),
+      qiMin: at(fang, /query\("qi"\)\s*<\s*(\d+)/, 80),
+      busy: [at(fang, /time\s*=\s*(\d+)\s*\+\s*random/, 10), at(fang, /time\s*=\s*\d+\s*\+\s*random\((\d+)\)/, 10)],
+      eventMul: at(fang, /time\s*\*\s*(\d+)\)/, 2),
+      cost: [at(fang, /receive_damage\("jing",\s*(\d+)\s*\+\s*random/, 50), at(fang, /receive_damage\("jing",\s*\d+\s*\+\s*random\((\d+)\)/, 30)],
+      failDen: at(fang, /random\((\d+)\)\s*==\s*1/, 3),
+      rareDen: at(fang, /random\(\d+\)\s*==\s*1[\s\S]{0,700}?random\((\d+)\)\s*==\s*1/, 100),
+      rare: listOf(fang, 'SM_LIST'),
+      normal: normalPaths,
+      source: '/d/beijing/liandan_fang.c（炼丹判定与出丹表）、/d/beijing/npc/liandan_yaochun.c（任务与复命）',
+    },
+    quest: {
+      exp: [at(yao, /exp\s*=\s*(\d+)\s*\+\s*random/, 40), at(yao, /exp\s*=\s*\d+\s*\+\s*random\((\d+)\)/, 20)],
+      potPenalty: at(yao, /pot\s*=\s*exp\s*-\s*random\((\d+)\)/, 20),
+      need: at(yao, /liandan_quest"\)\s*<\s*(\d+)/, 100),
+      shenRefuse: at(yao, /query\("shen"\)\s*<\s*(-\d+)/, -10000),
+      shenNeed: at(yao, /query\("shen"\)\s*<\s*(-?\d+)\)\s*return\s+"你侠义/, 0),
+      processSec: at(tong, /call_out\("do_lian3",\s*(\d+)/, 5),
+      yaoNpc: '/d/beijing/npc/liandan_yaochun',
+      tongNpc: '/d/beijing/npc/liandan_tongzi',
+      lab: '/d/beijing/liandan_fang',
+      source: '/d/beijing/npc/liandan_yaochun.c（复命奖励与医术门槛）、/d/beijing/npc/liandan_tongzi.c（加工）',
+    },
+  };
+
+  return { cooking, repair, shop, alchemy };
 }
 
 

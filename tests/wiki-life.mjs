@@ -19,6 +19,10 @@ export async function wikiLifeChecks(browser, base, check) {
       /2000 文/.test(life) && /40 点学艺标记/.test(life) && /经验 1000–2500000/.test(life) && /2–7 个铜板/.test(life), life.slice(0, 900));
     check('wiki: herb section lists the vendor herbs and the special haitang',
       /全库有 50 种药材/.test(life) && /药铺：/.test(life) && /七心海棠/.test(life) && /浇 30 次培植/.test(life) && !/\n蜡烛\t/.test(life), life.slice(900, 2200));
+    check('wiki: alchemy line explains gathering gates, cost and hazards',
+      /1,000,000/.test(life) && /cai yao/.test(life) && /连采 10 轮/.test(life) && /20–30 经验/.test(life) && /毒蛇/.test(life) && /浪中/.test(life) && /30 秒后才重新长药/.test(life) && /约 18%/.test(life), life.slice(900, 3200));
+    check('wiki: alchemy line explains failure, rare pills and the 100-run quest',
+      /1\/3 失败/.test(life) && /1\/100 出珍品/.test(life) && /约 1\/150/.test(life) && /40–59 经验/.test(life) && /累计 100 次/.test(life) && /朱雀神农丹/.test(life) && /碧泉丹/.test(life) && /针灸术/.test(life), life.slice(2000, 4600));
     check('wiki: repair section explains durability and the price formula',
       /random\(stable\)/.test(life) && /耐久到 0 时装备/.test(life) && /80,000 文/.test(life) && /冯铁匠/.test(life) && /repairv/.test(life), life.slice(-1400));
     check('wiki: life page has no errors or phone overflow', errors.length === 0 && await noOverflow(), errors);
@@ -34,6 +38,10 @@ export async function wikiLifeChecks(browser, base, check) {
 
     const herbItem = await open('#/item/' + encodeURIComponent('/clone/herb/chaihu'), '柴胡');
     check('wiki: herb item pages point at the life and recipe pages', /药材：拿去/.test(herbItem) && /#\/make/.test(await page.content()) && /#\/life/.test(await page.content()), herbItem.slice(0, 220));
+    const caoyao = await open('#/item/' + encodeURIComponent('/d/beijing/npc/dan/caoyao'), '不知名草药');
+    check('wiki: the quest herb points at the alchemy line', /炼丹线/.test(caoyao) && /#\/life/.test(await page.content()), caoyao.slice(0, 260));
+    const yaochun = await open('#/npc/' + encodeURIComponent('/d/beijing/npc/liandan_yaochun'), '姚春');
+    check('wiki: Yao Chun page links the alchemy line', /炼丹线/.test(yaochun) && /#\/life/.test(await page.content()), yaochun.slice(0, 300));
     await page.goto(base + 'wiki/?g=zjmud#/shops', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => (document.querySelector('main')?.innerText || '').includes('商店与物价：定价'), null, { timeout: 20000 });
     const shops = await page.locator('main').innerText();

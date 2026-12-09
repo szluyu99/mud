@@ -1783,6 +1783,7 @@
     return '<h2>' + esc(n.name) + (n.nick ? ' <span class="muted">「' + esc(n.nick) + '」</span>' : '') + '</h2>' +
       '<div class="muted">' + esc(n.title) + (n.id ? ' · ' + esc(n.id) : '') +
         (n.rand ? ' · ' + esc(nameRandText(n)) + '；当前值只是抓到的一次' : '') + '</div>' +
+      (f === '/d/beijing/npc/liandan_yaochun' || f === '/d/beijing/npc/liandan_tongzi' ? '<p class="muted">采药、加工、炼丹、复命的整条流程和消耗见<a href="#/life">生活技能 · 炼丹线</a>。</p>' : '') +
       (() => {
         const sibs = Object.entries(D.npcs).filter(([f2, n2]) => f2 !== f && n2.name === n.name);
         if (!sibs.length) return '';
@@ -1959,7 +1960,7 @@
         ['食物', i.food ? '可吃 ' + i.food : ''], ['饮水', i.water ? '可以喝' : '']]) +
       (i.wRange ? '<p class="muted">重量每次生成在 ' + i.wRange[0] + '–' + i.wRange[1] + ' 之间随机，价值按重量 ÷ ' + i.valueDiv + ' 取整；页面其他地方显示的数值是本次抓到的这一次。</p>' : '') +
       '<p class="muted"><a class="btn" href="#/plan/' + enc(i.name) + '">按步骤看怎么拿 →</a></p>' +
-      ((/^\/clone\/herb\//.test(f) && !/\/candle$/.test(f)) ? '<p class="muted">药材：拿去<a href="#/make">配药</a>；买药地点和特殊培育见<a href="#/life">生活技能</a>。</p>' : (f === '/clone/food/dish' ? '<p class="muted">菜肴：烹饪做法和材料见<a href="#/life">生活技能</a>。</p>' : '')) +
+      ((/^\/clone\/herb\//.test(f) && !/\/candle$/.test(f)) ? '<p class="muted">药材：拿去<a href="#/make">配药</a>；买药地点和特殊培育见<a href="#/life">生活技能</a>。</p>' : (f === '/clone/food/dish' ? '<p class="muted">菜肴：烹饪做法和材料见<a href="#/life">生活技能</a>。</p>' : (f === '/d/beijing/npc/dan/caoyao' ? '<p class="muted">这株草药只在京城城西后林采到，交给炼丹房的小童加工后用来炼丹；流程见<a href="#/life">生活技能 · 炼丹线</a>。</p>' : ''))) +
       (i.dailyGift ? section('连续签到', '<p>连续签到奖励池里会发这件东西；连签天数、发放间隔和概率见<a href="#/daily">每日签到页</a>。</p>') : '') +
       (i.planBuy ? section('计划期间能买', '<p class="muted">处于计划（scheme）状态时，敲 <code>purchase ' + esc(i.planBuy) + '</code> 就能托打杂的买一件；固定收 10000 文加物品底价，买完忙 20 回合。源码：<code>cmds/std/purchase.c</code>。</p>') : '') +
       (i.marryGift ? section('结婚时赠送', '<p class="muted">有证婚人主持的婚礼上，证婚人会按这个模板为两位新人各写一枚带名字的戒指，直接放进对方身上；它不是商店货，也不是打怪掉落。条件和流程见<a href="#/marry">婚配说明</a>。</p>') : '') +
@@ -3315,6 +3316,15 @@
     const L = D.life;
     if (!L) return notFound();
     const C = L.cooking || {}, R = L.repair || {}, J = C.job || {};
+    const A = L.alchemy || {}, G = A.gather || {}, P = A.pill || {}, Q = A.quest || {};
+    const gExpHi = (G.exp?.[0] ?? 20) + (G.exp?.[1] ?? 11) - 1;
+    const snakePct = 99 - (G.dangerRoll ?? 98);
+    const perTick = snakePct / 100 + (1 - snakePct / 100) * snakePct / 100;
+    const dangerTotal = Math.round((1 - Math.pow(1 - perTick, G.ticks ?? 10)) * 100);
+    const busyLo = P.busy?.[0] ?? 10, busyHi = busyLo + (P.busy?.[1] ?? 10) - 1;
+    const cookLo = P.cost?.[0] ?? 50, cookHi = cookLo + (P.cost?.[1] ?? 30) - 1;
+    const qExpLo = Q.exp?.[0] ?? 40, qExpHi = qExpLo + (Q.exp?.[1] ?? 20) - 1;
+    const rareDenAll = Math.round((P.failDen || 3) / ((P.failDen || 3) - 1) * (P.rareDen || 100));
     const mat = C.material && D.items[C.material.path];
     const vendorPaths = mat ? [...new Set(mat.sold || [])] : [];
     const vendorNames = [...new Set(vendorPaths.map(npcName))];
@@ -3351,6 +3361,28 @@
         herbs.sort((a, b) => a[1].name.localeCompare(b[1].name, 'zh')).map(([k, i]) => '<tr><td>' + itemLink(k) + '</td><td>' + herbWhere(k, i) + '</td></tr>').join('') +
         '</tbody></table></div>' +
         '<p class="muted">在户外房间用 <code>search</code> 也能翻到随机物品（铜钱、伤药、兵器、精铁等），按江湖阅历分档，具体档位见<a href="#/forge">铸造／挖矿</a>页；房间还可以用 <code>search_objects</code> 加自己的东西。药材本身不在默认搜索表里。</p>') +
+      section('炼丹线：采药、加工、炼丹、复命', '<p>京城有一条固定的炼丹链：' + npcLink(Q.yaoNpc || '/d/beijing/npc/liandan_yaochun') + ' 让你找 ' + npcLink(Q.tongNpc || '/d/beijing/npc/liandan_tongzi') +
+          ' 要药材，童子把你送到' + roomLink(G.room || '/d/beijing/liandan_lin1') + '采药；草药交回童子加工，再到' + roomLink(Q.lab || '/d/beijing/liandan_fang') +
+          ' 输入 <code>liandan</code>，炼成后回姚春处复命。经验不到 ' + ((P.expMin || 2000000) / 10000).toLocaleString('en-US') + ' 万连任务都接不了。</p>' +
+        '<h4>采药：城西后林</h4><ul class="plainlist">' +
+          '<li>门槛：经验 ≥' + (G.expMin || 1000000).toLocaleString('en-US') + '；气血、精神各 ≥' + (G.jingMin || 40) + '；不能忙、不能战斗。</li>' +
+          '<li>输入 <code>' + esc(G.cmd || 'cai yao') + '</code> 后连采 ' + (G.ticks || 10) + ' 轮，每轮 ' + (G.tickSec || 1) + ' 秒，每轮扣 ' + (G.drain?.[0] ?? 5) + ' 气血和 ' + (G.drain?.[1] ?? 5) + ' 精神。</li>' +
+          '<li>采完给 ' + (G.exp?.[0] ?? 20) + '–' + gExpHi + ' 经验，潜能同额再随机扣 0–' + ((G.potPenalty ?? 10) - 1) + '，并得到 1 株' + itemLink(G.herb || '/d/beijing/npc/dan/caoyao') + '。</li>' +
+          '<li>危险：每轮有 ' + snakePct + '% 概率钻出毒蛇，没出蛇时再判同样概率出浪中；它们会打断采集并直接开打。' + (G.ticks || 10) + ' 轮里至少撞上一次约 ' + dangerTotal + '%。</li>' +
+          '<li>林子 ' + (G.regrow || 30) + ' 秒后才重新长药；同一间屋子同一时间只能有一个人采。</li>' +
+        '</ul><h4>加工与炼丹</h4><ul class="plainlist">' +
+          '<li>把草药交给童子，他 ' + (Q.processSec || 5) + ' 秒后加工好，你就能去丹房炼丹了。身上已经带着草药时，直接给他就行。</li>' +
+          '<li>炼丹要气血、精神各 ≥' + (P.jingMin || 80) + '：开始后忙 ' + busyLo + '–' + busyHi + ' 秒，丹炉 ' + (busyLo * (P.eventMul || 2)) + '–' + (busyHi * (P.eventMul || 2)) + ' 秒后才出结果；出结果时再扣 ' + cookLo + '–' + cookHi + ' 气血和 ' + cookLo + '–' + cookHi + ' 精神。</li>' +
+          '<li>先判 1/' + (P.failDen || 3) + ' 失败：药材白费，要重新找童子采药。成功里再判 1/' + (P.rareDen || 100) + ' 出珍品；按整条链算，珍品率约 1/' + rareDenAll + '。</li>' +
+          '<li>复命：<code>ask yao chun about 炼丹</code> 交任务，给 ' + qExpLo + '–' + qExpHi + ' 经验和同额潜能（再随机扣 0–' + ((Q.potPenalty ?? 20) - 1) + '），任务次数 +1。</li>' +
+          '<li>累计 ' + (Q.need || 100) + ' 次且侠义 ≥0，再问姚春「医术」才肯教医术、针灸术；侠义为负会被拒绝。中途想放弃可以问「停止炼丹」，状态会清空。</li>' +
+        '</ul><h4>炉子里可能出什么</h4>' +
+        '<div class="tw"><table><thead><tr><th>档位</th><th>概率</th><th>可能出</th></tr></thead><tbody>' +
+          '<tr><td>失败</td><td>1/' + (P.failDen || 3) + '</td><td class="muted">没有丹药，药材作废</td></tr>' +
+          '<tr><td>珍品</td><td>成功的 1/' + (P.rareDen || 100) + '（约 1/' + rareDenAll + '）</td><td>' + (P.rare || []).map((p) => itemLink(p)).join('、') + '</td></tr>' +
+          '<tr><td>普通</td><td>其余</td><td>' + (P.normal || []).map((p) => itemLink(p)).join('、') + '</td></tr>' +
+        '</tbody></table></div>' +
+        '<p class="muted">出处：<code>' + esc(A.gather?.source || '') + '</code>；<code>' + esc(A.pill?.source || '') + '</code>；<code>' + esc(A.quest?.source || '') + '</code>。</p>') +
       section('修理：耐久与修理费', '<p>装备有 <code>consistence</code>（耐久度），新装备是 100。武器每次命中、护甲每次挨打都会判一次：</p>' +
         '<p class="routecmd">random(stable) &gt; (100 − 当前耐久) ÷ ' + (R.wearDiv || 12) + ' 就这次不掉；否则耐久 −1</p>' +
         '<p>耐久到 0 时装备<b>彻底损坏并自动卸下</b>，不会自己恢复。不同材质的 <code>stable</code> 不同（越小越容易掉）；不是玩家打造的装备，stable 还会再减半（源码 <code>is_item_make()</code> 判断）。</p>' +
