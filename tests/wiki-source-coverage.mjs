@@ -330,6 +330,17 @@ export async function wikiSourceCoverageChecks(browser, base, check) {
     const recipePlan = await planOf('大还丹');
     check('wiki: the crafted medicine plan lists the recipe requirements',
       /照药方配/.test(recipePlan) && /味药材/.test(recipePlan) && /基本医术 100 级/.test(recipePlan) && !/获取方式待查/.test(recipePlan), recipePlan.slice(0, 300));
+    const questItem = items['/clone/vip/dan_con'];
+    check('wiki: a sect-reward item names its quest source',
+      !!questItem?.quest && related(questItem, '/clone/vip/dan_con'), {quest: questItem?.quest, rare: questItem?.questRare});
+    await page.goto(base + 'wiki/?g=zjmud#/item/' + encodeURIComponent('/clone/vip/dan_con'));
+    await page.waitForFunction(() => /洗髓丹/.test(document.querySelector('main h2')?.textContent || ''), null, {timeout: 15000});
+    const sectItemTxt = await page.locator('main').innerText();
+    check('wiki: a sect-reward item page says it comes from the quest pool',
+      /从哪来[\s\S]{0,20}师门.*奖励/.test(sectItemTxt) && /师门任务奖池/.test(sectItemTxt) && !/资料里没写/.test(sectItemTxt), sectItemTxt.slice(0, 260));
+    const sectItemPlan = await planOf('洗髓丹');
+    check('wiki: the sect-reward plan says to chain sect quests',
+      /师门任务/.test(sectItemPlan) && /50 轮/.test(sectItemPlan) && !/获取方式待查/.test(sectItemPlan), sectItemPlan.slice(0, 300));
     const fishPlan = await planOf('草鱼');
     check('wiki: the plan page tells fishers where to fish and what to bring',
       /钓鱼/.test(fishPlan) && /钓竿和鱼饵/.test(fishPlan) && /鱼名单/.test(fishPlan), fishPlan.slice(0, 300));

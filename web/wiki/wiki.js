@@ -124,6 +124,7 @@
     if (i.marryGift) w.push('婚礼赠送');
     if (i.killGive) w.push('打倒交出');
     if (i.recipe) w.push('按药方配');
+    if (i.quest) w.push(i.questRare ? '师门稀有奖励' : '师门奖励');
     if (i.made) w.push('源码生成');
     if (f && mallBuyable(f)) w.push('商城');
     return w.join(' ');
@@ -206,6 +207,7 @@
     if ((i.drop || []).length) return npcName(i.drop[0]) + ' 掉';
     if (i.killGive) return '打倒' + npcName(i.killGive.npc) + ' 交出';
     if (i.recipe) return '按药方配';
+    if (i.quest) return i.questRare ? '师门任务稀有奖励' : '师门任务奖励';
     if ((i.carried || []).length) return npcName(i.carried[0]) + ' 身上';
     if ((i.found || []).length) return '地上能捡';
     if ((i.randFound || []).length) return '房间随机刷出';
@@ -261,7 +263,7 @@
         ? [longHint, longHint && srcHint ? srcHint : ''].filter(Boolean).join(' · ') || srcHint || '同名 ' + itemNames[i.name] + ' 件'
         : '';
       // 问话、剧情、房间机关和活动发放也是来源，但搜索行里以前只写了卖/掉落，读者会以为没来源。
-      const softSrc = i.askGive ? '问话给' : i.storyGive ? '剧情给' : i.roomAct ? '房间机关' : i.eventGift ? '活动发放' : i.boxGive ? '宝箱开出' : i.made ? '源码生成' : i.gemMake ? '宝石合成' : i.gemFrom ? '宝石产出' : i.partOf ? '分割获得' : i.pointsShop ? '积分兑换' : i.questSpawn ? '任务生成' : i.dailyGift ? '连续签到' : i.planBuy ? '计划购买' : i.marryGift ? '婚礼赠送' : i.killGive ? '打倒交出' : i.recipe ? '药方 配药' : '';
+      const softSrc = i.askGive ? '问话给' : i.storyGive ? '剧情给' : i.roomAct ? '房间机关' : i.eventGift ? '活动发放' : i.boxGive ? '宝箱开出' : i.made ? '源码生成' : i.gemMake ? '宝石合成' : i.gemFrom ? '宝石产出' : i.partOf ? '分割获得' : i.pointsShop ? '积分兑换' : i.questSpawn ? '任务生成' : i.dailyGift ? '连续签到' : i.planBuy ? '计划购买' : i.marryGift ? '婚礼赠送' : i.killGive ? '打倒交出' : i.recipe ? '药方 配药' : i.quest ? '师门奖励 任务奖励' : '';
       const mallSrc = mallBuyable(k) ? '商城' : '';
       const fm = fubenItem[k + '.c'];
       // 旧版和新版副本道具同名，搜索结果里先说清能不能开、地点是不是固定。
@@ -449,7 +451,7 @@
         if (condMatch('item', k, conds)) {
           // 条件筛出来的物品也要说清为什么算在这里：地上、身上、随机刷出都是有效来源。
           const srcW = (i.sold || []).length ? '有卖' : (i.drop || []).length ? '掉落' : (i.carried || []).length ? '身上' : (i.found || []).length ? '地上'
-            : (i.randFound || []).length ? '随机刷出' : (i.fishAt || []).length ? '钓鱼' : i.randRoom ? '随机产出' : i.randNpc ? '随机给' : i.askGive ? '问话给' : i.storyGive ? '剧情给' : i.roomAct ? '房间机关' : i.eventGift ? '活动发放' : i.planBuy ? '计划购买' : i.marryGift ? '婚礼赠送' : i.killGive ? '打倒交出' : i.recipe ? '药方 配药' : '';
+            : (i.randFound || []).length ? '随机刷出' : (i.fishAt || []).length ? '钓鱼' : i.randRoom ? '随机产出' : i.randNpc ? '随机给' : i.askGive ? '问话给' : i.storyGive ? '剧情给' : i.roomAct ? '房间机关' : i.eventGift ? '活动发放' : i.planBuy ? '计划购买' : i.marryGift ? '婚礼赠送' : i.killGive ? '打倒交出' : i.recipe ? '药方 配药' : i.quest ? '师门奖励 任务奖励' : '';
           const hitPlace = regionVals.length ? itemPlaces(k, i).find((r) => r && regionVals.some((v) => hasW(regionName(regionOf(r)), v))) : '';
           out.push(['item', k, i.name, (hitPlace ? roomLabel(hitPlace) + ' · ' : '') + srcW + (i.value ? ' ' + money(i.value) : '') + (i.dmg ? ' 伤害' + Math.max(i.dmg[0] || 0, i.dmg[1] || 0) : '') + (i.arm ? ' 防御' + i.arm : '')]);
         }
@@ -2112,7 +2114,7 @@
     };
     const board = section('完整度', '<div class="muted">这里统计静态记录／线索覆盖率，不是获取或学习成功率。暂无记录的条目不算已覆盖；只有代码引用的条目也不算来源已确认，只作为继续核对的线索。</div>' +
       '<table id="coverage-table" class="board"><thead><tr><th scope="col">哪一类</th><th scope="col">示意</th><th scope="col" class="r">覆盖</th><th scope="col" class="r">条数</th><th scope="col">待核对</th></tr></thead><tbody>' +
-      bar('物品：直接来源／产出', itCovered, itBase, itUnresolved ? '#/items?f=nosrc' : '#/items?f=traced', itUnresolved ? '看待核对' : '看只有引用的', num(itTraced) + ' 件只反查到代码引用，不计入覆盖率' + (itTraceNote ? '（' + itTraceNote + '）' : '') + (itUnresolved ? '；另有 ' + num(itUnresolved) + ' 件没有任何线索' : '') + '；分子含商店、商城、问话/剧情、随机产出、房间机关、配方、源码生成、任务生成、连续签到、计划购买、婚礼赠送、打倒交出、钓鱼、宝石' + (itDeadN ? '；另 ' + num(itDeadN) + ' 件全库零引用（残留模板）已单列' : '')) +
+      bar('物品：直接来源／产出', itCovered, itBase, itUnresolved ? '#/items?f=nosrc' : '#/items?f=traced', itUnresolved ? '看待核对' : '看只有引用的', num(itTraced) + ' 件只反查到代码引用，不计入覆盖率' + (itTraceNote ? '（' + itTraceNote + '）' : '') + (itUnresolved ? '；另有 ' + num(itUnresolved) + ' 件没有任何线索' : '') + '；分子含商店、商城、问话/剧情、随机产出、房间机关、配方、源码生成、任务生成、师门奖励、连续签到、计划购买、婚礼赠送、打倒交出、钓鱼、宝石' + (itDeadN ? '；另 ' + num(itDeadN) + ' 件全库零引用（残留模板）已单列' : '')) +
       bar('武功：教学／赋值线索', sCovered, sBase, '#/gap', '核对获取方式', '按教学、请教、秘籍、赋值字段统计' + (sCondTeach ? '；' + num(sCondTeach) + ' 门要完成任务后才教' : '') + (sDeadN ? '；另 ' + num(sDeadN) + ' 门全库零引用（残留模板）<a href="#/skills?f=dead">单独列出</a>' : '')) +
       bar('人物：位置／引用记录', nReach + nOrig + nRand, nf.length - nZero, '#/npcs?f=noat', '核对动态位置', nNo.length + ' 人没固定位置：' + num(nOrig) + ' 人有系统／剧情／副本引用，' + num(nRand) + ' 人只在随机房间刷新，' + num(nNo.length - nOrig - nRand - nZero) + ' 人有别处引用但没识别出生成方式' + (nZero ? '；另 ' + num(nZero) + ' 人全库零引用（残留模板）<a href="#/npcs?f=dead">单独列出</a>' : '')) +
       bar('房间：有路线线索', reach, rf.length, '#/check', '核对入口', '走不到的成片房间多为副本／活动场景；单独一间多为暗门，详见地图纠错') +
